@@ -339,8 +339,10 @@ come late, out of order, or not at all.
   translucent (opacity 0.5–0.7 and 0.15–0.25), the fill lit whole and the times a step lower while a finger scrubs
   (the badge staying put) and back after, the details (glyph, tier, About 160 kbps, a sentence, the footnote naming
   Spotify's High) always in dark glass — on iOS 26+ without Reduce Transparency via `SGAudioQualityGlassBackground`
-  (non-interactive Clear glass tinted 0.22 with no reading or over a dark backdrop 0.3, 0.48 over a light backdrop 0.8,
-  system shadow faded, standing off the badge; issues #82 and #83) — and the native look's badge and system dark popover
+  (non-interactive glass in the chosen material and tint, system shadow faded, standing off the badge). With Clear and
+  no chosen tint, it expects black at 0.22 with no reading or over a dark backdrop, 0.48 over a light one. Pass launch
+  arguments `-spotifyglass.redesign.glass.material 0|1` (Regular|Clear) and `-spotifyglass.redesign.glass.tint 0|1|2`
+  (None|Light|Dark) to exercise the choices. It also checks the native look's badge and system dark popover
   as they were. The log ends with `timerow checks: n of 36 right -- PASS` or `FAIL`; on the sources before the time
   row's change it read 3 of 10.
 
