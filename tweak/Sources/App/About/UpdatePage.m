@@ -79,7 +79,8 @@ static void showAppSource(void) {
     NSArray<NSArray<NSString *> *> *apps = @[
         @[@"SideStore", sourceQueryLink(@"sidestore")],
         @[@"AltStore", sourceQueryLink(@"altstore")],
-        @[@"Feather", [@"feather://source/" stringByAppendingString:kAppSourceURL]],
+        // RyukSign is a Feather fork that kept its scheme, so this one link opens either.
+        @[@"Feather · RyukSign", [@"feather://source/" stringByAppendingString:kAppSourceURL]],
     ];
     for (NSArray<NSString *> *app in apps) {
         [sheet addAction:[UIAlertAction actionWithTitle:app[0] style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -164,7 +165,7 @@ static NSArray<SGUpdateRelease *> *releasesToShow(void) {
     if (SGRepoURL) [top addObject:SGWithSymbol(SGLinkRow(SGL(@"settings.mod.update.all_releases.title", @"All releases"), SGL(@"settings.mod.update.all_releases.subtitle", @"Every version, this one and the ones before it"),
                                                          [SGRepoURL stringByAppendingString:@"/releases"]), @"clock.arrow.circlepath")];
     [top addObject:SGWithSymbol(SGActionRow(SGL(@"settings.mod.update.app_source.title", @"Add the app source"),
-                                            SGL(@"settings.mod.update.app_source.subtitle", @"Updates in SideStore, AltStore or Feather"),
+                                            SGL(@"settings.mod.update.app_source.subtitle", @"Updates in SideStore, AltStore, Feather or RyukSign"),
                                             ^{ showAppSource(); }), @"plus.app")];
     [groups addObject:SGSection(nil, top)];
 
