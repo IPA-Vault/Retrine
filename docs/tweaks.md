@@ -252,7 +252,7 @@ Shared:
                   (a flag kept in step with the list)
     Flags/        Spotify's remote-config flags: the provider hook, the generated table, the All flags page and the Labs page;
                   Labs also offers AI badges and its dependent Likely AI badges, both off by default
-                  (unlike Chroma). They enable Spotify's own classification badges on artists, search and rows;
+                  (unlike upstream). They enable Spotify's own classification badges on artists, search and rows;
                   off leaves the server's values alone. They use the forced-flag registry and require a restart.
                   Mod › Storage uses that registry for ios-settings-connectivitypageplugin-impl.show_cache_limit_item
                   (on by default, off after a reset). It exposes Spotify's control without setting a limit.
@@ -532,7 +532,8 @@ Shared:
                   word-timed lines, otherwise keeping the finest timing found with ties going to source priority.
                   In either sequential mode, a timed imported LRC above every source as finely timed ends the walk
                   too (#111); All at once keeps its first-word-timing race. The redesigned
-                  player's ⋯ has Lyrics Source (LyricsPick.m): every source asked at once for the song playing, a pick
+                  player's ⋯ has Lyrics Source (LyricsPick.m), and holding the footer's lyrics button offers it with
+                  Sync (PlayerFooter.x, PlayerMenu.m): every source asked at once for the song playing, a pick
                   shown at once and kept in memory until Spotify quits, and Automatic putting back what the order chose
     LyricsTranslation/ a song's lines translated from the lyrics' corner menu, for the lines no source translated, three
                   ways, each its own item: on the iPhone by Apple's Translate (iOS 26, the song's language told by
@@ -1123,7 +1124,12 @@ Shared:
                   output, settling the playing one. The digest is over every key's effective value
                   (SGDSPEffectiveValues). AutoEq's search filters by All, In-ear, Over-ear and Earbuds from the
                   entry's path. Checked on the Mac by `harness/audio-effects/build.sh route` (two-process kill cases)
-                  and `harness/autoeq/`. A preset of the
+                  and `harness/autoeq/`. Balance, for the output playing now, is kept apart from all of that
+                  (spotifyglass.audioOutputBalance, a signed percent by the port's UID, centered unless set; never in
+                  a preset, Reset all effects or audioOutputs): Shared/Player/SpeedPitch.x applies it once at the output
+                  stage, after the processed or dry samples are chosen and before the linked limiter, ramped per
+                  output from one atomic target, so refused or rate-mismatched blocks keep it and center is untouched;
+                  heard while the master switch is on (`harness/audio-effects/build-output.sh`). A preset of the
                   user's is shared from a swipe or a long press as a file (`<name>.retrine-preset.json`:
                   {"format": "retrine.audio-preset", "version": 1, "name", "values"}) through the share sheet, and
                   Import preset file… reads one from Files on a queue of its own: another format, a later version,
@@ -2361,7 +2367,9 @@ App:
     About/         the update check against the repo's GitHub Releases, the Updates page it fills (the state, and
                    the changelog of every release newer than the build, a line per commit), betas counted only
                    while Mod > Updates > Include betas is on (unset, on for a beta build), and the sheet a newer
-                   release brings up on its own a few seconds after Spotify opens, once per release; backup, the
+                   release brings up on its own a few seconds after Spotify opens, once per release; backup (the
+                   user's audio presets ride along, filtered as preset files are, and an import merges them by name
+                   instead of replacing them), the
                    signing warning, the date the provisioning profile runs out (on the Mod page, and at the top of
                    Mod Settings for a free Apple ID's week) and the Mod page with the reset
     Onboarding/    the welcome page over Home on the first launch, opening on the logo in glass, with Redesigned UI and
@@ -2384,7 +2392,7 @@ App:
                    and LiveContainer cannot register them. The Live Activity page's missing-install row explains
                    keeping extensions when signing and installing the IPA directly, without implying that the rest
                    of Retrine is broken; all but
-                   the third stay as red rows at the top of Mod Settings. What Chroma left in Spotify's storage when Retrine
+                   the third stay as red rows at the top of Mod Settings. What an earlier upstream tweak left in Spotify's storage when Retrine
                    replaced it (its Karaoke model and saved lock screen videos, never its listening history or audio
                    effects) is offered for deleting once, and stays a row there until it goes. Laid out on the simulator by harness/onboarding/
 
@@ -2769,7 +2777,9 @@ the bar with 6 pt to spare, the full bar unchanged; harness/now-playing-bar/), N
 (`spotifyglass.redesign.nowPlayingBar.nextButton`, on until switched off: a forward button after play on the full bar that skips to the next
 track, hidden in the minimized row; live), Artwork shape (`spotifyglass.redesign.nowPlayingBar.artworkShape`, Circle unless
 set, or Rounded square with 8 pt corners; live, and the player's open and close morph from the shape shown;
-harness/now-playing-bar/), the device button hidden on the full bar (on until switched off), and the
+harness/now-playing-bar/), Artists (`spotifyglass.redesign.nowPlayingBar.artists`, All unless set, Main artist or None:
+the second line of both bar sizes; Main only when the line is the playing song's and starts with its whole main artist,
+episodes keeping Spotify's line; None leaves the title alone; live; harness/now-playing-bar/), the device button hidden on the full bar (on until switched off), and the
 like button hidden (Spotify's own flag ios-feature-nowplayingbar.add_button answered off at launch unless the row or All
 flags stores an override, which wins, or settings are reset to stock; NowPlayingBarSettings.m), so the bar ends in play
 and Next as the Music app's mini player does,
