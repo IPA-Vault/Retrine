@@ -541,6 +541,7 @@ NSString *const SGRKeyPlayerMusicClose = @"spotifyglass.redesign.player.musicClo
 // the Spotify ⋯ PlayerHeader.x hands over is kept for the header scenario, and the title row is left as it is.
 __weak UIView *SGRHarnessWatchedMore;
 void SGRPlayerMenuWatch(UIView *button) { SGRHarnessWatchedMore = button; }
+UIMenu *SGRPlayerLyricsHoldMenu(UIView *glyph) { return nil; }
 void SGRPlayerMenuInTitleRow(UIView *title) {}
 
 // PlayerState.x's playback location: this device plays. The audio quality badge (Shared/Player/AudioQuality.x) is built
