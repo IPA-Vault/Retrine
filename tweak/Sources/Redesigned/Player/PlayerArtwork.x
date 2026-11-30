@@ -20,6 +20,7 @@
 #import "Shared/Gestures/GestureHold.h"
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Player/SpeedPitch.h"
+#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "Player.h"
 #import "PlayerMix.h"
 #import "PlayerLyricLine.h"
@@ -394,16 +395,62 @@ static UIView *showingTilt(void) {
     return nil;
 }
 
-UIView *SGRPlayerCoverList(void) {
-    for (UIView *v = showingTilt(); v; v = v.superview) {
-        if ([v isKindOfClass:UICollectionView.class]) return v;
+static UIScrollView *coverPagerOf(UIView *view) {
+    for (UIView *v = view; v; v = v.superview) {
+        if ([v isKindOfClass:UICollectionView.class]) return (UIScrollView *)v;
     }
     return nil;
 }
 
+UIView *SGRPlayerCoverList(void) { return coverPagerOf(showingTilt()); }
+
 UIView *SGRPlayerShowingCover(void) {
     return coverIn(showingTilt());
 }
+
+static __weak UIImageView *settledHost;
+static UIImageView *bitmapIn(UIView *element) {
+    if ([element isKindOfClass:UIImageView.class]) return (UIImageView *)element;
+    for (UIView *child in element.subviews) {
+        UIImageView *image = bitmapIn(child);
+        if (image) return image;
+    }
+    return nil;
+}
+static UIImageView *nativeHostIn(UIView *tilt) {
+    static char holderKey;
+    return bitmapIn(SGRFindByIdentifier(coverIn(tilt), @"Encore.ImageView", &holderKey));
+}
+static void bindPlayerHost(void) {
+    UIScrollView *list = (UIScrollView *)SGRPlayerCoverList();
+    UIScrollView *pager = list ?: coverPagerOf(settledHost);
+    if (pager.dragging || pager.decelerating) return;
+    UIImageView *host = nil;
+    if (list.window) {
+        for (UIView *tilt in sg_tilts) {
+            UIView *cell = coverCellOf(tilt);
+            if (![cell isDescendantOfView:list] || cell.hidden) continue;
+            CGRect frame = [list convertRect:cell.bounds fromView:cell];
+            if (fabs(CGRectGetMidX(frame) - CGRectGetMidX(list.bounds)) > 1) continue;
+            host = nativeHostIn(tilt);
+            if (host) break;
+        }
+    }
+    if (settledHost != host) {
+        SGAlbumCoverBindHost(settledHost, nil, nil);
+        settledHost = host;
+    }
+    SPTPlayerTrack *track = SGPlayerState().track;
+    SGAlbumCoverBindHost(host, SGURIString(track.URI), SGTrackAlbumURI(track));
+    if (host) SGRSetNowPlayingArtwork(host.image, nil, SGRArtworkQualityHigh);
+}
+
+%hook _TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView
+- (void)layoutSubviews {
+    %orig;
+    bindPlayerHost();
+}
+%end
 
 CGRect SGRPlayerCoverFrameIn(UIView *host) {
     UIView *tilt = showingTilt();
@@ -645,7 +692,13 @@ static void fillParts(UIView *holder) {
 - (void)didMoveToWindow {
     %orig;
     if (((UIView *)self).window) [(UIView *)self setNeedsLayout];
-    else followTilt((UIView *)self, nil);
+    else {
+        followTilt((UIView *)self, nil);
+        if ([settledHost isDescendantOfView:(UIView *)self]) {
+            SGAlbumCoverBindHost(settledHost, nil, nil);
+            settledHost = nil;
+        }
+    }
 }
 
 // The cover's touches (the hold, Spotify's own) are where it is drawn, lifted above the tilt view's top, not under it.
@@ -682,6 +735,9 @@ static void fillParts(UIView *holder) {
         [UIView performWithoutAnimation:^{ SGRPlayerSetCoverHidden(YES); }];
     }
     watchHold(tilt);
+    UIImageView *native = nativeHostIn(tilt);
+    if (native != settledHost) SGAlbumCoverBindHost(native, nil, nil);
+    bindPlayerHost();
     SGRPlayerMixCoverLaidOut();
     // The cover fills the tilt view (01.txt:37), lifted to the Music app's top; bounds and center, unlike a frame, hold
     // under the scale.
@@ -820,6 +876,10 @@ static UIView *playerImageHolder(UIView *part) {
 }
 
 %hook UIImageView
+- (void)setImage:(UIImage *)image {
+    %orig;
+    if (NSThread.isMainThread && self == settledHost) bindPlayerHost();
+}
 - (void)setFrame:(CGRect)frame {
     UIView *holder = playerImageHolder(self);
     %orig(holder ? holder.bounds : frame);
@@ -844,7 +904,9 @@ static UIView *playerImageHolder(UIView *part) {
     return self;
 }
 
+- (void)playerStateDidReport:(SPTPlayerState *)state { bindPlayerHost(); }
 - (void)playerStateDidChange:(SPTPlayerState *)state {
+    bindPlayerHost();
     NSInteger paused = state.isPaused ? 1 : 0;
     if (paused == _paused) return;
     _paused = paused;

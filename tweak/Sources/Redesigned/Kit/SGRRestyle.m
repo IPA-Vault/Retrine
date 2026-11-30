@@ -1,6 +1,7 @@
 #import <objc/message.h>
 #import <CoreText/SFNTLayoutTypes.h>
 #import "Core/SGCore.h"
+#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "Settings/SGPageStyle.h"
 #import "SGRRestyle.h"
 #import "SGRBackdropInk.h"
@@ -246,7 +247,7 @@ UIImageView *SGRHeaderArtworkIn(UIView *root) {
     static const CGFloat minimumArtworkWidth = 80;
     __block UIImageView *found = nil, *empty = nil;
     SGForEachView(root, ^(UIView *v) {
-        if (found || ![v isKindOfClass:UIImageView.class]) return;
+        if (found || ![v isKindOfClass:UIImageView.class] || [v conformsToProtocol:@protocol(SGAlbumCoverPresentation)]) return;
         UIImageView *image = (UIImageView *)v;
         if (image.bounds.size.width < minimumArtworkWidth) return;
         if (image.image) found = image;

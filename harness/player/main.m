@@ -80,6 +80,8 @@
 #import "Redesigned/Player/PlayerConnectVolume.h"
 #import "Redesigned/Kit/SGRGlyph.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
+#import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/Kit/SGRField.h"
 #import "Redesigned/Kit/SGRPalette.h"
@@ -178,6 +180,8 @@ static NSInteger sg_catalogStatus = 200;
 static NSData *sg_catalogBody;
 
 static SGRHarnessPicture *serve(NSString *imageURI, UIImage *image, NSTimeInterval delay, BOOL fails) {
+    extern void SGFixtureTag(UIImage *, NSString *);
+    SGFixtureTag(image, [imageURI substringFromIndex:imageURI.length - 24]);
     if (!sg_pictures) sg_pictures = [NSMutableDictionary dictionary];
     SGRHarnessPicture *picture = [SGRHarnessPicture new];
     picture.image = image;
@@ -2080,9 +2084,10 @@ static void logLandscape(NSString *step, NSString *want) {
         draw(page, @selector(tick));
     }));
     runScript(@[
-        @[^BOOL { return SGRPlayerLyricsAvailable() && self.window.isKeyWindow; }, ^{
+        @[PLAYER_GATE(SGRPlayerLyricsAvailable() && self.window.isKeyWindow && SGRNowPlayingArtwork(NULL, NULL)), ^{
             SGRPlayerToggleLyrics();
             portrait = firstOfClass(self.window, @"SGRKaraokeView");
+            HARNESS_CHECK(SGRPlayerLyricsOpen() && portrait.window);
         }],
         @[^BOOL { return p >= 10; }, ^{
             SGRPlayerShowLandscape(YES);
@@ -2231,6 +2236,12 @@ static void logLandscape(NSString *step, NSString *want) {
                [colorName([SGRPlayerField() valueForKey:@"image"]) isEqual:color];
     };
     __block SGRHarnessPicture *older, *offline;
+    extern NSString *SGFixtureAlbum;
+    extern NSURL *SGFixtureStill;
+    UIImage *(^overlay)(void) = ^UIImage *{
+        for (UIImageView *part in self->_cover.subviews) if ([part conformsToProtocol:@protocol(SGAlbumCoverPresentation)]) return part.image;
+        return nil;
+    };
     runScript(@[
     @[PLAYER_GATE(draws(@"red")), ^{
         [self check:@"1 first track" want:@"red"];
@@ -2261,8 +2272,37 @@ static void logLandscape(NSString *step, NSString *want) {
     @[PLAYER_GATE(offline.finished), ^{ [self showOnScreen:magenta]; }],
     @[PLAYER_GATE(draws(@"magenta")), ^{
         [self check:@"4 offline, the screens only" want:@"magenta"];
+        SGFixtureAlbum = @"spotify:album:0000000000000000000023";
+        SGFixtureStill = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
+        HARNESS_CHECK([UIImagePNGRepresentation(yellow) writeToURL:SGFixtureStill atomically:YES]);
+        SGRHarnessReportAlbum(SGFixtureAlbum);
+    }],
+    @[PLAYER_GATE(draws(@"yellow") && [colorName(overlay()) isEqual:@"yellow"]), ^{
+        testCoverDrag = YES;
+        self->_barCover.image = nil;
+        serve(imageURI(@"ffff"), green, 0, YES);
+        [self playTrack:@"spotify:track:waiting" image:imageURI(@"ffff")];
+        self->_cover.image = solid(UIColor.blueColor);
+        [self expect:[colorName(overlay()) isEqual:@"yellow"] step:@"outgoing custom cover stays visible through a drag" detail:colorName(overlay())];
+        testCoverDrag = NO;
+        [self->_covers setNeedsLayout];
+        [self->_covers layoutIfNeeded];
+        [self check:@"late untagged artwork during a swipe never belongs to the next track" want:@"yellow"];
+        NSString *owner = nil;
+        SGRNowPlayingArtwork(&owner, NULL);
+        HARNESS_CHECK([owner isEqual:@"spotify:track:harnessE"]);
+        HARNESS_CHECK(!overlay());
+        self->_cover.image = green;
+        HARNESS_CHECK(SGRNowPlayingArtwork(&owner, NULL) == green && [owner isEqual:@"spotify:track:waiting"]);
+        HARNESS_CHECK([NSFileManager.defaultManager removeItemAtURL:SGFixtureStill error:nil]);
+        SGFixtureStill = nil;
+        SGFixtureAlbum = nil;
+    }],
+    @[PLAYER_GATE(draws(@"green")), ^{
+        [self check:@"the settled player cover publishes after delivery" want:@"green"];
         NSLog(@"[harness] artwork checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks,
               self->_failures ? @"FAIL" : @"PASS");
+        exit(self->_failures ? 1 : 0);
     }]], 0);
 }
 
@@ -2810,6 +2850,8 @@ static NSString *stillName(void) {
             // The screens' small cover first, the 300 px one late.
             lateE = serve(imageURI(@"eeee"), magenta, 0, NO);
             lateE.held = YES;
+            extern void SGFixtureTag(UIImage *, NSString *);
+            SGFixtureTag(thumb, [imageURI(@"eeee") substringFromIndex:14 + 16]);
             [self playTrack:@"spotify:track:harnessE" image:imageURI(@"eeee")];
             [self showOnScreen:thumb];
         }],
@@ -2882,6 +2924,25 @@ static NSString *stillName(void) {
             // Faded out with the still.
             [self expect:ordinary() && !scrimShown() step:@"switched off again"
                   detail:[NSString stringWithFormat:@"%@, scrim %@", ordinary() ? @"the ordinary cover" : stillName(), scrimShown() ?: @"none"]];
+            extern NSString *SGFixtureAlbum;
+            extern NSURL *SGFixtureStill;
+            [self showOnScreen:nil];
+            SGRHarnessSetTrack(@"spotify:track:offline-still", nil, YES);
+            SGFixtureAlbum = @"spotify:album:0000000000000000000088";
+            SGFixtureStill = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
+            HARNESS_CHECK([UIImagePNGRepresentation(magenta) writeToURL:SGFixtureStill atomically:YES]);
+            SGRHarnessReportAlbum(SGFixtureAlbum);
+            setStill(YES);
+        }],
+        @[PLAYER_GATE([stillName() isEqual:@"magenta 300 px"]), ^{
+            extern NSString *SGFixtureAlbum;
+            extern NSURL *SGFixtureStill;
+            HARNESS_CHECK([NSFileManager.defaultManager removeItemAtURL:SGFixtureStill error:nil]);
+            SGFixtureStill = nil;
+            [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:SGFixtureAlbum
+                userInfo:@{SGAlbumCoverChangeKindKey:SGAlbumCoverChangeStill}];
+            [self expect:!SGRNowPlayingArtwork(NULL, NULL) && !stillPicture() && !SGRPlayerMotionShowing()
+                    step:@"revoked still withdraws from the paused player without replacement artwork" detail:stillName()];
             NSLog(@"[harness] still checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks,
                   self->_failures ? @"FAIL" : @"PASS");
             exit(self->_failures ? 1 : 0);
@@ -3038,6 +3099,7 @@ static __weak UIView *sg_watchedPreview;
 static NSHashTable<UIView *> *sg_watchedBackgrounds;
 static NSHashTable<UIView *> *sg_watchedTextSizeViews;
 static NSUInteger sg_previewLayouts, sg_backgroundResizes, sg_previewMeasurements, sg_previewPaletteRequests;
+static NSMutableArray<void (^)(SGRPalette *)> *sg_choicePaletteReplies;
 
 static void installSettingsWorkProbes(void) {
     Class preview = NSClassFromString(@"SGRPlayerPreview");
@@ -3081,6 +3143,11 @@ static void installSettingsWorkProbes(void) {
     IMP oldPalette = method_getImplementation(palette);
     method_setImplementation(palette, imp_implementationWithBlock(^(id owner, UIImage *image, SGRPaletteRequest request, void (^done)(SGRPalette *)) {
         if (sg_watchPreviewPalette && sg_insidePreviewArtwork) sg_previewPaletteRequests++;
+        NSString *identity = nil;
+        if (sg_choicePaletteReplies && request.flow && image == SGRNowPlayingArtwork(NULL, &identity) && [identity hasPrefix:@"choice:"]) {
+            [sg_choicePaletteReplies addObject:[done copy]];
+            return;
+        }
         ((void (*)(id, SEL, UIImage *, SGRPaletteRequest, void (^)(SGRPalette *)))oldPalette)(owner, selector, image, request, done);
     }));
 }
@@ -3728,6 +3795,44 @@ static void installSettingsWorkProbes(void) {
         [self expect:wrong.count == 0 step:@"the card at every height and the chips whole, 288 and 370 pt wide, default and largest text"
               detail:wrong.count ? [wrong componentsJoinedByString:@" | "] : @"all whole"];
     });
+    extern NSString *SGFixtureAlbum;
+    extern NSURL *SGFixtureStill;
+    __block UIStackView *accentStack;
+    UIView *lit = [UIView new];
+    lit.accessibilityIdentifier = SGRPlainCheckIdentifier;
+    step(0, ^{
+        [self showOnScreen:nil];
+        SGRHarnessSetTrack(@"spotify:track:coverless", nil, YES);
+        accentStack = [[UIStackView alloc] initWithArrangedSubviews:@[lit]];
+        [self.window addSubview:accentStack];
+        SGRPlayerPaintCover(accentStack);
+        SGRPlayerSetCoverAccent(UIColor.blueColor);
+        SGFixtureAlbum = @"spotify:album:0000000000000000000077";
+        SGFixtureStill = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
+        HARNESS_CHECK([UIImagePNGRepresentation(solid(UIColor.magentaColor)) writeToURL:SGFixtureStill atomically:YES]);
+        sg_choicePaletteReplies = [NSMutableArray array];
+        SGRHarnessReportAlbum(SGFixtureAlbum);
+    });
+    when(^BOOL { return sg_choicePaletteReplies.count != 0; }, ^{
+        HARNESS_CHECK(![lit.tintColor isEqual:SGRAccent()]);
+        HARNESS_CHECK([NSFileManager.defaultManager removeItemAtURL:SGFixtureStill error:nil]);
+        SGFixtureStill = nil;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:SGFixtureAlbum];
+    });
+    when(^BOOL { return SGRNowPlayingArtwork(NULL, NULL) == nil; }, ^{
+        SGRPlayerPaintCover(accentStack);
+        BOOL cleared = [lit.tintColor isEqual:SGRAccent()] &&
+            ![SGRPlayerField() valueForKey:@"image"] && !SGRPlayerField().paletteColor &&
+            ![colorName([(UIImageView *)[card() valueForKey:@"cover"] image]) isEqual:@"magenta"];
+        SGRPalette *late = [SGRPalette new];
+        [late setValue:@[UIColor.magentaColor] forKey:@"flowColors"];
+        for (void (^reply)(SGRPalette *) in sg_choicePaletteReplies) reply(late);
+        sg_choicePaletteReplies = nil;
+        SGRPlayerPaintCover(accentStack);
+        [self expect:cleared && [lit.tintColor isEqual:SGRAccent()] step:@"clearing artwork restores the accent despite an outstanding palette" detail:lit.tintColor.description];
+        [accentStack removeFromSuperview];
+        SGFixtureAlbum = nil;
+    });
     // No playback: the actual last song, including its asynchronous image, still belongs in the preview.
     step(0, ^{
         pick(SGRPlayerBackgroundStill);
@@ -3744,9 +3849,11 @@ static void installSettingsWorkProbes(void) {
         deliverPicture(lateImageD);
     });
     when(^BOOL { return [colorName([(UIImageView *)[card() valueForKey:@"_cover"] image]) isEqualToString:@"magenta"]; }, ^{
+        HARNESS_CHECK(!SGRNowPlayingArtwork(NULL, NULL));
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRNowPlayingArtworkDidChangeNotification object:nil];
         NSString *color = colorName([(UIImageView *)[card() valueForKey:@"_cover"] image]);
         [self expect:[color isEqualToString:@"magenta"] && [[[card() valueForKey:@"_title"] text] isEqualToString:@"Last song D"]
-                step:@"no playback: the last song's title and delayed cover" detail:color];
+                step:@"no playback: the last song's title and delayed cover survive a player artwork clear" detail:color];
         lateImageE = serve(imageURI(@"eeee"), solid(UIColor.blueColor), 0, NO);
         lateImageE.held = YES;
         NSString *url = [@"https://i.scdn.co/image/" stringByAppendingString:[imageURI(@"eeee") substringFromIndex:14]];
@@ -7189,6 +7296,7 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
     // outlive a run).
     if ([scenario() isEqualToString:@"settings"]) {
         harnessMotion = allowMotion;
+        [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGRKeyPlayerFollowsCover];
         NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
         [store setInteger:SGRPlayerBackgroundAnimated forKey:SGRKeyPlayerArtworkBackground];
         for (NSString *key in @[SGRKeyPlayerAnimatedStill, SGRKeyPlayerAnimatedVisualiser, SGRKeyPlayerNoClipBackground, SGRKeyPlayerHoldNoClip, SGRKeyPlayerHideShuffle, SGRKeyPlayerHideRepeat,

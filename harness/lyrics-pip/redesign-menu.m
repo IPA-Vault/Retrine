@@ -20,6 +20,7 @@ UIButton *SGRSystemMenuButtonIn(UIView *host, UIView *spotify, SGRMenuItems lead
     return button;
 }
 NSString *SGRFireControl(UIControl *control) { return @"not fired"; }
+void SGRShowLyricsSync(NSString *track) {}
 UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *key) { return nil; }
 UIColor *SGRPrimary(void) { return UIColor.labelColor; }
 BOOL SGRStarAddOn(void) { return NO; }

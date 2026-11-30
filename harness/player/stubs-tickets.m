@@ -4,7 +4,7 @@
 #import "Shared/AnimatedArtwork/SGMotionTicket.h"
 #import "Shared/SpotifyMetadata/SGSpotifyMetadata.h"
 #import "../motion/no-recording-lookup.h"
-#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
+#import "../album-covers/automatic-stills.h"
 NSDictionary *SGAlbumCoverChoice(NSString *uri, NSError **error) {
     return [uri isEqual:@"spotify:album:0000000000000000000099"] ? @{@"kind":@"edition", @"storefront":@"us", @"id":@"42"} : nil;
 }

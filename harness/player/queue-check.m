@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "../album-covers/automatic-stills.h"
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Shared/Player/PlayerState.h"
@@ -162,15 +163,22 @@ static BOOL coversHeld;
 static BOOL offline;
 static NSMutableDictionary<NSString *, NSProgress *> *coverFetches;
 static NSCountedSet<NSString *> *coverAsks;
-NSProgress *SGRPlayerTrackCover(SPTPlayerTrack *track, BOOL small, void (^done)(UIImage *image)) {
-    if ([track.trackTitle isEqual:@"Current"]) { done(nil); return nil; }
+NSURL *SGRPlayerTrackCoverURL(SPTPlayerTrack *track, NSString *album, BOOL small) {
+    NSURL *chosen = SGAlbumCoverStillURL(album);
+    if (chosen) return chosen;
+    if ([SGURIString(track.URI) isEqual:@"spotify:track:snapshot-art"] && !track.metadata[@"image_url"]) return nil;
+    if ([track.trackTitle isEqual:@"Current"] || [SGURIString(track.URI) isEqual:@"spotify:track:without-art"]) return nil;
+    return [[NSURL fileURLWithPath:@"/fixture"] URLByAppendingPathComponent:track.trackTitle];
+}
+NSProgress *SGRLoadTrackCover(NSURL *url, void (^done)(UIImage *image)) {
+    UIImage *chosen = [url isEqual:SGFixtureStill] ? [UIImage systemImageNamed:@"star.fill"] : nil;
     NSProgress *progress = [NSProgress discreteProgressWithTotalUnitCount:1];
     if (!coverFetches) coverFetches = [NSMutableDictionary dictionary];
     if (!coverAsks) coverAsks = [NSCountedSet set];
-    coverFetches[track.trackTitle] = progress;
-    [coverAsks addObject:track.trackTitle];
+    coverFetches[url.lastPathComponent] = progress;
+    [coverAsks addObject:url.lastPathComponent];
     // On the run loop rather than the main queue, so a check waiting in the run loop (spin) sees it land.
-    if (!coversHeld) CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ if (!progress.cancelled) done(offline ? nil : fetchedCover); });
+    if (!coversHeld) CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{ if (!progress.cancelled) done(chosen ?: (offline ? nil : fetchedCover)); });
     return progress;
 }
 NSNotificationName const SGAutoMixTransitionDidChangeNotification = @"queue-test.mix";
@@ -416,6 +424,12 @@ static void checkQueueDrag(SGRPlayerQueueController *list, UIViewController *pag
     }
     [state setValue:player.currentQueue.track forKey:@"track"];
     [state setValue:next forKey:@"future"];
+    [next[8] setValue:@"spotify:track:without-art" forKey:@"URI"];
+    [next[7] setValue:@"spotify:track:snapshot-art" forKey:@"URI"];
+    for (QueueTrack *track in @[next[4], next[5]]) {
+        track.UID = nil;
+        [track setValue:@"spotify:track:ambiguous" forKey:@"URI"];
+    }
     player.currentQueue.nextTracks = next;
     player.currentQueue.prevTracks = past;
     report(@"300");
@@ -450,13 +464,62 @@ static void checkQueueDrag(SGRPlayerQueueController *list, UIViewController *pag
     check(probe.layer.mask == other, @"reuse and pinning preserve another component's mask");
     [wrapper removeFromSuperview];
 
+    NSIndexPath *noArt = row(section, 8);
+    UIImage *(^thumbnail)(void) = ^UIImage *{
+        return ((UIListContentConfiguration *)[table cellForRowAtIndexPath:noArt].contentConfiguration).image;
+    };
+    UIImage *placeholder = thumbnail();
+    HARNESS_CHECK(placeholder);
+    SGFixtureAlbum = @"spotify:album:0000000000000000000004";
+    QueueTrack *snapshotRow = next[8], *pausedRow = song(snapshotRow.UID, snapshotRow.trackTitle);
+    [pausedRow setValue:snapshotRow.URI forKey:@"URI"];
+    [pausedRow setValue:@{@"album_uri":SGFixtureAlbum} forKey:@"metadata"];
+    NSMutableArray *pausedNext = [next mutableCopy];
+    pausedNext[8] = pausedRow;
+    QueueTrack *ambiguous = song(nil, [next[5] trackTitle]);
+    [ambiguous setValue:@"spotify:track:ambiguous" forKey:@"URI"];
+    [ambiguous setValue:@{@"album_uri":SGFixtureAlbum} forKey:@"metadata"];
+    pausedNext[5] = ambiguous;
+    [state setValue:pausedNext forKey:@"future"];
+    report(state.queueRevision);
+    SGFixtureStill = [NSURL fileURLWithPath:@"/queue-lift.still.jpg"];
+    SPTPlayerTrack *current = player.currentQueue.track;
+    QueueTrack *unidentified = song(@"blank", @"Unidentified");
+    [unidentified setValue:@"" forKey:@"URI"];
+    player.currentQueue.track = unidentified;
+    [state setValue:unidentified forKey:@"track"];
+    @try {
+        [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:SGFixtureAlbum];
+    } @catch (NSException *exception) {
+        HARNESS_FAIL(@"empty occurrence interrupted thumbnail reconciliation: %@", exception.reason);
+    }
+    until(@"first still displays without another state report on the editable queue", ^BOOL { return thumbnail().isSymbolImage; });
+    player.currentQueue.track = current;
+    [state setValue:current forKey:@"track"];
+    UITableViewCell *ambiguousCell = [list tableView:table cellForRowAtIndexPath:row(section, 5)];
+    check(((UIListContentConfiguration *)ambiguousCell.contentConfiguration).image == fetchedCover,
+          @"a late album on one of two UID-less duplicates does not replace the snapshot thumbnail");
     NSUInteger before = player.moves;
     lifted.layer.mask = cut;
     [list tableView:table willBeginReorderingRowAtIndexPath:from];
     table.contentOffset = CGPointMake(0, CGRectGetMinY([table rectForRowAtIndexPath:from]) - 1);
+    UITableViewCell *cachedDuringLift = [list tableView:table cellForRowAtIndexPath:noArt];
+    UITableViewCell *emptyDuringLift = [list tableView:table cellForRowAtIndexPath:to];
+    check(((UIListContentConfiguration *)cachedDuringLift.contentConfiguration).image.isSymbolImage &&
+          ((UIListContentConfiguration *)emptyDuringLift.contentConfiguration).image == placeholder,
+          @"new cells during a lift draw the cached thumbnail or placeholder");
     [list tableView:table willDisplayCell:lifted forRowAtIndexPath:from];
     check(lifted.backgroundView && !lifted.layer.mask, @"a lifted row loses its clipping mask and stays unmasked");
     table.contentOffset = CGPointMake(0, rest + shift);
+    UIImage *beforeRemoval = thumbnail();
+    QueueTrack *reportedMove = song(((QueueTrack *)next[6]).UID, [next[6] trackTitle]);
+    [reportedMove setValue:@{@"album_uri":SGFixtureAlbum} forKey:@"metadata"];
+    pausedNext[6] = reportedMove;
+    [state setValue:pausedNext forKey:@"future"];
+    report(state.queueRevision);
+    SGFixtureStill = nil;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:nil userInfo:@{SGAlbumCoverChangedURIsKey:@[SGFixtureAlbum]}];
+    check(thumbnail() == beforeRemoval, @"late metadata and Remove All leave the lifted thumbnails untouched until drop");
     id writeBase = [list valueForKey:@"snapshot"];
     NSUInteger reads = player.fetches;
     [state setValue:[next subarrayWithRange:NSMakeRange(0, 10)] forKey:@"reverse"];
@@ -474,7 +537,19 @@ static void checkQueueDrag(SGRPlayerQueueController *list, UIViewController *pag
     [NSNotificationCenter.defaultCenter postNotificationName:SGRExplicitBadgeDidChangeNotification object:nil];
     check([list valueForKey:@"snapshot"] == writeBase && ![list valueForKey:@"heldShow"] && player.fetches == reads,
           @"badge-only state changes preserve the lifted queue's snapshot and pending move");
+    SGFixtureAlbum = @"spotify:album:0000000000000000000004";
+    SGFixtureStill = [NSURL fileURLWithPath:@"/queue-lift.still.jpg"];
+    [next[6] setValue:@{@"album_uri":SGFixtureAlbum} forKey:@"metadata"];
+    report(state.queueRevision);
+    check([list valueForKey:@"snapshot"] == writeBase && ![list valueForKey:@"heldShow"] && player.fetches == reads,
+          @"cover-only state changes during a lift preserve the lifted queue's snapshot and pending move");
+    [next[6] setValue:@{} forKey:@"metadata"];
+    SGFixtureStill = nil;
+    SGFixtureAlbum = nil;
     [list tableView:table moveRowAtIndexPath:from toIndexPath:to];
+    UITableViewCell *afterMove = [list tableView:table cellForRowAtIndexPath:from];
+    check(((UIListContentConfiguration *)afterMove.contentConfiguration).image == placeholder,
+          @"a cell dequeued before drop finishes never shows the previous occupant's cached cover");
     [list tableView:table didEndReorderingRowAtIndexPath:to];
     check(player.moves == before + 1 && player.sentNextTracks[7] == next[6],
           @"a drop after the badge change submits the original Spotify occurrence");
@@ -483,6 +558,7 @@ static void checkQueueDrag(SGRPlayerQueueController *list, UIViewController *pag
     [state setValue:nil forKey:@"reverse"];
     [state setValue:next forKey:@"future"];
     until(@"optimistic drop finished", ^BOOL { return ![[list valueForKey:@"reordering"] boolValue]; });
+    check(thumbnail() == placeholder, @"dropping restores the placeholder after removing a cover during the drag");
     check(player.moves == before + 1 && [list trackAt:to] == next[6] && [list trackAt:from] == next[7] &&
           fabs(table.contentOffset.y - rest - shift) < 1 && [list tableView:table numberOfRowsInSection:0] == 10,
           @"the scrolled queue keeps its dropped order, viewport and History before Spotify acknowledges the move");
@@ -510,11 +586,34 @@ static void checkQueueDrag(SGRPlayerQueueController *list, UIViewController *pag
     player.reply = nil;
     check([list restOffset] < rest && fabs(table.contentOffset.y - [list restOffset] - shift) < 1 &&
           [list trackAt:to] == next[6], @"a shorter fetched History keeps the same upcoming songs under the viewport");
+    SGFixtureAlbum = @"spotify:album:0000000000000000000005";
+    SGFixtureStill = [NSURL fileURLWithPath:@"/queue-prelift.still.jpg"];
+    NSMutableArray *fresh = [player.currentQueue.nextTracks mutableCopy];
+    QueueTrack *base = fresh[from.row], *late = song(base.UID, base.trackTitle);
+    [late setValue:base.URI forKey:@"URI"];
+    [base setValue:@{@"image_url":@"spotify:image:snapshot"} forKey:@"metadata"];
+    [late setValue:@{@"album_uri":SGFixtureAlbum} forKey:@"metadata"];
+    fresh[from.row] = late;
+    [state setValue:fresh forKey:@"future"];
+    [state setValue:player.currentQueue.prevTracks.reverseObjectEnumerator.allObjects forKey:@"reverse"];
+    report(state.queueRevision);
+    until(@"fresh state metadata supplies the editable row's artwork", ^BOOL {
+        return ((UIListContentConfiguration *)[table cellForRowAtIndexPath:from].contentConfiguration).image.isSymbolImage;
+    });
+    SGFixtureStill = nil;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:SGFixtureAlbum];
+    until(@"removing the choice fetches the snapshot's Spotify thumbnail", ^BOOL {
+        return ((UIListContentConfiguration *)[table cellForRowAtIndexPath:from].contentConfiguration).image == fetchedCover;
+    });
     [list tableView:table willBeginReorderingRowAtIndexPath:from];
     [list tableView:table moveRowAtIndexPath:from toIndexPath:to];
     [list tableView:table didEndReorderingRowAtIndexPath:to];
     until(@"confirmed second lift finished", ^BOOL { return ![[list valueForKey:@"reordering"] boolValue]; });
-    check(player.moves == before + 2 && [player.sentNextTracks isEqual:next], @"a fresh snapshot accepts the next edit");
+    check(player.moves == before + 2 && [player.sentNextTracks isEqual:next] && player.sentNextTracks[to.row] == base,
+          @"a pre-lift cover refresh still submits the snapshot's exact Spotify occurrences");
+    SGFixtureStill = nil;
+    SGFixtureAlbum = nil;
+    [state setValue:next forKey:@"future"];
     player.currentQueue.nextTracks = player.sentNextTracks;
     report(@"302");
 
@@ -760,6 +859,25 @@ static void run(void) {
     check(shown(row(2, 0)) == fetchedCover && shown(row(1, 0)) && shown(row(1, 0)) != fetchedCover,
           @"a row takes the cover its song's metadata names as it lands; a song without one keeps the placeholder");
     QueueTrack *original = player.currentQueue.nextTracks.firstObject;
+    NSArray *savedNext = player.currentQueue.nextTracks;
+    SGFixtureAlbum = @"spotify:album:0000000000000000000003";
+    SGFixtureStill = [NSURL fileURLWithPath:@"/queue.still.jpg"];
+    [state setValue:savedNext forKey:@"future"];
+    [state setValue:player.currentQueue.prevTracks.reverseObjectEnumerator.allObjects forKey:@"reverse"];
+    report(@"100");
+    [original setValue:@{@"album_uri":SGFixtureAlbum} forKey:@"metadata"];
+    report(@"100");
+    until(@"same revision resolves a late row album's chosen still", ^BOOL { return shown(row(2, 0)).isSymbolImage; });
+    QueueTrack *pastRow = player.currentQueue.prevTracks.firstObject;
+    [pastRow setValue:@{@"album_uri":SGFixtureAlbum} forKey:@"metadata"];
+    report(@"100");
+    until(@"same revision resolves a late History row album's chosen still", ^BOOL { return shown(row(0, 0)).isSymbolImage; });
+    [original setValue:@{} forKey:@"metadata"];
+    [pastRow setValue:@{} forKey:@"metadata"];
+    [state setValue:nil forKey:@"reverse"];
+    SGFixtureStill = nil;
+    SGFixtureAlbum = nil;
+    report(@"100");
     UIListContentConfiguration *(^firstContent)(void) = ^UIListContentConfiguration *{
         [table layoutIfNeeded];
         return (id)[table cellForRowAtIndexPath:row(2, 0)].contentConfiguration;

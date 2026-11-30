@@ -160,10 +160,10 @@ come late, out of order, or not at all.
   track after it takes those touches again with one band. Lyrics stays on the row both when the footer grows
   to fit the Agent prompt and when it shrinks back. The log ends with `look checks: n of 25 right -- PASS`
   or `FAIL`, and the app exits with it; on the sources before the fix it read 6 of 23.
-- `artwork` is issue #58. Tracks change while the covers on screen lag behind (3.5 s late, past the
-  Kit's last look), two skips come in a row with the older picture answering last, and one track plays
-  offline. Each step checks by color that the Kit and the field show that track's picture, and the log
-  ends with `artwork checks: n of 4 right -- PASS` or `FAIL`. Before the fix it read 1 of 4.
+- `artwork` switches tracks while the native cover lags, delivers an older request after two skips,
+  and plays a track offline. It checks the bridge and field by color, including a swipe where an
+  untagged bitmap arrives late and the displayed owner must not change.
+  Run `python3 harness/player/ui-check.py artwork` for the verdict and simulator cleanup.
 - `python3 harness/player/ui-check.py landscape-owner` counts ticks on both real karaoke pages. While the
   landscape window fades in or out, both pages must tick. With landscape opaque, portrait must not tick;
   once portrait is key and rendering again, the retired page must not tick.

@@ -8,6 +8,7 @@
 // Skipped on a regular width (Spotify's iPad branch), with Reduce Motion on, or while the bar has no
 // card (hidden, not styled yet): Spotify's own transition then runs untouched.
 #import "Core/SGCore.h"
+#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "Shared/WireGuard/SGWGABI.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
@@ -115,12 +116,15 @@ static CGFloat screenRadius(void) {
 
     UIImage *artwork = SGRNowPlayingArtwork(NULL, NULL);
     if (artwork && !CGRectIsNull(_barArtwork)) {
-        _cover = [[UIImageView alloc] initWithImage:artwork];
+        _cover = [UIImageView new];
+        SGAlbumCoverMarkOwnedImageView(_cover);
+        _cover.image = artwork;
         _cover.userInteractionEnabled = NO;
         _cover.contentMode = UIViewContentModeScaleAspectFill;
         _cover.clipsToBounds = YES;
         _cover.layer.cornerCurve = kCACornerCurveContinuous;
         [container addSubview:_cover];
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refreshFlyingCover) name:SGRNowPlayingArtworkDidChangeNotification object:nil];
     }
 
     static NSUInteger logged;
@@ -128,6 +132,8 @@ static CGFloat screenRadius(void) {
                             NSStringFromCGRect(_barArtwork), _cover ? @"flown" : @"not flown", screenRadius());
     return self;
 }
+
+- (void)refreshFlyingCover { _cover.image = SGRNowPlayingArtwork(NULL, NULL); }
 
 - (void)apply:(CGFloat)t {
     UIView *container = _container, *overlay = _overlay;

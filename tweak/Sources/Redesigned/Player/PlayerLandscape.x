@@ -14,6 +14,7 @@
 // turn while the window is up. Spotify's own windows never turn.
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
+#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Shared/Lyrics/Lyrics.h"
@@ -117,6 +118,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [self.view addSubview:_field];
 
     _cover = [UIImageView new];
+    SGAlbumCoverMarkOwnedImageView(_cover);
     _cover.contentMode = UIViewContentModeScaleAspectFill;
     _cover.clipsToBounds = YES;
     _cover.layer.cornerRadius = SGRRadiusArtwork;
@@ -239,7 +241,11 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 - (void)artworkChanged {
     NSString *identity = nil;
     UIImage *art = SGRNowPlayingArtwork(NULL, &identity);
-    if (!art) return;
+    if (!art) {
+        _cover.image = nil;
+        [_field clearArtwork];
+        return;
+    }
     // On the field's clock, so the cover and the colors behind it change as one.
     UIImageView *cover = _cover;
     [UIView transitionWithView:cover duration:SGRCrossfade options:UIViewAnimationOptionTransitionCrossDissolve

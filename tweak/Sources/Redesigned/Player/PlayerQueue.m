@@ -15,6 +15,7 @@
 #import "Settings/SGPageStyle.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/Player/PlayerState.h"
+#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/AutoMix/AutoMixPreview.h"
 #import "Shared/Player/SleepTimer.h"
@@ -26,6 +27,21 @@
 
 static const NSUInteger kMaxRows = 50;
 static const NSUInteger kHistoryRows = 10;
+@interface SGRQueueArtwork : NSObject
+@property(nonatomic, strong) SPTPlayerTrack *occurrence;
+@property(nonatomic, copy) NSIndexPath *path;
+@property(nonatomic, copy) NSString *album;
+@property(nonatomic, copy) NSArray *sourceSize;
+@end
+@implementation SGRQueueArtwork
+@end
+@interface SGRQueueCoverRequest : NSObject
+@property(nonatomic, strong) NSProgress *progress;
+@property(nonatomic, strong) NSMapTable<UITableViewCell *, SGRQueueArtwork *> *cells;
+@end
+@implementation SGRQueueCoverRequest
+@end
+static char kCellArtwork;
 // How long after a move a read of its revision may still be the queue before it: the post-drop read's second and
 // refreshQueue's four second deadline. Past it the move is taken as rejected.
 static const CFTimeInterval kSubmittedWait = 5;
@@ -557,6 +573,8 @@ static NSArray *reportKey(SPTPlayerState *state) {
     return @[queueKey, trackIdentity(state.track) ?: SGURIString(state.track.URI) ?: @""];
 }
 
+static NSArray *statePast(SPTPlayerState *state);
+
 @implementation SGRPlayerQueueController {
     NSArray<SPTPlayerTrack *> *_tracks;
     NSArray *_signature;
@@ -567,15 +585,15 @@ static NSArray *reportKey(SPTPlayerState *state) {
     BOOL _showsHistory;
     SPTPlayerTrack *_current;
     NSArray *_reportedKey, *_completedKey;
+    NSDictionary<NSIndexPath *, SGRQueueArtwork *> *_descriptors;
     BOOL _needsSync, _disappeared;
     BOOL _fetching;
     NSUInteger _fetchGeneration;
     UILabel *_empty;
     SGRQueueUpNextHeader *_upNext;
-    // Each row's cover by the track's URI once it has landed (a failed or missing one is asked for again when its row
-    // next comes on screen), and the ones on their way.
-    NSCache<NSString *, UIImage *> *_covers;
-    NSMutableDictionary<NSString *, NSProgress *> *_coming;
+    // Share pixels by source and size, never by the URI of the song that requested them.
+    NSCache<NSArray *, UIImage *> *_covers;
+    NSMutableDictionary<NSArray *, SGRQueueCoverRequest *> *_coming;
     // The sections as shown, and the blend into the first song to come.
     NSArray<SGRQueueGroup *> *_groups;
     NSString *_blendText;
@@ -587,7 +605,7 @@ static NSArray *reportKey(SPTPlayerState *state) {
     // A finger is moving a row: the list is not reloaded under it, and the queue Spotify reported meanwhile is shown once
     // it lets go.
     BOOL _reordering;
-    BOOL _movedRow, _coversChangedDuringReorder, _optimisticMove;
+    BOOL _movedRow, _finishingDrop, _optimisticMove;
     // The submitted move's playback ID and queue revision. Track metadata can change within that revision.
     NSArray *_submittedKey;
     // Until when (CACurrentMediaTime) a read of that revision may still predate the move: Spotify can answer before it
@@ -719,6 +737,7 @@ static NSArray *reportKey(SPTPlayerState *state) {
     }
     _upNext = [[SGRQueueUpNextHeader alloc] initWithReuseIdentifier:nil];
     _covers = [NSCache new];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(coversChanged:) name:SGAlbumCoverChanged object:nil];
     _coming = [NSMutableDictionary dictionary];
     self.tableView.accessibilityIdentifier = @"retrine.queue";
     SPTPlayerState *state = SGPlayerState();
@@ -806,7 +825,7 @@ static NSArray *reportKey(SPTPlayerState *state) {
     if (![self queueIsVisible]) return;
     if (_reportedKey && !_fetching && ![_reportedKey isEqual:_completedKey]) _needsSync = YES;
     if (_needsSync) [self takeState:SGPlayerState()];
-    for (NSIndexPath *path in self.tableView.indexPathsForVisibleRows) [self coverOf:[self trackAt:path]];
+    [self repaintVisibleArtwork];
 }
 
 - (void)updateQueueVisibility {
@@ -948,13 +967,15 @@ static NSUInteger lastIndexOf(NSArray<SPTPlayerTrack *> *tracks, SPTPlayerTrack 
         return;
     }
     NSArray *key = reportKey(state);
+    BOOL sameReport = [_reportedKey isEqual:key];
     BOOL needsSync = _needsSync;
     _needsSync = NO;
-    if ([_reportedKey isEqual:key]) {
+    if (sameReport) {
         if (needsSync) {
             [self showPlayerState:state key:key];
             if (!_fetching && ![_completedKey isEqual:key]) [self refreshQueue];
         } else {
+            if (SGAlbumCoverHasStills()) [self reconcileArtwork:state repaint:YES];
             [self updateHistoryVisibility];
         }
         return;
@@ -1107,14 +1128,9 @@ static NSUInteger lastIndexOf(NSArray<SPTPlayerTrack *> *tracks, SPTPlayerTrack 
     NSArray *signature = [self signature];
     // Rebuilt every time, so the rows hold the very objects Spotify reported last (a move hands them back).
     _groups = _musicStyle ? [self musicGroups] : [self sheetGroups];
+    [self reconcileArtwork:SGPlayerState() repaint:[_signature isEqual:signature]];
     if (![_signature isEqual:signature]) {
         _signature = signature;
-        NSMutableSet<NSString *> *listed = [NSMutableSet set];
-        for (SPTPlayerTrack *track in [[_history arrayByAddingObjectsFromArray:current ? @[current] : @[]] arrayByAddingObjectsFromArray:_tracks]) {
-            NSString *uri = SGURIString(track.URI);
-            if (uri) [listed addObject:uri];
-        }
-        [self stopCoversExcept:listed];
         if (_musicStyle) [self placeEmpty];
         else self.tableView.backgroundView = _tracks.count || (_showsHistory && _history.count) || current ? nil : _empty;
         _pinnedSection = NSNotFound;
@@ -1869,49 +1885,142 @@ static UIImage *coverPlaceholder(void) {
     return placeholder;
 }
 
-// The cover the metadata names for `track` once it is in; until then nil, and it is asked for once, only while the list
-// is on screen (a row set up as it goes away would start a download nothing cancels). Rows showing the track take it as
-// it lands.
-- (UIImage *)coverOf:(SPTPlayerTrack *)track {
-    NSString *uri = SGURIString(track.URI);
-    if (!uri) return nil;
-    UIImage *cover = [_covers objectForKey:uri];
+- (void)reconcileArtwork:(SPTPlayerState *)state repaint:(BOOL)repaint {
+    if (_reordering || _finishingDrop) return;
+    NSMutableDictionary *reported = [NSMutableDictionary dictionary];
+    NSCountedSet *rowKeys = [NSCountedSet set];
+    if (SGAlbumCoverHasStills()) {
+        NSArray *tracks = [SGPlayerUpcomingTracks(state, NSUIntegerMax) arrayByAddingObjectsFromArray:queueTracks(statePast(state), NSUIntegerMax, YES)];
+        if (state.track) tracks = [tracks arrayByAddingObject:state.track];
+        NSCountedSet *counts = [NSCountedSet set];
+        for (SPTPlayerTrack *track in tracks) {
+            NSString *uri = SGURIString(track.URI);
+            if (!uri.length) continue;
+            for (NSString *key in @[uri, historyKey(track)]) {
+                [counts addObject:key];
+                if ([counts countForObject:key] == 1) reported[key] = track;
+                else [reported removeObjectForKey:key];
+            }
+        }
+        id<SGRQueueSnapshot> snapshot = _snapshot;
+        NSArray *rows;
+        if (snapshot) {
+            rows = [queueTracks(snapshot.nextTracks, NSUIntegerMax, NO) arrayByAddingObjectsFromArray:queueTracks(snapshot.prevTracks, NSUIntegerMax, YES)];
+            if (snapshot.track) rows = [rows arrayByAddingObject:snapshot.track];
+        } else {
+            NSMutableArray *shown = [NSMutableArray array];
+            for (SGRQueueGroup *group in _groups) [shown addObjectsFromArray:group.tracks];
+            rows = shown;
+        }
+        for (SPTPlayerTrack *track in rows) {
+            NSString *uri = SGURIString(track.URI);
+            if (uri.length) { [rowKeys addObject:uri]; [rowKeys addObject:historyKey(track)]; }
+        }
+    }
+    NSMutableDictionary *next = [NSMutableDictionary dictionary];
+    NSMutableSet *sources = [NSMutableSet set];
+    [_groups enumerateObjectsUsingBlock:^(SGRQueueGroup *group, NSUInteger section, BOOL *stop) {
+      [group.tracks enumerateObjectsUsingBlock:^(SPTPlayerTrack *track, NSUInteger row, BOOL *end) {
+        NSIndexPath *path = [NSIndexPath indexPathForRow:row inSection:section];
+        NSString *uid = queueValue(track, @"UID");
+        NSString *key = [uid isKindOfClass:NSString.class] && uid.length ? historyKey(track) : SGURIString(track.URI);
+        NSString *album = (key.length && [rowKeys countForObject:key] == 1 ? SGTrackAlbumURI(reported[key]) : nil) ?: SGTrackAlbumURI(track);
+        NSURL *url = SGRPlayerTrackCoverURL(track, album, YES);
+        NSArray *sourceSize = url ? @[url.absoluteString, @(self->_musicStyle ? kMusicCoverSide : kCoverSide)] : nil;
+        SGRQueueArtwork *descriptor = self->_descriptors[path];
+        if (descriptor.occurrence != track || !(descriptor.album == album || [album isEqual:descriptor.album]) ||
+            !(descriptor.sourceSize == sourceSize || [sourceSize isEqual:descriptor.sourceSize])) {
+            descriptor = [SGRQueueArtwork new];
+            descriptor.path = path; descriptor.occurrence = track; descriptor.album = album; descriptor.sourceSize = sourceSize;
+        }
+        next[path] = descriptor;
+        if (sourceSize) [sources addObject:sourceSize];
+      }];
+    }];
+    _descriptors = next;
+    [self stopCoversExcept:sources];
+    if (!repaint) return;
+    for (NSIndexPath *path in self.tableView.indexPathsForVisibleRows) {
+        UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:path];
+        SGRQueueArtwork *old = objc_getAssociatedObject(cell, &kCellArtwork);
+        if (old != next[path]) [self repaintCell:cell atPath:path];
+    }
+}
+
+- (UIImage *)coverOf:(SGRQueueArtwork *)descriptor forCell:(UITableViewCell *)cell {
+    NSArray *key = descriptor.sourceSize;
+    if (!key) return nil;
+    UIImage *cover = [_covers objectForKey:key];
     if (cover) return cover;
-    if (_coming[uri] || ![self queueIsVisible]) return nil;
+    if (![self queueIsVisible]) return nil;
+    SGRQueueCoverRequest *request = _coming[key];
+    if (request) { [request.cells setObject:descriptor forKey:cell]; return nil; }
+    // Only the read retains a leased still URL, not a recycled cell's descriptor.
+    NSURL *url = SGRPlayerTrackCoverURL(descriptor.occurrence, descriptor.album, YES);
+    if (![url.absoluteString isEqual:key.firstObject]) return nil;
+    request = [SGRQueueCoverRequest new];
+    request.cells = [NSMapTable weakToStrongObjectsMapTable];
+    [request.cells setObject:descriptor forKey:cell];
+    _coming[key] = request;
+    __weak SGRQueueCoverRequest *weakRequest = request;
     __weak typeof(self) weakSelf = self;
-    NSProgress *coming = SGRPlayerTrackCover(track, YES, ^(UIImage *image) {
+    request.progress = SGRLoadTrackCover(url, ^(UIImage *image) {
         typeof(self) self = weakSelf;
-        if (!self) return;
-        [self->_coming removeObjectForKey:uri];
+        SGRQueueCoverRequest *finished = weakRequest;
+        if (!self || !finished || self->_coming[key] != finished) return;
+        [self->_coming removeObjectForKey:key];
         if (!image) return;
-        [self->_covers setObject:image forKey:uri];
-        if ([self queueIsVisible]) [self showCoverOf:uri];
+        for (UITableViewCell *target in finished.cells) {
+            SGRQueueArtwork *bound = [finished.cells objectForKey:target];
+            if (objc_getAssociatedObject(target, &kCellArtwork) != bound ||
+                self->_descriptors[bound.path] != bound) continue;
+            [self->_covers setObject:image forKey:key];
+            if (self->_reordering || ![self queueIsVisible]) continue;
+            NSIndexPath *path = [self.tableView indexPathForCell:target];
+            if ([path isEqual:bound.path] && [self trackAt:path] == bound.occurrence) [self repaintCell:target atPath:path];
+        }
     });
-    // Nil when there was nothing to fetch, `done` having run already.
-    if (coming) _coming[uri] = coming;
     return nil;
 }
 
 // Cancels the covers on their way for every track but those in `kept` (all of them for nil).
-- (void)stopCoversExcept:(NSSet<NSString *> *)kept {
-    for (NSString *uri in _coming.allKeys) {
+- (void)stopCoversExcept:(NSSet *)kept {
+    for (NSArray *uri in _coming.allKeys) {
         if ([kept containsObject:uri]) continue;
-        [_coming[uri] cancel];
+        [_coming[uri].progress cancel];
         [_coming removeObjectForKey:uri];
     }
 }
 
-- (void)showCoverOf:(NSString *)uri {
-    if (_reordering) {
-        _coversChangedDuringReorder = YES;
-        return;
+- (void)repaintCell:(UITableViewCell *)cell atPath:(NSIndexPath *)path {
+    if (!cell) return;
+    UIListContentConfiguration *content = (id)cell.contentConfiguration;
+    if (![content isKindOfClass:UIListContentConfiguration.class]) return;
+    SGRQueueArtwork *descriptor = _descriptors[path];
+    UIImage *image;
+    if (_reordering || _finishingDrop) {
+        if (content.image) return;
+        image = descriptor.occurrence == [self trackAt:path] && descriptor.sourceSize ? [_covers objectForKey:descriptor.sourceSize] : nil;
+    } else {
+        objc_setAssociatedObject(cell, &kCellArtwork, descriptor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        image = [self coverOf:descriptor forCell:cell];
     }
-    NSMutableArray<NSIndexPath *> *rows = [NSMutableArray array];
+    image = image ?: coverPlaceholder();
+    if (content.image == image) return;
+    content.image = image;
+    cell.contentConfiguration = content;
+}
+
+- (void)repaintVisibleArtwork {
     for (NSIndexPath *path in self.tableView.indexPathsForVisibleRows) {
-        SPTPlayerTrack *track = [self trackAt:path];
-        if ([SGURIString(track.URI) isEqualToString:uri]) [rows addObject:path];
+        [self repaintCell:[self.tableView cellForRowAtIndexPath:path] atPath:path];
     }
-    if (rows.count) [self.tableView reconfigureRowsAtIndexPaths:rows];
+}
+
+- (void)coversChanged:(NSNotification *)note {
+    if ([note.userInfo[SGAlbumCoverChangeKindKey] isEqual:SGAlbumCoverChangeKeys]) return;
+    if (![self queueIsVisible]) { _signature = nil; _needsSync = YES; return; }
+    [self reconcileArtwork:SGPlayerState() repaint:YES];
 }
 
 - (SGRQueueGroup *)groupAt:(NSInteger)section {
@@ -2007,7 +2116,6 @@ static const CGFloat kMusicHistoryGap = 25;
     content.secondaryTextProperties.color = SGRSecondary();
     content.secondaryTextProperties.font = SGCategoryCappedFont(UIFontTextStyleSubheadline, UIFontWeightRegular, UIContentSizeCategoryAccessibilityMedium);
     content.secondaryTextProperties.numberOfLines = 1;
-    content.image = [self coverOf:track] ?: coverPlaceholder();
     content.imageProperties.reservedLayoutSize = CGSizeMake(kCoverSide, kCoverSide);
     content.imageProperties.maximumSize = CGSizeMake(kCoverSide, kCoverSide);
     content.imageProperties.cornerRadius = SGRRadiusThumb;
@@ -2036,6 +2144,7 @@ static const CGFloat kMusicHistoryGap = 25;
     }
     [self setTitleIn:content cell:cell track:track shown:shownBadge(track)];
     cell.contentConfiguration = content;
+    [self repaintCell:cell atPath:path];
     cell.isAccessibilityElement = YES;
     cell.accessibilityLabel = artist ? [NSString stringWithFormat:@"%@, %@", title, artist] : title;
     SGRQueueGroup *group = [self groupAt:path.section];
@@ -2050,16 +2159,15 @@ static const CGFloat kMusicHistoryGap = 25;
     if (_musicStyle && cell != _lifted) cutUnder(cell, table, _cut);
     // A prepared cell can return without another cellForRow: (even after its download failed).
     SPTPlayerTrack *track = [self trackAt:path];
-    UIImage *image = [self coverOf:track];
     UIListContentConfiguration *content = (id)cell.contentConfiguration;
     if (![content isKindOfClass:UIListContentConfiguration.class]) return;
     SGRExplicitBadgeStyle shown = shownBadge(track);
     BOOL titleChanged = ![objc_getAssociatedObject(cell, &kCellBadgeKey) isEqual:@(shown)];
-    BOOL imageChanged = image && image != content.image;
-    if (!titleChanged && !imageChanged) return;
-    if (titleChanged) [self setTitleIn:content cell:cell track:track shown:shown];
-    if (imageChanged) content.image = image;
-    cell.contentConfiguration = content;
+    if (titleChanged) {
+        [self setTitleIn:content cell:cell track:track shown:shown];
+        cell.contentConfiguration = content;
+    }
+    [self repaintCell:cell atPath:path];
 }
 
 #pragma mark - moving a song
@@ -2146,21 +2254,17 @@ static const CGFloat kMusicHistoryGap = 25;
     _movedRow = NO;
     if (![self queueIsVisible]) {
         _heldShow = nil;
-        _coversChangedDuringReorder = NO;
         _needsSync = YES;
         return;
     }
+    _finishingDrop = YES;
     [self applyHeldTracks];
     [self takeState:SGPlayerState()];
     if (!_signature) [self showTracks:_tracks past:_past current:_current];
     if (_badgeRefreshPending) [self refreshBadgeStyle];
-    if (_coversChangedDuringReorder) {
-        _coversChangedDuringReorder = NO;
-        for (NSIndexPath *path in self.tableView.indexPathsForVisibleRows) {
-            UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:path];
-            [self tableView:self.tableView willDisplayCell:cell forRowAtIndexPath:path];
-        }
-    }
+    _finishingDrop = NO;
+    [self reconcileArtwork:SGPlayerState() repaint:NO];
+    [self repaintVisibleArtwork];
     [self showBlend];
     [self reportScroll];
 }

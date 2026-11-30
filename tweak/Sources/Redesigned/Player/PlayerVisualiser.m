@@ -333,7 +333,7 @@ static UIColor *lit(UIColor *color, CGFloat luminance, CGFloat saturationFloor) 
     _lyricFront = lyricLabels.firstObject;
     _lineIndex = -1;
     _words.hidden = YES;
-    [self applyColors:@[UIColor.darkGrayColor, UIColor.darkGrayColor, UIColor.darkGrayColor, UIColor.darkGrayColor, UIColor.darkGrayColor]];
+    [self resetColors];
 
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     for (NSNotificationName name in @[NSProcessInfoPowerStateDidChangeNotification, NSProcessInfoThermalStateDidChangeNotification,
@@ -390,6 +390,10 @@ static UIColor *lit(UIColor *color, CGFloat luminance, CGFloat saturationFloor) 
     [_stage setColours:colors];
 }
 
+- (void)resetColors {
+    [self applyColors:@[UIColor.darkGrayColor, UIColor.darkGrayColor, UIColor.darkGrayColor, UIColor.darkGrayColor, UIColor.darkGrayColor]];
+}
+
 - (void)applyCloudColors {
     CGFloat luminance = kGlow * 0.65 * _nebulaIntensity * _nebulaIntensity;
     CGFloat saturation = kGlowSaturation + (1 - kGlowSaturation) * (_nebulaIntensity - 1);
@@ -423,7 +427,7 @@ static UIColor *lit(UIColor *color, CGFloat luminance, CGFloat saturationFloor) 
     [_stage setCover:recordImage identity:recordImage ? identity : nil];
     // Hills draws the cover's palette; the lyric styles draw the same hills, so they read the cover too.
     if (_style != SGRHills && !readsLyrics(_style)) image = recordImage;
-    if (!image) return;
+    if (!image) { [self resetColors]; return; }
     SGRPaletteRequest request = {.flow = YES};
     __weak SGRVisualiserView *weakSelf = self;
     [SGRPalette paletteForImage:image request:request completion:^(SGRPalette *palette) {

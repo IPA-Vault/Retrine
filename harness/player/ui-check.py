@@ -13,7 +13,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--udid", help="use this booted simulator instead of creating one")
-parser.add_argument("scenarios", nargs="+", choices=["settings", "automix", "share", "share-system", "volumebar", "preview-tap", "preview-pending", "shuffle", "heat", "landscape-owner"])
+parser.add_argument("scenarios", nargs="+", choices=["settings", "automix", "artwork", "still", "share", "share-system", "volumebar", "preview-tap", "preview-pending", "shuffle", "heat", "landscape-owner"])
 args = parser.parse_args()
 
 def terminate(signum, frame):
@@ -24,7 +24,7 @@ with tempfile.TemporaryDirectory(prefix="player-ui-") as work:
     work = Path(work)
     subprocess.run(["sh", str(HERE / "build.sh")],
                    env=dict(os.environ, OUT=str(work / "build")), check=True)
-    if "settings" in args.scenarios:
+    if "settings" in args.scenarios or "still" in args.scenarios:
         subprocess.run(["xcrun", "--sdk", "macosx", "clang", "-fobjc-arc",
                         str(HERE / "settings-clip.m"), "-framework", "Foundation",
                         "-framework", "AVFoundation", "-framework", "CoreMedia",

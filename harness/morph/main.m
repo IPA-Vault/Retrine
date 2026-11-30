@@ -3,6 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import "../harness-fail.h"
+#import "../album-covers/automatic-stills.h"
 
 static __weak UIView *sg_card, *sg_barArt, *sg_cover;
 
@@ -25,6 +26,7 @@ BOOL SGRPlayerMotionShowing(void) { return NO; }
 BOOL SGRPlayerCoverHidden(void) { return NO; }
 id SGRPlayerField(void) { return nil; }
 BOOL SGRPlayerBackdropShowing(void) { return NO; }
+NSNotificationName const SGRNowPlayingArtworkDidChangeNotification = @"morph.artwork";
 UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return nil; }
 const CGFloat SGRRadiusArtwork = 12;
 BOOL SGRReduceMotion(void) { return NO; }

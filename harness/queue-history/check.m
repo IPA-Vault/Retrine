@@ -2,6 +2,7 @@
 // History played again, Spotify's own History rewound or begun anew, and the motion of a pick. The production
 // PlayerQueue.m with Spotify as the only behavioral double; harness/player/queue-check.m keeps the list's other checks.
 #import <UIKit/UIKit.h>
+#import "../album-covers/automatic-stills.h"
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Shared/Player/PlayerState.h"
@@ -130,7 +131,8 @@ BOOL SGRMixShowsQueue(void) { return NO; }
 BOOL SGRMixTrackIs(SPTPlayerTrack *track, NSString *uri, NSString *uid) { return NO; }
 BOOL SGTransitionSettingsRead(SGTransitionSettings *settings) { return NO; }
 const CGFloat SGRRadiusThumb = 6;
-NSProgress *SGRPlayerTrackCover(SPTPlayerTrack *track, BOOL small, void (^done)(UIImage *image)) {
+NSURL *SGRPlayerTrackCoverURL(SPTPlayerTrack *track, NSString *album, BOOL small) { return nil; }
+NSProgress *SGRLoadTrackCover(NSURL *url, void (^done)(UIImage *image)) {
     done(nil);
     return nil;
 }

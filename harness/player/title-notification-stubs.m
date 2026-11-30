@@ -1,6 +1,7 @@
 // Offline dependencies only. The controller, notification subscriptions, timer, controls,
 // title/artist labels and animation helpers are compiled from production sources.
 #import "title-notification-stubs.h"
+#import "../album-covers/automatic-stills.h"
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
@@ -88,11 +89,13 @@ NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"harness.vi
 NSString *const SGPlayerTransitionEndedNotification = @"harness.playerTransitionEnded";
 void SGRequireClasses(NSArray<NSString *> *names) {}
 id SGKaraokePlayer(void) { return nil; }
-UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return nil; }
+UIImage *SGTitleHarnessArtwork;
+UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return SGTitleHarnessArtwork; }
 UIColor *SGRAccentColor(void) { return nil; }
 
 @implementation SGRArtworkField
-- (void)setArtwork:(UIImage *)image identity:(NSString *)identity animated:(BOOL)animated {}
+- (void)clearArtwork { self.layer.contents = nil; }
+- (void)setArtwork:(UIImage *)image identity:(NSString *)identity animated:(BOOL)animated { if (image) self.layer.contents = (__bridge id)image.CGImage; }
 - (void)setProvisionalColor:(UIColor *)color {}
 - (void)holdPage:(UIView *)page {}
 - (void)showPage {}

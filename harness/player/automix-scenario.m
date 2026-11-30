@@ -30,6 +30,7 @@
 #import "Redesigned/Player/PlayerQueue.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Core/SGPrefs.h"
+#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "../harness-fail.h"
 
 void SGRHarnessReport(SPTPlayerState *state);
@@ -290,14 +291,8 @@ static SGRRise riseOf(CAShapeLayer *layer, double (^seconds)(CGFloat)) {
     return rise;
 }
 
-// The red, green and blue at a point of the window as it is drawn.
-static void colorAt(UIWindow *window, CGPoint point, CGFloat rgb[3]) {
-    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
-    format.scale = 1;
-    UIImage *shot = [[[UIGraphicsImageRenderer alloc] initWithSize:window.bounds.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-        [window drawViewHierarchyInRect:window.bounds afterScreenUpdates:YES];
-    }];
-    CGImageRef pixel = CGImageCreateWithImageInRect(shot.CGImage, CGRectMake(point.x, point.y, 1, 1));
+static void imageColorAt(UIImage *image, CGPoint point, CGFloat rgb[3]) {
+    CGImageRef pixel = CGImageCreateWithImageInRect(image.CGImage, CGRectMake(point.x, point.y, 1, 1));
     uint8_t px[4] = {0};
     CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
     CGContextRef context = CGBitmapContextCreate(px, 1, 1, 8, 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
@@ -306,6 +301,15 @@ static void colorAt(UIWindow *window, CGPoint point, CGFloat rgb[3]) {
     CGColorSpaceRelease(space);
     CGImageRelease(pixel);
     for (int i = 0; i < 3; i++) rgb[i] = px[i] / 255.0;
+}
+
+static void colorAt(UIWindow *window, CGPoint point, CGFloat rgb[3]) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = 1;
+    UIImage *shot = [[[UIGraphicsImageRenderer alloc] initWithSize:window.bounds.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [window drawViewHierarchyInRect:window.bounds afterScreenUpdates:YES];
+    }];
+    imageColorAt(shot, point, rgb);
 }
 
 #pragma mark - the app made to report inactive
@@ -393,6 +397,10 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
 
     SPTPlayerTrack *a = song(@"spotify:track:mixA", @"Loose Canon", picture(@"a1a1")), *b = song(@"spotify:track:mixB", @"Low Tide", picture(@"b2b2"));
     SPTPlayerTrack *c = song(@"spotify:track:mixC", @"Third Song", picture(@"c3c3")), *x = song(@"spotify:track:mixX", @"Someone Else", nil);
+    NSString *fromAlbum = @"spotify:album:0000000000000000000001";
+    NSString *toAlbum = @"spotify:album:0000000000000000000002";
+    [a setValue:@{@"album_uri":fromAlbum, @"image_xlarge_url":picture(@"a1a1")} forKey:@"metadata"];
+    [b setValue:@{@"album_uri":toAlbum, @"image_xlarge_url":picture(@"b2b2")} forKey:@"metadata"];
     SGRHarnessServe(picture(@"a1a1"), solid(UIColor.redColor));
     SGRHarnessServe(picture(@"b2b2"), solid(UIColor.greenColor));
     SGRHarnessServe(picture(@"c3c3"), solid(UIColor.blueColor));
@@ -812,7 +820,9 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     });
     stepOnFrame(^{
         check(A, @"held back: the option off", cover && coverBack(), coverState());
-        playA(13, 20);
+        SPTPlayerTrack *earlyA = song(@"spotify:track:mixA", @"Loose Canon", picture(@"a1a1"));
+        SPTPlayerTrack *earlyB = song(@"spotify:track:mixB", @"Low Tide", picture(@"b2b2"));
+        report(earlyA, 13, 20, @[earlyB, c], NO, kPlaylist);
         SGRHarnessSetTransition(longBlend());
         setOption(SGKeyAutoMixArtwork, YES);
     });
@@ -825,8 +835,64 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         BOOL placed = fabs(CGRectGetMidX(on.frame) - CGRectGetMidX(cover.frame)) < 0.5 && fabs(on.frame.size.width - cover.frame.size.width) < 0.5;
         check(A, @"starts with the outgoing window", on && cover.alpha == 0 && plate.alpha == 1 && in > 0 && in < 0.5 && out > 0.5 && out < 1 && placed,
               [NSString stringWithFormat:@"at %.2f s: %@, its shadow %.2f, over the cover %d", playing(), coverState(), plate.alpha, placed]);
+        extern NSString *SGFixtureAlbum;
+        extern NSURL *SGFixtureStill;
+        SGFixtureAlbum = toAlbum;
+        SGFixtureStill = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
+        UIImage *custom = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(23, 23)] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+            [UIColor.purpleColor setFill]; UIRectFill(CGRectMake(0, 0, 23, 23));
+        }];
+        HARNESS_CHECK([UIImagePNGRepresentation(custom) writeToURL:SGFixtureStill atomically:YES]);
+        SPTPlayerTrack *albumA = song(a.URI, a.trackTitle, nil), *albumB = song(b.URI, b.trackTitle, nil);
+        [albumA setValue:@{@"album_uri":fromAlbum} forKey:@"metadata"];
+        [albumB setValue:@{@"album_uri":toAlbum} forKey:@"metadata"];
+        report(albumA, playing(), 20, @[albumB, c], NO, kPlaylist);
     });
-    stepOnFrame(^{ sg_playbackTime += 16.7 - playing(); });
+    stepUntil(@"same plan reads the late incoming album's selected cover", ^BOOL {
+        UIImage *image = ((UIImageView *)stage().subviews.lastObject).image;
+        return image && CGImageGetWidth(image.CGImage) == 23 * window.traitCollection.displayScale;
+    }, ^{
+        check(A, @"a cover replacement keeps the running stage", stage() == weakStage, coverState());
+        extern NSString *SGFixtureAlbum;
+        SGFixtureAlbum = fromAlbum;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:fromAlbum];
+    });
+    stepUntil(@"outgoing stage reads the newly selected cover", ^BOOL {
+        UIView *outView = stage().subviews.firstObject;
+        UIImage *image = [outView isKindOfClass:UIImageView.class] ? ((UIImageView *)outView).image : nil;
+        return image && CGImageGetWidth(image.CGImage) == 23 * window.traitCollection.displayScale;
+    }, ^{
+        check(A, @"replacing the outgoing cover updates the running stage", stage() == weakStage, coverState());
+        UIImageView *out = (id)stage().subviews.firstObject, *in = (id)stage().subviews.lastObject;
+        UIImage *outPixels = out.image, *inPixels = in.image;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:nil
+            userInfo:@{SGAlbumCoverChangedURIsKey:@[@"spotify:album:unrelated"]}];
+        check(A, @"removing unrelated covers preserves both running transition images",
+              outPixels && inPixels && ((UIImageView *)stage().subviews.firstObject).image == outPixels && in.image == inPixels, coverState());
+        extern NSURL *SGFixtureStill;
+        HARNESS_CHECK([NSFileManager.defaultManager removeItemAtURL:SGFixtureStill error:nil]);
+        SGFixtureStill = nil;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:nil
+            userInfo:@{SGAlbumCoverChangedURIsKey:@[fromAlbum]}];
+        check(A, @"removing only the outgoing choice leaves the incoming image intact",
+              in.image == inPixels && ((UIImageView *)stage().subviews.firstObject).image != outPixels, coverState());
+    });
+    stepUntil(@"outgoing Spotify fallback after album-only report and removal", ^BOOL {
+        return ((UIImageView *)stage().subviews.firstObject).image != nil;
+    }, ^{
+        CGFloat rgb[3];
+        imageColorAt(((UIImageView *)stage().subviews.firstObject).image, CGPointZero, rgb);
+        check(A, @"the outgoing side restores its red Spotify cover", rgb[0] > 0.9 && rgb[1] < 0.1 && rgb[2] < 0.1, coverState());
+        [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:toAlbum];
+    });
+    stepUntil(@"incoming Spotify fallback after album-only report and removal", ^BOOL {
+        return ((UIImageView *)stage().subviews.lastObject).image != nil;
+    }, ^{
+        CGFloat rgb[3];
+        imageColorAt(((UIImageView *)stage().subviews.lastObject).image, CGPointZero, rgb);
+        check(A, @"the incoming side restores its green Spotify cover", rgb[1] > 0.9 && rgb[0] < 0.1 && rgb[2] < 0.1, coverState());
+        sg_playbackTime += 16.7 - playing();
+    });
     stepOnFrame(^{
         // A cross-dissolve with no edge: both covers whole over the stage's full bounds, untransformed, their alphas
         // adding up to one, and the stage clipping them to the cover's rounded shape only.

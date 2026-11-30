@@ -13,7 +13,7 @@
 //
 // The picture comes from the Kit's now playing artwork, keyed on the picture the playing track names
 // (SGRBridges.h, issue #58): the Kit's own fetch of it, the now playing bar's 40pt cover, published by
-// the Kit, and the player's own 354pt cover, published here from the cell in the middle of the
+// the Kit, and the player's own 354pt cover, published by PlayerArtwork.x from the settled cell of the
 // sideways list of covers (AccessibleCollectionView, 01.txt:28, one CoverArtCellImpl per queued track,
 // the ones out of view hidden). Until the first picture has been read the field takes the color
 // Spotify already has for the player, from -[NPVBackgroundViewController
@@ -28,14 +28,8 @@
 // Past the plane's edges: above for the pull that dismisses the player, below for the bounce at the end
 // of the cards.
 static const UIEdgeInsets kBleed = {200, 0, 600, 0};
-// A cover this narrow is a placeholder glyph or the bar's, not the player's.
-static const CGFloat kCoverMinWidth = 200;
-
-static char kFieldKey, kCoverImageKey;
+static char kFieldKey;
 static __weak SGRArtworkField *sg_field;
-static __weak UIScrollView *sg_coverList;
-static __weak UIImage *sg_lastCover;
-static NSString *sg_lastCoverURI;
 // Spotify's color for the player, which can arrive before the plane has laid out once.
 static UIColor *sg_spotifyColor;
 
@@ -225,10 +219,15 @@ static void readCoverAccent(UIImage *image) {
 }
 
 static void followCover(UIImage *image, NSString *identity) {
-    if (!SGRPlayerFollowsCover() || !image) return;
+    if (!SGRPlayerFollowsCover()) return;
     if (!sg_deferredCover && identity && [identity isEqualToString:sg_followedCoverID]) return;
     sg_followedCoverID = [identity copy];
     sg_coverGeneration++;
+    if (!image) {
+        sg_deferredCover = nil;
+        SGRPlayerSetCoverAccent(nil);
+        return;
+    }
     if (!SGRArtworkAppIsActive()) {
         sg_deferredCover = image;
         return;
@@ -244,7 +243,8 @@ static void resumeCoverAccent(void) {
 static void showArtwork(SGRArtworkField *field, BOOL animated) {
     NSString *identity = nil;
     UIImage *image = SGRNowPlayingArtwork(NULL, &identity);
-    if (field && image) [field setArtwork:image identity:identity animated:animated];
+    if (image) [field setArtwork:image identity:identity animated:animated];
+    else [field clearArtwork];
     followCover(image, identity);
 }
 
@@ -327,47 +327,6 @@ static SGRArtworkField *fieldIn(UIView *plane) {
 }
 %end
 
-#pragma mark - the player's own cover
-
-// The picture of the cell under the middle of the list once it has settled: mid swipe the middle is
-// between two tracks.
-static UIImage *settledCover(UIScrollView *list) {
-    if (!list.window || list.isDragging || list.isDecelerating) return nil;
-    CGFloat middle = CGRectGetMidX(list.bounds);
-    for (UIView *cell in list.subviews) {
-        if (cell.hidden || ![cell isKindOfClass:UICollectionViewCell.class] || fabs(CGRectGetMidX(cell.frame) - middle) > 1) continue;
-        UIView *holder = SGRFindByIdentifier(cell, @"Encore.ImageView", &kCoverImageKey);
-        if (holder.bounds.size.width < kCoverMinWidth) return nil;
-        for (UIView *sub in holder.subviews) {
-            UIImageView *image = (UIImageView *)sub;
-            if ([sub isKindOfClass:UIImageView.class] && image.image && image.alpha > 0) return image.image;
-        }
-        return nil;
-    }
-    return nil;
-}
-
-static void publishCover(void) {
-    if (!SGRArtworkAppIsActive()) return;
-    UIImage *cover = settledCover(sg_coverList);
-    if (!cover) return;
-    NSString *uri = SGURIString(SGPlayerState().track.URI);
-    if (!uri || (cover == sg_lastCover && [uri isEqualToString:sg_lastCoverURI])) return;
-    sg_lastCover = cover;
-    sg_lastCoverURI = uri;
-    SGRSetNowPlayingArtwork(cover, uri, SGRArtworkQualityHigh);
-    static NSUInteger logged;
-    if (logged++ < 3) SGLog(@"redesign player: cover %.0fx%.0f published for %@", cover.size.width, cover.size.height, uri);
-}
-
-%hook _TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView
-- (void)layoutSubviews {
-    %orig;
-    sg_coverList = (UIScrollView *)self;
-    publishCover();
-}
-%end
-
 #pragma mark - Canvas
 
 // The artwork is the picture; Spotify's Canvas video would cover the field and the corners. The player makes
@@ -397,24 +356,13 @@ static char kTrackMetadataKey;
 }
 %end
 
-// A cover that loads after the track changed sets an image and lays nothing out, so the list is looked
-// at again a few times while it comes in, as the Kit does for the bar.
 @interface SGRPlayerCoverWatcher : NSObject <SGPlayerStateObserver>
 @end
 
-@implementation SGRPlayerCoverWatcher {
-    NSString *_track;
-}
+@implementation SGRPlayerCoverWatcher
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     SGRPlayerHoldField();
-    if (!SGRArtworkAppIsActive()) return;
-    NSString *track = SGURIString(state.track.URI);
-    if (!track || [track isEqualToString:_track]) return;
-    _track = track;
-    for (NSNumber *delay in @[@0.3, @1, @2.5]) {
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ publishCover(); });
-    }
 }
 
 @end
@@ -457,7 +405,6 @@ static SGRPlayerCoverWatcher *sg_coverWatcher;
         dispatch_async(dispatch_get_main_queue(), ^{
             visibilityChanged();
             resumeCoverAccent();
-            if (SGRPlayerIsVisible()) publishCover();
         });
     }];
     sg_coverWatcher = [SGRPlayerCoverWatcher new];

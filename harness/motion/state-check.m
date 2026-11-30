@@ -62,6 +62,7 @@ static dispatch_block_t sendRecording;
 static NSArray *spotifyArtists;           // the album metadata's artists, none by default
 static NSUInteger spotifyTrackCount = 1;  // its tracks; the first is spotify:track:0000000000000000000001
 BOOL SGMotionAppleMusicOn(void) { return appleOn; }
+void SGListCoverPublish(NSDictionary<NSString *, NSURL *> *files) {}
 dispatch_block_t SGSpotifyMetadataRequestAllowConstrained(NSString *path, NSData *body, BOOL allow, SGSpotifyMetadataReply done) {
     if ([path isEqual:SGSpotifyExtendedMetadataPath]) {
         NSArray *entity = SGPBParse(SGPBFirst(SGPBParse(body), 2).payload);
@@ -77,7 +78,8 @@ dispatch_block_t SGSpotifyMetadataRequestAllowConstrained(NSString *path, NSData
         else done(reply, recordingStatus, nil);
         return ^{};
     }
-    CHECK([path hasPrefix:@"/metadata/4/album/"] && !body && !allow && appleOn);
+    CHECK([path hasPrefix:@"/metadata/4/album/"] && !body && !allow &&
+          (appleOn || SGAlbumCoverChoice(@"spotify:album:0000000000000000000123", nil)));
     metadataGets++;
     NSArray *ids = spotifyUPC ? @[@{@"type": @"upc", @"id": spotifyUPC}] : @[];
     NSMutableArray *gids = [NSMutableArray array], *artists = [NSMutableArray array];
@@ -801,6 +803,11 @@ int main(int argc, char **argv) {
         CHECK(requested.count == beforeSuspending + 2);
         b.metadata = @{@"album_uri":@"spotify:album:0000000000000000000002"};
         current = tickets[a.URI]; ahead = tickets[b.URI];
+        for (NSString *kind in @[SGAlbumCoverChangeKeys, SGAlbumCoverChangeStill]) {
+            [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:a.metadata[@"album_uri"]
+                userInfo:@{SGAlbumCoverChangeKindKey:kind}];
+            CHECK(!current.cancelled && !ahead.cancelled);
+        }
         [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:b.metadata[@"album_uri"]];
         CHECK(!current.cancelled && ahead.cancelled && !tickets[b.URI].cancelled);
         pendingChoiceTrack = a.URI;

@@ -256,6 +256,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     [_background addSubview:_field];
 
     _still = [UIImageView new];
+    SGAlbumCoverMarkOwnedImageView(_still);
     _still.contentMode = UIViewContentModeScaleAspectFill;
     _still.clipsToBounds = YES;
     _still.hidden = YES;
@@ -272,6 +273,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     [_canvas addSubview:_context];
 
     _cover = [UIImageView new];
+    SGAlbumCoverMarkOwnedImageView(_cover);
     _cover.contentMode = UIViewContentModeScaleAspectFill;
     _cover.clipsToBounds = YES;
     _cover.layer.cornerCurve = kCACornerCurveContinuous;
@@ -367,9 +369,16 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     };
     _observers = @[
         [center addObserverForName:SGAlbumCoverChanged object:nil queue:nil usingBlock:^(NSNotification *note) {
-            if (![note.object isEqual:SGShownTrackNow().albumURI]) return;
-            SGRPlayerMotionPreviewStop();
-            [weakSelf reloadBackgroundAnimated:YES];
+            if ([note.userInfo[SGAlbumCoverChangeKindKey] isEqual:SGAlbumCoverChangeKeys]) return;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                SGRPlayerPreview *preview = weakSelf;
+                if (!preview || !preview->_active || (note.object && ![note.object isEqual:SGShownTrackNow().albumURI])) return;
+                [preview reloadTrack];
+                if (SGAlbumCoverMotionChanged(note)) {
+                    SGRPlayerMotionPreviewStop();
+                    [preview reloadBackgroundAnimated:YES];
+                }
+            });
         }],
         [center addObserverForName:SGRNowPlayingArtworkDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) { [weakSelf artworkChanged]; }],
         [center addObserverForName:SGRVisualiserStyleDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) { [weakSelf updateAccessibilityValue]; }],
@@ -410,10 +419,10 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 
 // The Kit's cover of the shown track; a picture still the last track's is not taken for this one's.
 - (void)artworkChanged {
-    if (!_active) return;
-    NSString *uri = nil, *identity = nil;
-    UIImage *image = SGRNowPlayingArtwork(&uri, &identity);
-    if (image && _track && [uri isEqualToString:_track]) [self showArtwork:image identity:identity];
+    if (!_active || !SGShownTrackNow().current) return;
+    NSString *identity = nil;
+    UIImage *image = SGRNowPlayingArtwork(NULL, &identity);
+    [self showArtwork:image identity:identity];
 }
 
 // The cover and the field from `image`, or from the placeholder for nil.
@@ -426,7 +435,8 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     }
     _cover.image = image ?: placeholder;
     _still.image = _cover.image;
-    [_field setArtwork:_cover.image identity:image ? identity : @"placeholder" animated:self.window != nil];
+    if (image) [_field setArtwork:image identity:identity animated:self.window != nil];
+    else [_field clearArtwork];
 }
 
 - (void)readFonts {
@@ -495,18 +505,20 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
         _artworkOf = nil;
         if (!_cover.image) [self showArtwork:nil identity:nil];
         [self artworkChanged];
-    } else if (shown.artworkURL) {
+    } else if (SGAlbumCoverStillToken(shown.albumURI) || shown.artworkURL) {
         // The last track's cover, the placeholder until it comes.
         NSString *uri = shown.uri;
-        if (![_artworkOf isEqualToString:uri]) [self showArtwork:nil identity:nil];
-        _artworkOf = uri;
+        NSString *key = [NSString stringWithFormat:@"last:%@:%@", uri, SGAlbumCoverStillToken(shown.albumURI) ?: shown.artworkURL.absoluteString];
+        if (![_artworkOf isEqualToString:key]) [self showArtwork:nil identity:nil];
+        _artworkOf = key;
         NSUInteger generation = _generation;
         __weak SGRPlayerPreview *weakSelf = self;
         SGShownTrackArtwork(shown, ^(UIImage *image) {
             SGRPlayerPreview *preview = weakSelf;
             SGShownTrack *now = SGShownTrackNow();
-            if (image && preview && preview->_active && preview->_generation == generation && !now.current && [now.uri isEqualToString:uri])
-                [preview showArtwork:image identity:[@"last:" stringByAppendingString:uri]];
+            if (image && preview && preview->_active && preview->_generation == generation && !now.current &&
+                [now.uri isEqualToString:uri] && [key isEqual:preview->_artworkOf])
+                [preview showArtwork:image identity:key];
         });
     } else {
         // Nothing ever played.

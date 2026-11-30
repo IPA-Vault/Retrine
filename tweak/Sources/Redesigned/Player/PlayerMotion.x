@@ -1729,11 +1729,14 @@ BOOL SGRPlayerStillOn(void) {
 // the Kit has is this track's own and at least kStillLeastPixels wide; YES while this track's still shows. The same
 // picture again changes nothing, and another picture of the track is drawn in place.
 static BOOL showStill(void) {
-    if (!consumerVisible() || !SGRPlayerStillOn() || ![sg_noClip isEqualToString:sg_track] || !clipWanted()) return NO;
     NSString *uri = nil, *identity = nil;
     UIImage *picture = SGRNowPlayingArtwork(&uri, &identity);
+    if (!consumerVisible() || !SGRPlayerStillOn() || ![sg_noClip isEqualToString:sg_track] || !clipWanted() ||
+        ![uri isEqualToString:sg_track] || !picture.CGImage || picture.size.width * picture.scale < kStillLeastPixels) {
+        if (sg_stillOf && ![sg_stillOf isEqual:identity]) clear(NO);
+        return NO;
+    }
     BOOL showing = sg_stillOf && [sg_shown isEqualToString:sg_track];
-    if (![uri isEqualToString:sg_track] || !picture.CGImage || picture.size.width * picture.scale < kStillLeastPixels) return showing;
     if (showing) {
         if (![identity isEqualToString:sg_stillOf]) {
             [sg_motion showStill:picture];
