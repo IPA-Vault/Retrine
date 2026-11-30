@@ -332,6 +332,11 @@
 "settings.audioeffects.autoeq.error.github_status" = "GitHub answered %ld";
 "settings.audioeffects.autoeq.error.invalid_format" = "The file is not a GraphicEQ line";
 "settings.audioeffects.autoeq.error.invalid_url" = "Its address could not be made";
+"settings.audioeffects.balance.center" = "Center";
+"settings.audioeffects.balance.left" = "Left %.0f%%";
+"settings.audioeffects.balance.reset" = "Center balance";
+"settings.audioeffects.balance.right" = "Right %.0f%%";
+"settings.audioeffects.balance.title" = "Balance";
 "settings.audioeffects.bassboost.subtitle" = "Lifts the low end";
 "settings.audioeffects.bassboost.title" = "Bass boost";
 "settings.audioeffects.compander.subtitle" = "Evens out or livens up the dynamics";

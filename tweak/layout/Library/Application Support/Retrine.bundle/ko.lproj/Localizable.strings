@@ -444,6 +444,11 @@
 "settings.audioeffects.autoeq.error.github_status" = "GitHub 응답: %ld";
 "settings.audioeffects.autoeq.error.invalid_format" = "파일이 GraphicEQ 형식이 아닙니다";
 "settings.audioeffects.autoeq.error.invalid_url" = "주소를 생성할 수 없습니다";
+"settings.audioeffects.balance.center" = "가운데";
+"settings.audioeffects.balance.left" = "왼쪽 %.0f%%";
+"settings.audioeffects.balance.reset" = "밸런스 가운데로";
+"settings.audioeffects.balance.right" = "오른쪽 %.0f%%";
+"settings.audioeffects.balance.title" = "밸런스";
 "settings.audioeffects.bassboost.subtitle" = "저음역 강조";
 "settings.audioeffects.bassboost.title" = "베이스 부스트";
 "settings.audioeffects.compander.subtitle" = "다이내믹스를 균일하게 하거나 생동감 있게 조정";
