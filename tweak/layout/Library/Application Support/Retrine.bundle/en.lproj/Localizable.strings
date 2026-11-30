@@ -1740,6 +1740,12 @@
 "settings.mod.tour.title" = "Welcome tour";
 "settings.mod.update.all_releases.subtitle" = "Every version, this one and the ones before it";
 "settings.mod.update.all_releases.title" = "All releases";
+"settings.mod.update.app_source.copy" = "Copy the address";
+"settings.mod.update.app_source.not_opened.alert.message" = "%@ did not open. Add the copied address as a source in the app you sign with.";
+"settings.mod.update.app_source.not_opened.alert.title" = "Address copied";
+"settings.mod.update.app_source.sheet.message" = "New builds then show up as updates in the app you sign with.";
+"settings.mod.update.app_source.subtitle" = "Updates in SideStore, AltStore or Feather";
+"settings.mod.update.app_source.title" = "Add the app source";
 "settings.mod.update.auto_check.title" = "Auto check updates";
 "settings.mod.update.beta.subtitle" = "A beta, on GitHub with its .deb";
 "settings.mod.update.came_out_on" = " came out on ";
