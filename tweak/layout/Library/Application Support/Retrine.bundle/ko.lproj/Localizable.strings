@@ -3461,6 +3461,7 @@
 "settings.visualizer.ghost.title" = "다음 단어";
 "settings.visualizer.halftone.title" = "망점";
 "settings.visualizer.ink.title" = "글자 색상";
+"settings.visualizer.intensity.title" = "강도";
 "settings.visualizer.motion.title" = "움직임";
 "settings.visualizer.poster.note" = "부르는 줄을 커버의 인쇄 위에 단어마다 타이포 포스터처럼 채워 갑니다. 싱크 가사가 필요합니다.";
 "settings.visualizer.shade.title" = "배경 어둡게";
