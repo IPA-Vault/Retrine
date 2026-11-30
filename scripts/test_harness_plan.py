@@ -102,6 +102,36 @@ class CrashDiagnostics(unittest.TestCase):
 
 
 class BuildInputSelection(unittest.TestCase):
+    def test_artist_logo_choices_inputs_independently_select_host_check(self):
+        index = planner.build_index()
+        groups = {
+            "tweak/Sources/Shared/AnimatedArtwork": ["SGArtistLogos.h", "SGArtistLogos.m", "SGArtistLogoMedia.h", "SGArtistLogoMedia.m"],
+            "tweak/Sources/Redesigned/Artist": ["ArtistLogoBinding.h", "ArtistLogoBinding.m"],
+            "tweak/Sources/App/About": ["AboutSettings.m"],
+            "harness/artist-logos": ["check.py", "check.m"],
+        }
+        for directory, files in groups.items():
+            for filename in files:
+                path = f"{directory}/{filename}"
+                with self.subTest(path=path):
+                    selected, _, _ = planner.plan(index, [path], False)
+                    self.assertIn("Artist logo choices", {entry["name"] for entry in selected})
+
+    def test_artist_logo_editor_inputs_independently_select_its_simulator(self):
+        index = planner.build_index()
+        groups = {
+            "tweak/Sources/Redesigned/Artist": ["ArtistHeader.x", "ArtistLogoBinding.h", "ArtistLogoBinding.m", "ArtistLogoEditor.m"],
+            "tweak/Sources/Redesigned/Kit": ["SGRHeaderInfo.h", "SGRHeaderInfo.m"],
+            "tweak/Sources/Shared/AnimatedArtwork": ["SGArtistLogos.h", "SGArtistLogos.m", "SGArtistLogoMedia.h", "SGArtistLogoMedia.m"],
+            "harness/artist": ["build.sh", "main.m", "logo-check.h", "logo-editor-fixture.m", "title-check.py"],
+        }
+        for directory, files in groups.items():
+            for filename in files:
+                path = f"{directory}/{filename}"
+                with self.subTest(path=path):
+                    selected, _, _ = planner.plan(index, [path], False)
+                    self.assertIn("Artist logo editor", {entry["name"] for entry in selected})
+
     def test_layout_hooks_select_their_catalyst_checks(self):
         index = planner.build_index()
         for source, name in [
