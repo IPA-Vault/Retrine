@@ -767,7 +767,15 @@ Shared:
                   front. Rendered on the Mac against harness/lyrics-clip/ (`motion`, over a
                   bright busy, a dark and any given videos). What reaches the
                   system's now playing through this hook and Player/NowPlayingExtras.x is checked by harness/now-playing/
-    AnimatedArtwork/ moving artwork (AnimatedArtwork.h): the track's Canvas, else Apple Music's animated album cover
+    AnimatedArtwork/ chosen album covers (SGAlbumCovers.h): the album menu captures SGRAlbumCoverURI(hero) at
+                  opening. Use that URI for the choice, edition edit, Photos edit and removal, even after navigation.
+                  Begin the edit before asynchronous work; use its cancel method to abandon it. An edition stores only
+                  storefront and ID. A Photos result is secured from the provider and encoded outside the motion store.
+                  The atomic manifest in Application Support/Retrine/Covers is the authority; neither it nor its
+                  immutable videos enter settings backups or the download cache. Retain the resolved URL until playback
+                  or a lazy file request finishes. Only an absent choice permits the automatic sources below.
+                  Mod › Storage can remove all choices. Checked by harness/album-covers/check.py and harness/motion/build.sh.
+                  Automatic moving artwork (AnimatedArtwork.h): the track's Canvas, else Apple Music's animated album cover
                   (SGMotionCatalog.m: the full release title including the edition and the album artist suffice, even
                   when a song's title differs; Apple Music's " - EP" and " - Single" suffixes are not part of the title. A single
                   named "X - Single" stands for Spotify's "X" only with video, as a last resort once neither the album nor the
@@ -2269,7 +2277,15 @@ Redesigned:
                   drawn smaller: square, on the same vertical axis, its bottom edge kept and its top 8pt under the capsule
                   ({96, 114, 210, 210}), its shadow and the veil on its picture with it, measured with the page at rest so a
                   scroll moves it with the page (SGRAlbumHero -sgr_card in AlbumHeader.x). ⋯ alone, the Full screen cover,
-                  Cover beside and the playlist are left as they were (harness/album/layout-check.py chrome-*). A track's artist line
+                  Cover beside and the playlist are left as they were (harness/album/layout-check.py chrome-*). A hold on
+                  the cover where a tap opens it brings up its menu from the finger (AlbumCoverMenu.m; VoiceOver: Choose
+                  cover): Automatic, checked while nothing is chosen; Other editions…, a sheet of the Apple Music
+                  releases SGAlbumCoverEditions finds, each with its still artwork, title, year and track count, and a
+                  loading, an empty and a failed state of its own; Choose from Photos…, the system photo picker
+                  (pictures and videos, no photo library permission), then a sheet with the import's progress and
+                  Cancel; and Remove my choice while there is one. With no album URI there is no menu. The menu reads
+                  the URI once as it opens, and every item, sheet and picker keeps it; a failure says why in the mod's
+                  alert and leaves the cover as it was (harness/album-cover-menu/). A track's artist line
                   goes where it only repeats the album's artist (with the guests the title names after "feat." and the
                   like), its explicit badge drawn after the title instead (AlbumCredits.m decides, checked on the Mac
                   by harness/album-credits/; a switch on the Albums page). Under the tracks
