@@ -158,9 +158,9 @@ static NSArray<SGUpdateRelease *> *releasesToShow(void) {
     NSMutableArray<SGModRow *> *top = [NSMutableArray arrayWithObject:check];
     SGUpdateRelease *newest = SGUpdateNewestRelease();
     if (SGUpdateVersion() && newest.url.length)
-        [top addObject:SGWithSymbol(SGLinkRow([SGL(@"settings.mod.update.get_version.title_prefix", @"Get ") stringByAppendingString:newest.version],
-                                              newest.prerelease ? SGL(@"settings.mod.update.beta.subtitle", @"A beta, on GitHub with its .deb") : SGL(@"settings.mod.update.release.subtitle", @"The release on GitHub, where its .deb is"),
-                                              newest.url), @"arrow.down.circle")];
+        [top addObject:SGWithSymbol(SGLinkRow([SGL(@"settings.mod.update.get_version.title_prefix", @"Release notes for ") stringByAppendingString:newest.version],
+                                              newest.prerelease ? SGL(@"settings.mod.update.beta.subtitle", @"A beta, on GitHub") : SGL(@"settings.mod.update.release.subtitle", @"On GitHub"),
+                                              newest.url), @"doc.text")];
     if (SGRepoURL) [top addObject:SGWithSymbol(SGLinkRow(SGL(@"settings.mod.update.all_releases.title", @"All releases"), SGL(@"settings.mod.update.all_releases.subtitle", @"Every version, this one and the ones before it"),
                                                          [SGRepoURL stringByAppendingString:@"/releases"]), @"clock.arrow.circlepath")];
     [top addObject:SGWithSymbol(SGActionRow(SGL(@"settings.mod.update.app_source.title", @"Add the app source"),
