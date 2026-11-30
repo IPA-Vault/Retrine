@@ -2388,7 +2388,7 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
         self->_units = [self->_units arrayByAddingObject:self->_background];
         [self layOut];
     });
-    when(PLAYER_GATE(mirrorOnly ? [[motionView() valueForKey:@"_softClip"] isReadyForDisplay] :
+    when(PLAYER_GATE(mirrorOnly ? (fieldCovered() && [[motionView() valueForKey:@"_softClip"] isReadyForDisplay]) :
                     (motionView() && fieldCovered() && [[motionView() valueForKey:@"_clip"] superlayer].contents)), ^{
         UIView *motion = motionView();
         CALayer *foot = [motion valueForKey:@"_foot"], *clip = [motion valueForKey:@"_clip"];
@@ -2403,11 +2403,20 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
                 CATransform3DGetAffineTransform(soft.instanceTransform)), 0, anchorY);
             CALayer *window = self.window.layer;
             mirrored = [soft convertRect:mirrored toLayer:window];
-            CGFloat edge = CGRectGetMaxY([clip convertRect:clip.bounds toLayer:window]), bottom = CGRectGetMaxY(window.bounds);
-            if (fabs(source.size.height * 3 / 4 - source.size.width) > 1 || edge >= bottom ||
+            CGRect sharp = [clip convertRect:clip.bounds toLayer:window];
+            CGFloat edge = CGRectGetMaxY(sharp), bottom = CGRectGetMaxY(window.bounds);
+            if (fabs(sharp.size.height * 3 / 4 - sharp.size.width) > 1 || edge >= bottom ||
                 fabs(CGRectGetMinY(mirrored) - edge) > 1 || CGRectGetMaxY(mirrored) < bottom)
                 HARNESS_FAIL(@"mirror %@ does not span %.0f to %.0f", NSStringFromCGRect(mirrored), edge, bottom);
             NSLog(@"[harness] mirror %@ spans %.0f to %.0f", NSStringFromCGRect(mirrored), edge, bottom);
+            const char *capture = getenv("HARNESS_MIRROR_SHOT");
+            if (capture) {
+                NSString *path = @(capture);
+                CGFloat row = edge + (bottom - edge) / 6;
+                NSLog(@"[harness] mirror sample row %ld", lround(row * self.window.screen.scale));
+                HarnessWhen(@"composited mirror capture", ^BOOL{ return [NSFileManager.defaultManager fileExistsAtPath:path]; }, ^{ exit(0); });
+                return;
+            }
             if (!getenv("HARNESS_MOTION_SCREENSHOT")) exit(0);
             [video.player pause];
             [video.player seekToTime:CMTimeMake(736, 1000) toleranceBefore:kCMTimeZero toleranceAfter:kCMTimeZero];
