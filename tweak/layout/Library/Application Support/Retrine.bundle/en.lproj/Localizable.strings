@@ -1782,6 +1782,10 @@
 "settings.mod.version.title" = "Version";
 "settings.mod.whats_new.title" = "What's New";
 
+"settings.nowplayingbar.artists.all" = "All";
+"settings.nowplayingbar.artists.main" = "Main artist";
+"settings.nowplayingbar.artists.none" = "None";
+"settings.nowplayingbar.artists.title" = "Artists";
 "settings.nowplayingbar.artwork_shape.circle" = "Circle";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Rounded square";
 "settings.nowplayingbar.artwork_shape.title" = "Artwork shape";

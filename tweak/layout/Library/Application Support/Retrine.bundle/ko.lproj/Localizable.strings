@@ -1865,6 +1865,10 @@
 "settings.mod.version.title" = "버전";
 "settings.mod.whats_new.title" = "새로운 기능";
 
+"settings.nowplayingbar.artists.all" = "모두";
+"settings.nowplayingbar.artists.main" = "대표 아티스트";
+"settings.nowplayingbar.artists.none" = "없음";
+"settings.nowplayingbar.artists.title" = "아티스트";
 "settings.nowplayingbar.artwork_shape.circle" = "원형";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "둥근 사각형";
 "settings.nowplayingbar.artwork_shape.title" = "아트워크 모양";
