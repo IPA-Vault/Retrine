@@ -3,9 +3,19 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 #import "../harness-fail.h"
+#import "../harness-wait.h"
 #import "../album-covers/automatic-stills.h"
 
-static __weak UIView *sg_card, *sg_barArt, *sg_cover;
+static __weak UIView *sg_card, *sg_barArt, *sg_cover, *sg_proxy;
+static UIImage *sg_art;
+
+#import "encore-cover.h"
+
+UIView *SGRPlayerEncoreSlot(UIView *proxy, BOOL *ordinary) {
+    BOOL owned = proxy && proxy == sg_proxy && proxy.superview == sg_cover;
+    if (ordinary) *ordinary = owned;
+    return owned ? sg_cover : nil;
+}
 
 CGRect SGRNowPlayingCardFrameIn(UIView *host, CGFloat *radius) {
     if (!sg_card.window) return CGRectNull;
@@ -27,7 +37,7 @@ BOOL SGRPlayerCoverHidden(void) { return NO; }
 id SGRPlayerField(void) { return nil; }
 BOOL SGRPlayerBackdropShowing(void) { return NO; }
 NSNotificationName const SGRNowPlayingArtworkDidChangeNotification = @"morph.artwork";
-UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return nil; }
+UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return sg_art; }
 const CGFloat SGRRadiusArtwork = 12;
 BOOL SGRReduceMotion(void) { return NO; }
 BOOL SGRedesignedUI(void) { return YES; }

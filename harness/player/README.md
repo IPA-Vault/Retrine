@@ -112,6 +112,10 @@ Presentation and dismissal advance from UIKit completions, and delayed last-song
 advances from a held reply and the displayed image, not a one-second download allowance.
 Chip text is laid out before checking its bounds.
 
+`python3 harness/player/ui-check.py timerow` checks the painted progress split at 0%, 2%, 50%, 98%
+and 100% in both directions, tap-to-seek at those splits, and the held rail. It runs without artwork
+so the translucent-ink expectations have no changing backdrop.
+
 `python3 harness/player/ui-check.py share share-system` links the real `ShareCards.m` and
 `LyricCardPicker.m`. It shares a song card, shares a lyric card through the picker's action,
 and launches a fresh process for a plain UIKit text share. It checks card pixel dimensions

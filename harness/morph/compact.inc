@@ -170,6 +170,7 @@ static void afterFrames(void (^block)(void)) {
 @property (nonatomic, strong) _TtC19MainUI_TabBarUIImpl25CompactGestureCoordinator *coordinator;
 @property (nonatomic, strong) CompactPan *pan;
 @property (nonatomic) NSTimeInterval declaredDuration;
+@property (nonatomic) BOOL cropCheck;
 @end
 @implementation CompactChecks
 - (void)fixtureInteractive:(BOOL)interactive opening:(BOOL)opening {
@@ -194,6 +195,25 @@ static void afterFrames(void (^block)(void)) {
     } else {
         [container addSubview:context.from.view];
     }
+    if (self.cropCheck) {
+        sg_art = markedCover();
+        UIView *mini = [[UIView alloc] initWithFrame:CGRectMake(8,8,40,40)];
+        [card addSubview:mini];
+        sg_barArt = mini;
+        UIView *slot = [[UIView alloc] initWithFrame:CGRectMake(24,115,342,342)];
+        [context.from.view addSubview:slot];
+        sg_cover = slot;
+        UIView *proxy = [[UIView alloc] initWithFrame:slot.bounds];
+        [slot addSubview:proxy];
+        sg_proxy = proxy;
+        _TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView *holder =
+            [[_TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView alloc] initWithFrame:slot.bounds];
+        holder->image = sg_art;
+        [holder addSubview:[UIImageView new]];
+        [proxy addSubview:holder];
+        [holder layoutIfNeeded];
+        checkCoverPixels(container.layer, slot.frame, @"ordinary rest");
+    }
     context.interactive = interactive;
     self.context = context;
     self.transition = [_TtC19MainUI_TabBarUIImpl24CompactOverlayTransition new];
@@ -210,6 +230,22 @@ static void afterFrames(void (^block)(void)) {
     self.pan.velocity = velocity;
     self.pan.testState = UIGestureRecognizerStateChanged;
     [self.coordinator scrollPanAction:self.pan];
+}
+- (void)checkFirstDragThen:(dispatch_block_t)next {
+    [self drag:.02 velocity:1];
+    UIView *scene = self.context.containerView;
+    HarnessWhen(@"the first held frame at 2%", ^BOOL {
+        for (UIImageView *view in scene.subviews) {
+            if (![view isKindOfClass:UIImageView.class] || view.image != sg_art) continue;
+            CGRect frame = view.layer.presentationLayer.frame;
+            if (fabs(frame.size.width - 336) > 1) return NO;
+            HARNESS_CHECK(fabs(frame.size.height - frame.size.width) < 1);
+            checkCoverPixels(scene.layer.presentationLayer, frame, @"first drag frame");
+            HARNESS_CHECK(sg_cover.layer.presentationLayer.opacity == 0);
+            return YES;
+        }
+        return NO;
+    }, next);
 }
 - (void)checkFrozen:(NSInteger)index {
     // Independent literals from the specification on the 390x844 / {{8,697},{374,56}} fixture.
@@ -262,6 +298,10 @@ static void afterFrames(void (^block)(void)) {
         HARNESS_CHECK(!self.context.from.view.maskView && !self.context.from.view.layer.mask);
         HARNESS_CHECK(CGRectEqualToRect(self.context.from.view.frame, CGRectMake(0, 0, 390, 844)));
         HARNESS_CHECK(self.context.from.view.alpha == 1 && self.context.containerView.layer.speed == 1);
+        if (self.cropCheck) {
+            checkCoverPixels(self.context.containerView.layer, CGRectMake(24,115,342,342), @"rest after cancellation");
+            self.cropCheck = NO;
+        }
         next();
     });
 }
@@ -418,12 +458,25 @@ static void afterFrames(void (^block)(void)) {
     return;
 #endif
     if (getenv("MORPH_BACKGROUND")) { [self backgroundCheck]; return; }
-    if (!SGHidden(@"spotifyglass.redesign.player.musicClose")) { [self offCheck]; return; }
+    self.cropCheck = YES;
     [self fixtureInteractive:YES opening:NO];
+    if (!SGHidden(@"spotifyglass.redesign.player.musicClose")) {
+        [self checkFirstDragThen:^{
+            [self.transition releaseCancelling:YES];
+            HarnessWhen(@"the cancelled follower returns its cover", ^BOOL {
+                return self.context.completed && !self.context.from.view.layer.mask;
+            }, ^{
+                checkCoverPixels(self.context.containerView.layer, CGRectMake(24,115,342,342), @"rest after cancellation");
+                self.cropCheck = NO;
+                [self offCheck];
+            });
+        }];
+        return;
+    }
     HARNESS_CHECK(fabs(self.transition->animator.duration - 0.32) < 0.0001);
     UICubicTimingParameters *timing = (id)self.transition->animator.timingParameters;
     HARNESS_CHECK(fabs(timing.controlPoint1.x - 0.245) < 0.0001 && fabs(timing.controlPoint2.x - 0.13) < 0.0001);
-    [self checkFrozen:0];
+    [self checkFirstDragThen:^{ [self checkFrozen:0]; }];
 }
 @end
 

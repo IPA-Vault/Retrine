@@ -25,5 +25,9 @@ An alternate owner fixture lacks the `overlayView` ivar. With the switch on it m
 
 The script removes its app/builds and its own simulator, also on failure.
 
+Both close styles exercise the player-owned cover slot with a marked 640×573 source and a square,
+letterboxed native bitmap. Markers in the composited slot at rest and after cancellation must match
+the independent flying image on the first 2% drag frame; the resting sleeve is hidden during flight.
+
 Not covered: Spotify's real player/list, its snapshot glass (`BarTransition.x`), actual gesture routing,
 physical 120 Hz rendering, or visual/device acceptance. The sheet is black here.

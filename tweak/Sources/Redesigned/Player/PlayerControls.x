@@ -498,7 +498,7 @@ static CGFloat thumbCentre(UISlider *slider, float value) {
 // either end of the bar is the song's start or end exactly.
 CGFloat SGRSeekShareAt(UISlider *slider, CGPoint point) {
     CGFloat start = thumbCentre(slider, slider.minimumValue), end = thumbCentre(slider, slider.maximumValue);
-    if (end - start < 1) return NAN;
+    if (fabs(end - start) < 1) return NAN;
     return MIN(1, MAX(0, (point.x - start) / (end - start)));
 }
 
@@ -1119,6 +1119,20 @@ static BOOL sameBarPixel(UISlider *slider, float value) {
     return ((UISlider *)self == sg_seekSlider && seekHeld()) || %orig;
 }
 
+- (CGRect)thumbRectForBounds:(CGRect)bounds trackRect:(CGRect)track value:(float)value {
+    CGRect thumb = %orig;
+    UISlider *slider = (UISlider *)self;
+    if (thumb.size.width || !objc_getAssociatedObject(slider, &kBarKey)) return thumb;
+    float minimum = slider.minimumValue, maximum = slider.maximumValue;
+    if (maximum <= minimum) return thumb;
+    // The 9.2.0 rail images span x=3..343 on a 346pt slider: UIKit's track, not the 5..341 thumb travel.
+    CGRect start = %orig(bounds, track, minimum);
+    CGFloat share = MIN(1, MAX(0, (value - minimum) / (maximum - minimum)));
+    if (CGRectGetMidX(start) > CGRectGetMidX(track)) share = 1 - share;
+    thumb.origin.x = CGRectGetMinX(track) + share * track.size.width;
+    return thumb;
+}
+
 - (CGRect)trackRectForBounds:(CGRect)bounds {
     CGRect track = %orig;
     if ((UISlider *)self != sg_scrubSlider || track.size.height <= 0) return track;
@@ -1209,7 +1223,8 @@ static BOOL sameBarPixel(UISlider *slider, float value) {
     // Register once even when off. When enabled the band's owner also reads its
     // private transition generation, which can change without the slider moving.
     if (sg_mixProgress || layout->mixRevision != sg_mixRevision) {
-        if ([slider.accessibilityIdentifier isEqualToString:kSliderID]) SGRPlayerMixSliderLaidOut(slider);
+        if ([slider.accessibilityIdentifier isEqualToString:kSliderID])
+            SGRPlayerMixSliderLaidOut(slider, objc_getAssociatedObject(slider, &kBarKey) != nil);
         layout->mixRevision = sg_mixRevision;
     }
     SGRHeldBar *bar = objc_getAssociatedObject(slider, &kHeldKey);

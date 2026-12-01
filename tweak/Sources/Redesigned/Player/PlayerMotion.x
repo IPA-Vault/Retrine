@@ -75,6 +75,7 @@
 #import "Shared/Player/SGLastTrack.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Player.h"
+#import "PlayerCoverSlot.h"
 #import "Redesigned/Kit/SGRAnimatedCovers.h"
 #import "PlayerLyricLine.h"
 
@@ -1443,9 +1444,14 @@ BOOL SGRPlayerCoverHidden(void) {
     return !coverWanted();
 }
 
+BOOL SGRPlayerMotionOwnsSlot(UIView *slot) {
+    return !coverWanted() || (sg_coverClip && sg_coverClip.superview == slot);
+}
+
 void SGRPlayerLyricStageTakesCover(BOOL takes) {
     if (takes == sg_stageTakesCover) return;
     sg_stageTakesCover = takes;
+    SGRPlayerCoverRolesChanged();
     setCoverShown(coverWanted(), SGRPlayerBackgroundFromArtwork(SGRPlayerBackground()));
 }
 
@@ -1474,6 +1480,7 @@ static void attachCoverClip(void) {
         UIView *cover = SGRPlayerShowingCover();
         if (!cover) return;
         [cover addSubview:clip];
+        SGRPlayerRefreshCoverSlot(cover, nil);
         holder = cover;
     }
     if (!CGRectEqualToRect(clip.frame, holder.bounds)) clip.frame = holder.bounds;
@@ -1636,6 +1643,7 @@ static void clearForReplacement(BOOL animated, BOOL fieldClipFollows) {
     sg_motion = nil;
     if (old && !fieldClipFollows) SGRPlayerLyricClipChanged();
     sg_coverClip = nil;
+    if (old || inCover) SGRPlayerCoverRolesChanged();
     sg_shown = nil;
     sg_stillOf = nil;
     sg_motionFile = nil;
@@ -1680,6 +1688,7 @@ static void showInCover(NSString *track, NSURL *file, UIImage *poster) {
 // it is seen. `name` is what the log calls it.
 static void showBehind(NSString *track, NSString *name, void (^draw)(SGRPlayerMotionView *motion)) {
     sg_motion = [[SGRPlayerMotionView alloc] initWithFrame:CGRectZero];
+    SGRPlayerCoverRolesChanged();
     sg_shown = track;
     SGRPlayerMotionView *motion = sg_motion;
     __weak SGRPlayerMotionView *weakMotion = motion;   // the clip holds the block
