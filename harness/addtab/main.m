@@ -242,32 +242,36 @@ static void checkOrganizer(UITableViewController *page) {
     SGForEachView(cell, ^(UIView *v) { if ([NSStringFromClass(v.class) containsString:@"ReorderControl"]) handle = v; });
     HARNESS_CHECK(handle.window);
     CGPoint start = [handle convertPoint:CGPointMake(CGRectGetMidX(handle.bounds), CGRectGetMidY(handle.bounds)) toView:table.window];
-    CGRect target = [table rectForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:from.section + 1]];
-    CGPoint end = [table convertPoint:CGPointMake(start.x, CGRectGetMidY(target)) toView:table.window];
+    NSIndexPath *apart = [NSIndexPath indexPathForRow:0 inSection:from.section + 1];
+    CGRect target = [table rectForRowAtIndexPath:apart];
+    CGPoint end = [table convertPoint:CGPointMake(CGRectGetMidX(target), CGRectGetMidY(target)) toView:table.window];
     HARNESS_CHECK([[table.window hitTest:start withEvent:nil] isDescendantOfView:handle]);
-    HARNESS_CHECK(CGRectContainsPoint(table.window.bounds, end));
+    HARNESS_CHECK([[table indexPathForRowAtPoint:[table convertPoint:end fromView:table.window]] isEqual:apart]);
+    HARNESS_CHECK([[table.window hitTest:end withEvent:nil] isDescendantOfView:[table cellForRowAtIndexPath:apart]]);
     [UIView setAnimationsEnabled:YES];
     UITouch *finger = SGHarnessTouchDown(table.window, start);
     NSTimeInterval pressed = NSProcessInfo.processInfo.systemUptime;
     NSTimeInterval hold = [UILongPressGestureRecognizer new].minimumPressDuration;
     NSInteger displayed = [table.dataSource tableView:table numberOfRowsInSection:from.section];
-    __block BOOL lifted = NO, published = NO, observed = NO;
+    __block NSTimeInterval publishedAt = 0, liftedAt = 0;
+    __block BOOL atDestination = NO, observed = NO;
     NSTimer *drag = [NSTimer timerWithTimeInterval:1.0 / 60 repeats:YES block:^(NSTimer *timer) {
-        NSTimeInterval elapsed = NSProcessInfo.processInfo.systemUptime - pressed;
+        NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+        NSTimeInterval elapsed = now - pressed;
         if (elapsed < hold) return;
-        if (lifted) {
+        if (liftedAt) {
             NSIndexPath *arrived = findRow(page, @"Browse");
             if ([SGRNavbarSplit().firstObject[@"id"] isEqual:@"검색하기"] && arrived) {
                 [timer invalidate];
                 [UIView setAnimationsEnabled:NO];
                 HARNESS_CHECK(arrived.section == from.section);
                 checkCustomDraft(page);
-            } else if (elapsed > 5) HARNESS_FAIL(@"drop did not settle: Browse row %@, Apart %@", arrived, SGRNavbarSplit());
+            } else if (now - liftedAt > 5) HARNESS_FAIL(@"drop did not settle: Browse row %@, Apart %@", arrived, SGRNavbarSplit());
             return;
         }
         CGFloat t = MIN(1, (elapsed - hold) / .6);
-        if (!published && t >= .5) {
-            published = YES;
+        if (!publishedAt && t >= .5 && [[page valueForKey:@"reordering"] boolValue]) {
+            publishedAt = now;
             SGRObserveNavbarStock([SGRNavbarStock() arrayByAddingObject:@"Browse"], YES);
             dispatch_async(dispatch_get_main_queue(), ^{
                 HARNESS_CHECK([table.dataSource tableView:table numberOfRowsInSection:from.section] == displayed);
@@ -275,11 +279,15 @@ static void checkOrganizer(UITableViewController *page) {
             });
         }
         CGPoint point = CGPointMake(start.x + t * (end.x - start.x), start.y + t * (end.y - start.y));
-        if (t < 1) SGHarnessTouchMove(finger, point);
+        if (!atDestination) {
+            SGHarnessTouchMove(finger, point);
+            atDestination = t == 1;
+        }
         else if (observed) {
-            SGHarnessTouchUp(finger, point);
-            lifted = YES;
-        } else if (elapsed > 5) HARNESS_FAIL(@"stock observation not delivered during drag");
+            SGHarnessTouchUp(finger, end);
+            liftedAt = NSProcessInfo.processInfo.systemUptime;
+        } else if (!publishedAt && elapsed > 5) HARNESS_FAIL(@"UIKit did not begin reordering");
+        else if (publishedAt && now - publishedAt > 5) HARNESS_FAIL(@"stock observation not delivered during drag");
     }];
     [NSRunLoop.mainRunLoop addTimer:drag forMode:NSRunLoopCommonModes];
 }
