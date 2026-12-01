@@ -8,6 +8,7 @@
 #import "Redesigned/Player/PlayerQueue.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Kit/SGRPlayingBarsView.h"
 #import "../harness-fail.h"
 
 @implementation SPTPlayerTrack
@@ -106,6 +107,8 @@ NSString *SGURIString(id uri) { return [uri isKindOfClass:NSURL.class] ? [uri ab
 NSArray *SGPlayerUpcomingTracks(SPTPlayerState *value, NSUInteger limit) { return value.future ?: @[]; }
 NSString *SGL(NSString *key, NSString *english) { return english; }
 static BOOL stubAutoMixFlag;
+static NSNumber *playingBars;
+static BOOL reduceMotion;
 static NSNumber *historyPreference;
 static BOOL stubAutoMixApplied;
 static NSInteger stubAutoMixApplies;
@@ -113,6 +116,7 @@ static BOOL stubTransitionKnown;
 static SGTransitionSettings stubTransitionSettings;
 BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGFlag(NSString *key, BOOL fallback) {
+    if ([key isEqual:SGRKeyPlayingBars] && playingBars) return playingBars.boolValue;
     if ([key isEqualToString:@"spotifyglass.automix"]) return stubAutoMixFlag;
     if ([key isEqualToString:SGRKeyPlayerQueueHistory] && historyPreference) return historyPreference.boolValue;
     return fallback;
@@ -125,11 +129,15 @@ void SGSetEnabled(NSString *key, BOOL on) {
 void SGPresentDark(UIViewController *controller) { controller.overrideUserInterfaceStyle = UIUserInterfaceStyleDark; }
 UIViewController *SGTopController(void) { return window.rootViewController; }
 UIColor *SGRPrimary(void) { return UIColor.whiteColor; }
+UIColor *SGRAccent(void) { return UIColor.greenColor; }
+CGRect SGRSettledPlayerRect(UIWindow *window) { return CGRectNull; }
+NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"FixturePlayerVisibility";
+NSNotificationName const SGRAccentDidChangeNotification = @"FixtureAccentChange";
 UIColor *SGRSecondary(void) { return UIColor.grayColor; }
 const CGFloat SGRGrid = 8;
 const NSTimeInterval SGRCrossfade = 0;
 BOOL SGRIncreaseContrast(void) { return NO; }
-BOOL SGRReduceMotion(void) { return NO; }
+BOOL SGRReduceMotion(void) { return reduceMotion; }
 void SGRAnimate(SGRMotion motion, void (^animations)(void), void (^completion)(BOOL finished)) {
     if (animations) animations();
     if (completion) completion(YES);
@@ -237,7 +245,9 @@ static NSUInteger visibleHeadings(UIView *view, NSString *text) {
 }
 static void report(NSString *revision) {
     state.queueRevision = revision;
-    for (id<SGPlayerStateObserver> observer in observers.allObjects) [observer playerStateDidReport:state];
+    for (id<SGPlayerStateObserver> observer in observers.allObjects) {
+        if ([observer respondsToSelector:@selector(playerStateDidReport:)]) [observer playerStateDidReport:state];
+    }
 }
 
 static UIView *findReorderControl(UIView *view) {
@@ -444,7 +454,7 @@ static void checkQueueDrag(SGRPlayerQueueController *list, UIViewController *pag
 
     // Both cells have the same local frame. Only the one under the pin in TABLE coordinates should be clipped.
     UIView *wrapper = [[UIView alloc] initWithFrame:CGRectMake(0, table.contentOffset.y + 200, 100, 100)];
-    UITableViewCell *probe = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"track"];
+    UITableViewCell *probe = [[lifted.class alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"track"];
     probe.frame = CGRectMake(0, 0, 100, 56);
     [table addSubview:wrapper];
     [wrapper addSubview:probe];
@@ -838,6 +848,100 @@ static void run(void) {
     UITableView *table = screen.tableView;
     [table layoutIfNeeded];
     until(@"Up Next section mounted", ^BOOL { return [table headerViewForSection:2].window != nil; });
+    UITableViewCell *currentCell = [table cellForRowAtIndexPath:row(1,0)];
+    SGRPlayingBarsView *(^indicator)(UIView *) = ^SGRPlayingBarsView *(UIView *parent) {
+        for (UIView *view in parent.subviews) if ([view isKindOfClass:SGRPlayingBarsView.class]) return (id)view;
+        return nil;
+    };
+    void (^toggleBars)(BOOL) = ^(BOOL on) {
+        playingBars = @(on);
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayingBarsDidChangeNotification object:nil];
+    };
+    check(!indicator(currentCell.contentView), @"clean defaults leave Now Playing undecorated");
+    [state.track setValue:@"spotify:track:duplicate" forKey:@"URI"];
+    [state setValue:@YES forKey:@"isPlaying"];
+    toggleBars(YES);
+    SGRPlayingBarsView *mark = indicator(currentCell.contentView);
+    check(mark && !mark.userInteractionEnabled && mark.accessibilityElementsHidden && !mark.isAccessibilityElement,
+          @"live opt-in decorates mounted Now Playing without adding an accessibility element");
+    for (UITableViewCell *visible in table.visibleCells) {
+        check((indicator(visible.contentView) != nil) == (visible == currentCell), @"only the Now Playing occurrence has bars");
+    }
+    [state.track setValue:@"spotify:track:current" forKey:@"URI"];
+    UIListContentView *contentView = (id)currentCell.contentView;
+    if (![contentView isKindOfClass:UIListContentView.class])
+        for (UIView *v in currentCell.contentView.subviews) if ([v isKindOfClass:UIListContentView.class]) contentView = (id)v;
+    UILayoutGuide *guide = contentView.imageLayoutGuide;
+    check(guide && CGRectEqualToRect(mark.frame, [guide.owningView convertRect:guide.layoutFrame toView:mark.superview]), @"bars match the UIKit artwork guide");
+    UIListContentConfiguration *originalContent = (id)currentCell.contentConfiguration;
+    UIListContentConfiguration *changedContent = [originalContent copy];
+    changedContent.image = fetchedCover;
+    changedContent.imageProperties.reservedLayoutSize = CGSizeMake(32,32);
+    currentCell.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+    currentCell.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryAccessibilityLarge;
+    currentCell.contentConfiguration = changedContent;
+    [currentCell setNeedsLayout]; [currentCell layoutIfNeeded];
+    UIListContentView *rebound = (id)currentCell.contentView;
+    if (![rebound isKindOfClass:UIListContentView.class])
+        for (UIView *v in currentCell.contentView.subviews) if ([v isKindOfClass:UIListContentView.class]) rebound = (id)v;
+    UILayoutGuide *changedGuide = rebound.imageLayoutGuide;
+    HARNESS_CHECK(changedGuide && CGRectEqualToRect(mark.frame, [changedGuide.owningView convertRect:changedGuide.layoutFrame toView:mark.superview]));
+    currentCell.semanticContentAttribute = UISemanticContentAttributeUnspecified;
+    [currentCell.traitOverrides removeTrait:UITraitPreferredContentSizeCategory.class];
+    currentCell.contentConfiguration = originalContent;
+    [currentCell setNeedsLayout]; [currentCell layoutIfNeeded];
+    CALayer *bar = mark.layer.sublayers.firstObject;
+    [CATransaction flush];
+    until(@"foreground playback starts", ^BOOL { return bar.animationKeys.count > 0; });
+    CGFloat sample = bar.presentationLayer.transform.m22;
+    until(@"bar height changes with the clock", ^BOOL { return fabs(bar.presentationLayer.transform.m22 - sample) > .05; });
+    currentCell.transform = CGAffineTransformMakeTranslation(0, -CGRectGetHeight(window.bounds) * 2);
+    HARNESS_CHECK(!bar.animationKeys.count);
+    currentCell.transform = CGAffineTransformIdentity;
+    [currentCell layoutIfNeeded];
+    HARNESS_CHECK(bar.animationKeys.count);
+    CFTimeInterval phase = [bar animationForKey:@"transform.scale.y"].beginTime;
+    [currentCell setNeedsLayout]; [currentCell layoutIfNeeded];
+    check([bar animationForKey:@"transform.scale.y"].beginTime == phase, @"row layout preserves the bar phase");
+    [state setValue:@YES forKey:@"isPaused"];
+    for (id<SGPlayerStateObserver> observer in observers.allObjects) [observer playerStateDidChange:state];
+    check(!bar.animationKeys.count && bar.transform.m22 > 0 && bar.transform.m22 < .5, @"pause exposes a low nonblank static bar");
+    [state setValue:@NO forKey:@"isPaused"];
+    reduceMotion = YES;
+    [NSNotificationCenter.defaultCenter postNotificationName:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
+    [currentCell setNeedsLayout]; [currentCell layoutIfNeeded];
+    check(!bar.animationKeys.count, @"Reduce Motion keeps playing bars static");
+    reduceMotion = NO;
+    [currentCell setNeedsLayout]; [currentCell layoutIfNeeded];
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+    until(@"background removes animations", ^BOOL { return !bar.animationKeys.count; });
+    SPTPlayerTrack *beforeSkip = state.track;
+    QueueTrack *duplicate = song(@"other-uid", @"Current");
+    [duplicate setValue:beforeSkip.URI forKey:@"URI"];
+    [state setValue:duplicate forKey:@"track"];
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    until(@"foreground rejects a stale UID", ^BOOL { return !mark.superview; });
+    [state setValue:beforeSkip forKey:@"track"];
+    for (id<SGPlayerStateObserver> observer in observers.allObjects) [observer playerStateDidChange:state];
+    until(@"foreground snapshot rebind", ^BOOL {
+        [table layoutIfNeeded];
+        UIView *current = [table cellForRowAtIndexPath:row(1,0)].contentView;
+        return indicator(current).layer.sublayers.firstObject.animationKeys.count > 0;
+    });
+    currentCell = [table cellForRowAtIndexPath:row(1,0)];
+    mark = indicator(currentCell.contentView);
+    check(mark && mark.layer.sublayers.firstObject.animationKeys.count, @"rebind after background resumes the live occurrence");
+    duplicate.UID = nil;
+    [state setValue:duplicate forKey:@"track"];
+    [currentCell setNeedsLayout]; [currentCell layoutIfNeeded];
+    check(!indicator(currentCell.contentView), @"a snapshot UID cannot match a missing player UID");
+    [state setValue:beforeSkip forKey:@"track"];
+    [currentCell setNeedsLayout]; [currentCell layoutIfNeeded];
+    mark = indicator(currentCell.contentView);
+    CALayer *reboundBar = mark.layer.sublayers.firstObject;
+    HARNESS_CHECK(reboundBar.animationKeys.count);
+    toggleBars(NO);
+    check(!mark.superview && !reboundBar.animationKeys.count, @"live opt-out detaches and stops the bars");
     check(visibleHeadings([table headerViewForSection:2], @"Up Next") == 1,
           @"Up Next has exactly one visible heading");
     UILabel *now = labelIn([table headerViewForSection:1], @"Now Playing"), *next = labelIn([table headerViewForSection:2], @"Up Next");
@@ -1055,7 +1159,10 @@ static void run(void) {
     [musicPage.view layoutIfNeeded];
     SGRPlayerQueueController *musicList = (SGRPlayerQueueController *)musicPage.childViewControllers.firstObject;
     UITableView *musicTable = musicList.tableView;
+    toggleBars(YES);
     [musicTable layoutIfNeeded];
+    for (UITableViewCell *visible in musicTable.visibleCells)
+        check(!indicator(visible.contentView), @"Music queue has no Now Playing row");
     NSInteger upcomingSection = [musicTable numberOfSections] - 1;
     UITableViewCell *firstCell = [musicTable cellForRowAtIndexPath:row(upcomingSection, 0)];
     [firstCell layoutIfNeeded];

@@ -26,7 +26,8 @@
         player.currentQueue.nextTracks = next;
         [state setValue:next forKey:@"future"];
         state.queueRevision = @"2";
-        for (id<SGPlayerStateObserver> observer in observers.allObjects) [observer playerStateDidReport:state];
+        for (id<SGPlayerStateObserver> observer in observers.allObjects)
+            if ([observer respondsToSelector:@selector(playerStateDidReport:)]) [observer playerStateDidReport:state];
     }
 }
 @end

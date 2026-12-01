@@ -39,7 +39,8 @@ def main(out):
         "CFBundleExecutable": "check", "CFBundleIdentifier": "app.retrine.covers.check", "CFBundleVersion": "1",
     }))
     run(*cc, Path(__file__).with_name("check.m"), out/"store.o", out/"hook.o", out/"media.o", art/"SGMotionClip.m",
-        art/"SGMotionTicket.m", src/"Shared/Player/SGLastTrack.m", src/"Shared/AdBlock/Protobuf.m", "-framework", "UIKit", "-framework", "Foundation",
+        art/"SGMotionTicket.m", src/"Shared/Player/SGLastTrack.m", src/"Shared/AdBlock/Protobuf.m",
+        src/"Redesigned/Kit/SGRPlayingBarsView.m", "-framework", "QuartzCore", "-framework", "UIKit", "-framework", "Foundation",
         "-framework", "AVFoundation", "-framework", "ImageIO", "-framework", "CoreGraphics", "-framework", "CoreMedia",
         "-framework", "CoreVideo", "-framework", "UniformTypeIdentifiers", "-o", exe)
     run("codesign", "-f", "-s", "-", app)

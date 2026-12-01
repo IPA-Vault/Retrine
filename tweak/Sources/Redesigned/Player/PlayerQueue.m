@@ -22,6 +22,7 @@
 #import "Player.h"
 #import "PlayerMix.h"
 #import "PlayerQueue.h"
+#import "Redesigned/Kit/SGRPlayingBarsView.h"
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import <objc/message.h>
 
@@ -127,6 +128,7 @@ static SGRQueueSource sourceOf(SPTPlayerTrack *track) {
 @property (nonatomic, copy) NSString *title, *subtitle;
 @property (nonatomic, copy) NSArray<SPTPlayerTrack *> *tracks;
 @property (nonatomic) BOOL upcoming;
+@property (nonatomic) BOOL nowPlaying;
 // The sheet's Up Next, with its heading and the blend under it (SGRQueueUpNextHeader).
 @property (nonatomic) BOOL upNext;
 // The Music app's page: the room the player's thumbnail and title stand in and the toggles under them, as a section of
@@ -574,6 +576,40 @@ static NSArray *reportKey(SPTPlayerState *state) {
 }
 
 static NSArray *statePast(SPTPlayerState *state);
+
+@interface SGRQueueTrackCell : UITableViewCell
+@property (nonatomic, strong) SPTPlayerTrack *currentOccurrence;
+- (void)updateBars;
+@end
+@implementation SGRQueueTrackCell
+- (void)updateBars {
+    SPTPlayerTrack *row = self.currentOccurrence;
+    if (!row || !SGRPlayingBarsEnabled()) { SGRWithdrawBars(self); return; }
+    SPTPlayerTrack *playing = SGPlayerState().track;
+    NSString *uid = queueValue(row, @"UID"), *playingUID = queueValue(playing, @"UID");
+    NSString *uri = SGURIString(row.URI);
+    BOOL hasUID = [uid isKindOfClass:NSString.class] && uid.length;
+    BOOL playingHasUID = [playingUID isKindOfClass:NSString.class] && playingUID.length;
+    if (!uri.length || ![uri isEqualToString:SGURIString(playing.URI)] ||
+        hasUID != playingHasUID || (hasUID && ![uid isEqualToString:playingUID])) {
+        SGRWithdrawBars(self);
+        return;
+    }
+    UIView *parent = self.contentView;
+    UIListContentView *content = nil;
+    if ([parent isKindOfClass:UIListContentView.class]) content = (id)parent;
+    else for (UIView *v in parent.subviews) if ([v isKindOfClass:UIListContentView.class]) { content = (id)v; break; }
+    UILayoutGuide *guide = content.imageLayoutGuide;
+    SGRMountBars(self, guide.owningView ? parent : nil, [guide.owningView convertRect:guide.layoutFrame toView:parent],
+                 SGRRadiusThumb, kCACornerCurveContinuous, NO, nil, nil);
+}
+- (void)layoutSubviews { [super layoutSubviews]; [self updateBars]; }
+- (void)prepareForReuse {
+    SGRForgetBarsRow(self, SGRBarsQueue);
+    self.currentOccurrence = nil;
+    [super prepareForReuse];
+}
+@end
 
 @implementation SGRPlayerQueueController {
     NSArray<SPTPlayerTrack *> *_tracks;
@@ -1197,6 +1233,7 @@ static char kCellBadgeKey;
 - (NSArray<SGRQueueGroup *> *)sheetGroups {
     SGRQueueGroup *history = groupOf(_history.count ? SGL(@"settings.player.queue.history", @"History") : nil, nil, _history, NO);
     SGRQueueGroup *now = groupOf(_current ? SGL(@"settings.player.queue.now", @"Now Playing") : nil, nil, _current ? @[_current] : @[], NO);
+    now.nowPlaying = YES;
     SGRQueueGroup *next = groupOf(nil, nil, _tracks, YES);
     next.upNext = YES;
     return _showsHistory ? @[history, now, next] : @[now, next];
@@ -1994,6 +2031,11 @@ static UIImage *coverPlaceholder(void) {
 
 - (void)repaintCell:(UITableViewCell *)cell atPath:(NSIndexPath *)path {
     if (!cell) return;
+    SGRQueueTrackCell *trackCell = (SGRQueueTrackCell *)cell;
+    trackCell.currentOccurrence = [self groupAt:path.section].nowPlaying ? [self trackAt:path] : nil;
+    if (trackCell.currentOccurrence) SGRWatchBarsRow(cell, SGRBarsQueue);
+    else SGRForgetBarsRow(cell, SGRBarsQueue);
+    [trackCell updateBars];
     UIListContentConfiguration *content = (id)cell.contentConfiguration;
     if (![content isKindOfClass:UIListContentConfiguration.class]) return;
     SGRQueueArtwork *descriptor = _descriptors[path];
@@ -2103,7 +2145,7 @@ static const CGFloat kMusicHistoryGap = 25;
 
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     UITableViewCell *cell = [table dequeueReusableCellWithIdentifier:@"track"]
-        ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"track"];
+        ?: [[SGRQueueTrackCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:@"track"];
     if (_musicStyle) clearCut(cell);
     cell.backgroundColor = [UIColor colorWithWhite:1 alpha:0.08];
     SPTPlayerTrack *track = [self trackAt:path];
@@ -2171,6 +2213,11 @@ static const CGFloat kMusicHistoryGap = 25;
 }
 
 #pragma mark - moving a song
+
+- (void)tableView:(UITableView *)table didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)path {
+    ((SGRQueueTrackCell *)cell).currentOccurrence = nil;
+    SGRForgetBarsRow(cell, SGRBarsQueue);
+}
 
 - (BOOL)tableView:(UITableView *)table canMoveRowAtIndexPath:(NSIndexPath *)path {
     SGRQueueGroup *group = [self groupAt:path.section];

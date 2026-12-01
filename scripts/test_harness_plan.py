@@ -136,6 +136,8 @@ class BuildInputSelection(unittest.TestCase):
         index = planner.build_index()
         for source, name in [
             ("Playlist/PlaylistRows.x", "Playlist chip row"),
+            ("Kit/SGRPlayingBarsView.m", "Page playing bars"),
+            ("Kit/SGRPlayingBarsView.m", "Queue playing bars"),
             ("Player/PlayerLyricLine.x", "Player lyric preview margin"),
             ("Player/PlayerFooter.x", "Player lyric preview margin"),
         ]:

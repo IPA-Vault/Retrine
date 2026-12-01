@@ -6,6 +6,7 @@
 #import <ImageIO/ImageIO.h>
 #import "Shared/Player/SGLastTrack.h"
 #import "Shared/Player/PlayerState.h"
+#import "Redesigned/Kit/SGRPlayingBarsView.h"
 #import <objc/runtime.h>
 #import <AVFoundation/AVFoundation.h>
 #import <signal.h>
@@ -37,7 +38,13 @@ static BOOL red(UIImage *image) {
     CGContextRelease(ctx); CGColorSpaceRelease(rgb);
     return rgba[0] > 200 && rgba[2] < 30;
 }
-BOOL SGFlag(NSString *key, BOOL fallback) { return fallback; }
+static BOOL listBars;
+BOOL SGFlag(NSString *key, BOOL fallback) { return [key isEqual:SGRKeyPlayingBars] ? listBars : fallback; }
+CGRect SGRSettledPlayerRect(UIWindow *window) { return CGRectNull; }
+NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"FixturePlayerVisibility";
+NSNotificationName const SGRAccentDidChangeNotification = @"FixtureAccentChange";
+UIColor *SGRAccent(void) { return UIColor.greenColor; }
+BOOL SGRReduceMotion(void) { return NO; }
 dispatch_block_t SGSpotifyMetadataRequestAllowConstrained(NSString *path, NSData *body, BOOL allow, SGSpotifyMetadataReply done) {
     HARNESS_CHECK([path isEqual:@"/metadata/4/album/00000000000000000000000000000001?market=from_token"] && !body && !allow);
     metadataReply = [done copy];
@@ -299,6 +306,15 @@ static void lists(BOOL all) {
     AttachmentView *reused = [[AttachmentView alloc] initWithImage:first];
     AttachmentView *detached = [[AttachmentView alloc] initWithImage:first];
     for (AttachmentView *view in @[a,b,owned,reused]) view.attached = YES;
+    UIView *trackRow = [[UIView alloc] initWithFrame:b.bounds];
+    [tree addSubview:trackRow];
+    [trackRow addSubview:b];
+    UIView *signal = [[UIView alloc] initWithFrame:CGRectMake(0,0,12,12)];
+    [trackRow addSubview:signal];
+    listBars = YES;
+    SGRArtworkBars(trackRow, trackRow, b, signal);
+    UIView *bars = trackRow.subviews.lastObject;
+    HARNESS_CHECK([bars isKindOfClass:SGRPlayingBarsView.class]);
     UIImage *(^shown)(UIImageView *) = ^UIImage *(UIImageView *host) {
         for (UIImageView *child in host.subviews) if ([child isKindOfClass:UIImageView.class]) return child.image;
         return host.image;
@@ -373,6 +389,10 @@ static void lists(BOOL all) {
     HARNESS_CHECK(shown(b) == large);
     SGAlbumCoverBindHost(b, @"chosen", uri);
     HARNESS_CHECK(red(shown(b)));
+    HARNESS_CHECK(trackRow.subviews.lastObject == bars && b.subviews.lastObject.superview == b);
+    listBars = NO;
+    SGRWithdrawBars(trackRow);
+    HARNESS_CHECK(!bars.superview && red(shown(b)) && b.image == large);
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSMutableDictionary *last = [@{@"uri":@"spotify:track:0000000000000000000001", @"albumURI":uri, @"title":@"Stopped"} mutableCopy];
     [defaults setVolatileDomain:@{SGKeyLastTrack:last} forName:NSArgumentDomain];

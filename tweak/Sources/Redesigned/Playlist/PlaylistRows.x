@@ -28,6 +28,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRPress.h"
 #import "Playlist.h"
+#import "Redesigned/Kit/SGRPlayingBarsView.h"
 
 // Under the text rather than the whole row, as the Music app draws it; the trailing end clears the page margin.
 static const CGFloat kHairline = 0.5, kHairlineGap = 12;
@@ -171,6 +172,16 @@ static BOOL applyRow(UIView *cell) {
     return YES;
 }
 
+static void updateBars(UIView *cell, UIView *row) {
+    if (!row) { SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
+    SGRWatchBarsRow(cell, SGRBarsPlaylist);
+    if (!SGRPlayingBarsEnabled()) { SGRWithdrawBars(cell); return; }
+    UIView *art = SGRFindByIdentifier(row, @"Encore.ImageView", &kArtKey) ?: artHolderIn(row);
+    UIView *wrapper = SGRFindByIdentifier(row, @"Components.UI.PlayIndicator", NULL);
+    SGRObserveIndicator(cell, wrapper, row, nil, nil, nil);
+    SGRArtworkBars(cell, row, art, wrapper);
+}
+
 %hook _TtC35ListUXPlatform_FreeTierPlaylistImpl25ElementCollectionViewCell
 - (void)layoutSubviews {
     %orig;
@@ -181,7 +192,10 @@ static BOOL applyRow(UIView *cell) {
     } else if (objc_getAssociatedObject(cell, &kRecommendationStateKey)) {
         restoreRecommendation(cell);
     }
-    if (!SGRPlaylistHeaderOf(cell)) return;
+    if (!SGRPlaylistHeaderOf(cell)) { SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
+    UIView *track = [cell.accessibilityIdentifier isEqual:@"Playlist.ItemCell"] ?
+        SGRFindByIdentifier(cell, @"Encore.ListRow", &kRowKey) : nil;
+    updateBars(cell, SGRFindByIdentifier(track, @"Track.Row.Content.Title", NULL) ? track : nil);
     SGRClearCellPaint(cell);
     // A track row is not the curation row, so only the other cells are searched for its toolbar.
     if (!applyRow(cell)) SGRPlaylistTakeCuration(cell);
@@ -205,7 +219,12 @@ static BOOL applyRow(UIView *cell) {
     return result;
 }
 
+- (void)didMoveToWindow {
+    %orig;
+    SGRBarsRowMoved((UIView *)self);
+}
 - (void)prepareForReuse {
+    SGRForgetBarsRow((UIView *)self, SGRBarsPlaylist);
     restoreRecommendation((UICollectionViewCell *)self);
     %orig;
 }
@@ -278,9 +297,18 @@ static void followChipRow(UIScrollView *list) {
 - (void)layoutSubviews {
     %orig;
     UIView *cell = (UIView *)self;
-    if (!sgr_playlistRoot || !SGIsInside(cell, sgr_playlistRoot)) return;
+    if (!sgr_playlistRoot || !SGIsInside(cell, sgr_playlistRoot)) { SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
+    updateBars(cell, SGRFindByIdentifier(cell, @"Track.Row", &kTrackRowKey));
     SGRClearCellPaint(cell);
     applyRow(cell);
+}
+- (void)didMoveToWindow {
+    %orig;
+    SGRBarsRowMoved((UIView *)self);
+}
+- (void)prepareForReuse {
+    SGRForgetBarsRow((UIView *)self, SGRBarsPlaylist);
+    %orig;
 }
 %end
 

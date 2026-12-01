@@ -8,6 +8,8 @@
 // names: `none` at once, or in `late` a second in; Following, as saved, after the tap made at 2.5 s.
 #import <UIKit/UIKit.h>
 #import "../harness-wait.h"
+#import "../shared/bars-check.h"
+#import "../shared/bars-player.h"
 #import "../album/motion-visibility.h"
 #import "../album/hero-veil-check.h"
 #import "Redesigned/Kit/SGRHeaderInfo.h"
@@ -222,6 +224,26 @@ static NSArray<NSArray *> *musicList(void) {
     UIView *content = box(cell.contentView, UIView.class, CGRectMake(0, 0, view.bounds.size.width, height), nil);
     if (!kind.length) return cell;
     UIView *element = box(content, UIView.class, content.bounds, kind);
+    BOOL nested = [kind isEqual:@"Fixture.Carousel"];
+    if (nested) {
+        UICollectionView *carousel = [[UICollectionView alloc] initWithFrame:element.bounds collectionViewLayout:[UICollectionViewFlowLayout new]];
+        [element addSubview:carousel];
+        UICollectionViewCell *card = [[_TtC12Element_List18CollectionViewCell alloc] initWithFrame:carousel.bounds];
+        [carousel addSubview:card];
+        element = box(card.contentView, UIView.class, card.bounds, @"Components.UI.RetrievalRowElementUI_Loaded");
+    }
+    if (nested || [kind isEqual:@"Components.UI.RetrievalRowElementUI_Loaded"]) {
+        UIView *row = box(element, UIView.class, element.bounds, @"Encore.ListRow");
+        box(row, UIImageView.class, CGRectMake(200,0,40,40), @"Swipe.Action");
+        if (path.item == 0 || nested) {
+            UIView *leading = box(row, UIView.class, CGRectMake(0,0,18,40), @"Rank.LeadingView");
+            label(leading, leading.bounds, @"1", 14, UIColor.whiteColor, @"Rank");
+        }
+        box(row, UIImageView.class, CGRectMake(22,0,40,40), @"Encore.ImageView");
+        box(row, UIControl.class, CGRectMake(270,0,40,40), @"Components.UI.ContextMenuButton-5673WA8EEUSPx1ir26lhGW");
+        barsSignal(row, YES);
+        return cell;
+    }
     CGFloat W = view.bounds.size.width;
     if ([kind isEqualToString:@"Components.UI.SectionHeadingHome"]) {
         label(element, CGRectMake(16, 8, W - 32, 22), item[2], 19, UIColor.whiteColor, @"Encore.Label");
@@ -548,11 +570,55 @@ static void verifyTitle(UIView *root, BOOL rtl) {
     } else {
         list.dataSource = self.source;
     }
+    BOOL barsCase = [NSProcessInfo.processInfo.arguments containsObject:@"playing-bars"];
+    if (barsCase) self.source.items = @[@[@"Components.UI.RetrievalRowElementUI_Loaded", @64],
+                                        @[@"Components.UI.RetrievalRowElementUI_Loaded", @104], @[@"Fixture.Carousel", @64]];
     scroll.contentSize = CGSizeMake(W, 3000);
     if (collapsed) scroll.contentOffset = CGPointMake(0, 468);
 
     [self.window makeKeyAndVisible];
 
+    if (barsCase) {
+        UIView *jam = barsSignal(root.view, YES);
+        HarnessWhen(@"artist list materialized", ^BOOL { return list.visibleCells.count == 3; }, ^{
+            UIView *track = [list cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+            UIView *release = [list cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]];
+            UIView *carousel = [list cellForItemAtIndexPath:[NSIndexPath indexPathForItem:2 inSection:0]];
+            SGRFixturePlayingTrack(@"spotify:track:5673WA8EEUSPx1ir26lhGW");
+            barsToggle(YES);
+            UIView *art = SGRFindByIdentifier(track, @"Encore.ImageView", NULL);
+            HARNESS_CHECK(barsIn(track) && CGRectEqualToRect(barsIn(track).frame, art.frame));
+            HARNESS_CHECK(!barsIn(release) && jam.subviews.firstObject.alpha == .625);
+            HARNESS_CHECK(!barsIn(carousel) && SGRFindByIdentifier(carousel, @"Components.UI.PlayIndicator", NULL).subviews.firstObject.alpha == .625);
+            HARNESS_CHECK(SGRFindByIdentifier(release, @"Components.UI.PlayIndicator", NULL).subviews.firstObject.alpha == .625);
+            SGRFixturePlayingTrack(@"spotify:track:0000000000000000000001");
+            HARNESS_CHECK(!barsIn(track));
+            SGRFixturePlayingTrack(@"spotify:track:5673WA8EEUSPx1ir26lhGW");
+            UIView *duplicateRow = SGRFindByIdentifier(release, @"Encore.ListRow", NULL);
+            UIView *rank = box(duplicateRow, UIView.class, CGRectMake(0,0,18,40), @"Rank.LeadingView");
+            label(rank, rank.bounds, @"2", 14, UIColor.whiteColor, @"Rank");
+            [release setNeedsLayout]; [release layoutIfNeeded];
+            HARNESS_CHECK(!barsIn(track) && !barsIn(release));
+            rank.alpha = 0;
+            [CATransaction flush];
+            dispatch_async(dispatch_get_main_queue(), ^{
+                HARNESS_CHECK(!barsIn(release) && barsIn(track));
+                HARNESS_CHECK(SGRFindByIdentifier(track, @"Rank", NULL).alpha == 1);
+                // Let the outgoing watch's queued peer refresh finish before the rank returns.
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    rank.alpha = 1;
+                    [CATransaction flush];
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        if (barsIn(track) || barsIn(release)) HARNESS_FAIL(@"a restored duplicate rank must withdraw both marks");
+                        barsToggle(NO);
+                        NSLog(@"[harness] PASS artist playing bars");
+                        exit(0);
+                    });
+                });
+            });
+        });
+        return YES;
+    }
     if ([NSProcessInfo.processInfo.arguments containsObject:@"verify-logos"]) {
         HarnessWhen(@"logo menu attached", ^BOOL { return [(SGRHeaderInfo *)veilFind(root.view, @"SGRHeaderInfo") chooseLogo] != nil; }, ^{
             verifyLogos((MockArtistPageController *)root, header, scroll);

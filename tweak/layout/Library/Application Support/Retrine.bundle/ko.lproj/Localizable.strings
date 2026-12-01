@@ -346,6 +346,8 @@
 "settings.appearance.saved_mark.title" = "저장 표시";
 "settings.appearance.play_page_color.subtitle" = "재생 버튼의 기호와 글자가 페이지 색상을 따릅니다. 끄면 강조 색상을 따릅니다";
 "settings.appearance.play_page_color.title" = "페이지 색상의 재생 버튼";
+"settings.appearance.playing_bars.subtitle" = "대기열, 플레이리스트, 아티스트 페이지와 앨범에서 현재 곡을 움직이는 막대로 표시합니다";
+"settings.appearance.playing_bars.title" = "목록에 재생 막대 표시";
 "settings.appearance.round_artist_play.subtitle" = "아티스트 페이지에서 재생 버튼이 기호만 있는 원형 버튼으로 표시됩니다";
 "settings.appearance.round_artist_play.title" = "둥근 아티스트 재생 버튼";
 "settings.appearance.scroll_veil.subtitle" = "앨범, 플레이리스트, 아티스트 사진이 스크롤할수록 흐려지며 페이지 색상으로 어두워지고, 제목은 상단 막대 아래에서 잘립니다";

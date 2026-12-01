@@ -237,6 +237,8 @@
 "settings.appearance.pages.header" = "Pages & badges";
 "settings.appearance.play_page_color.subtitle" = "The Play button's symbol and word take the page's color. Off, they take the accent color";
 "settings.appearance.play_page_color.title" = "Play in the page's color";
+"settings.appearance.playing_bars.subtitle" = "Mark the current track with animated bars in queues, playlists, artist pages and albums";
+"settings.appearance.playing_bars.title" = "Playing bars in lists";
 "settings.appearance.round_artist_play.subtitle" = "On artist pages, Play is a round button with its symbol alone";
 "settings.appearance.round_artist_play.title" = "Round artist Play";
 "settings.appearance.saved_mark.dot" = "Dot";

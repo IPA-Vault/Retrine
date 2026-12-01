@@ -87,6 +87,10 @@ void SGSetEnabled(NSString *key, BOOL on) {}
 void SGPresentDark(UIViewController *controller) { controller.overrideUserInterfaceStyle = UIUserInterfaceStyleDark; }
 UIViewController *SGTopController(void) { return window.rootViewController; }
 UIColor *SGRPrimary(void) { return UIColor.whiteColor; }
+UIColor *SGRAccent(void) { return UIColor.greenColor; }
+CGRect SGRSettledPlayerRect(UIWindow *window) { return CGRectNull; }
+NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"FixturePlayerVisibility";
+NSNotificationName const SGRAccentDidChangeNotification = @"FixtureAccentChange";
 UIColor *SGRSecondary(void) { return UIColor.grayColor; }
 const CGFloat SGRGrid = 8;
 const NSTimeInterval SGRCrossfade = 0;
@@ -182,7 +186,8 @@ static void spotify(SPTPlayerTrack *current, NSArray *past, NSArray *future) {
     player.currentQueue.prevTracks = past;
     player.currentQueue.nextTracks = future;
     state.queueRevision = [NSString stringWithFormat:@"%lu", (unsigned long)++revision];
-    for (id<SGPlayerStateObserver> observer in observers.allObjects) [observer playerStateDidReport:state];
+    for (id<SGPlayerStateObserver> observer in observers.allObjects)
+        if ([observer respondsToSelector:@selector(playerStateDidReport:)]) [observer playerStateDidReport:state];
 }
 
 static SGRPlayerQueueController *list;
