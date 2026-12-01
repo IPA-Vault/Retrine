@@ -9,6 +9,7 @@ static void recordRestart(void) { restartCount++; }
 #undef SGRestartSpotify
 #undef NSTemporaryDirectory
 #import "../harness-fail.h"
+#import "Redesigned/Navbar/Navbar.h"
 #import "flag-conversions.inc"
 static id oldOverride;
 id SGForcedFlagValue(NSString *key) { return oldOverride; }
@@ -222,6 +223,35 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     [store removePersistentDomainForName:suite];
 }
 
+void SGRRefreshTabBar(void) {}
+
+static void checkMovingCustomTab(NSDictionary *entry, NSString *main, NSString *apart, NSString *legacy) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSString *domain = NSBundle.mainBundle.bundleIdentifier;
+    NSDictionary *saved = [defaults persistentDomainForName:domain];
+    [defaults setObject:@[entry] forKey:main];
+    [defaults removeObjectForKey:apart];
+    [defaults setObject:@[] forKey:legacy];
+    __block BOOL lostEntry = NO;
+    BOOL savedBothMoves = YES;
+    id observer = [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification
+        object:defaults queue:nil usingBlock:^(NSNotification *note) {
+            NSDictionary *state = [defaults persistentDomainForName:domain];
+            if (![state[main] containsObject:entry] && ![state[apart] containsObject:entry]) lostEntry = YES;
+        }];
+    for (NSNumber *place in @[@1, @0]) {
+        SGRNavbarGroups *groups = @[[NSMutableArray array], [NSMutableArray array]];
+        [groups[place.unsignedIntegerValue] addObject:entry];
+        SGRSaveNavbarGroups(groups);
+        NSDictionary *state = [defaults persistentDomainForName:domain];
+        savedBothMoves &= [state[main] isEqual:groups[0]] && [state[apart] isEqual:groups[1]] && !state[legacy];
+    }
+    [NSNotificationCenter.defaultCenter removeObserver:observer];
+    if (saved) [defaults setPersistentDomain:saved forName:domain];
+    else [defaults removePersistentDomainForName:domain];
+    HARNESS_CHECK(!lostEntry && savedBothMoves);
+}
+
 static void runChecks(void) {
     @autoreleasepool {
         NSArray *messages = @[@{@"composedMessage": @"[spotifyglass]"},
@@ -238,6 +268,21 @@ static void runChecks(void) {
         }
         NSString *suite = [@"retrine.backup.check." stringByAppendingString:NSUUID.UUID.UUIDString];
         NSUserDefaults *store = [[NSUserDefaults alloc] initWithSuiteName:suite];
+        NSString *main = @"spotifyglass.redesign.navbar.layout", *apart = @"spotifyglass.redesign.navbar.apart";
+        NSString *legacy = @"spotifyglass.redesign.navbar.split", *stock = @"spotifyglass.redesign.navbar.stock";
+        NSDictionary *home = @{@"id":@"Home", @"hidden":@YES};
+        NSDictionary *search = @{@"id":@"검색하기", @"title":@"Find music", @"icon":@"house", @"iconSet":@"symbols"};
+        NSDictionary *own = @{@"id":@"7D66B003-742F-4DC3-A988-84EE985E946A", @"title":@"Queue",
+                              @"uri":@"spotify:queue", @"icon":@"queue"};
+        NSDictionary *old = @{main:@[home, search, own], legacy:@[@"Home", @"검색하기", @"Create"]};
+        checkMovingCustomTab(own, main, apart, legacy);
+        [store setPersistentDomain:old forName:suite];
+        HARNESS_CHECK(([SGRReadNavbarGroups(store, @[]) isEqual:@[@[home, own], @[search, @{@"id":@"Create", @"title":@"Create"}]]]));
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:old]);
+        [store setObject:@[] forKey:apart];
+        HARNESS_CHECK(([SGRReadNavbarGroups(store, @[]) isEqual:@[old[main], @[]]]));
+        [store setObject:@[search, search] forKey:apart];
+        HARNESS_CHECK(([SGRReadNavbarGroups(store, @[@"Library"]) isEqual:@[@[home, own, @{@"id":@"Library", @"title":@"Library"}], @[search]]]));
         checkPresetBackups(store, suite);
         NSString *wg = @"spotifyglass.wireguard", *server = SGKeySponsorBlockServer;
         NSString *ordinary = SGKeySponsorBlock;
@@ -281,6 +326,7 @@ static void runChecks(void) {
         HARNESS_CHECK([portable[@"spotifyglass.registered"] isEqual:@2] && [portable[@"spotifyglass.flag.bad"] isEqual:@YES] &&
             [portable[@"spotifyglass.artistBlock.list"] count] == 1 && !portable[@"spotifyglass.motion.sources"]);
         NSDictionary *choices = @{@"spotifyglass.homeGradientTint":@3, @"spotifyglass.homeGradientStrength":@2,
+            main:@[own, search], apart:@[@{@"id":@"Create", @"title":@"New", @"icon":@"plus"}, home],
             @"spotifyglass.lockscreen.lyricsSize":@2, @"spotifyglass.lockscreen.keepWidgetCover":@YES,
             @"spotifyglass.homeGradientHeight":@1, @"spotifyglass.navbar.layout":@[@{@"id":@"home", @"hidden":@NO}],
             @"spotifyglass.navbar.split":@[@"home"], @"spotifyglass.redesign.fluid.speed":@125,
@@ -290,12 +336,16 @@ static void runChecks(void) {
             @"spotifyglass.redesign.fluid.renderer":@1, @"spotifyglass.redesign.haptics.controls.strength":@2,
             SGRKeyPlayerNoClipBackground:@(SGRPlayerBackgroundColours), SGRKeyPlayerHoldNoClip:@YES, @"spotifyglass.redesign.liveActivity":@YES, @"spotifyglass.flag.bad":@NO};
         NSMutableDictionary *snapshot = [choices mutableCopy];
+        snapshot[stock] = @[@"Source install"];
         [snapshot addEntriesFromDictionary:install];
         snapshot[@"spotifyglass.unknown.unschematized"] = @[];
         NSDictionary *full = exportSettings(snapshot);
         NSData *document = [NSJSONSerialization dataWithJSONObject:full options:0 error:nil];
-        importSettings([NSJSONSerialization JSONObjectWithData:document options:0 error:nil], store, @{});
-        HARNESS_CHECK([full isEqual:choices] && [[store persistentDomainForName:suite] isEqual:choices]);
+        [store setObject:@[@"Local install"] forKey:stock];
+        importSettings([NSJSONSerialization JSONObjectWithData:document options:0 error:nil], store, @{stock:@[@"Local install"]});
+        NSMutableDictionary *restored = [choices mutableCopy];
+        restored[stock] = @[@"Local install"];
+        HARNESS_CHECK([full isEqual:choices] && [[store persistentDomainForName:suite] isEqual:restored]);
         NSDictionary *boolWeights = [NSJSONSerialization JSONObjectWithData:
             [@"{\"spotifyglass.lyrics.pip.original.weight\":true,\"spotifyglass.lyrics.pip.translation.weight\":false}"
              dataUsingEncoding:NSUTF8StringEncoding] options:0 error:nil];

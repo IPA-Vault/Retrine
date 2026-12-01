@@ -152,6 +152,10 @@ class BuildInputSelection(unittest.TestCase):
                 selected, _, _ = planner.plan(index, ["tweak/Sources/Redesigned/" + source], False)
                 self.assertIn(name, {entry["name"] for entry in selected})
 
+    def test_arrangement_changes_select_all_three_tab_consumers(self):
+        selected, _, _ = planner.plan(planner.build_index(), ["tweak/Sources/Redesigned/Navbar/NavbarLayout.m"], False)
+        self.assertLessEqual({"Tab organizer backup", "Tab organizer editor", "Tab bar rendering"}, {entry["name"] for entry in selected})
+
     def test_reading_source_does_not_compile_its_imports(self):
         index = planner.build_index()
         for path, expected in [

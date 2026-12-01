@@ -37,6 +37,13 @@ TWEAK = "tweak/Sources"
 # Explicit weights estimate CI minutes. Mutation checks prove a check catches its
 # bug while it is written; they run by hand, not on every push.
 HARNESSES = [
+    {"name": "Tab organizer backup", "dir": "backup",
+     "run": "sh harness/backup/build.sh"},
+    {"name": "Tab organizer editor", "dir": "addtab", "theos": True, "simulator": True,
+     "builders": ["harness/addtab/build.sh"], "run": "sh harness/addtab/check.sh"},
+    {"name": "Tab bar rendering", "dir": "tabbar", "theos": True, "simulator": True,
+     "builders": ["harness/tabbar/build.sh"],
+     "run": "sh harness/tabbar/fade-check.sh && sh harness/tabbar/bar-check.sh"},
     {"name": "Data migration", "dir": "data-migration",
      "run": "bash harness/data-migration/build.sh"},
     {"name": "Unavailable clip storage", "dir": "data-migration", "theos": True,

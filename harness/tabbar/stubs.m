@@ -15,6 +15,8 @@ NSUInteger sgHarnessTabBarRefreshes = 0;
 BOOL sgHarnessTabBarRefreshedOffMain = NO;
 
 #ifndef HARNESS_COMPOSED
+NSDictionary *SGRTabPresentation(UIView *source) { return nil; }
+NSString *SGRLastStockID(UIView *source) { return nil; }
 void SGRComposeTabBar(UIView *tabBar) {}
 NSArray<UIView *> *SGRComposedTabItems(UIView *tabBar) { return nil; }
 
