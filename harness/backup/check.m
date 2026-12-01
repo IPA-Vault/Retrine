@@ -38,6 +38,7 @@ UIViewController *SGTopController(void) { return owner; }
 @interface ImportPresenter : UIViewController <UIAdaptivePresentationControllerDelegate>
 @property (nonatomic) BOOL suppliesPresentationDelegate;
 @property (nonatomic) NSUInteger alertPresentations;
+@property (nonatomic, copy) void (^attach)(void);
 @end
 @implementation ImportPresenter
 - (UIViewController *)presentedViewController { return nil; }
@@ -46,9 +47,25 @@ UIViewController *SGTopController(void) { return owner; }
         controller.presentationController.delegate = self;
     }
     if ([controller isKindOfClass:UIAlertController.class]) self.alertPresentations++;
-    ((ImportNavigation *)self.navigationController).modal = controller;
-    if (completion) completion();
+    HARNESS_CHECK(!self.attach);
+    ImportNavigation *nav = (ImportNavigation *)self.navigationController;
+    self.attach = ^{
+        nav.modal = controller;
+        if (completion) completion();
+    };
 }
+- (void)attachModal {
+    HARNESS_CHECK(self.attach != nil);
+    self.attach();
+    self.attach = nil;
+}
+@end
+
+@interface AbandoningPresenter : ImportPresenter
+@property (nonatomic, weak) UIView *settingsView;
+@end
+@implementation AbandoningPresenter
+- (UIView *)viewIfLoaded { return self.settingsView; }
 @end
 
 @interface DismissingPicker : UIDocumentPickerViewController
@@ -78,6 +95,7 @@ static void waitForPickerStatusRead(DismissingPicker *picker) {
 
 static UIDocumentPickerViewController *startImport(ImportPresenter *presenter, ImportNavigation *nav) {
     SGImportSettings(presenter);
+    [presenter attachModal];
     HARNESS_CHECK([nav.modal isKindOfClass:UIDocumentPickerViewController.class]);
     UIDocumentPickerViewController *picker = (UIDocumentPickerViewController *)nav.modal;
     HARNESS_CHECK(picker.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
@@ -85,11 +103,19 @@ static UIDocumentPickerViewController *startImport(ImportPresenter *presenter, I
     return picker;
 }
 
-static UIAlertController *waitForImportAlert(ImportNavigation *nav, NSString *title) {
+static void waitForAlertRequest(ImportPresenter *presenter) {
     NSTimeInterval deadline = NSProcessInfo.processInfo.systemUptime + 4;
-    while (![nav.modal isKindOfClass:UIAlertController.class] && NSProcessInfo.processInfo.systemUptime < deadline) {
+    while (!presenter.attach && NSProcessInfo.processInfo.systemUptime < deadline) {
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, false);
     }
+    HARNESS_CHECK(presenter.attach != nil);
+}
+
+static UIAlertController *waitForImportAlert(ImportNavigation *nav, NSString *title) {
+    ImportPresenter *presenter = (ImportPresenter *)nav.topViewController;
+    waitForAlertRequest(presenter);
+    SGImportSettings(presenter);
+    [presenter attachModal];
     HARNESS_CHECK([nav.modal isKindOfClass:UIAlertController.class]);
     UIAlertController *alert = (UIAlertController *)nav.modal;
     HARNESS_CHECK(alert.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
@@ -124,6 +150,7 @@ static void checkImport(void) {
     [defaults setPersistentDomain:@{SGKeySponsorBlock: @NO} forName:domain];
 
     presenter.suppliesPresentationDelegate = YES;
+    SGImportSettings(presenter);
     UIDocumentPickerViewController *picker = startImport(presenter, nav);
     HARNESS_CHECK(picker.presentationController.delegate == presenter);
     presenter.suppliesPresentationDelegate = NO;
@@ -132,13 +159,14 @@ static void checkImport(void) {
     [delegate documentPicker:picker didPickDocumentsAtURLs:@[valid]];
     nav.modal = nil;
     UIAlertController *alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import settings?"));
-    HARNESS_CHECK(![defaults boolForKey:SGKeySponsorBlock]);
+    HARNESS_CHECK(![defaults boolForKey:SGKeySponsorBlock] && restartCount == 0 && presenter.alertPresentations == 1);
     chooseAlertAction(alert.actions.firstObject);
     HARNESS_CHECK([defaults boolForKey:SGKeySponsorBlock] && restartCount == 1 && !delegate.pending);
     nav.modal = nil;
-    if (saved) [defaults setPersistentDomain:saved forName:domain];
-    else [defaults removePersistentDomainForName:domain];
+    NSDictionary *beforeCancel = @{SGKeySponsorBlock: @NO};
+    [defaults setPersistentDomain:beforeCancel forName:domain];
 
+    SGImportSettings(presenter);
     picker = startImport(presenter, nav);
     DismissingPicker *dismissing = [[DismissingPicker alloc] initForOpeningContentTypes:@[UTTypeJSON] asCopy:YES];
     dismissing.remotelyDismissing = YES;
@@ -163,6 +191,9 @@ static void checkImport(void) {
     HARNESS_CHECK(presenter.alertPresentations == previousAlerts + 1 && dismissing.dismissalCalls == 0);
     chooseAlertAction(alert.actions.lastObject);
     HARNESS_CHECK(!delegate.pending);
+    HARNESS_CHECK([[defaults persistentDomainForName:domain] isEqual:beforeCancel] && restartCount == 1);
+    if (saved) [defaults setPersistentDomain:saved forName:domain];
+    else [defaults removePersistentDomainForName:domain];
     nav.modal = nil;
 
     picker = startImport(presenter, nav);
@@ -183,10 +214,34 @@ static void checkImport(void) {
     nav.modal = nil;
     HARNESS_CHECK(delegate.picker == detachedPicker && delegate.pending);
     picker = startImport(presenter, nav);
-    HARNESS_CHECK(picker != detachedPicker && delegate.picker == picker);
+    previousAlerts = presenter.alertPresentations;
+    [delegate documentPicker:detachedPicker didPickDocumentsAtURLs:@[invalid]];
+    [delegate documentPickerWasCancelled:detachedPicker];
+    [delegate presentationControllerDidDismiss:detachedPicker.presentationController];
+    [delegate documentPicker:picker didPickDocumentsAtURLs:@[valid]];
+    nav.modal = nil;
+    alert = waitForImportAlert(nav, SGL(@"settings.mod.backup.import_confirm.alert.title", @"Import settings?"));
+    HARNESS_CHECK(presenter.alertPresentations == previousAlerts + 1);
+    nav.modal = nil;
+    @autoreleasepool {
+        picker = startImport(presenter, nav);
+        [delegate documentPicker:picker didPickDocumentsAtURLs:@[valid]];
+        nav.modal = nil;
+        waitForAlertRequest(presenter);
+        presenter.attach = nil;
+    }
+    picker = startImport(presenter, nav);
     [delegate documentPickerWasCancelled:picker];
     HARNESS_CHECK(!delegate.pending);
     nav.modal = nil;
+    __attribute__((objc_precise_lifetime)) void (^abandonedPresentation)(void);
+    @autoreleasepool {
+        AbandoningPresenter *original = [AbandoningPresenter new];
+        original.settingsView = presenter.view;
+        SGImportSettings(original);
+        abandonedPresentation = original.attach;
+        HARNESS_CHECK(abandonedPresentation != nil);
+    }
     picker = startImport(presenter, nav);
     [delegate presentationControllerDidDismiss:picker.presentationController];
     HARNESS_CHECK(!delegate.pending);
