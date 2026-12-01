@@ -53,18 +53,14 @@ typedef NS_ENUM(NSInteger, SGRPlayerBackgroundKind) {
     SGRPlayerBackgroundBlack,      // pure black, nothing of the artwork (PlayerBackdrop.m)
     SGRPlayerBackgroundPhoto,      // a photo of the user's own, darkened for the text over it (PlayerBackdrop.m)
 };
-// The player's ⋯ menu switches between Fluid, Animated and Visualizer, without a restart.
 SGRPlayerBackgroundKind SGRPlayerBackground(void);
-// Main-thread choices from the page and menu. Each choice advances the generation, even when the kind
-// stays the same, so an asynchronous Photo choice cannot override a later choice.
-NSUInteger SGRSetPlayerBackground(SGRPlayerBackgroundKind kind);
-NSUInteger SGRPlayerBackgroundGeneration(void);
+void SGRSelectPlayerBackground(SGRPlayerBackgroundKind kind, UIViewController *host, dispatch_block_t changed);
 // Whether the kind is drawn from the artwork (Still to Visualizer), not black or a photo.
 static inline BOOL SGRPlayerBackgroundFromArtwork(SGRPlayerBackgroundKind kind) {
     return kind <= SGRPlayerBackgroundVisualiser;
 }
 // The artwork's choice last picked, Still to Visualizer: what the field is made as under black or a photo, and what
-// "Artwork" goes back to. Written by the Player page as a segment is picked.
+// "Artwork" goes back to when an opaque background is taken away.
 #define SGRKeyPlayerArtworkBackground @"spotifyglass.redesign.player.background.artwork"
 SGRPlayerBackgroundKind SGRPlayerArtworkBackground(void);
 #define SGRKeyPlayerNoClipBackground @"spotifyglass.redesign.player.noClipBackground"
@@ -72,7 +68,7 @@ SGRPlayerBackgroundKind SGRPlayerNoClipBackground(void);
 void SGRSetPlayerNoClipBackground(SGRPlayerBackgroundKind kind);
 // The preview can simulate a missing clip independently of the playing track.
 void SGRPlayerConfigureField(SGRArtworkField *field, BOOL withoutClip);
-// The Player page stored another choice: the clip and the Visualizer follow it at once (PlayerMotion.x).
+// Entering or leaving Animated invalidates the current walk and its pending poster.
 void SGRPlayerBackgroundDidChange(void);
 // The names of the artwork's choices, Still to Visualizer, in order: the Player page's segments.
 NSArray<NSString *> *SGRPlayerBackgroundNames(void);
@@ -496,10 +492,6 @@ void SGRPlayerVisualiserUpdate(void);
 UIView *SGRPlayerVisualiserPreview(void);
 // Release only the page's cached visualizer and stop its observers, timers and pending palette application.
 void SGRPlayerVisualiserPreviewStop(void);
-// Switches the background to `kind` from the ⋯ menu, at once: Fluid, Animated or Visualizer, while it is one of
-// them (SGPlayerMenuOffersAnimatedArtwork); nothing otherwise.
-void SGRPlayerMenuSetBackground(SGRPlayerBackgroundKind kind);
-
 #pragma mark - Mod Settings (PlayerSettings.m)
 
 // The redesign's Player page: a card of the player over the background chosen and the control that picks

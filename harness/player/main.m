@@ -75,6 +75,9 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/Sing/Sing.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Player/PlayerBackgroundSheet.h"
+#import "Core/SGDataRoot.h"
+#import <PhotosUI/PhotosUI.h>
 #import "Redesigned/Player/PlayerCoverCD.h"
 #import "Redesigned/Player/PlayerMix.h"
 #import "../harness-fail.h"
@@ -332,6 +335,24 @@ static UIImage *solid(UIColor *color) {
         UIRectFill(CGRectMake(0, 0, 300, 300));
     }];
 }
+
+static void seedWallpaper(void) {
+    NSURL *root = SGDataRoot(NSApplicationSupportDirectory);
+    HARNESS_CHECK([NSFileManager.defaultManager createDirectoryAtURL:root withIntermediateDirectories:YES attributes:nil error:nil]);
+    HARNESS_CHECK([UIImageJPEGRepresentation(solid(UIColor.greenColor), 1) writeToURL:[root URLByAppendingPathComponent:@"PlayerPhoto.jpg"] atomically:YES]);
+}
+
+@interface SGRDeferredPhoto : NSObject
+@property (nonatomic, copy) void (^complete)(UIImage *, NSError *);
+@end
+@implementation SGRDeferredPhoto
+- (id)itemProvider { return self; }
+- (BOOL)canLoadObjectOfClass:(Class)type { return type == UIImage.class; }
+- (NSProgress *)loadObjectOfClass:(Class)type completionHandler:(void (^)(UIImage *, NSError *))answer {
+    self.complete = answer;
+    return [NSProgress progressWithTotalUnitCount:1];
+}
+@end
 
 // The color a picture is, by the pixel in its middle, named the way the checks name them.
 static NSString *colorName(UIImage *image) {
@@ -1871,13 +1892,11 @@ static void loadLyrics(void) {
             title.center = savedTitle; [floating viewDidLayoutSubviews];
             HARNESS_CHECK(CGColorEqualToColor(words.textColor.CGColor, UIColor.whiteColor.CGColor));
             if (handover) {
-                SGRSetPlayerBackground(SGRPlayerBackgroundFluid);
-                SGRPlayerBackgroundDidChange();
+                SGRSelectPlayerBackground(SGRPlayerBackgroundFluid, nil, nil);
                 [host layoutIfNeeded];
                 HARNESS_CHECK(!SGRPlayerMotionShowing() && line.userInteractionEnabled);
                 HARNESS_CHECK(CGRectEqualToRect(text, [host convertRect:words.bounds fromView:words]));
-                SGRSetPlayerBackground(SGRPlayerBackgroundAnimated);
-                SGRPlayerBackgroundDidChange();
+                SGRSelectPlayerBackground(SGRPlayerBackgroundAnimated, nil, nil);
                 afterState(PLAYER_GATE(SGRPlayerMotionShowing() && line.userInteractionEnabled), ^{
                     HARNESS_CHECK(SGRPlayerMotionShowing() && line.userInteractionEnabled);
                     HARNESS_CHECK(CGRectEqualToRect(text, [host convertRect:words.bounds fromView:words]));
@@ -1925,6 +1944,9 @@ static void loadLyrics(void) {
     else if ([scenario() isEqualToString:@"cover"]) [self runCoverChecks];
     else if ([scenario() isEqualToString:@"immersive"]) [self runImmersiveChecks];
     else if ([scenario() isEqualToString:@"settings"]) [self runSettingsChecks];
+    else if ([scenario() hasPrefix:@"cold-"]) [self runColdBackground];
+    else if ([scenario() isEqual:@"background-sheet"]) [self runBackgroundSheet];
+    else if ([scenario() hasPrefix:@"sheet-photo"]) [self runPhotoOrdering];
     else if ([scenario() hasPrefix:@"share"]) SGRHarnessRunShare(self.window, [scenario() isEqualToString:@"share-system"]);
     else if ([scenario() isEqualToString:@"preview"]) [self runPreviewChecks];
     else if ([scenario() isEqualToString:@"seek"]) [self runSeekChecks];
@@ -2788,15 +2810,14 @@ static NSString *stillName(void) {
 // Animated with the full-screen cover switch: off first (the ordinary cover, as before), then on for a track with no
 // clip, and every rule the still follows. HARNESS_CANVAS_FILE is the clip a later Canvas brings.
 - (void)runStillChecks {
+    seedWallpaper();
     NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
     void (^setStill)(BOOL) = ^(BOOL on) {
         [store setBool:on forKey:SGRKeyPlayerAnimatedStill];
         SGRPlayerStillChanged();
     };
     void (^background)(SGRPlayerBackgroundKind) = ^(SGRPlayerBackgroundKind kind) {
-        SGRSetPlayerBackground(kind);
-        SGRPlayerBackgroundDidChange();
-        [self layOut];
+        SGRSelectPlayerBackground(kind, nil, nil);
     };
     BOOL (^ordinary)(void) = ^BOOL { return !SGRPlayerMotionShowing() && !self->_covers.layer.mask; };
     __block UIView *first = nil;
@@ -2916,17 +2937,17 @@ static NSString *stillName(void) {
                   detail:[NSString stringWithFormat:@"%@, black %@", stillName(), SGRPlayerBackdropShowing() ? @"over the field" : @"missing"]];
             background(SGRPlayerBackgroundPhoto);
         }],
-        @[PLAYER_GATE(!SGRPlayerMotionShowing() && SGRPlayerBackdropShowing()), ^{
+        @[PLAYER_GATE(SGRPlayerBackground() == SGRPlayerBackgroundPhoto && SGRPlayerBackdropShowing()), ^{
             [self expect:!SGRPlayerMotionShowing() && SGRPlayerBackdropShowing() step:@"the photo wins" detail:stillName()];
             background(SGRPlayerBackgroundAnimated);
         }],
         @[PLAYER_GATE([stillName() isEqualToString:@"cyan 600 px"]), ^{
             [self expect:[stillName() isEqualToString:@"cyan 600 px"] step:@"Animated again" detail:stillName()];
-            SGRPlayerMenuSetBackground(SGRPlayerBackgroundVisualiser);
+            SGRSelectPlayerBackground(SGRPlayerBackgroundVisualiser, nil, nil);
         }],
         @[PLAYER_GATE(!SGRPlayerMotionShowing() && SGRPlayerVisualiserShowing()), ^{
             [self expect:!SGRPlayerMotionShowing() && SGRPlayerVisualiserShowing() step:@"the Visualizer, no still" detail:stillName()];
-            SGRPlayerMenuSetBackground(SGRPlayerBackgroundAnimated);
+            SGRSelectPlayerBackground(SGRPlayerBackgroundAnimated, nil, nil);
         }],
         @[PLAYER_GATE([stillName() isEqualToString:@"cyan 600 px"]), ^{
             [self expect:[stillName() isEqualToString:@"cyan 600 px"] step:@"back from the Visualizer" detail:stillName()];
@@ -3975,6 +3996,7 @@ static void installSettingsWorkProbes(void) {
     __block BOOL storedClip = NO;
     runScript(@[
     @[PLAYER_GATE(self.window.isKeyWindow && SGRPlayerField().window), ^{
+        self->_background.view.hidden = YES;
         [self expect:sg_canvasServed == 0 && !SGRPlayerMotionShowing() step:@"before the page, nothing asked for"
               detail:[NSString stringWithFormat:@"the clip served %lu times, the player's clip %@", (unsigned long)sg_canvasServed, SGRPlayerMotionShowing() ? @"in" : @"none"]];
         nav = [[UINavigationController alloc] initWithRootViewController:SGRPlayerSettingsPage(@[])];
@@ -4013,6 +4035,7 @@ static void installSettingsWorkProbes(void) {
         [self expect:sg_canvasServed == 1 step:@"Animated again, the stored clip without a second download" detail:card()];
         NSLog(@"[harness] preview checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks,
               self->_failures ? @"FAIL" : @"PASS");
+        exit(self->_failures ? 1 : 0);
     }]], 0);
 }
 
@@ -4035,6 +4058,8 @@ static UIView *visualiserView(void) {
     }
     return nil;
 }
+
+#include "background-sheet-check.inc"
 
 // The tallest a hill stands over the screen's foot, in points, from its path's bounding box.
 static CGFloat hillHeight(UIView *view, NSString *ivar) {
@@ -4086,14 +4111,14 @@ static CGFloat hillHeight(UIView *view, NSString *ivar) {
         UIView *hills = visualiserView();
         [self expect:[hills valueForKey:@"_link"] && SGRHarnessReading() && hillHeight(hills, @"_frontShape") > 40 step:@"playing again"
               detail:[NSString stringWithFormat:@"front %.0f pt", hillHeight(hills, @"_frontShape")]];
-        SGRPlayerMenuSetBackground(SGRPlayerBackgroundFluid);
+        SGRSelectPlayerBackground(SGRPlayerBackgroundFluid, nil, nil);
     }],
     @[PLAYER_GATE(!visualiserView() && !SGRHarnessReading()), ^{
         [self expect:!visualiserView() && !SGRPlayerVisualiserShowing() && !SGRPlayerField().motionHeld && !SGRHarnessReading()
                 step:@"switched to Fluid from the menu"
               detail:[NSString stringWithFormat:@"hills %@, field %@, reader %@", visualiserView() ? @"still there" : @"gone",
                       SGRPlayerField().motionHeld ? @"held" : @"moving", SGRHarnessReading() ? @"on" : @"off"]];
-        SGRPlayerMenuSetBackground(SGRPlayerBackgroundVisualiser);
+        SGRSelectPlayerBackground(SGRPlayerBackgroundVisualiser, nil, nil);
     }],
     @[PLAYER_GATE(SGRHarnessReading() && hillHeight(visualiserView(), @"_frontShape") > 40), ^{
         UIView *hills = visualiserView();
@@ -4142,9 +4167,7 @@ static NSString *finishChecks(NSUInteger checks, NSUInteger failures, NSString *
         SGRPlayerStillChanged();
     };
     void (^background)(SGRPlayerBackgroundKind) = ^(SGRPlayerBackgroundKind kind) {
-        SGRSetPlayerBackground(kind);
-        SGRPlayerBackgroundDidChange();
-        [self layOut];
+        SGRSelectPlayerBackground(kind, nil, nil);
     };
     // The ordinary cover: no clip, no still, no hills (faded out and gone), the reader off.
     BOOL (^ordinary)(void) = ^BOOL { return !SGRPlayerMotionShowing() && !self->_covers.layer.mask && !visualiserView() && !SGRHarnessReading(); };
@@ -4183,8 +4206,8 @@ static NSString *finishChecks(NSUInteger checks, NSUInteger failures, NSString *
             setenv("HARNESS_CANVAS", [NSString stringWithFormat:@"https://canvas.harness/auto-%d.mp4", getpid()].UTF8String, 1);
             SGRHarnessSetTrack(@"spotify:track:harnessB", imageURI(@"bbbb"), NO);
         }],
-        @[PLAYER_GATE(SGRHarnessLookupReady(@"spotify:track:harnessB") && ordinary()), ^{
-            [self expect:ordinary() step:@"a clip on its way: the lookup is out again" detail:state()];
+        @[PLAYER_GATE(SGRHarnessLookupReady(@"spotify:track:harnessB")), ^{
+            [self expect:hills() step:@"same-track revalidation keeps the confirmed fallback until the clip arrives" detail:state()];
             SGRHarnessDeliverLookups(@"spotify:track:harnessB");
         }],
         @[PLAYER_GATE(SGRPlayerMotionShowing() && !visualiserView() && !SGRHarnessReading()), ^{
@@ -4218,8 +4241,8 @@ static NSString *finishChecks(NSUInteger checks, NSUInteger failures, NSString *
             sg_lowPower = NO;
             [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoPowerStateDidChangeNotification object:nil];
         }],
-        @[PLAYER_GATE(SGRHarnessLookupReady(@"spotify:track:harnessC") && ordinary()), ^{
-            [self expect:ordinary() step:@"Low Power Mode off, lookup out" detail:state()];
+        @[PLAYER_GATE(SGRHarnessLookupReady(@"spotify:track:harnessC")), ^{
+            [self expect:hills() step:@"Low Power Mode off, the confirmed fallback resumes during revalidation" detail:state()];
             SGRHarnessDeliverLookups(@"spotify:track:harnessC");
         }],
         @[PLAYER_GATE(hills()), ^{
@@ -4287,9 +4310,7 @@ static NSString *finishChecks(NSUInteger checks, NSUInteger failures, NSString *
     NSSet<NSString *> *all = [NSSet setWithArray:@[@"builtin:hills", @"builtin:bars", @"builtin:nebula", @"builtin:halo",
                                                     @"builtin:lyrics", @"builtin:poster", @"builtin:cut"]];
     void (^background)(SGRPlayerBackgroundKind) = ^(SGRPlayerBackgroundKind kind) {
-        SGRSetPlayerBackground(kind);
-        SGRPlayerBackgroundDidChange();
-        [self layOut];
+        SGRSelectPlayerBackground(kind, nil, nil);
     };
     runScript(@[
         @[PLAYER_GATE(visualiserView().window && !visualiserView().hidden &&
@@ -4431,9 +4452,7 @@ static NSString *finishChecks(NSUInteger checks, NSUInteger failures, NSString *
     __block BOOL standInLeaving = NO;
     reportPower();
     void (^background)(SGRPlayerBackgroundKind) = ^(SGRPlayerBackgroundKind kind) {
-        SGRSetPlayerBackground(kind);
-        SGRPlayerBackgroundDidChange();
-        [self layOut];
+        SGRSelectPlayerBackground(kind, nil, nil);
     };
     CADisplayLink * (^link)(void) = ^CADisplayLink *{ return [visualiserView() valueForKey:@"_link"]; };
     runScript(@[
@@ -6710,7 +6729,7 @@ static double bandDiff(NSData *a, NSData *b) {
                 step:@"resized frame submitted without another tick" detail:state()];
         [probe removeFromSuperview];
         SGSetInt(SGRKeyPlayerArtworkBackground, SGRPlayerBackgroundFluid);
-        SGRSetPlayerBackground(SGRPlayerBackgroundPhoto);
+        SGSetInt(SGRKeyPlayerBackground, SGRPlayerBackgroundPhoto);
         card = [[NSClassFromString(@"SGRPlayerPreview") alloc] initWithFrame:CGRectMake(0, 0, 300, 300)];
         [self.window addSubview:card];
         [card setValue:@YES forKey:@"active"];
@@ -6727,7 +6746,7 @@ static double bandDiff(NSData *a, NSData *b) {
         [card removeFromSuperview];
     });
     step(0, ^{
-        SGRSetPlayerBackground(SGRPlayerBackgroundFluid);
+        SGRSelectPlayerBackground(SGRPlayerBackgroundFluid, nil, nil);
         [self->_background viewWillAppear:NO];
         [self->_background viewDidLayoutSubviews];
         [self->_background viewDidAppear:NO];
@@ -6765,7 +6784,7 @@ static double bandDiff(NSData *a, NSData *b) {
     step(0, ^{
         HARNESS_CHECK(SGRNowPlayingArtwork(NULL, NULL));
         for (NSNumber *kind in @[@(SGRPlayerBackgroundBlack), @(SGRPlayerBackgroundPhoto)]) {
-            SGRSetPlayerBackground(kind.integerValue);
+            SGSetInt(SGRKeyPlayerBackground, kind.integerValue);
             UIViewController *background = [_TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController new];
             background.view.frame = self.window.bounds;
             [self.window addSubview:background.view];
@@ -7251,6 +7270,17 @@ static NSUInteger footerBandsIn(UIView *player) {
 
 // Before every %ctor, so the redesign's gate reads on, and every session gets the picture server.
 __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
+    if ([scenario() hasPrefix:@"cold-"] || [scenario() isEqual:@"background-sheet"] || [scenario() hasPrefix:@"sheet-photo"]) {
+        harnessMotion = allowMotion;
+        NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+        [store removeObjectForKey:SGRKeyPlayerBackground];
+        [store removeObjectForKey:SGRKeyPlayerArtworkBackground];
+        [store setBool:[scenario() isEqual:@"cold-colors"] forKey:SGRKeyPlayerMotion];
+        for (NSString *key in @[SGRKeyVisualiserShuffle, SGRKeyVisualiserStyle, SGRKeyPlayerAnimatedVisualiser, SGRKeyPlayerAnimatedStill])
+            [store removeObjectForKey:key];
+        setenv("HARNESS_CANVAS", [NSString stringWithFormat:@"https://canvas.harness/cold-%d.mp4", getpid()].UTF8String, 1);
+        [NSURLProtocol registerClass:SGRHarnessPictureServer.class];
+    }
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerCoverCD];
     if ([scenario() isEqual:@"cd"]) {
         harnessMotion = allowMotion;
@@ -7272,7 +7302,7 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
         [NSUserDefaults.standardUserDefaults setInteger:SGRPlayerBackgroundAnimated forKey:@"spotifyglass.redesign.player.background"];
     // Animated artwork, its clip served by the picture server to the shared session too.
     if ([scenario() isEqualToString:@"visualiser"]) [NSUserDefaults.standardUserDefaults setInteger:4 forKey:@"spotifyglass.redesign.player.background"];
-    // Still at launch, so the player looks up no clip; an address of this run's own, so the store has none of it yet.
+    // A fresh clip address; the live field is hidden before the preview chooses Animated.
     if ([scenario() isEqualToString:@"preview"]) {
         [NSUserDefaults.standardUserDefaults setInteger:0 forKey:@"spotifyglass.redesign.player.background"];
         setenv("HARNESS_CANVAS", [NSString stringWithFormat:@"https://canvas.harness/preview-%d.mp4", getpid()].UTF8String, 1);
@@ -7323,6 +7353,7 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
         [NSUserDefaults.standardUserDefaults setInteger:SGRPlayerBackgroundAnimated forKey:@"spotifyglass.redesign.player.background"];
         [NSUserDefaults.standardUserDefaults setInteger:SGRPlayerBackgroundAnimated forKey:SGRKeyPlayerArtworkBackground];
         [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerAnimatedStill];
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerAnimatedVisualiser];
         unsetenv("HARNESS_CANVAS");
         [NSURLProtocol registerClass:SGRHarnessPictureServer.class];
     }

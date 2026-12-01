@@ -118,15 +118,47 @@ SGRPlayerBackgroundKind SGRPlayerBackground(void) {
 
 static NSUInteger sg_backgroundGeneration;
 
-NSUInteger SGRSetPlayerBackground(SGRPlayerBackgroundKind kind) {
-    NSUInteger generation = ++sg_backgroundGeneration;
-    SGSetInt(SGRKeyPlayerBackground, kind);
+static void reconcileField(BOOL motionChanged) {
+    if (!sg_field) return;
+    if (SGRPlayerBackgroundFromArtwork(SGRPlayerBackground())) SGRPlayerHoldField();
+    SGRPlayerBackdropLaidOut(sg_field);
+    if (motionChanged) SGRPlayerBackgroundDidChange();
+    SGRPlayerMotionFieldLaidOut();
+    SGRPlayerVisualiserUpdate();
     SGRPlayerHoldField();
-    return generation;
 }
 
-NSUInteger SGRPlayerBackgroundGeneration(void) {
-    return sg_backgroundGeneration;
+static void commitBackground(SGRPlayerBackgroundKind kind, dispatch_block_t changed) {
+    SGRPlayerBackgroundKind old = SGRPlayerBackground();
+    if (old == kind) return;
+    if (!SGRPlayerBackgroundFromArtwork(kind) && SGRPlayerBackgroundFromArtwork(old))
+        SGSetInt(SGRKeyPlayerArtworkBackground, old);
+    SGSetInt(SGRKeyPlayerBackground, kind);
+    if (sg_field.window) reconcileField(kind == SGRPlayerBackgroundAnimated || old == SGRPlayerBackgroundAnimated);
+    if (changed) changed();
+}
+
+void SGRSelectPlayerBackground(SGRPlayerBackgroundKind kind, UIViewController *host, dispatch_block_t changed) {
+    NSUInteger token = ++sg_backgroundGeneration;
+    if (kind != SGRPlayerBackgroundPhoto || kind == SGRPlayerBackground()) {
+        commitBackground(kind, changed);
+        return;
+    }
+    __weak UIViewController *weakHost = host;
+    SGRPlayerLoadPhoto(^(BOOL available) {
+        if (token != sg_backgroundGeneration) return;
+        if (available) {
+            commitBackground(kind, changed);
+            return;
+        }
+        UIViewController *page = weakHost;
+        if (!page.viewIfLoaded.window || page.presentedViewController || page.navigationController.presentedViewController || page.isBeingDismissed ||
+            page.navigationController.isBeingDismissed || page.isMovingFromParentViewController ||
+            (page.navigationController && page.navigationController.topViewController != page)) return;
+        SGRPlayerPickPhoto(page, ^(BOOL stored) {
+            if (stored && token == sg_backgroundGeneration) commitBackground(kind, changed);
+        });
+    });
 }
 
 SGRPlayerBackgroundKind SGRPlayerArtworkBackground(void) {
@@ -187,9 +219,7 @@ void SGRPlayerHoldField(void) {
     if (!sg_field) return;
     BOOL withoutClip = SGRPlayerTrackHasNoClip();
     updateFieldVisibility(SGRPlayerIsVisible());
-    // Still and Colors as the main background keep their restart policy. All live modes
-    // re-read the field when settings change or a lookup begins or finishes.
-    if (SGRPlayerBackground() >= SGRPlayerBackgroundFluid) SGRPlayerConfigureField(sg_field, withoutClip);
+    SGRPlayerConfigureField(sg_field, withoutClip);
     sg_field.motionHeld = fieldHeld(withoutClip);
 }
 
@@ -309,10 +339,7 @@ static SGRArtworkField *fieldIn(UIView *plane) {
     } else if (plane.subviews.lastObject != field) [plane bringSubviewToFront:field];
     if (!CGRectEqualToRect(field.frame, plane.bounds)) field.frame = plane.bounds;
     visibilityChanged();
-    // Before the clip's: taking black or the photo away uncovers the field, which a clip then covers again.
-    SGRPlayerBackdropLaidOut(field);
-    SGRPlayerMotionFieldLaidOut();
-    SGRPlayerVisualiserUpdate();
+    reconcileField(NO);
 }
 
 - (void)backgroundViewModel:(id)model didChangeColor:(id)color playerState:(id)state {

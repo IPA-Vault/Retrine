@@ -29,10 +29,11 @@ SGMotionTicket *SGMotionRequestClip(NSString *uri, NSURL *canvas, NSString *arti
 SGMotionTicket *SGMotionRequestSongClip(NSString *uri, NSURL *canvas, NSString *artist, NSString *album, NSString *song, CGFloat pixels,
                                        void (^done)(NSURL *file, NSString *source)) {
     SGMotionTicket *ticket = [SGMotionTicket new];
-    if ([NSProcessInfo.processInfo.environment[@"HARNESS_SCENARIO"] isEqual:@"background"]) {
+    NSString *scenario = NSProcessInfo.processInfo.environment[@"HARNESS_SCENARIO"];
+    if ([scenario isEqual:@"background"] || [scenario hasPrefix:@"cold-"]) {
         if (!sg_backgroundTickets) sg_backgroundTickets = [NSMutableArray array];
         [sg_backgroundTickets addObject:ticket];
-        return ticket;
+        if ([scenario isEqual:@"background"]) return ticket;
     }
     SGMotionClipFor(uri, canvas, artist, album, pixels, ^(NSURL *file, NSString *source) {
         if (!ticket.cancelled) done(file, source);

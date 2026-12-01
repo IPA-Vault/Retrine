@@ -2666,15 +2666,17 @@
 "settings.player.audio_quality.title" = "Audio quality";
 "settings.player.background.a11y" = "Background";
 "settings.player.background.animated" = "Animated";
+"settings.player.background.black" = "Pure Black";
 "settings.player.background.colors" = "Colors";
 "settings.player.background.fluid" = "Fluid";
+"settings.player.background.sheet" = "Background & Visualizer";
 "settings.player.background.still" = "Still";
 "settings.player.background.visualizer" = "Visualizer";
 "settings.player.behind.artwork" = "Artwork";
 "settings.player.behind.black" = "Black";
 "settings.player.behind.photo" = "Your Photo";
 "settings.player.behind.title" = "Behind the Player";
-"settings.player.bg_desc.animated" = "Play the song's Canvas or the album's moving cover when available. The player's ⋯ menu switches between this, Fluid and Visualizer.";
+"settings.player.bg_desc.animated" = "Play the song's Canvas or the album's moving cover when available.";
 "settings.player.bg_desc.black" = "Pure black, nothing of the cover.";
 "settings.player.bg_desc.colors" = "The cover's colors, drifting slowly.";
 "settings.player.bg_desc.fluid" = "The cover itself, blurred and slowly turning. It rests while a song is paused.";
@@ -2707,7 +2709,7 @@
 "settings.player.fluid.speed" = "Speed";
 "settings.player.fluid.warp" = "Warp";
 "settings.player.follows_cover.title" = "Follow the cover";
-"settings.player.footer.v2" = "Fluid, Animated and Visualizer change with the next song. Still and Colors apply after you restart Spotify.";
+"settings.player.footer.v2" = "Background changes apply immediately. You can also choose a background from the player's ⋯ menu.";
 "settings.player.full_screen_cover.subtitle" = "A tap on the cover shows it alone. Off while Gestures is on.";
 "settings.player.full_screen_cover.title" = "Full screen cover on tap";
 "settings.player.gestures.title" = "Gestures";
@@ -2760,9 +2762,6 @@
 "settings.player.lyrics_line.choice.translation" = "Translation";
 "settings.player.lyrics_line.subtitle" = "A line without a translation shows the original";
 "settings.player.lyrics_line.title" = "Lyrics line";
-"settings.player.menu.show_animated" = "Show Animated Artwork";
-"settings.player.menu.show_fluid" = "Show Fluid Artwork";
-"settings.player.menu.show_visualizer" = "Show Visualizer";
 "settings.player.mini_player.footer" = "Apple Music style moves the mini player between two tabs as you scroll down.";
 "settings.player.mini_player.header" = "Mini player";
 "settings.player.motion_low_data.subtitle" = "Up to about 7 MB a song. Applies to animated artwork throughout Retrine.";
@@ -2775,6 +2774,7 @@
 "settings.player.no_clip.footer" = "Full-screen cover fills the screen with the album cover. In Low Power Mode or with Reduce Motion, the artwork background stays still.";
 "settings.player.no_clip.full_screen" = "Full-screen cover";
 "settings.player.no_clip.hold" = "Keep background still";
+"settings.player.no_clip.sheet_note" = "These settings apply only when a song has no clip.";
 "settings.player.no_clip.title" = "Song without a clip";
 "settings.player.not_playing" = "Not Playing";
 "settings.player.photo.choose" = "Choose Photo";
