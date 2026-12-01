@@ -613,7 +613,7 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         report(a, 60, 182.609, @[b, c], NO, kPlaylist);
         SGRHarnessSetTransition(facts(@"spotify:track:mixA", @"spotify:track:mixB", SGTransitionKindCrossfade, YES, 176.609, 182.609, 0, 6));
         [SGPlayerState() setValue:@[x] forKey:@"reverse"];
-        SGRPlayerShowQueue(tilt);
+        SGRPlayerShowQueue(tilt, NO);
     });
     stepUntil(@"Up Next sheet presented", ^BOOL {
         UIViewController *sheet = window.rootViewController.presentedViewController;

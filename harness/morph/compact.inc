@@ -1,6 +1,9 @@
 // 9.1.90's ownership contract: one property animator, setup before start/pause, UIKit progress,
 // Spotify's finish/cancel intent and its completion. No production-private geometry helpers.
 static CGFloat recordedFactor;
+#ifdef COVER_TRANSITION_ONLY
+static dispatch_block_t atCapture;
+#endif
 static CGFloat cancelledFractionAtRelease;
 static id<UITimingCurveProvider> recordedTiming;
 static void (*continueUIKit)(id, SEL, id<UITimingCurveProvider>, CGFloat);
@@ -72,6 +75,9 @@ static void recordContinue(id object, SEL selector, id<UITimingCurveProvider> ti
 @implementation _TtC19MainUI_TabBarUIImpl24CompactOverlayTransition
 - (NSTimeInterval)transitionDuration:(CompactContext *)context { return 0.30; }
 - (void)setup:(CompactContext *)context {
+#ifdef COVER_TRANSITION_ONLY
+    atCapture();
+#endif
     transitionContext = context;
     BOOL presenting = context.to.isBeingPresented;
     overlayView = presenting ? context.to.view : context.from.view;
@@ -148,6 +154,7 @@ static void recordContinue(id object, SEL selector, id<UITimingCurveProvider> ti
 - (void)scrollPanAction:(CompactPan *)pan { [self handleDismissPan:pan]; }
 @end
 
+#ifndef COVER_TRANSITION_ONLY
 static void nearValue(CGFloat actual, CGFloat expected, NSString *what) {
     if (fabs(actual - expected) > 0.15)
         HARNESS_FAIL(@"%@ expected %.6f, got %.6f", what, expected, actual);
@@ -426,3 +433,4 @@ static void runCompactChecks(UIWindow *window) {
     checks.window = window;
     afterFrames(^{ [checks run]; });
 }
+#endif

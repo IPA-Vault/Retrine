@@ -102,6 +102,13 @@ class CrashDiagnostics(unittest.TestCase):
 
 
 class BuildInputSelection(unittest.TestCase):
+    def test_local_cover_election_inputs(self):
+        index = planner.build_index()
+        for name in ("Kit/SGRAnimatedCovers.m", "Kit/SGRPlayingBarsView.m", "Kit/SGRHeaderClip.m", "Library/LibraryRows.x",
+                     "NowPlayingBar/NowPlayingBar.x", "Player/PlayerQueue.m", "Player/PlayerMorph.x"):
+            selected, _, _ = planner.plan(index, ["tweak/Sources/Redesigned/" + name], False)
+            self.assertIn("Local cover election", {entry["name"] for entry in selected}, name)
+
     def test_artist_logo_choices_inputs_independently_select_host_check(self):
         index = planner.build_index()
         groups = {

@@ -80,7 +80,7 @@ UIImage *SGRAccentTintedImage(UIImage *image, UIColor *override) { return image;
 SGRAccentToken *SGRAccentImageSource(UIImage *image) { return nil; }
 UIColor *SGRPlayerImageInk(UIImage *image) { return nil; }
 #endif
-void SGRPlayerShowQueue(UIView *from) {}
+void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {}
 
 #pragma mark - Spotify's glyph view, a stand-in
 

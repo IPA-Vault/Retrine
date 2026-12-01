@@ -347,6 +347,8 @@
 "settings.appearance.play_page_color.subtitle" = "재생 버튼의 기호와 글자가 페이지 색상을 따릅니다. 끄면 강조 색상을 따릅니다";
 "settings.appearance.play_page_color.title" = "페이지 색상의 재생 버튼";
 "settings.appearance.playing_bars.subtitle" = "대기열, 플레이리스트, 아티스트 페이지와 앨범에서 현재 곡을 움직이는 막대로 표시합니다";
+"settings.appearance.animated_covers.subtitle" = "저장된 커버만 한 번에 하나씩 재생합니다. 동영상은 다운로드하지 않습니다.";
+"settings.appearance.animated_covers.title" = "재생 바와 목록에서 움직이는 커버 재생";
 "settings.appearance.playing_bars.title" = "목록에 재생 막대 표시";
 "settings.appearance.round_artist_play.subtitle" = "아티스트 페이지에서 재생 버튼이 기호만 있는 원형 버튼으로 표시됩니다";
 "settings.appearance.round_artist_play.title" = "둥근 아티스트 재생 버튼";

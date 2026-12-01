@@ -1,5 +1,12 @@
 #import <UIKit/UIKit.h>
+#ifdef EXTRA_COVERS_FIXTURE
+#import "Shared/AnimatedArtwork/SGAlbumCovers.h"
+static NSString *SGFixtureAlbum;
+static NSURL *SGFixtureStill;
+void SGFixtureTag(UIImage *, NSString *);
+#else
 #import "../album-covers/automatic-stills.h"
+#endif
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Shared/Player/PlayerState.h"
@@ -10,6 +17,12 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRPlayingBarsView.h"
 #import "../harness-fail.h"
+#ifdef EXTRA_COVERS_FIXTURE
+#import "Redesigned/Kit/SGRAnimatedCovers.h"
+#import "Redesigned/NowPlayingBar/NowPlayingBar.h"
+static BOOL extras;
+static NSInteger shape = SGRBarArtworkShapeCircle;
+#endif
 
 @implementation SPTPlayerTrack
 @end
@@ -116,13 +129,21 @@ static BOOL stubTransitionKnown;
 static SGTransitionSettings stubTransitionSettings;
 BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGFlag(NSString *key, BOOL fallback) {
+#ifdef EXTRA_COVERS_FIXTURE
+    if ([key isEqual:SGRKeyAnimatedCoversEverywhere]) return extras;
+#endif
     if ([key isEqual:SGRKeyPlayingBars] && playingBars) return playingBars.boolValue;
     if ([key isEqualToString:@"spotifyglass.automix"]) return stubAutoMixFlag;
     if ([key isEqualToString:SGRKeyPlayerQueueHistory] && historyPreference) return historyPreference.boolValue;
     return fallback;
 }
 static NSInteger badgeStyle = -1;
-NSInteger SGInt(NSString *key, NSInteger fallback) { return [key isEqual:SGRKeyExplicitBadgeStyle] ? badgeStyle : fallback; }
+NSInteger SGInt(NSString *key, NSInteger fallback) {
+#ifdef EXTRA_COVERS_FIXTURE
+    if ([key isEqual:SGRKeyBarArtworkShape]) return shape;
+#endif
+    return [key isEqual:SGRKeyExplicitBadgeStyle] ? badgeStyle : fallback;
+}
 void SGSetEnabled(NSString *key, BOOL on) {
     if ([key isEqualToString:@"spotifyglass.automix"]) stubAutoMixFlag = on;
 }
@@ -1208,12 +1229,22 @@ static void run(void) {
 }
 @interface QueueApp : UIResponder <UIApplicationDelegate>
 @end
+#ifdef EXTRA_COVERS_FIXTURE
+#import "../animated-covers/fixtures.inc"
+#endif
 @implementation QueueApp
+#ifdef EXTRA_COVERS_FIXTURE
+- (UIWindow *)window { return window; }
+#endif
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     window.rootViewController = [UIViewController new];
     [window makeKeyAndVisible];
+#ifdef EXTRA_COVERS_FIXTURE
+    [NSTimer scheduledTimerWithTimeInterval:0 repeats:NO block:^(NSTimer *timer) { checkExtraCovers(); }];
+#else
     [NSTimer scheduledTimerWithTimeInterval:0 repeats:NO block:^(NSTimer *timer) { run(); }];
+#endif
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 120 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         HARNESS_FAIL(@"queue checks did not finish");
     });

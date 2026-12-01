@@ -23,6 +23,7 @@
 #import "PlayerMix.h"
 #import "PlayerQueue.h"
 #import "Redesigned/Kit/SGRPlayingBarsView.h"
+#import "Redesigned/Kit/SGRAnimatedCovers.h"
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import <objc/message.h>
 
@@ -544,9 +545,12 @@ static BOOL queueViewIsVisible(UIView *view) {
 
 @end
 
+@class SGRQueueTrackCell;
 @interface SGRPlayerQueueController : UITableViewController <SGPlayerStateObserver>
+- (void)bindMotionCell:(SGRQueueTrackCell *)cell;
 // In the two column player's side column, or the Music app's page in the player, rather than a sheet: nothing to close.
 @property (nonatomic) BOOL embedded;
+@property (nonatomic) BOOL fromBar;
 // Drawn the Music app's way, for its page in the player (SGRPlayerQueuePage).
 @property (nonatomic, readonly) BOOL musicStyle;
 @property (nonatomic, copy) void (^visibilityChanged)(void);
@@ -578,10 +582,18 @@ static NSArray *reportKey(SPTPlayerState *state) {
 static NSArray *statePast(SPTPlayerState *state);
 
 @interface SGRQueueTrackCell : UITableViewCell
+@property(nonatomic, weak) SGRPlayerQueueController *motionSheet;
+- (UILayoutGuide *)artGuide;
 @property (nonatomic, strong) SPTPlayerTrack *currentOccurrence;
 - (void)updateBars;
 @end
 @implementation SGRQueueTrackCell
+- (UILayoutGuide *)artGuide {
+    UIView *parent = self.contentView;
+    if ([parent isKindOfClass:UIListContentView.class]) return ((UIListContentView *)parent).imageLayoutGuide;
+    for (UIView *v in parent.subviews) if ([v isKindOfClass:UIListContentView.class]) return ((UIListContentView *)v).imageLayoutGuide;
+    return nil;
+}
 - (void)updateBars {
     SPTPlayerTrack *row = self.currentOccurrence;
     if (!row || !SGRPlayingBarsEnabled()) { SGRWithdrawBars(self); return; }
@@ -596,15 +608,18 @@ static NSArray *statePast(SPTPlayerState *state);
         return;
     }
     UIView *parent = self.contentView;
-    UIListContentView *content = nil;
-    if ([parent isKindOfClass:UIListContentView.class]) content = (id)parent;
-    else for (UIView *v in parent.subviews) if ([v isKindOfClass:UIListContentView.class]) { content = (id)v; break; }
-    UILayoutGuide *guide = content.imageLayoutGuide;
+    UILayoutGuide *guide = self.artGuide;
     SGRMountBars(self, guide.owningView ? parent : nil, [guide.owningView convertRect:guide.layoutFrame toView:parent],
                  SGRRadiusThumb, kCACornerCurveContinuous, NO, nil, nil);
 }
-- (void)layoutSubviews { [super layoutSubviews]; [self updateBars]; }
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    [self updateBars];
+    if (self.motionSheet && [SGRExtraCovers() watch:self]) [self.motionSheet bindMotionCell:self];
+}
 - (void)prepareForReuse {
+    self.motionSheet = nil;
+    [SGRExtraCovers() forget:self];
     SGRForgetBarsRow(self, SGRBarsQueue);
     self.currentOccurrence = nil;
     [super prepareForReuse];
@@ -842,6 +857,7 @@ static NSArray *statePast(SPTPlayerState *state);
 }
 
 - (void)suspendQueue {
+    [SGRExtraCovers() changed];
     _needsSync = YES;
     _fetchGeneration++;
     _fetching = NO;
@@ -2029,6 +2045,35 @@ static UIImage *coverPlaceholder(void) {
     }
 }
 
+static UIImageView *guideImage(UIView *view, UILayoutGuide *guide) {
+    if ([view isKindOfClass:UIImageView.class] &&
+        CGRectEqualToRect([view convertRect:view.bounds toView:guide.owningView], guide.layoutFrame)) return (id)view;
+    for (UIView *child in view.subviews) {
+        UIImageView *image = guideImage(child, guide);
+        if (image) return image;
+    }
+    return nil;
+}
+- (void)bindMotionCell:(SGRQueueTrackCell *)cell {
+    SGRQueueArtwork *descriptor = objc_getAssociatedObject(cell, &kCellArtwork);
+    UILayoutGuide *guide = cell.artGuide;
+    UIImageView *image = descriptor ? guideImage(guide.owningView, guide) : nil;
+    NSString *trackURI = SGURIString(descriptor.occurrence.URI);
+    __weak typeof(self) weakController = self;
+    __weak SGRQueueTrackCell *weakCell = cell;
+    __weak UIImageView *weakImage = image;
+    [SGRExtraCovers() bind:cell parent:image frame:image.bounds radius:SGRRadiusThumb album:descriptor.album
+        occurrence:trackURI.length ? @[descriptor, trackURI] : nil bar:NO valid:^BOOL {
+            SGRPlayerQueueController *c = weakController;
+            SGRQueueTrackCell *row = weakCell;
+            NSIndexPath *path = descriptor.path;
+            return c && row.motionSheet == c && [weakImage isDescendantOfView:row.contentView] &&
+                [c queueIsVisible] &&
+                c->_descriptors[path] == descriptor && objc_getAssociatedObject(row, &kCellArtwork) == descriptor &&
+                [[c.tableView indexPathForCell:row] isEqual:path] && [c trackAt:path] == descriptor.occurrence &&
+                [trackURI isEqual:SGURIString(descriptor.occurrence.URI)];
+        }];
+}
 - (void)repaintCell:(UITableViewCell *)cell atPath:(NSIndexPath *)path {
     if (!cell) return;
     SGRQueueTrackCell *trackCell = (SGRQueueTrackCell *)cell;
@@ -2039,6 +2084,7 @@ static UIImage *coverPlaceholder(void) {
     UIListContentConfiguration *content = (id)cell.contentConfiguration;
     if (![content isKindOfClass:UIListContentConfiguration.class]) return;
     SGRQueueArtwork *descriptor = _descriptors[path];
+    trackCell.motionSheet = _fromBar && !_embedded ? self : nil;
     UIImage *image;
     if (_reordering || _finishingDrop) {
         if (content.image) return;
@@ -2048,9 +2094,11 @@ static UIImage *coverPlaceholder(void) {
         image = [self coverOf:descriptor forCell:cell];
     }
     image = image ?: coverPlaceholder();
-    if (content.image == image) return;
-    content.image = image;
-    cell.contentConfiguration = content;
+    if (content.image != image) {
+        content.image = image;
+        cell.contentConfiguration = content;
+    }
+    if (trackCell.motionSheet && [SGRExtraCovers() watch:cell]) [self bindMotionCell:trackCell];
 }
 
 - (void)repaintVisibleArtwork {
@@ -2178,12 +2226,12 @@ static const CGFloat kMusicHistoryGap = 25;
         // Its cell's title is Body and the artist under it Footnote, in the secondary label color, both with tight leading.
         content.textProperties.font = tightFont(UIFontTextStyleBody);
         content.secondaryTextProperties.font = tightFont(UIFontTextStyleFootnote);
-        cell.showsReorderControl = YES;
         // The grip stands at the player's margin, under the toggles' trailing edge, as the Music app's does, rather
         // than at the table's own margin nearer the edge.
         cell.preservesSuperviewLayoutMargins = NO;
         cell.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(0, SGRPlayerSideMargin, 0, SGRPlayerSideMargin);
     }
+    cell.showsReorderControl = _musicStyle;
     [self setTitleIn:content cell:cell track:track shown:shownBadge(track)];
     cell.contentConfiguration = content;
     [self repaintCell:cell atPath:path];
@@ -2215,6 +2263,8 @@ static const CGFloat kMusicHistoryGap = 25;
 #pragma mark - moving a song
 
 - (void)tableView:(UITableView *)table didEndDisplayingCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)path {
+    ((SGRQueueTrackCell *)cell).motionSheet = nil;
+    [SGRExtraCovers() forget:cell];
     ((SGRQueueTrackCell *)cell).currentOccurrence = nil;
     SGRForgetBarsRow(cell, SGRBarsQueue);
 }
@@ -2254,7 +2304,7 @@ static const CGFloat kMusicHistoryGap = 25;
     _dragGeneration++;
     _reordering = YES;
     _dragSnapshot = _snapshot;
-    if (_musicStyle) [self lift:[table cellForRowAtIndexPath:path]];
+    [self lift:[table cellForRowAtIndexPath:path]];
 }
 
 - (void)tableView:(UITableView *)table didEndReorderingRowAtIndexPath:(NSIndexPath *)path {
@@ -2988,8 +3038,10 @@ UIViewController *SGRPlayerQueueList(void) {
     return list;
 }
 
-void SGRPlayerShowQueue(UIView *from) {
-    UINavigationController *navigation = [[SGRQueueSheet alloc] initWithRootViewController:[SGRPlayerQueueController new]];
+void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {
+    SGRPlayerQueueController *list = [SGRPlayerQueueController new];
+    list.fromBar = fromBar;
+    UINavigationController *navigation = [[SGRQueueSheet alloc] initWithRootViewController:list];
     navigation.modalPresentationStyle = UIModalPresentationPageSheet;
     SGPresentDark(navigation);
     UISheetPresentationController *sheet = navigation.sheetPresentationController;

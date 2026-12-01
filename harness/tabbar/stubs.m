@@ -89,6 +89,6 @@ UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *cach
     return nil;
 }
 void SGRPlayerShowLyricsOnOpen(void) {}
-void SGRPlayerShowQueue(UIView *from) {}
+void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {}
 // Shared/Player/PlayerEvents.x, which TabBarMinimize.x listens to.
 NSString *const SGPlayerTransitionNotification = @"spotifyglass.playerTransition";

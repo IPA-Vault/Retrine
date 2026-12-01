@@ -1735,7 +1735,7 @@ static void loadLyrics(void) {
                             SGRHarnessSetTrack(@"spotify:track:harness", nil, NO);
                             HARNESS_CHECK([[line valueForKey:@"timer"] isValid]);
                             if (getenv("HARNESS_QUEUE_SHEET")) {
-                                SGRPlayerShowQueue(host);
+                                SGRPlayerShowQueue(host, NO);
                                 runScript(@[
                                     @[^BOOL { return root.presentedViewController && !root.presentedViewController.transitionCoordinator; }, ^{
                                         root.presentedViewController.sheetPresentationController.selectedDetentIdentifier = UISheetPresentationControllerDetentIdentifierLarge;

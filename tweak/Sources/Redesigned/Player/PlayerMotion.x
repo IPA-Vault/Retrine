@@ -75,6 +75,7 @@
 #import "Shared/Player/SGLastTrack.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Player.h"
+#import "Redesigned/Kit/SGRAnimatedCovers.h"
 #import "PlayerLyricLine.h"
 
 // Where the clip starts dissolving into its foot, as a share of its height.
@@ -1946,6 +1947,8 @@ static void lifecycleChanged(NSNotificationName name) {
         return beginTrack(uri);
     } found:^(NSString *uri, NSURL *file) {
         if (!consumerVisible()) return;
+        if (file && SGFlag(SGRKeyAnimatedCoversEverywhere, NO))
+            [SGRExtraCovers() resolved:file source:sg_follower.foundSource track:uri album:SGTrackAlbumURI(SGPlayerState().track)];
         sg_noClip = file ? nil : uri;
         SGRPlayerHoldField();
         if (file) {

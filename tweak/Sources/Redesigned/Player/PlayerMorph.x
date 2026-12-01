@@ -9,6 +9,7 @@
 // card (hidden, not styled yet): Spotify's own transition then runs untouched.
 #import "Core/SGCore.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
+#import "Redesigned/Kit/SGRAnimatedCovers.h"
 #import "Shared/WireGuard/SGWGABI.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
@@ -89,6 +90,7 @@ static CGFloat screenRadius(void) {
     CGRect card = SGRNowPlayingCardFrameIn(container, &radius);
     if (CGRectIsNull(card) || CGRectIsEmpty(card)) return nil;
     if (!(self = [super init])) return nil;
+    [SGRExtraCovers() claim:self active:YES];
     _container = container;
     _overlay = overlay;
     _card = card;
@@ -300,6 +302,7 @@ static CGFloat screenRadius(void) {
     if (_coverHidden) SGRPlayerSetCoverHidden(NO);
     _coverHidden = NO;
     _cover = nil;
+    [SGRExtraCovers() claim:self active:NO];
 }
 
 @end
@@ -459,6 +462,8 @@ static BOOL musicCloseSupportedOwner(id transition, id<UIViewControllerContextTr
 }
 
 static void compactTransition(id transition, id<UIViewControllerContextTransitioning> context, void (^original)(void)) {
+    NSObject *setup = [NSObject new];
+    [SGRExtraCovers() claim:setup active:YES];
     id previousTransition = sMusicTransition;
     id<UIViewControllerContextTransitioning> previousContext = sMusicContext;
     BOOL previousClaimed = sMusicClaimed;
@@ -475,6 +480,7 @@ static void compactTransition(id transition, id<UIViewControllerContextTransitio
         sMusicClaimed = previousClaimed;
     }
     if (!claimed) followTransition(transition, context);
+    [SGRExtraCovers() claim:setup active:NO];
 }
 
 %group SGRCompactMorph
