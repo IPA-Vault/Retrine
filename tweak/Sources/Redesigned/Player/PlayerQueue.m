@@ -2449,7 +2449,16 @@ static const CGFloat kMusicHistoryGap = 25;
     // then cancels the move; endReordering shows Spotify's authoritative order after UIKit lets go.
     if (!_reordering) {
         // No matching lift (e.g. an accessibility move): no known base for this drop.
-        dispatch_async(dispatch_get_main_queue(), ^{ if (!self->_reordering) [table reloadData]; });
+        if (![self queueIsVisible]) {
+            _signature = nil;
+            return;
+        }
+        NSUInteger generation = _dragGeneration;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (generation != self->_dragGeneration || self->_reordering) return;
+            if ([self queueIsVisible]) [table reloadData];
+            else self->_signature = nil;
+        });
         return;
     }
     if (![_dragSource isEqual:from]) return;
