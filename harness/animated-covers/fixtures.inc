@@ -74,7 +74,7 @@ UIColor *SGRHairline(void) { return UIColor.separatorColor; }
 static NSUInteger reads, matches, deliveries;
 static BOOL holdRead;
 void CoverFixtureBarLayout(UIView *, BOOL);
-void CoverFixtureHold(UIView *, BOOL, BOOL (^)(void));
+void CoverFixtureClose(UIView *, BOOL, BOOL, BOOL (^)(void), AVPlayer *(^)(void));
 void CoverFixtureAppearance(UIView *, BOOL, BOOL (^)(void));
 void CoverFixtureAttachedClose(UIView *, dispatch_block_t, BOOL (^)(void));
 void CoverFixtureArtist(UICollectionViewCell *);
@@ -488,9 +488,23 @@ static void checkRowsAndBar(void) {
     @autoreleasepool { barPlayer = video(bar).player; }
     @autoreleasepool { fling(outer, ^BOOL { return video(bar).player == barPlayer && barPlayer.rate > 0; }); }
     @autoreleasepool { HARNESS_CHECK(video(bar).player == barPlayer); }
+    AVPlayer *(^playing)(void) = ^AVPlayer *{
+        AVPlayerLayer *layer = video(bar);
+        return layer.readyForDisplay && layer.player.rate > 0 ? layer.player : nil;
+    };
+    void (^close)(BOOL, BOOL) = ^(BOOL interactive, BOOL cancel) {
+        HARNESS_AWAIT(playing());
+        CoverPipeline *beforeCapture = latest;
+        @autoreleasepool {
+            CoverFixtureClose(window.rootViewController.view, interactive, cancel,
+                              ^BOOL { return !video(bar) && activeGraphs() == 0; }, playing);
+        }
+        // The bar can own a new graph already; the graph revoked at capture must be gone.
+        HARNESS_AWAIT(!beforeCapture.player && !beforeCapture.layer && playing());
+    };
+    close(NO, NO);
     for (NSNumber *cancel in @[@YES, @NO]) {
-        @autoreleasepool { CoverFixtureHold(window.rootViewController.view, cancel.boolValue, ^BOOL { return !video(bar) && activeGraphs() == 0; }); }
-        HARNESS_AWAIT(video(bar).readyForDisplay);
+        close(YES, cancel.boolValue);
         @autoreleasepool { CoverFixtureAppearance(window.rootViewController.view, cancel.boolValue, ^BOOL { return !video(bar) && activeGraphs() == 0; }); }
         HARNESS_AWAIT(video(bar).readyForDisplay);
     }

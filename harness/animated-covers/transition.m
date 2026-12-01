@@ -48,9 +48,11 @@ UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return [UII
 NSNotificationName const SGRNowPlayingArtworkDidChangeNotification = @"fixture.picture";
 
 void CoverFixtureAwaitRelease(void);
-void CoverFixtureHold(UIView *root, BOOL cancel, BOOL (^noGraph)(void)) {
+@class AVPlayer;
+void CoverFixtureClose(UIView *root, BOOL interactive, BOOL cancel, BOOL (^noGraph)(void), AVPlayer *(^playing)(void)) {
     CompactContext *ctx = [CompactContext new];
-    ctx.interactive = YES;
+    ctx.interactive = interactive;
+    ctx.reenterOnRelease = interactive;
     ctx.containerView = [[UIView alloc] initWithFrame:root.bounds];
     ctx.containerView.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
     [root addSubview:ctx.containerView];
@@ -59,17 +61,24 @@ void CoverFixtureHold(UIView *root, BOOL cancel, BOOL (^noGraph)(void)) {
     [ctx.containerView addSubview:ctx.from.view];
     _TtC19MainUI_TabBarUIImpl24CompactOverlayTransition *transition = [_TtC19MainUI_TabBarUIImpl24CompactOverlayTransition new];
     atCapture = ^{ HARNESS_CHECK(noGraph()); };
-    @autoreleasepool { [transition startInteractiveTransition:ctx]; }
+    @autoreleasepool {
+        if (interactive) [transition startInteractiveTransition:ctx];
+        else [transition animateTransition:ctx];
+    }
     atCapture = nil;
-    HARNESS_CHECK(noGraph());
-    CoverFixtureAwaitRelease();
-    transition->animator.fractionComplete = .4;
-    CFTimeInterval pastEnd = CACurrentMediaTime() + [transition transitionDuration:ctx] * 2;
-    HARNESS_AWAIT(CACurrentMediaTime() >= pastEnd);
-    HARNESS_CHECK(ctx.interactive && !ctx.completed && noGraph());
-    [transition releaseCancelling:cancel];
+    __weak AVPlayer *held = nil;
+    if (interactive) {
+        transition->animator.fractionComplete = .4;
+        CFTimeInterval pastEnd = CACurrentMediaTime() + [transition transitionDuration:ctx] * 2;
+        HARNESS_AWAIT(CACurrentMediaTime() >= pastEnd && playing());
+        HARNESS_CHECK(ctx.interactive && !ctx.completed);
+        held = playing();
+        [transition releaseCancelling:cancel];
+        HARNESS_CHECK(held && playing() == held);
+    }
     HARNESS_AWAIT(ctx.completed);
-    HARNESS_CHECK(ctx.result == !cancel);
+    HARNESS_CHECK(ctx.result == !cancel && ctx.completions == 1);
+    if (interactive) HARNESS_CHECK(held && playing() == held);
     [ctx.containerView removeFromSuperview];
 }
 void CoverFixtureAssertVeto(UIView *);

@@ -2763,7 +2763,7 @@
 "settings.player.lyric_line.size" = "가사 줄 크기";
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
-"settings.player.music_close.subtitle" = "미니 플레이어로 단계적으로 접히며 닫힙니다. Spotify를 다시 시작하면 적용됩니다.";
+"settings.player.music_close.subtitle" = "탭해서 닫으면 플레이어가 단계적으로 접혀 미니 플레이어로 바뀝니다. 아래로 끌면 손가락을 따라 움직입니다. Spotify를 다시 시작하면 적용됩니다.";
 "settings.player.music_close.title" = "음악 앱처럼 플레이어 닫기";
 "settings.player.lyrics.thumb_a11y" = "플레이어 표시";
 "settings.player.lyrics_line.choice.original" = "원문";
