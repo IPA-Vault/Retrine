@@ -18,6 +18,14 @@ MIX = "Redesigned/Player/PlayerMix.x"
 QUEUE = "Redesigned/Player/PlayerQueue.m"
 PREVIEW = "Shared/AutoMix/AutoMixPreview.m"
 
+# Renumber the same occurrence, including its page and stage ownership, not just the command clock.
+RENUMBER = """uint64_t old = _occurrence;
+        _occurrence = ++sg_clock.epoch;
+        if (old && _watchOccurrence == old) _watchOccurrence = _occurrence;
+        if (old && _blendOccurrence == old) _blendOccurrence = _occurrence;
+        if (old && _requiredOccurrence == old) _requiredOccurrence = _occurrence;
+        if (old && _boundOccurrence == old) _boundOccurrence = _occurrence;"""
+
 # The sliders' bands shared as one pair again: whichever slider lays out takes the pair into itself and places it anew.
 SHARED_BANDS = [
     ("static SGRMixBands *bandsOf(UISlider *slider) {\n    return objc_getAssociatedObject(slider, &kBandsKey);\n}",
@@ -48,14 +56,191 @@ MUTATIONS = [
      [("\n        || !SGRMixTrackIs(next, facts.toURI, facts.toUID)) return nil;", ") return nil;")],
      "queue facts for another pair"),
     (MIX, "a seek back leaves the cover hidden under a stage that stopped moving",
-     [('[self stop:@"a seek back before the window" done:NO];', "[_link invalidate];\n            _link = nil;\n            _view = nil;")],
+     [("if (position < acquisitionStart(_plan)) {\n            [self endInto:MixWatching];",
+       "if (position < acquisitionStart(_plan)) {\n            [_link invalidate]; _link = nil;")],
      "artwork a seek back hands the cover back"),
     (MIX, "a stage keeps the cover hidden while the player is not seen, as long as it is in a window",
-     [("return !sg_artworkOn || !seen(view) ||", "return !sg_artworkOn || !view.window ||")],
+     [("|| !seen(pager)", "|| !pager.window")],
      "artwork a hidden player hands the cover back"),
     (MIX, "a stage keeps its plan after the facts named another next song",
-     [("            if (_plan != sg_facts) {\n                [self stop:@\"the facts changed\" done:NO];\n                return;\n            }\n", "")],
+     [("from && _phase == MixOwningA && sameTransitionFacts(_plan, sg_facts)", "from && _phase == MixOwningA")],
      "artwork a new next song hands the cover back"),
+    ("Redesigned/Player/PlayerArtwork.x", "the mix follows the outgoing cell during paging",
+     [("[pager.superview insertSubview:lease.plate aboveSubview:pager];", "[page.cover.superview insertSubview:lease.plate aboveSubview:page.cover];"),
+      ("UIView *host = pager.superview;", "UIView *host = lease.plate.superview;"),
+      ("rect.origin.x += CGRectGetMidX([pager convertRect:pager.bounds toView:host]) - CGRectGetMidX([cell convertRect:cell.bounds toView:host]);", "")],
+     "artwork stationary during native paging"),
+    (MIX, "a missed stage replays outgoing artwork after B lands",
+     [("    UIImage *_toImage;", "    UIImage *_toImage, *_fromImage;"),
+      ("\n    _toImage = nil;", "\n    _toImage = _fromImage = nil;"),
+      ("    [self readTracks:sg_acceptedState];",
+       "    SPTPlayerTrack *track = sg_acceptedState.track;\n"
+       "    if (SGRMixTrackIs(track, facts.fromURI, facts.fromUID)) SGRLoadTrackCover(SGRPlayerTrackCoverURL(track, SGTrackAlbumURI(track), NO), ^(UIImage *image) {\n"
+       "        if (sameTransitionFacts(self->_plan, facts)) self->_fromImage = image;\n    });\n"
+       "    [self readTracks:sg_acceptedState];"),
+      ("    if (!sameTransitionFacts(_plan, sg_facts) || (from && _watchOccurrence != _occurrence)) [self adopt:sg_facts];",
+       "    if (to && _anchor && _phase == MixReleased && sameTransitionFacts(_plan, sg_arrived) && _fromImage && _toImage && "
+       "positionOf(state) < _plan.inEnd && !stateHolds(state)) { [self acquire]; return; }\n"
+       "    if (!sameTransitionFacts(_plan, sg_facts) || (from && _watchOccurrence != _occurrence)) [self adopt:sg_facts];"),
+      ("    return sameTransitionFacts(_plan, sg_facts) &&", "    if (_plan && sameTransitionFacts(_plan, sg_arrived) && SGRMixTrackIs(state.track, _plan.toURI, _plan.toUID)) "
+       "return !heldBack(page.cover) && [page.item isEqual:_nextItem];\n    return sameTransitionFacts(_plan, sg_facts) &&"),
+      ("eligible ? [page.cover snapshotViewAfterScreenUpdates:NO] : nil",
+       "eligible ? (_plan == sg_arrived ? [[UIImageView alloc] initWithImage:_fromImage] : [page.cover snapshotViewAfterScreenUpdates:NO]) : nil"),
+      ("if (eligible && (page.cover != _renderCandidate || !page.cover.layer.presentationLayer))",
+       "if (eligible && _plan != sg_arrived && (page.cover != _renderCandidate || !page.cover.layer.presentationLayer))"),
+      ("_occurrence != _watchOccurrence || !playing(_plan.fromURI, _plan.fromUID) || !sameTransitionFacts(_plan, sg_facts) || stateHolds(sg_acceptedState)",
+       "(!sameTransitionFacts(_plan, sg_arrived) && (_occurrence != _watchOccurrence || !playing(_plan.fromURI, _plan.fromUID) || !sameTransitionFacts(_plan, sg_facts))) || stateHolds(sg_acceptedState)"),
+      ("    _phase = MixOwningA;", "    if (_plan == sg_arrived) _blendOccurrence = _occurrence;\n    _phase = _plan == sg_arrived ? MixBlendingB : MixOwningA;")],
+     "artwork missed acquisition never replays A"),
+    (MIX, "acquisition waits for the shortened clock to end",
+     [("return MAX(0, plan.outStart - kAcquisitionLeadSeconds);", "return plan.outStart;")],
+     "artwork acquires before outStart"),
+    (MIX, "the acquisition lead starts the fade early",
+     [("MIN(position, state.duration) - _plan.outStart", "MIN(position, state.duration) - acquisitionStart(_plan)")],
+     "artwork pre-cut still matches A"),
+    (MIX, "completion exposes A before the pager lands on B",
+     [("if ((mapped && [settled.item isEqual:_nextItem]) || now >= _settleDeadline)", "if (_phase == MixHoldingB)")],
+     "artwork holds opaque B over a late pager"),
+    (MIX, "layout eagerly snapshots before claiming acquisition",
+     [("    [sg_mixStage wake];", "    [sg_mixStage evaluate];"),
+      ("    if (_installing && _phase != MixAcquiring) { [self wake]; return; }", ""),
+      ("    _phase = MixAcquiring;\n    uint64_t token = ++_session;", "    uint64_t token = _session;"),
+      ("    if (_phase != MixAcquiring || token != _session) return;\n    if (eligible", "    if (eligible"),
+      ("    if (_phase != MixAcquiring || token != _session) return;\n    SGRMixPage *current",
+       "    if (_phase != MixWatching || token != _session) return;\n    _phase = MixAcquiring; token = ++_session;\n    SGRMixPage *current")],
+     "artwork one acquisition survives synchronous cover layouts"),
+    (MIX, "the acquisition wake rebinds A to the centered item",
+     [("if (observed && ![observed.item isEqual:_anchor.item])", "if (NO)"),
+      ("    BOOL eligible = _toImage", "    if (page) _anchor = page;\n    BOOL eligible = _toImage")],
+     "artwork wake on settled B cannot relabel it A"),
+    (MIX, "a replacement cell proves B landed",
+     [("[settled.item isEqual:_nextItem]", "(settled.cell && settled.cell != _anchor.cell)")],
+     "artwork reloaded A at item zero never flashes red"),
+    (MIX, "a delayed command ignores the change of playing occurrence",
+     [("issued.epoch == sg_clock.epoch && issued.epoch == _occurrence && issued.serial == sg_latest.serial",
+       "issued.serial == sg_latest.serial")],
+     "artwork stale A command leaves B advancing over native A"),
+    ("Redesigned/Player/PlayerArtwork.x", "geometry waits for settlement",
+     [("    CGRect rect = [cell convertRect:geometry.localRect toView:host];",
+       "    if (![SGRPlayerObservePage(pager).item isEqual:lease.item]) return;\n    CGRect rect = [cell convertRect:geometry.localRect toView:host];")],
+     "artwork B geometry stays stationary before settlement"),
+    ("Redesigned/Player/PlayerArtwork.x", "B geometry takes the moving cell's horizontal position",
+     [("rect.origin.x += CGRectGetMidX([pager convertRect:pager.bounds toView:host]) - CGRectGetMidX([cell convertRect:cell.bounds toView:host]);", "")],
+     "artwork B geometry stays stationary before settlement"),
+    (MIX, "mapping invalidation immediately releases the blend",
+     [("if (manual || heldBack(_view)", "if (!SGRPlayerMappingMatches(_anchor) || manual || heldBack(_view)")],
+     "artwork reloadData during the blend never uncovers A"),
+    ("Redesigned/Player/PlayerArtwork.x", "a tail append invalidates both tracked pages",
+     [("editItems((id)self, paths, 1);", "reindex((id)self);")],
+     "artwork tail insertion permits settled B handback"),
+    (MIX, "adopt resets the anchor and departure on every revision",
+     [("playing(facts.fromURI, facts.fromUID) && _watchOccurrence != _occurrence", "playing(facts.fromURI, facts.fromUID)")],
+     "artwork revised facts never establish B as A"),
+    (MIX, "the synchronous visibility notification starts acquisition from layout",
+     [("selector:@selector(visibilityChanged) name:SGRPlayerVisibilityDidChangeNotification",
+       "selector:@selector(evaluate) name:SGRPlayerVisibilityDidChangeNotification")],
+     "artwork visibility layout never takes a snapshot"),
+    (MIX, "a replacement in A's slot is assumed to have rendered",
+     [("if (eligible && (page.cover != _renderCandidate || !page.cover.layer.presentationLayer))", "if (NO)")],
+     "artwork replacement A is not snapshotted in its first frame"),
+    (MIX, "forward seeks enable restart from an in-flight report",
+     [("issued.restartable = isfinite(issued.target) && issued.target < issued.restartBefore;",
+       "issued.restartable = isfinite(issued.target);"),
+      ("sg_reportPosition >= sg_latest.target - epsilon && sg_reportPosition <= sg_latest.target + allowance + epsilon &&",
+       ""),
+      ("sg_latest.target < outStart;", "YES;")],
+     "artwork forward seek ignores the in-flight pre-cut report"),
+    (MIX, "both UIDs must be present for the incoming occurrence",
+     [("&& compatibleUID(uid, sg_playUID);", "&& (uid == sg_playUID || [uid isEqual:sg_playUID]);")],
+     "artwork incoming UID supplied at playback keeps the blend"),
+    (MIX, "a different known queue UID can complete the blend",
+     [("&& compatibleUID(uid, sg_playUID);", ";")],
+     "artwork same URI with a different known UID is not B"),
+    (MIX, "an unanchored watcher sleeps until the acquisition window",
+     [("[self waitSeconds:_anchor ? wait : MIN(wait, kHeldRetry)];", "[self waitSeconds:wait];")],
+     "artwork silently settled A anchors before the lead"),
+    (MIX, "acknowledging a restart changes the command epoch",
+     # The old context advanced on acknowledgment of the delivered seek, even with a newer command enqueued.
+     # Merely renumbering after today's latest-serial check cannot drop that newer command: it prevents the restart.
+     [("    uint64_t _session, _cancelledSerial;", "    uint64_t _session, _cancelledSerial;\n    SGRCommandIntent _deliveredSeek;"),
+      ("    _cancelledSerial = issued.serial;", "    _deliveredSeek = issued;\n    _cancelledSerial = issued.serial;"),
+      ("    if (authorized) sg_latest.restartable = NO;",
+       "    authorized |= sg_latest.serial > _cancelledSerial && !sg_latest.delivered && "
+       "_deliveredSeek.serial == _cancelledSerial && _deliveredSeek.epoch == _occurrence && "
+       "_deliveredSeek.restartable && sg_clock.sequence > _deliveredSeek.watermark && "
+       "sg_latestReportWall > _deliveredSeek.issueWallTime && sg_reportPosition < outStart && "
+       "fabs(sg_reportPosition - _deliveredSeek.target) <= 0.001;\n"
+       "    if (authorized) { if (sg_latest.serial == _cancelledSerial) sg_latest.restartable = NO; " + RENUMBER + " }")],
+     "artwork intervening restart report cannot drop the subsequent forward command"),
+    (MIX, "adopting facts changes the command epoch",
+     [("    sg_clock.restartBefore = restartBefore;", "    " + RENUMBER + "\n    sg_clock.restartBefore = restartBefore;")],
+     "artwork cancellation survives same-occurrence fact loss and revision"),
+    (MIX, "the last delivered intent overrides the latest issued intent",
+     [("    BOOL current = issued.epoch", "    if (issued.epoch == sg_clock.epoch && issued.serial != sg_latest.serial) sg_latest = issued;\n    BOOL current = issued.epoch")],
+     "artwork older queued block cannot revive its superseded restart"),
+    (MIX, "delivery sequence alone establishes source freshness",
+     [("sg_clock.sequence > sg_latest.watermark && fresh && wall > sg_latest.issueWallTime",
+       "sg_clock.sequence > sg_latest.watermark && distinct")],
+     "artwork late delivery of a pre-command target sample cannot restart"),
+    (MIX, "any fresh early sample can acknowledge the seek",
+     [("sg_reportPosition >= sg_latest.target - epsilon && sg_reportPosition <= sg_latest.target + allowance + epsilon &&",
+       "")],
+     "artwork fresh but incompatible pre-seek trajectory cannot restart"),
+    (MIX, "relative target is recomputed from the delivery-time player state",
+     [("dispatch_block_t apply = ^{ [sg_mixStage commandTarget:issued]; };",
+       "dispatch_block_t apply = ^{\n        SPTPlayerState *state = SGPlayerState();\n"
+       "        if (relative == 1 || relative == 2) {\n"
+       "            double late = position + (relative == 1 ? state.duration : positionOf(state));\n"
+       "            os_unfair_lock_lock(&sg_clockLock);\n            if (issued.serial == sg_latest.serial) {\n"
+       "                sg_latest.target = late; sg_latest.restartable = late < sg_latest.restartBefore;\n"
+       "            }\n            os_unfair_lock_unlock(&sg_clockLock);\n        }\n"
+       "        [sg_mixStage commandTarget:issued];\n    };")],
+     "artwork relative target is not counted twice after its report"),
+    (MIX, "project the seek base at unit speed",
+     [("sg_clock.position + issued.rate * MAX(", "sg_clock.position + MAX(")],
+     "artwork relative projection uses the sampled double speed"),
+    (MIX, "a paused clock advances at the transport speed",
+     [("rate = !state || stateHolds(state) || speed <= 0 ? 0 : speed", "rate = speed")],
+     "artwork elapsed media time does not advance a paused seek base"),
+    ("Shared/Player/PlayerState.x", "ticket alone settles conflicting reports",
+     [("if (conflict && [player respondsToSelector:@selector(state)])", "if (NO)")],
+     "reports conflict publishes the snapshot not the winning callback"),
+    ("Shared/Player/PlayerState.x", "global wall maximum vetoes playback",
+     [("    BOOL newer = ticket > sg_publishedTicket;", "    if (wall < sg_publishedWall) return;\n    BOOL newer = ticket > sg_publishedTicket;")],
+     "reports unavailable player falls back to newer ingress on rollback"),
+    ("Shared/Player/PlayerState.x", "later stamp overrides a clock reset",
+     [("    if (conflict && [player respondsToSelector:@selector(state)]) {",
+       "    if (conflict && !newer) { sg_publishedWall = wall; publish(state); return; }\n    if (conflict && [player respondsToSelector:@selector(state)]) {")],
+     "reports pre-reset high stamp cannot undo the authoritative clock"),
+    (MIX, "mix rejects reports after clock rollback",
+     [("    BOOL distinct = report && state", "    if (report && wall < sg_latestReportWall) return;\n    BOOL distinct = report && state")],
+     "artwork clock rollback advances the active mix"),
+    (MIX, "a recreated equivalent transition tears down the owned stage",
+     [("if (a == b) return YES;", "return a == b;")],
+     "artwork equivalent B-to-C facts keep the acquired stage"),
+    (MIX, "binding follows the latest centered page",
+     [("    if (!_boundPage) {", "    if (!_boundPage || (_phase == MixReleased && !_plan)) {")],
+     "artwork pager-first C inherits blue after planless B"),
+    (MIX, "use the last positive duration after invalidation",
+     [("        sg_clock.durationValid = validDuration;", "        if (validDuration) sg_clock.durationValid = YES;")],
+     "artwork invalidated duration cannot supply an end-relative target"),
+    (MIX, "reuse the old position for another relative command",
+     [("    sg_latest = issued;\n    sg_clock.positionValid = NO;", "    sg_latest = issued;")],
+     "artwork a second relative seek has no base before a report"),
+    (MIX, "off-main relative seeks cannot restart",
+     [("command(position, relative);", "if (relative && !NSThread.isMainThread) command(INFINITY, 0);\n    else command(position, relative);")],
+     "artwork off-main relative seek-back rearms A"),
+    (MIX, "unbound pager may acquire again",
+     [("!pager || pager == _unboundPager || !sg_playURI", "!pager || !sg_playURI")],
+     "artwork unbound B stays native beyond the deadline"),
+    (MIX, "forget invalidation after one occurrence",
+     [("    _departedOccurrence = _departedPage ? epoch : 0;", "    _unboundPager = nil;\n    _departedOccurrence = _departedPage ? epoch : 0;")],
+     "artwork C remains native on the invalidated pager"),
+    (MIX, "the outgoing URI wins after the second occurrence arrives",
+     [("        from = from && _occurrence == _watchOccurrence;\n"
+       "        to = to && _occurrence != _watchOccurrence && (_phase == MixOwningA || _occurrence == _blendOccurrence);",
+       "        to = to && !from;")],
+     "artwork second occurrence of the same URI advances the dissolve"),
     (PREVIEW, "the preview's overlap ignores Blend length",
      [("length = off ? 0 : _shown.seconds;", "length = off ? 0 : 5;")],
      "preview crossfade 1 s, changed in Spotify's settings"),
@@ -72,8 +257,9 @@ def main():
         if only and name not in only:
             continue
         with tempfile.TemporaryDirectory(prefix="player-automix-mutation.") as work:
-            sources = Path(work) / "Sources"
+            sources = Path(work) / "tweak" / "Sources"
             shutil.copytree(SOURCES, sources)
+            (Path(work) / "NativeDownloads").symlink_to(HERE.parents[1] / "NativeDownloads", target_is_directory=True)
             target = sources / source
             text = target.read_text()
             missing = [original for original, _ in edits if text.count(original) != 1]
@@ -84,10 +270,11 @@ def main():
             for original, broken in edits:
                 text = text.replace(original, broken)
             target.write_text(text)
-            env = dict(os.environ, SRC=str(sources))
+            env = dict(os.environ, SRC=str(sources), SIMCTL_CHILD_HARNESS_MUTATION_GUARD=guard)
             run = subprocess.run(["sh", str(HERE / "automix-check.sh")], env=env,
                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            caught = run.returncode != 0 and any(guard in line and line.endswith("-- WRONG") for line in run.stdout.splitlines())
+            caught = run.returncode != 0 and "mutation detected" in run.stdout and any(
+                guard in line and line.endswith("-- WRONG") for line in run.stdout.splitlines())
             print("mutation %r: %s" % (name, "caught by \"%s\"" % guard if caught else "NOT CAUGHT"), flush=True)
             if not caught:
                 print(run.stdout, flush=True)

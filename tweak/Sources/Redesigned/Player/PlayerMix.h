@@ -10,7 +10,7 @@
 // The band and the stage need the windows' times (`timesKnown`); the queue shows the kind whenever facts exist.
 // Only the playing -> next pair has facts, so only the first row is annotated.
 //
-// Threading: main thread only.
+// UI and playback reconciliation run on main. Command hooks capture their epoch on the caller's thread.
 #import <UIKit/UIKit.h>
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/Player/PlayerState.h"
@@ -22,8 +22,7 @@ BOOL SGRMixShowsQueue(void);
 // A progress bar's slider laid out (PlayerControls.x): its own bands, put into it once, follow the facts and its
 // bounds and are placed again only when either changed; a hidden slider does nothing.
 void SGRPlayerMixSliderLaidOut(UISlider *slider);
-// First CD layout can make a previously ineligible sleeve ready before the next arm fires.
-void SGRPlayerMixCoverLaidOut(BOOL preparedCD);
+void SGRPlayerMixCoverLaidOut(void);
 void SGRPlayerMixStageLostCover(void);
 
 // The chosen still for `albumURI`, else the Spotify cover from `track`'s metadata, decoded off main: the largest
@@ -35,10 +34,21 @@ NSProgress *SGRLoadTrackCover(NSURL *url, void (^done)(UIImage *image));
 
 #pragma mark - the cover's stage (PlayerArtwork.x)
 
-// Puts `stage` over the cover on screen, at its place and scale, and hides the cover while its shadow stays; nil
-// takes the stage away and hands the cover back. NO, with nothing changed, when no cover is on screen. A cover the
-// morph also hides (SGRPlayerSetCoverHidden) comes back only once neither holds it.
-BOOL SGRPlayerStageCover(UIView *stage);
-UIView *SGRPlayerMixOutgoingSnapshot(UIView *cover);
-// Reconcile a running handoff before testing visibility. Only a programmatic handoff can return its pager.
-UIView *SGRPlayerReconcileMixStage(UIView *view);
+@interface SGRMixPage : NSObject
+@property(nonatomic, weak) UICollectionView *pager;
+@property(nonatomic, weak) id<UICollectionViewDataSource> source;
+@property(nonatomic, weak) UICollectionViewLayout *layout;
+@property(nonatomic, weak) UICollectionViewCell *cell;
+@property(nonatomic, weak) UIView *cover;
+@property(nonatomic, copy) NSIndexPath *item;
+@property(nonatomic) NSInteger count;
+@property(nonatomic) NSUInteger revision;
+@end
+
+@class SGRArtworkLease;
+SGRMixPage *SGRPlayerObservePage(UICollectionView *pager);
+BOOL SGRPlayerMappingMatches(SGRMixPage *anchor);
+SGRArtworkLease *SGRPlayerAcquireArtwork(SGRMixPage *page, UIView *stage);
+void SGRPlayerUpdateArtwork(SGRArtworkLease *lease, NSIndexPath *item, UIImage *discPrint);
+void SGRPlayerReleaseArtwork(SGRArtworkLease *lease);
+BOOL SGRPlayerMorphHoldsCover(void);

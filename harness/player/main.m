@@ -72,6 +72,7 @@
 #import "Redesigned/Kit/SGRFluidGPU.h"
 #import <objc/message.h>
 #import <stdlib.h>
+#import <stdatomic.h>
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/Sing/Sing.h"
 #import "Redesigned/Player/Player.h"
@@ -105,6 +106,12 @@
 #import "Shared/Player/SGLastTrack.h"
 #import "Redesigned/Kit/SGRRefinements.h"
 #import "Redesigned/Kit/SGRRestyle.h"
+
+static _Atomic int64_t mixWallMilliseconds = 800000000000;
+CFAbsoluteTime SGHarnessWallTime(void) { return atomic_load(&mixWallMilliseconds) / 1000.; }
+CFAbsoluteTime SGRHarnessAdvanceWall(int64_t milliseconds) {
+    return (atomic_fetch_add(&mixWallMilliseconds, milliseconds) + milliseconds) / 1000.;
+}
 
 @interface SGRPlayerMotionView : UIView
 - (void)playFile:(NSURL *)file poster:(UIImage *)poster;
@@ -474,11 +481,114 @@ static NSUInteger sg_headerLayouts;
 
 @interface _TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView : UICollectionView @end
 static BOOL testCoverTracking, testCoverDrag, testCoverDeceleration, testProgrammaticScroll;
+@interface SGRHarnessMixPages : NSObject <UICollectionViewDataSource>
+@property(nonatomic, copy) void (^configure)(UICollectionViewCell *, NSInteger);
+@property(nonatomic) BOOL replacedA;
+@property(nonatomic) NSInteger count;
+@end
+@implementation SGRHarnessMixPages
+- (NSInteger)collectionView:(UICollectionView *)pager numberOfItemsInSection:(NSInteger)section { return self.count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)pager cellForItemAtIndexPath:(NSIndexPath *)path {
+    NSString *reuse = self.replacedA && path.item == 0 ? @"replacement" : @"mix";
+    UICollectionViewCell *cell = [pager dequeueReusableCellWithReuseIdentifier:reuse forIndexPath:path];
+    self.configure(cell, path.item);
+    return cell;
+}
+@end
+static SGRHarnessMixPages *mixPages;
+UICollectionView *SGRHarnessNewMixPager(UICollectionView *old) {
+    UIView *host = old.superview;
+    UICollectionViewFlowLayout *flow = [UICollectionViewFlowLayout new];
+    flow.scrollDirection = UICollectionViewScrollDirectionHorizontal;
+    flow.minimumLineSpacing = flow.minimumInteritemSpacing = 0;
+    flow.itemSize = old.bounds.size;
+    UICollectionView *pager = [[old.class alloc] initWithFrame:old.frame collectionViewLayout:flow];
+    pager.accessibilityIdentifier = old.accessibilityIdentifier;
+    pager.backgroundColor = old.backgroundColor;
+    pager.pagingEnabled = YES;
+    pager.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    Class cell = NSClassFromString(@"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
+    [pager registerClass:cell forCellWithReuseIdentifier:@"mix"];
+    [pager registerClass:cell forCellWithReuseIdentifier:@"replacement"];
+    pager.dataSource = mixPages;
+    [host insertSubview:pager aboveSubview:old];
+    [old removeFromSuperview];
+    [pager layoutIfNeeded];
+    return pager;
+}
+void SGRHarnessReloadMixA(UICollectionView *pager) {
+    mixPages.replacedA = !mixPages.replacedA;
+    [UIView performWithoutAnimation:^{ [pager reloadItemsAtIndexPaths:@[[NSIndexPath indexPathForItem:0 inSection:0]]]; [pager layoutIfNeeded]; }];
+}
+
+void SGRHarnessAppendMixItem(UICollectionView *pager) {
+    NSIndexPath *path = [NSIndexPath indexPathForItem:mixPages.count++ inSection:0];
+    [UIView performWithoutAnimation:^{ [pager insertItemsAtIndexPaths:@[path]]; [pager layoutIfNeeded]; }];
+}
+
+static BOOL stressSnapshot, insideMixLayout;
+static NSUInteger layoutSnapshots, snapshots;
+NSUInteger SGRHarnessSnapshots(void) { return snapshots; }
+NSUInteger SGRHarnessLayoutSnapshots(void) { return layoutSnapshots; }
+void SGRHarnessStressAcquisition(void) { stressSnapshot = YES; layoutSnapshots = 0; }
+@interface SGRHarnessVisibilityPass : UIView @end
+@implementation SGRHarnessVisibilityPass
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    insideMixLayout = YES;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
+    insideMixLayout = NO;
+}
+@end
+void SGRHarnessVisibilityLayout(UIView *host) {
+    SGRHarnessVisibilityPass *pass = [[SGRHarnessVisibilityPass alloc] initWithFrame:CGRectMake(0, 0, 1, 1)];
+    [host addSubview:pass];
+    [pass setNeedsLayout];
+    [pass layoutIfNeeded];
+    [pass removeFromSuperview];
+}
+@interface SGRHarnessMixCover : UIView @end
+@implementation SGRHarnessMixCover
+- (UIView *)snapshotViewAfterScreenUpdates:(BOOL)updates {
+    snapshots++;
+    if (insideMixLayout) layoutSnapshots++;
+    if (stressSnapshot && !insideMixLayout) {
+        insideMixLayout = YES;
+        [self.superview layoutSubviews];
+        [self.superview layoutSubviews];
+        insideMixLayout = NO;
+        stressSnapshot = NO;
+    }
+    return [super snapshotViewAfterScreenUpdates:updates];
+}
+@end
+void SGRHarnessSetCoverDragging(BOOL dragging) { testCoverDrag = dragging; }
+void SGRHarnessSetCoverAnimating(BOOL animating) { testProgrammaticScroll = animating; }
+@interface SPTEsperantoPlayer : NSObject
+- (id)skipToNextTrackWithOptions:(id)options track:(id)track loggingParams:(id)params;
+- (id)skipToPreviousTrackWithOptions:(id)options track:(id)track loggingParams:(id)params;
+- (id)seekTo:(double)position relative:(long long)relative options:(id)options creatorTimestampPositionMs:(double)creator;
+@end
+@implementation SPTEsperantoPlayer
+- (id)skipToNextTrackWithOptions:(id)options track:(id)track loggingParams:(id)params { return self; }
+- (id)skipToPreviousTrackWithOptions:(id)options track:(id)track loggingParams:(id)params { return self; }
+- (id)seekTo:(double)position relative:(long long)relative options:(id)options creatorTimestampPositionMs:(double)creator { return self; }
+@end
+BOOL SGRHarnessSkipCommand(void) {
+    SPTEsperantoPlayer *player = [SPTEsperantoPlayer new];
+    return [player skipToNextTrackWithOptions:nil track:nil loggingParams:nil] == player;
+}
+void SGRHarnessSeekCommand(double position, long long relative) {
+    [[SPTEsperantoPlayer new] seekTo:position relative:relative options:nil creatorTimestampPositionMs:0];
+}
+void SGRHarnessPreviousCommand(void) {
+    [[SPTEsperantoPlayer new] skipToPreviousTrackWithOptions:nil track:nil loggingParams:nil];
+}
 @implementation _TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView
 - (BOOL)isTracking { return testCoverTracking || [super isTracking]; }
 - (BOOL)isDragging { return testCoverDrag || [super isDragging]; }
 - (BOOL)isDecelerating { return testCoverDeceleration || [super isDecelerating]; }
-- (BOOL)isScrollAnimating { return testProgrammaticScroll || [super isScrollAnimating]; }
+- (BOOL)isScrollAnimating API_AVAILABLE(ios(17.4)) { return testProgrammaticScroll || [super isScrollAnimating]; }
 @end
 
 @interface _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl : UICollectionViewCell @end
@@ -934,22 +1044,53 @@ static void loadLyrics(void) {
     if ([scenario() isEqualToString:@"adaptive"] && !getenv("HARNESS_OPENING") && SGRPlayerIPadRegular(host))
         covers.alpha = 0;
     BOOL previewTap = [scenario() isEqual:@"preview-tap"] || [scenario() isEqual:@"preview-pending"];
+    BOOL mix = [scenario() isEqual:@"automix"];
     Class cellClass = _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl.class;
-    UIView *cell = previewTap ? SGHarnessSelectableCover(covers, cellClass)
+    if (mix) {
+        flow.scrollDirection = UICollectionViewScrollDirectionHorizontal;
+        flow.minimumLineSpacing = flow.minimumInteritemSpacing = 0;
+        flow.itemSize = covers.bounds.size;
+        covers.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+        covers.pagingEnabled = YES;
+        mixPages = [SGRHarnessMixPages new];
+        mixPages.count = 3;
+        mixPages.configure = ^(UICollectionViewCell *item, NSInteger index) {
+            UIView *band = item.contentView.subviews.firstObject;
+            if (!band) {
+                band = box(item.contentView, UIView.class, CGRectMake(0, bandTop, W, bandHeight), nil);
+                UIView *column = box(band, UIView.class, CGRectMake(24, 8, W - 48, bandHeight - 16), nil);
+                UIView *tilt = box(column, _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView.class,
+                                   CGRectMake(0, round((column.bounds.size.height - coverSide) / 2), coverSide, coverSide), nil);
+                UIView *cover = box(tilt, SGRHarnessMixCover.class, tilt.bounds, @"Encore.ImageView");
+                box(cover, UIImageView.class, cover.bounds, nil);
+                UIView *preview = box(column, _TtC22Lyrics_NPVContainerKit19LyricsContainerView.class,
+                                      CGRectMake(0, column.bounds.size.height - 80, coverSide, 32), nil);
+                ((UILabel *)box(preview, UILabel.class, preview.bounds, nil)).text = @"One lyric line";
+            }
+            UIView *native = SGRFindByIdentifier(item, @"Encore.ImageView", NULL);
+            native.backgroundColor = (@[UIColor.redColor, UIColor.greenColor, UIColor.blueColor, UIColor.purpleColor])[index];
+            [native.superview setNeedsLayout];
+        };
+        [covers registerClass:cellClass forCellWithReuseIdentifier:@"mix"];
+        [covers registerClass:cellClass forCellWithReuseIdentifier:@"replacement"];
+        covers.dataSource = mixPages;
+        [covers layoutIfNeeded];
+    }
+    UIView *cell = mix ? [covers cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]] : previewTap ? SGHarnessSelectableCover(covers, cellClass)
                               : box(covers, cellClass, covers.bounds, @"nowplaying-contentlayer-cell-0");
-    UIView *band = box(((UICollectionViewCell *)cell).contentView, UIView.class, CGRectMake(0, bandTop, W, bandHeight), nil);
-    UIView *inner = box(band, UIView.class, CGRectMake(24, 8, W - 48, bandHeight - 16), nil);
-    UIView *tilt = box(inner, _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView.class,
+    UIView *band = mix ? ((UICollectionViewCell *)cell).contentView.subviews.firstObject : box(((UICollectionViewCell *)cell).contentView, UIView.class, CGRectMake(0, bandTop, W, bandHeight), nil);
+    UIView *inner = mix ? band.subviews.firstObject : box(band, UIView.class, CGRectMake(24, 8, W - 48, bandHeight - 16), nil);
+    UIView *tilt = mix ? inner.subviews.firstObject : box(inner, _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView.class,
                        CGRectMake(0, round((inner.bounds.size.height - coverSide) / 2), coverSide, coverSide), nil);
     tilt.accessibilityLabel = @"Inspect cover art";
     _tilt = tilt;
     // The Encore.ImageView holding the picture (01.txt:40), which PlayerField.x reads the cover from.
-    UIView *coverElement = box(tilt, UIView.class, tilt.bounds, @"Encore.ImageView");
+    UIView *coverElement = mix ? SGRFindByIdentifier(tilt, @"Encore.ImageView", NULL) : box(tilt, UIView.class, tilt.bounds, @"Encore.ImageView");
     coverElement.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     UIImage *picture = getenv("HARNESS_NO_ARTWORK") ? nil : artwork();
-    UIImageView *cover = [[UIImageView alloc] initWithFrame:coverElement.bounds];
+    UIImageView *cover = mix ? (id)coverElement.subviews.firstObject : [[UIImageView alloc] initWithFrame:coverElement.bounds];
     cover.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    cover.image = picture;
+    cover.image = mix ? nil : picture;
     _cover = cover;
     cover.contentMode = UIViewContentModeScaleAspectFill;
     if (stripCheck || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"cd"] containsObject:scenario()]) {
@@ -957,8 +1098,8 @@ static void loadLyrics(void) {
         UIView *image = box(proxy, NSClassFromString(@"_TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView"), proxy.bounds, @"Encore.ImageView");
         [image addSubview:cover];
         cover.autoresizingMask = UIViewAutoresizingNone;
-    } else [coverElement addSubview:cover];
-    UIView *previewShell = box(inner, _TtC22Lyrics_NPVContainerKit19LyricsContainerView.class, CGRectMake(0, inner.bounds.size.height, coverSide, 0), nil);
+    } else if (!mix) [coverElement addSubview:cover];
+    UIView *previewShell = mix ? inner.subviews.lastObject : box(inner, _TtC22Lyrics_NPVContainerKit19LyricsContainerView.class, CGRectMake(0, inner.bounds.size.height, coverSide, 0), nil);
     if (previewTap) {
         previewShell.frame = CGRectMake(0, inner.bounds.size.height - 80, coverSide, 32);
         ((UILabel *)box(previewShell, UILabel.class, previewShell.bounds, nil)).text = @"One lyric line";

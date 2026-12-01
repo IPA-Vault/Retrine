@@ -27,15 +27,31 @@
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Player/PlayerLyricLine.h"
+#import "Redesigned/Player/PlayerMix.h"
 #import "Redesigned/Player/PlayerQueue.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Core/SGPrefs.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "../harness-fail.h"
 
-void SGRHarnessReport(SPTPlayerState *state);
+void SGRHarnessSourceReport(id player, id state, BOOL platform);
+void SGRHarnessPlatformCallback(id player, id state, dispatch_block_t original);
+void SGRHarnessDeferReports(void (^enqueue)(dispatch_block_t));
+UICollectionView *SGRHarnessNewMixPager(UICollectionView *old);
 void SGRHarnessSetTransitionEnds(CFTimeInterval ends);
 void SGRHarnessServe(NSString *imageURI, UIImage *image);
+void SGRHarnessSetCoverDragging(BOOL dragging);
+BOOL SGRHarnessSkipCommand(void);
+void SGRHarnessSeekCommand(double position, long long relative);
+void SGRHarnessPreviousCommand(void);
+void SGRHarnessReloadMixA(UICollectionView *pager);
+void SGRHarnessStressAcquisition(void);
+NSUInteger SGRHarnessLayoutSnapshots(void);
+NSUInteger SGRHarnessSnapshots(void);
+void SGRHarnessVisibilityLayout(UIView *host);
+void SGRHarnessAppendMixItem(UICollectionView *pager);
+void SGRHarnessSetCoverAnimating(BOOL animating);
 void SGRHarnessSetTransition(SGTransitionFacts *facts);
 void SGRHarnessSetSpotifySettings(SGTransitionSettings settings);
 NSUInteger SGRHarnessSettingWrites(void);
@@ -49,11 +65,17 @@ extern NSString *const SGPlayerTransitionNotification;
 
 #pragma mark - a player on the clock
 
-static CFTimeInterval sg_playbackTime = 1000;
-static CFTimeInterval sg_arrivalTime;
-CFTimeInterval SGHarnessMediaTime(void) { return sg_arrivalTime ?: CACurrentMediaTime(); }
+extern CFAbsoluteTime SGHarnessWallTime(void);
+extern CFAbsoluteTime SGRHarnessAdvanceWall(int64_t milliseconds);
+static _Atomic CFTimeInterval sg_playbackTime = 1000;
+static _Atomic CFTimeInterval sg_runningSince, sg_arrivalTime;
+static _Atomic BOOL sg_scriptedClock;
 static CFTimeInterval playbackTime(void) {
-    return sg_playbackTime;
+    CFTimeInterval running = sg_runningSince;
+    return sg_playbackTime + (running ? CACurrentMediaTime() - running : 0);
+}
+CFTimeInterval SGHarnessMediaTime(void) {
+    return sg_scriptedClock ? (sg_arrivalTime ?: playbackTime()) : CACurrentMediaTime();
 }
 
 @interface SGRHarnessLiveState : SPTPlayerState
@@ -80,8 +102,33 @@ static UIImage *solid(UIColor *color) {
     }];
 }
 
+@interface SGRHarnessMixTrack : SPTPlayerTrack
+@property(nonatomic, copy) NSString *UID;
+@end
+@implementation SGRHarnessMixTrack @end
+
+@interface SGRHarnessFactsObserver : NSObject <SGPlayerStateObserver>
+@property(nonatomic, copy) void (^refresh)(SPTPlayerState *);
+@end
+@implementation SGRHarnessFactsObserver
+- (void)playerStateDidReport:(SPTPlayerState *)state { if (_refresh) _refresh(state); }
+- (void)playerStateDidChange:(SPTPlayerState *)state {}
+@end
+
+@interface SGRHarnessReportSource : NSObject
+@property(nonatomic) SPTPlayerState *snapshot;
+@property(nonatomic, copy) dispatch_block_t onRead;
+@end
+@implementation SGRHarnessReportSource
+- (SPTPlayerState *)state {
+    if (_onRead) _onRead();
+    return _snapshot;
+}
+@end
+static SGRHarnessReportSource *sg_reportSource;
+
 static SPTPlayerTrack *song(NSString *uri, NSString *title, NSString *image) {
-    SPTPlayerTrack *track = [SPTPlayerTrack new];
+    SPTPlayerTrack *track = [SGRHarnessMixTrack new];
     [track setValue:uri forKey:@"URI"];
     [track setValue:title forKey:@"trackTitle"];
     [track setValue:@"Retrine harness" forKey:@"artistName"];
@@ -92,27 +139,33 @@ static SPTPlayerTrack *song(NSString *uri, NSString *title, NSString *image) {
 }
 
 // Where the song last reported stands now, by the same clock the live state runs on.
-static double sg_reportedAt;
-static CFTimeInterval sg_reportedWhen;
 static double playing(void) {
-    return sg_reportedAt + playbackTime() - sg_reportedWhen;
+    return SGPlayerState().position;
 }
 
-static void report(SPTPlayerTrack *track, double position, double duration, NSArray *future, BOOL paused, NSString *context) {
+static SPTPlayerState *sampleState(SPTPlayerTrack *track, double position, double duration, NSArray *future, BOOL paused, NSString *context, double rate, double wall) {
     SGRHarnessLiveState *state = [SGRHarnessLiveState new];
     state.sgr_at = playbackTime();
     [state setValue:track forKey:@"track"];
     [state setValue:@(position) forKey:@"positionAsOfTimestamp"];
-    [state setValue:[NSDate dateWithTimeIntervalSinceReferenceDate:state.sgr_at] forKey:@"timestamp"];
-    [state setValue:@1 forKey:@"playbackSpeed"];
+    [state setValue:isfinite(wall) ? [NSDate dateWithTimeIntervalSinceReferenceDate:wall] : nil forKey:@"timestamp"];
+    [state setValue:@(rate) forKey:@"playbackSpeed"];
     [state setValue:@(paused) forKey:@"isPaused"];
     [state setValue:@YES forKey:@"isPlaying"];
     [state setValue:@(duration) forKey:@"duration"];
     [state setValue:future ?: @[] forKey:@"future"];
     [state setValue:context forKey:@"contextURI"];
-    sg_reportedAt = position;
-    sg_reportedWhen = state.sgr_at;
-    SGRHarnessReport(state);
+    return state;
+}
+
+static void sample(SPTPlayerTrack *track, double position, double duration, NSArray *future, BOOL paused, NSString *context, double rate, double wall) {
+    SPTPlayerState *state = sampleState(track, position, duration, future, paused, context, rate, wall);
+    sg_reportSource.snapshot = state;
+    SGRHarnessSourceReport(sg_reportSource, state, YES);
+}
+
+static void report(SPTPlayerTrack *track, double position, double duration, NSArray *future, BOOL paused, NSString *context) {
+    sample(track, position, duration, future, paused, context, 1, SGRHarnessAdvanceWall(10));
 }
 
 static SGTransitionFacts *facts(NSString *from, NSString *to, SGTransitionKind kind, BOOL known, double outStart, double outEnd, double inStart, double inEnd) {
@@ -150,6 +203,8 @@ static void check(NSString *area, NSString *name, BOOL ok, NSString *detail) {
     sg_checks++;
     if (ok) sg_right++;
     NSLog(@"[harness] automix %@ %@: %@ -- %@", area, name, detail, ok ? @"ok" : @"WRONG");
+    const char *guard = getenv("HARNESS_MUTATION_GUARD");
+    if (!ok && guard && [[NSString stringWithFormat:@"%@ %@", area, name] isEqualToString:@(guard)]) HARNESS_FAIL(@"mutation detected");
 }
 
 static NSMutableArray<NSArray *> *sg_steps;
@@ -183,6 +238,118 @@ static void stepOnFrame(dispatch_block_t block) {
 
 static void stepUntil(NSString *precondition, BOOL (^ready)(void), dispatch_block_t block) {
     [sg_steps addObject:@[[block copy], [ready copy], precondition]];
+}
+
+static void backgroundCommand(dispatch_block_t action) {
+    dispatch_semaphore_t queued = dispatch_semaphore_create(0);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ action(); dispatch_semaphore_signal(queued); });
+    if (dispatch_semaphore_wait(queued, dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC))) HARNESS_FAIL(@"background callback did not return");
+}
+
+static void sharedReports(SPTPlayerTrack *a, SPTPlayerTrack *b, SPTPlayerTrack *c) {
+    SPTPlayerState *(^state)(SPTPlayerTrack *, double) = ^(SPTPlayerTrack *track, double wall) {
+        return sampleState(track, 1, 16, @[track == a ? b : c], NO, kPlaylist, 1, wall);
+    };
+    SGRHarnessReportSource *source = [SGRHarnessReportSource new];
+    NSObject *unavailable = [NSObject new];
+    SPTPlayerState *a19 = state(a, 19), *b20 = state(b, 20), *bRead = state(b, 20);
+    SPTPlayerState *a3700 = state(a, 3700), *b100 = state(b, 100), *a101 = state(a, 101);
+    NSMutableArray *trace = [NSMutableArray array], *pending = [NSMutableArray array];
+    SGRHarnessFactsObserver *observer = [SGRHarnessFactsObserver new];
+    observer.refresh = ^(SPTPlayerState *s) {
+        [trace addObject:s];
+        SGRHarnessSetTransition(facts(SGURIString(s.track.URI), SGURIString(((SPTPlayerTrack *)s.future.firstObject).URI),
+                                      SGTransitionKindCrossfade, YES, 14, 16, 0, 2));
+    };
+    void (^expect)(NSString *, NSArray *, SPTPlayerState *) = ^(NSString *name, NSArray *published, SPTPlayerState *last) {
+        check(@"reports", name, [trace isEqual:published] && SGPlayerState() == last &&
+              [SGAutoMixCurrentTransition().fromURI isEqual:SGURIString(last.track.URI)] &&
+              [SGAutoMixCurrentTransition().toURI isEqual:SGURIString(((SPTPlayerTrack *)last.future.firstObject).URI)],
+              [NSString stringWithFormat:@"%lu publications, current %@", (unsigned long)trace.count, last.track.URI]);
+        [trace removeAllObjects];
+    };
+    void (^drain)(NSUInteger) = ^(NSUInteger i) {
+        dispatch_block_t apply = pending[i];
+        [pending removeObjectAtIndex:i];
+        apply();
+    };
+    stepOnFrame(^{
+        SGAddPlayerStateObserver(observer);
+        SGRHarnessDeferReports(^(dispatch_block_t apply) { [pending addObject:[apply copy]]; });
+        SGRHarnessSourceReport(source, @"invalid", YES);
+        SGRHarnessSourceReport(unavailable, a3700, NO);
+        backgroundCommand(^{ SGRHarnessSourceReport(unavailable, a3700, NO); });
+        SGRHarnessSourceReport(source, b100, YES);
+        drain(0);
+        expect(@"platform takeover discards queued fallback", @[a3700,b100], b100);
+        SGRHarnessSourceReport(unavailable, b100, YES);
+        SGRHarnessSourceReport(unavailable, a19, YES);
+        expect(@"unavailable player falls back to newer ingress on rollback", @[b100,a19], a19);
+        SGRHarnessSourceReport(source, b100, YES);
+        expect(@"replacement player starts a fresh domain", @[b100], b100);
+        source.snapshot = b100;
+        backgroundCommand(^{ SGRHarnessSourceReport(source, a3700, YES); });
+        SPTPlayerState *reset = state(b, 100);
+        SGRHarnessSourceReport(source, reset, YES);
+        drain(0);
+        expect(@"pre-reset high stamp cannot undo the authoritative clock", @[reset,b100], b100);
+        SGRHarnessSourceReport(source, a19, YES);
+        source.snapshot = a19;
+        SGRHarnessSourceReport(source, a19, YES);
+        expect(@"snapshot permits a genuine backward return", @[a19], a19);
+        backgroundCommand(^{ SGRHarnessSourceReport(source, a19, YES); });
+        SGRHarnessSourceReport(source, b20, YES);
+        drain(0);
+        expect(@"overtaken older A publishes nothing", @[b20], b20);
+        source.snapshot = b20;
+        SGRHarnessSourceReport(source, a19, YES);
+        expect(@"late stale A publishes nothing", @[], b20);
+
+        // An older ticket has the later stamp; neither callback is the actual snapshot.
+        source.snapshot = a19;
+        SGRHarnessSourceReport(source, a19, YES);
+        expect(@"backward return reaches every observer", @[a19], a19);
+        backgroundCommand(^{ SGRHarnessSourceReport(source, b20, YES); });
+        SGRHarnessSourceReport(source, state(a,19), YES);
+        SPTPlayerState *mainA = SGPlayerState();
+        backgroundCommand(^{ SGRHarnessSourceReport(source, a3700, YES); });
+        source.snapshot = bRead;
+        source.onRead = ^{ backgroundCommand(^{ SGRHarnessSourceReport(source, a101, YES); }); };
+        drain(0);
+        source.onRead = nil;
+        expect(@"conflict publishes the snapshot not the winning callback", @[mainA,bRead], bRead);
+        drain(0);
+        expect(@"fence suppresses outstanding reports", @[], bRead);
+        drain(0);
+        expect(@"report entering during snapshot read survives", @[a101], a101);
+
+        SPTPlayerState *equal = state(b,101), *missing = state(a,NAN);
+        backgroundCommand(^{ SGRHarnessSourceReport(source, a101, YES); });
+        backgroundCommand(^{ SGRHarnessSourceReport(source, equal, YES); });
+        drain(1); drain(0);
+        expect(@"equal stamps from two background callers follow ingress", @[equal], equal);
+        backgroundCommand(^{ SGRHarnessSourceReport(source, equal, YES); });
+        SGRHarnessSourceReport(source, missing, YES);
+        drain(0);
+        expect(@"missing stamp follows ingress", @[missing], missing);
+        SGRHarnessSourceReport(source, a19, YES);
+        expect(@"finite stamp following missing does not use the old wall", @[a19], a19);
+        backgroundCommand(^{ SGRHarnessSourceReport(source, a3700, YES); });
+        SGRHarnessSourceReport(unavailable, b100, YES);
+        drain(0);
+        expect(@"old player cannot publish after replacement", @[b100], b100);
+        SGRHarnessPlatformCallback(source, a3700, ^{
+            SGRHarnessSourceReport(unavailable, b20, YES);
+        });
+        expect(@"replacement during the original callback keeps platform authority", @[b20], b20);
+        SGRHarnessSourceReport(source, b100, YES);
+        source.snapshot = nil;
+        SGRHarnessSourceReport(source, a19, YES);
+        expect(@"invalid snapshot falls back to ingress", @[b100,a19], a19);
+        SGRHarnessDeferReports(nil);
+        observer.refresh = nil;
+        SGRHarnessSetTransition(nil);
+    });
 }
 
 static void runSteps(void) {
@@ -379,7 +546,9 @@ static void countLayoutsAndMoves(Class sliderClass) {
 
 #pragma mark - the scenario
 
-void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIView *tilt) {
+void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIView *initialTilt) {
+    sg_scriptedClock = YES;
+    __block UIView *tilt = initialTilt;
     sg_steps = [NSMutableArray array];
     reportInactiveWhenAsked();
     Class sliderClass = NSClassFromString(@"_TtCO17NowPlaying_ECMKit11ProgressBar6Slider");
@@ -419,6 +588,8 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     NSString *toAlbum = @"spotify:album:0000000000000000000002";
     [a setValue:@{@"album_uri":fromAlbum, @"image_xlarge_url":picture(@"a1a1")} forKey:@"metadata"];
     [b setValue:@{@"album_uri":toAlbum, @"image_xlarge_url":picture(@"b2b2")} forKey:@"metadata"];
+    sg_reportSource = [SGRHarnessReportSource new];
+    sharedReports(a,b,c);
     SGRHarnessServe(picture(@"a1a1"), solid(UIColor.redColor));
     SGRHarnessServe(picture(@"b2b2"), solid(UIColor.greenColor));
     SGRHarnessServe(picture(@"c3c3"), solid(UIColor.blueColor));
@@ -814,8 +985,8 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     __block UIView *cover;
     __block __weak UIView *weakStage;
     __block BOOL wasOn;
-    UIView *(^stage)(void) = ^UIView *{ return viewsOf(tilt, @"SGRMixStageView").firstObject; };
-    BOOL (^coverBack)(void) = ^BOOL { return stage() == nil && cover.alpha == 1; };
+    UIView *(^stage)(void) = ^UIView *{ return viewsOf(window, @"SGRMixStageView").firstObject; };
+    BOOL (^coverBack)(void) = ^BOOL { return stage() == nil && !cover.hidden && cover.alpha == 1; };
     NSString *(^coverState)(void) = ^NSString *{
         UIView *on = stage();
         return [NSString stringWithFormat:@"stage %@, cover alpha %.2f", on ? [NSString stringWithFormat:@"on (outgoing %.2f, incoming %.2f)",
@@ -830,17 +1001,65 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         return facts(@"spotify:track:mixA", @"spotify:track:mixB", SGTransitionKindCrossfade, YES, 14, 16, 0, 2);
     };
     void (^playA)(double, double) = ^(double at, double length) { report(a, at, length, @[b, c], NO, kPlaylist); };
+    __block UICollectionView *pager = (UICollectionView *)SGRPlayerCoverList();
+    __block CGRect slot;
+    UIView *(^native)(NSInteger) = ^UIView *(NSInteger item) {
+        return viewsOf([pager cellForItemAtIndexPath:[NSIndexPath indexPathForItem:item inSection:0]], @"SGRHarnessMixCover").firstObject;
+    };
+    void (^freshPager)(void) = ^{
+        pager = SGRHarnessNewMixPager(pager);
+        cover = native(0);
+        tilt = cover.superview;
+        [tilt layoutIfNeeded];
+    };
+    void (^watchA)(SGTransitionFacts *, double, double) = ^(SGTransitionFacts *plan, double at, double length) {
+        report(x, 0, length, @[], NO, kPlaylist);
+        SGRHarnessSetTransition(nil);
+        playA(8, length);
+        freshPager();
+        SGRHarnessSetTransition(plan);
+        playA(at, length);
+    };
+    BOOL (^pixels)(CGFloat, CGFloat) = ^BOOL(CGFloat red, CGFloat green) {
+        for (NSNumber *x in @[@(CGRectGetMidX(slot)), @(CGRectGetMinX(slot) + 12)]) {
+            CGFloat rgb[3];
+            colorAt(window, CGPointMake(x.doubleValue, CGRectGetMidY(slot)), rgb);
+            if (fabs(rgb[0] - red) > 0.12 || fabs(rgb[1] - green) > 0.12 || rgb[2] > 0.12) return NO;
+        }
+        return YES;
+    };
+    void (^movePager)(CGFloat) = ^(CGFloat fraction) {
+        pager.contentOffset = CGPointMake(fraction * pager.bounds.size.width, 0);
+        [pager layoutIfNeeded];
+        if (fraction == 0) {
+            cover = native(0);
+            tilt = cover.superview;
+            [tilt setNeedsLayout];
+            [tilt layoutIfNeeded];
+        }
+    };
     stepUntil(@"player cover after preview dismissal", ^BOOL { return !window.rootViewController.presentedViewController && SGRPlayerShowingCover().window; }, ^{
         cover = SGRPlayerShowingCover();
+        slot = [cover convertRect:cover.bounds toView:window];
         setOption(SGKeyAutoMixArtwork, NO);
         playA(14.2, 16);
+        freshPager();
         SGRHarnessSetTransition(blend());
     });
     stepOnFrame(^{
         check(A, @"held back: the option off", cover && coverBack(), coverState());
-        SPTPlayerTrack *earlyA = song(@"spotify:track:mixA", @"Loose Canon", picture(@"a1a1"));
-        SPTPlayerTrack *earlyB = song(@"spotify:track:mixB", @"Low Tide", picture(@"b2b2"));
-        report(earlyA, 13, 20, @[earlyB, c], NO, kPlaylist);
+        SGRMixPage *page = SGRPlayerObservePage(pager);
+        UIView *first = [UIView new], *second = [UIView new];
+        SGRArtworkLease *old = SGRPlayerAcquireArtwork(page, first);
+        BOOL exclusive = old && !SGRPlayerAcquireArtwork(page, second);
+        SGRPlayerReleaseArtwork(old);
+        SGRArtworkLease *fresh = SGRPlayerAcquireArtwork(page, second);
+        SGRPlayerReleaseArtwork(old);
+        check(A, @"stale release leaves the new lease visible", exclusive && fresh && second.window && cover.hidden && !first.window, coverState());
+        SGRPlayerReleaseArtwork(fresh);
+        SPTPlayerTrack *earlyA = song(a.URI, a.trackTitle, picture(@"a1a1"));
+        SPTPlayerTrack *earlyB = song(b.URI, b.trackTitle, picture(@"b2b2"));
+        report(earlyA, 12, 20, @[earlyB, c], NO, kPlaylist);
         SGRHarnessSetTransition(longBlend());
         setOption(SGKeyAutoMixArtwork, YES);
     });
@@ -849,10 +1068,8 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         UIView *on = stage();
         weakStage = on;
         CGFloat out = on.subviews.firstObject.alpha, in = on.subviews.lastObject.alpha;
-        UIView *plate = viewsOf(tilt, @"SGRShadowPlate").firstObject;
-        BOOL placed = fabs(CGRectGetMidX(on.frame) - CGRectGetMidX(cover.frame)) < 0.5 && fabs(on.frame.size.width - cover.frame.size.width) < 0.5;
-        check(A, @"starts with the outgoing window", on && cover.alpha == 0 && plate.alpha == 1 && in > 0 && in < 0.5 && out > 0.5 && out < 1 && placed,
-              [NSString stringWithFormat:@"at %.2f s: %@, its shadow %.2f, over the cover %d", playing(), coverState(), plate.alpha, placed]);
+        check(A, @"starts with the outgoing window", on && cover.hidden && in > 0 && in < 0.5 && out == 1,
+              [NSString stringWithFormat:@"at %.2f s: %@", playing(), coverState()]);
         extern NSString *SGFixtureAlbum;
         extern NSURL *SGFixtureStill;
         SGFixtureAlbum = toAlbum;
@@ -893,10 +1110,11 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:nil
             userInfo:@{SGAlbumCoverChangedURIsKey:@[fromAlbum]}];
         check(A, @"removing only the outgoing choice leaves the incoming image intact",
-              in.image == inPixels && ((UIImageView *)stage().subviews.firstObject).image != outPixels, coverState());
+              in.image == inPixels, coverState());
     });
     stepUntil(@"outgoing Spotify fallback after album-only report and removal", ^BOOL {
-        return ((UIImageView *)stage().subviews.firstObject).image != nil;
+        UIImage *image = ((UIImageView *)stage().subviews.firstObject).image;
+        return image && CGImageGetWidth(image.CGImage) == 300;
     }, ^{
         CGFloat rgb[3];
         imageColorAt(((UIImageView *)stage().subviews.firstObject).image, CGPointZero, rgb);
@@ -904,7 +1122,8 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:toAlbum];
     });
     stepUntil(@"incoming Spotify fallback after album-only report and removal", ^BOOL {
-        return ((UIImageView *)stage().subviews.lastObject).image != nil;
+        UIImage *image = ((UIImageView *)stage().subviews.lastObject).image;
+        return image && CGImageGetWidth(image.CGImage) == 300;
     }, ^{
         CGFloat rgb[3];
         imageColorAt(((UIImageView *)stage().subviews.lastObject).image, CGPointZero, rgb);
@@ -913,7 +1132,7 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     });
     stepOnFrame(^{
         // A cross-dissolve with no edge: both covers whole over the stage's full bounds, untransformed, their alphas
-        // adding up to one, and the stage clipping them to the cover's rounded shape only.
+        // blending over opaque outgoing artwork inside the cover's rounded shape only.
         UIView *on = stage();
         UIView *out = on.subviews.firstObject, *in = on.subviews.lastObject;
         BOOL whole = on.subviews.count == 2;
@@ -921,7 +1140,7 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
             whole = whole && CGRectEqualToRect(view.frame, on.bounds) && CGAffineTransformIsIdentity(view.transform);
         }
         BOOL clipped = on.clipsToBounds && on.layer.cornerRadius > 0 && on.layer.cornerRadius == cover.layer.cornerRadius;
-        check(A, @"a cross-dissolve with no edge", on && whole && clipped && out.alpha > 0.2 && in.alpha > 0.2 && fabs(out.alpha + in.alpha - 1) < 0.001,
+        check(A, @"a cross-dissolve with no edge", on && whole && clipped && out.alpha == 1 && in.alpha > 0.2 && in.alpha < 0.8,
               [NSString stringWithFormat:@"at %.2f s: %@; covers %@ and %@ in %@, transforms identity %d %d, clipped %d at radius %.1f (the cover's %.1f)",
                playing(), coverState(), NSStringFromCGRect(out.frame), NSStringFromCGRect(in.frame), NSStringFromCGRect(on.bounds),
                CGAffineTransformIsIdentity(out.transform), CGAffineTransformIsIdentity(in.transform), on.clipsToBounds, on.layer.cornerRadius, cover.layer.cornerRadius]);
@@ -936,16 +1155,647 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         UIView *on = stage();
         check(A, @"still mixing as the window nears its end", on && on.subviews.lastObject.alpha > 0.9 && on.subviews.lastObject.alpha < 1,
               [NSString stringWithFormat:@"at %.2f s of B: %@", playing(), coverState()]);
-        sg_playbackTime = sg_reportedWhen + (6.2 - sg_reportedAt);
+        SGRHarnessAppendMixItem(pager);
+        sg_playbackTime += 6.2 - playing();
     });
     stepOnFrame(^{
-        check(A, @"done as the outgoing window ends", coverBack() && weakStage == nil,
+        check(A, @"holds opaque B over a late pager", stage() && pixels(0, 1), coverState());
+        SGRHarnessReloadMixA(pager);
+        UIView *newCover = native(0);
+        if (!newCover || newCover == cover) HARNESS_FAIL(@"A's cell was not replaced");
+        cover = newCover;
+        tilt = cover.superview;
+    });
+    stepOnFrame(^{
+        check(A, @"reloaded A at item zero never flashes red", stage() && pixels(0, 1), coverState());
+        movePager(0.5);
+    });
+    __block CGRect resizedB;
+    stepOnFrame(^{
+        check(A, @"holds opaque B until paging settles", stage() && pixels(0, 1), coverState());
+        UIView *incoming = native(1);
+        [UIView performWithoutAnimation:^{ SGRPlayerReserveCover(incoming.superview, 250); }];
+        resizedB = [incoming convertRect:incoming.bounds toView:window];
+        resizedB.origin.x = CGRectGetMidX(slot) - resizedB.size.width / 2;
+        UIView *on = stage(), *plate = on.superview;
+        check(A, @"B geometry stays stationary before settlement", on && resizedB.size.width == 250 &&
+              CGRectEqualToRect(resizedB, [on convertRect:on.bounds toView:window]) &&
+              CGRectEqualToRect(resizedB, [plate convertRect:plate.bounds toView:window]), NSStringFromCGRect(resizedB));
+        movePager(1);
+    });
+    stepOnFrame(^{
+        UIView *incoming = native(1);
+        CGRect frame = [incoming convertRect:incoming.bounds toView:window];
+        CGFloat rgb[3];
+        colorAt(window, CGPointMake(CGRectGetMidX(frame), CGRectGetMidY(frame)), rgb);
+        check(A, @"tail insertion permits settled B handback", !stage() && rgb[1] > 0.9, coverState());
+        check(A, @"hands off to settled B", rgb[1] > 0.9 && CGRectEqualToRect(frame, resizedB) && coverBack() && weakStage == nil,
               [NSString stringWithFormat:@"at %.2f s of B: %@, stage kept %d", playing(), coverState(), weakStage != nil]);
+        [UIView performWithoutAnimation:^{ SGRPlayerReserveCover(nil, 0); }];
+        movePager(0);
     });
 
-    // Each stop: the stage up inside the window, then what stops it, then the cover looked at.
-    // The stage waits for the incoming cover (PlayerMix.x's -start), fetched again after a track change, so the stop
-    // waits for the stage itself rather than a fixed time.
+    __block UIView *liveDisc;
+    stepOnFrame(^{
+        watchA(blend(), 8, 16);
+        ((UIImageView *)native(0).subviews.firstObject).image = solid(UIColor.redColor);
+        SGSetEnabled(SGRKeyPlayerCoverCD, YES);
+        SGRPlayerCoverStyleChanged();
+        [tilt layoutIfNeeded];
+        liveDisc = viewsOf(tilt, @"SGRPlayerCoverCDView").firstObject;
+    });
+    stepOnFrame(^{ playA(14.5, 16); });
+    stepUntil(@"settled CD sleeve leased before native paging", ^BOOL { return stage() != nil; }, ^{
+        check(A, @"CD lease conceals the live sleeve and disc without moving their layers",
+              cover.hidden && liveDisc.hidden && liveDisc.superview == tilt && ![stage() isDescendantOfView:pager], coverState());
+        report(b, 1, 16, @[c], NO, kPlaylist);
+    });
+    stepOnFrame(^{
+        UIView *standIn = nil;
+        for (UIView *v in pager.superview.subviews)
+            if ([v isKindOfClass:NSClassFromString(@"SGRPlayerCoverCDView")]) standIn = v;
+        UIImage *print = [standIn valueForKey:@"artwork"];
+        CGFloat rgb[3] = {0};
+        if (print) imageColorAt(print, CGPointZero, rgb);
+        check(A, @"CD print switches to B while native A remains centered",
+              stage() && standIn.window && rgb[1] > 0.9 && rgb[0] < 0.1 && standIn.subviews.firstObject.layer.mask, coverState());
+        movePager(1);
+        report(b, 2, 16, @[c], NO, kPlaylist);
+    });
+    stepUntil(@"CD hands back to settled B", ^BOOL { return !stage(); }, ^{
+        UIView *disc = viewsOf(native(1).superview, @"SGRPlayerCoverCDView").firstObject;
+        check(A, @"CD handback restores native B and its spindle mask",
+              !native(1).hidden && disc.window && !disc.hidden && disc.subviews.firstObject.layer.mask, coverState());
+        SGSetEnabled(SGRKeyPlayerCoverCD, NO);
+        SGRPlayerCoverStyleChanged();
+        movePager(0);
+    });
+
+    enum { ReplacePager, InsertNext, UnstampedSeek };
+    NSArray *recoveries = @[@"replacement pager on A", @"Play Next on A", @"seek after an unstamped A report"];
+    for (NSInteger recovery = ReplacePager; recovery <= UnstampedSeek; recovery++) {
+        stepOnFrame(^{
+            watchA(blend(), 8, 16);
+            if (recovery == InsertNext) {
+                report(a, 8, 16, @[c], NO, kPlaylist);
+                SGRHarnessSetTransition(facts(SGURIString(a.URI), SGURIString(c.URI), SGTransitionKindCrossfade, YES, 14, 16, 0, 2));
+            }
+        });
+        stepOnFrame(^{
+            if (recovery == ReplacePager) freshPager();
+            if (recovery == InsertNext) {
+                NSIndexPath *tail = [NSIndexPath indexPathForItem:[pager numberOfItemsInSection:0] - 1 inSection:0];
+                [UIView performWithoutAnimation:^{
+                    [pager performBatchUpdates:^{
+                        [pager deleteItemsAtIndexPaths:@[tail]];
+                        [pager insertItemsAtIndexPaths:@[[NSIndexPath indexPathForItem:1 inSection:0]]];
+                    } completion:nil];
+                    [pager layoutIfNeeded];
+                }];
+                playA(8, 16);
+                SGRHarnessSetTransition(blend());
+            }
+            if (recovery == UnstampedSeek) {
+                sample(a, 15, 16, @[b,c], NO, kPlaylist, 1, NAN);
+                SGRHarnessSeekCommand(10, 0);
+                playA(10, 16);
+            }
+        });
+        stepOnFrame(^{ playA(15, 16); });
+        stepUntil([recoveries[recovery] stringByAppendingString:@": artwork acquired"], ^BOOL { return stage() != nil; }, ^{
+            check(A, [recoveries[recovery] stringByAppendingString:@" blends on the current pager"],
+                  stage() && native(0).hidden && pixels(0.5, 0.5), coverState());
+            report(b, 1, 16, @[c], NO, kPlaylist);
+            movePager(1);
+        });
+        stepOnFrame(^{ report(b, 2, 16, @[c], NO, kPlaylist); });
+        stepOnFrame(^{
+            check(A, [recoveries[recovery] stringByAppendingString:@" hands back to native B"],
+                  !stage() && !native(1).hidden && pixels(0,1), coverState());
+            movePager(0);
+        });
+    }
+
+    void (^intentCase)(NSString *, BOOL, dispatch_block_t, dispatch_block_t) =
+        ^(NSString *name, BOOL restarts, dispatch_block_t issue, dispatch_block_t settled) {
+        stepOnFrame(^{ watchA(blend(), 15, 16); });
+        stepUntil([name stringByAppendingString:@": A owns the cover"], ^BOOL { return stage() != nil; }, ^{
+            weakStage = stage();
+            issue();
+        });
+        stepOnFrame(^{ if (settled) settled(); });
+        stepOnFrame(^{ playA(15, 16); });
+        stepOnFrame(^{
+            check(A, name, !weakStage && (restarts ? stage() && pixels(0.5, 0.5) : coverBack() && pixels(1, 0)), coverState());
+        });
+    };
+    intentCase(@"intervening restart report cannot drop the subsequent forward command", NO, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(13.5, 0); });
+    }, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(15, 0); });
+        playA(13.5, 16);
+    });
+    intentCase(@"older queued block cannot revive its superseded restart", NO, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(13.5, 0); });
+        SGRHarnessSeekCommand(15, 0);
+    }, ^{ playA(13.5, 16); });
+    stepOnFrame(^{ watchA(blend(), 14.5, 16); });
+    stepUntil(@"stage before same-occurrence facts disappear", ^BOOL { return stage() != nil; }, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(15, 0); });
+        SGRHarnessSetTransition(nil);
+    });
+    stepOnFrame(^{
+        sg_runningSince = CACurrentMediaTime();
+        playA(12, 17);
+        SGRHarnessSetTransition(facts(@"spotify:track:mixA", @"spotify:track:mixB", SGTransitionKindCrossfade, YES, 14, 17, 0, 3));
+    });
+    stepUntil(@"revised window after command delivered without facts", ^BOOL { return playing() >= 14.5; }, ^{
+        check(A, @"cancellation survives same-occurrence fact loss and revision", coverBack() && pixels(1, 0), coverState());
+        sg_playbackTime = playbackTime();
+        sg_runningSince = 0;
+    });
+    intentCase(@"late delivery of a pre-command target sample cannot restart", NO, ^{
+        double issueWall = SGRHarnessAdvanceWall(500);
+        backgroundCommand(^{ SGRHarnessSeekCommand(13.5, 0); });
+        sample(a, 13.5, 16, @[b,c], NO, kPlaylist, 1, issueWall - 0.1);
+    }, nil);
+    intentCase(@"fresh but incompatible pre-seek trajectory cannot restart", NO, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(13.25, 0); });
+        playA(13.8, 16);
+    }, nil);
+    intentCase(@"consistent forward sample before main delivery restarts", YES, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(13.25, 0); });
+        sample(a, 13.55, 16, @[b,c], NO, kPlaylist, 1, SGRHarnessAdvanceWall(500));
+    }, nil);
+    intentCase(@"relative target is not counted twice after its report", YES, ^{
+        playA(12, 16);
+        backgroundCommand(^{ SGRHarnessSeekCommand(1, 2); });
+        playA(13, 16);
+    }, nil);
+    intentCase(@"relative target does not drift while its main block waits", YES, ^{
+        playA(15, 16);
+        backgroundCommand(^{ SGRHarnessSeekCommand(-1.1, 2); });
+        sg_playbackTime += 0.2;
+        SGRHarnessAdvanceWall(200);
+    }, ^{ playA(13.9, 16); });
+    intentCase(@"relative projection uses the sampled double speed", YES, ^{
+        playA(12, 16);
+        sample(a, 12, 16, @[b,c], NO, kPlaylist, 2, SGHarnessWallTime());
+        sg_playbackTime += 0.5;
+        SGRHarnessAdvanceWall(500);
+        backgroundCommand(^{ SGRHarnessSeekCommand(0.7, 2); });
+        playA(13.7, 16);
+    }, nil);
+    intentCase(@"elapsed media time does not advance a paused seek base", YES, ^{
+        playA(13.6, 16);
+        sample(a, 13.6, 16, @[b,c], YES, kPlaylist, 1, SGHarnessWallTime());
+        sg_playbackTime += 2;
+        SGRHarnessAdvanceWall(2000);
+        backgroundCommand(^{ SGRHarnessSeekCommand(-0.1, 2); });
+        playA(13.5, 16);
+    }, nil);
+    intentCase(@"end-relative target uses the duration at ingress", YES, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(-2.5, 1); });
+        playA(13.5, 20);
+    }, nil);
+    intentCase(@"invalidated duration cannot supply an end-relative target", NO, ^{
+        playA(15, 0);
+        backgroundCommand(^{ SGRHarnessSeekCommand(-2.5, 1); });
+        playA(13.5, 16);
+    }, nil);
+    intentCase(@"a second relative seek has no base before a report", NO, ^{
+        backgroundCommand(^{
+            SGRHarnessSeekCommand(-1.2, 2);
+            SGRHarnessSeekCommand(-1.5, 2);
+        });
+    }, ^{ playA(13.5, 16); });
+
+    stepOnFrame(^{ watchA(blend(), 15, 16); });
+    stepUntil(@"active lease before the clock rollback", ^BOOL { return stage() != nil; }, ^{
+        SGRHarnessAdvanceWall(-3600000);
+        playA(14.5, 16);
+        check(A, @"clock rollback advances the active mix", stage() && pixels(0.75, 0.25), coverState());
+        backgroundCommand(^{ SGRHarnessSeekCommand(13.5, 0); });
+        playA(13.5, 16);
+        SGRHarnessAdvanceWall(-3600000);
+        playA(13.5, 16);
+    });
+    stepOnFrame(^{
+        playA(15, 16);
+        check(A, @"rollback revokes undelivered seek evidence", coverBack(), coverState());
+        SGRHarnessSeekCommand(-1.5, 2);
+        playA(13.5, 16);
+    });
+    stepOnFrame(^{ playA(15, 16); });
+    stepOnFrame(^{
+        check(A, @"new relative seek qualifies on rebased clock", stage() && pixels(0.5, 0.5), coverState());
+    });
+
+    stepOnFrame(^{
+        watchA(longBlend(), 14.5, 20);
+    });
+    stepUntil(@"incoming image ready for pre-cut acquisition", ^BOOL { return stage() != nil; }, ^{
+        playA(10, 14);
+        check(A, @"a seek back hands the cover back", coverBack(), coverState());
+    });
+    stepOnFrame(^{ SGRHarnessStressAcquisition(); playA(13.5, 14); });
+    stepOnFrame(^{
+        check(A, @"acquires before outStart", stage() && playing() == 13.5, coverState());
+        check(A, @"pre-cut still matches A", stage() && stage().subviews.lastObject.alpha == 0 && pixels(1, 0), coverState());
+        check(A, @"one acquisition survives synchronous cover layouts", !SGRHarnessLayoutSnapshots() && viewsOf(window, @"SGRMixStageView").count == 1 && pixels(1, 0), coverState());
+        UIView *preview = viewsOf(tilt.superview, @"_TtC22Lyrics_NPVContainerKit19LyricsContainerView").firstObject;
+        CGPoint middle = CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot));
+        CGPoint line = [preview convertPoint:CGPointMake(CGRectGetMidX(preview.bounds), CGRectGetMidY(preview.bounds)) toView:window];
+        UIView *coverHit = [window hitTest:middle withEvent:nil], *lineHit = [window hitTest:line withEvent:nil];
+        check(A, @"active mix leaves the cover and preview touchable", stage() && [coverHit isDescendantOfView:tilt] &&
+              preview.bounds.size.height > 0 && [lineHit isDescendantOfView:preview], [NSString stringWithFormat:@"cover %@, preview %@", coverHit, lineHit]);
+        [UIView performWithoutAnimation:^{ SGRPlayerReserveCover(tilt, 250); }];
+        UIView *on = stage(), *plate = on.superview;
+        CGRect resized = [cover convertRect:cover.bounds toView:window];
+        check(A, @"stage and shadow track the resized cover", on && resized.size.width == 250 &&
+              CGRectEqualToRect(resized, [on convertRect:on.bounds toView:window]) &&
+              CGRectEqualToRect(resized, [plate convertRect:plate.bounds toView:window]), NSStringFromCGRect(resized));
+        [UIView performWithoutAnimation:^{ SGRPlayerReserveCover(nil, 0); }];
+        movePager(0.5);
+    });
+    stepOnFrame(^{
+        check(A, @"stationary during native paging", pixels(1, 0), coverState());
+        movePager(0);
+        backgroundCommand(^{ SGRHarnessSkipCommand(); });
+        report(b, 0, 200, @[c], NO, kPlaylist);
+        SGRHarnessSetTransition(nil);
+    });
+    stepOnFrame(^{
+        check(A, @"no flash of landed B", pixels(1, 0), coverState());
+        report(b, 3, 200, @[c], NO, kPlaylist);
+    });
+    stepOnFrame(^{
+        check(A, @"stale A command leaves B advancing over native A", stage() && pixels(0.5, 0.5), coverState());
+        movePager(1);
+    });
+    stepOnFrame(^{
+        check(A, @"opaque midpoint over the new page", pixels(0.5, 0.5), coverState());
+        report(b, 6, 200, @[c], NO, kPlaylist);
+    });
+    stepOnFrame(^{
+        CGPoint middle = [pager convertPoint:CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot)) fromView:window];
+        check(A, @"settled B takes swipes", pixels(0, 1) && coverBack() && pager.panGestureRecognizer.enabled &&
+              [[pager hitTest:middle withEvent:nil] isDescendantOfView:pager], coverState());
+        movePager(0);
+    });
+    stepOnFrame(^{
+        watchA(longBlend(), 14.5, 20);
+    });
+    stepUntil(@"images ready before missed acquisition", ^BOOL { return stage() != nil; }, ^{ playA(10, 14); });
+    stepOnFrame(^{
+        movePager(1);
+    });
+    stepOnFrame(^{
+        sg_runningSince = CACurrentMediaTime();
+        playA(13.2, 14);
+    });
+    stepUntil(@"A reaches its cut with B already centered", ^BOOL { return playing() >= 13.8; }, ^{
+        check(A, @"wake on settled B cannot relabel it A", !stage() && pixels(0, 1), coverState());
+        sg_playbackTime = playbackTime();
+        sg_runningSince = 0;
+        report(b, 0, 200, @[c], NO, kPlaylist);
+    });
+    stepOnFrame(^{
+        check(A, @"native B has landed before facts advance", pixels(0, 1) && coverBack(), coverState());
+        SGRHarnessSetTransition(nil);
+    });
+    stepOnFrame(^{
+        check(A, @"missed acquisition never replays A", pixels(0, 1) && coverBack(), coverState());
+        movePager(0);
+    });
+    stepOnFrame(^{
+        playA(10, 14);
+        freshPager();
+        SGRHarnessSetTransition(longBlend());
+        backgroundCommand(^{ SGRHarnessSkipCommand(); });
+        report(b, 0, 14, @[c], NO, kPlaylist);
+        SGRHarnessSetTransition(facts(@"spotify:track:mixB", @"spotify:track:mixC", SGTransitionKindCrossfade, YES, 14, 20, 0, 6));
+    });
+    stepOnFrame(^{
+        movePager(1);
+    });
+    stepOnFrame(^{
+        report(b, 8, 14, @[c], NO, kPlaylist);
+        SGRHarnessSetCoverDragging(YES);
+        report(b, 13.5, 14, @[c], NO, kPlaylist);
+    });
+    stepOnFrame(^{
+        check(A, @"no acquisition during a drag", !stage() && pixels(0, 1), coverState());
+        SGRHarnessSetCoverDragging(NO);
+    });
+    SGRHarnessFactsObserver *factsObserver = [SGRHarnessFactsObserver new];
+    __block double currentBWall;
+    stepUntil(@"B owns its next cut after paging and drag release", ^BOOL { return stage() != nil; }, ^{
+        check(A, @"B acquired its own cover", pixels(0, 1), coverState());
+        weakStage = stage();
+        factsObserver.refresh = ^(SPTPlayerState *state) {
+            NSString *from = SGURIString(state.track.URI), *to = SGURIString(((SPTPlayerTrack *)state.future.firstObject).URI);
+            if (from && to) SGRHarnessSetTransition(facts(from, to, SGTransitionKindCrossfade, YES, 14, 20, 0, 6));
+        };
+        SGAddPlayerStateObserver(factsObserver);
+        currentBWall = SGRHarnessAdvanceWall(500);
+        SPTPlayerState *earlierIngress = sampleState(a, 15, 20, @[b,c], NO, kPlaylist, 1, currentBWall);
+        backgroundCommand(^{ SGRHarnessSourceReport(sg_reportSource, earlierIngress, YES); });
+        sample(b, 17, 20, @[c], NO, kPlaylist, 1, currentBWall);
+        CGFloat rgb[3];
+        colorAt(window, CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot)), rgb);
+        check(A, @"equivalent B-to-C facts keep the acquired stage", stage() && stage() == weakStage &&
+              rgb[0] < 0.1 && fabs(rgb[1] - 0.5) < 0.12 && fabs(rgb[2] - 0.5) < 0.12, coverState());
+    });
+    stepOnFrame(^{
+        check(A, @"earlier queued ingress cannot replace shared B or its facts", SGPlayerState().track == b &&
+              [SGAutoMixCurrentTransition().fromURI isEqual:@"spotify:track:mixB"] && stage() == weakStage && stage(), coverState());
+        SGRHarnessSetTransition(longBlend());
+        check(A, @"facts still naming A do not cancel B's current plan", stage() && stage() == weakStage, coverState());
+        factsObserver.refresh(SGPlayerState());
+        SGRHarnessSourceReport(sg_reportSource, sampleState(a, 15, 20, @[b,c], NO, kPlaylist, 1, currentBWall - 0.1), YES);
+        sg_playbackTime += 0.5;
+    });
+    stepOnFrame(^{
+        CGFloat rgb[3];
+        colorAt(window, CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot)), rgb);
+        check(A, @"old A cannot refresh the shared B-to-C facts", SGPlayerState().track == b &&
+              [SGAutoMixCurrentTransition().toURI isEqual:@"spotify:track:mixC"] && stage() == weakStage && stage() &&
+              rgb[0] < 0.1 && rgb[1] > 0.2 && rgb[1] < 0.5 && rgb[2] > 0.5, coverState());
+        factsObserver.refresh = nil;
+        movePager(2);
+        report(c, 6, 200, @[], NO, kPlaylist);
+        SGRHarnessSetTransition(nil);
+    });
+    stepOnFrame(^{
+        CGFloat rgb[3];
+        colorAt(window, CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot)), rgb);
+        check(A, @"second mix hands off to native C", coverBack() && rgb[2] > 0.9 && rgb[0] < 0.1 && rgb[1] < 0.1, coverState());
+        movePager(0);
+    });
+    stepOnFrame(^{
+        SGRHarnessSetCoverAnimating(YES);
+        sg_runningSince = CACurrentMediaTime();
+        watchA(blend(), 11.5, 16);
+    });
+    stepUntil(@"playing into the final second before the lead", ^BOOL { return playing() >= 12.2; }, ^{
+        SGRHarnessSetCoverAnimating(NO);
+    });
+    stepUntil(@"playback inside the lead after silent settlement", ^BOOL { return playing() >= 13.6; }, ^{
+        check(A, @"silently settled A anchors before the lead", stage() && pixels(1, 0), coverState());
+        sg_playbackTime = playbackTime();
+        sg_runningSince = 0;
+        playA(8, 16);
+    });
+    stepOnFrame(^{ check(A, @"native A restored before visibility layout", coverBack(), coverState()); });
+    stepOnFrame(^{
+        SGRHarnessStressAcquisition();
+        sg_playbackTime += 13.5 - playing();
+        SGRHarnessVisibilityLayout(pager.superview);
+        check(A, @"visibility layout never takes a snapshot", SGRHarnessLayoutSnapshots() == 0 && !stage(), coverState());
+    });
+    stepUntil(@"coalesced visibility wake owns the cover", ^BOOL { return stage() != nil; }, ^{ playA(8, 16); });
+    stepOnFrame(^{ check(A, @"native A restored before replacement", coverBack(), coverState()); });
+    stepOnFrame(^{
+        UIView *old = cover;
+        SGRHarnessReloadMixA(pager);
+        cover = native(0);
+        tilt = cover.superview;
+        NSUInteger before = SGRHarnessSnapshots();
+        playA(13.5, 16);
+        check(A, @"replacement A is not snapshotted in its first frame", cover && cover != old && before == SGRHarnessSnapshots() && !stage(), coverState());
+    });
+    stepUntil(@"replacement A has rendered", ^BOOL { return stage() != nil; }, ^{
+        check(A, @"committed replacement supplies the outgoing art", pixels(1, 0), coverState());
+        playA(8, 16);
+        movePager(1);
+    });
+    stepOnFrame(^{
+        sg_runningSince = CACurrentMediaTime();
+        playA(12, 17);
+        SGRHarnessSetTransition(facts(@"spotify:track:mixA", @"spotify:track:mixB", SGTransitionKindCrossfade, YES, 15, 17, 0, 2));
+    });
+    stepUntil(@"revised outgoing window approaches on A", ^BOOL { return playing() >= 14.6; }, ^{
+        check(A, @"revised facts never establish B as A", !stage() && pixels(0, 1), coverState());
+        sg_playbackTime = playbackTime();
+        sg_runningSince = 0;
+        movePager(0);
+    });
+    SPTPlayerTrack *identifiedB = song(@"spotify:track:mixB", @"Low Tide", picture(@"b2b2"));
+    [identifiedB setValue:@"playing-b" forKey:@"UID"];
+    SPTPlayerTrack *d = song(@"spotify:track:mixD", @"Fourth Song", picture(@"d4d4"));
+    SGRHarnessServe(picture(@"d4d4"), solid(UIColor.purpleColor));
+    __block double bWall;
+    stepOnFrame(^{ watchA(blend(), 14, 16); });
+    stepUntil(@"A owns before the out-of-order report", ^BOOL { return stage() != nil; }, ^{
+        report(b, 1, 200, @[c], NO, kPlaylist);
+        bWall = SGHarnessWallTime();
+        SGRHarnessSetTransition(nil);
+    });
+    stepOnFrame(^{
+        check(A, @"B is blending before the late A report", stage() && pixels(0.5, 0.5), coverState());
+        SGRHarnessSourceReport(sg_reportSource, sampleState(a, 0, 16, @[b,c], NO, kPlaylist, 1, bWall - 0.1), YES);
+        sg_playbackTime += 0.25;
+    });
+    stepOnFrame(^{
+        check(A, @"older A report cannot interrupt B's advancing dissolve", stage() && pixels(0.316, 0.684), coverState());
+        playA(0, 16);
+        check(A, @"newer return to A releases B's lease", coverBack() && pixels(1, 0), coverState());
+    });
+
+    __block NSUInteger shotsAtSkip;
+    stepOnFrame(^{ watchA(blend(), 14, 16); });
+    stepUntil(@"A owns before reload and immediate skip", ^BOOL { return stage() != nil; }, ^{
+        shotsAtSkip = SGRHarnessSnapshots();
+        [pager reloadData];
+        SGRHarnessSkipCommand();
+        report(b, 12, 16, @[c], NO, kPlaylist);
+        SGRHarnessSetTransition(facts(SGURIString(b.URI), SGURIString(c.URI), SGTransitionKindCrossfade, YES, 14, 16, 0, 2));
+        sg_runningSince = CACurrentMediaTime();
+    });
+    stepUntil(@"B reaches its fade with A still centered", ^BOOL { return playing() >= 15; }, ^{
+        sg_playbackTime = playbackTime();
+        sg_runningSince = 0;
+        check(A, @"skip before the reload wake keeps B native", !stage() && pixels(1,0) && SGRHarnessSnapshots() == shotsAtSkip, coverState());
+    });
+
+    enum { CleanPagerFirst, CleanReportFirst, CutBeforePage, ReloadA, ReloadB, ReloadLateB, JumpToC, SkipBackToC, NewContext,
+           ReportsBeforePage, ReportsThenBPage, CutWithAStillCentered, CutWithBStillCentered, DoubleSkipBack };
+    for (NSInteger order = CleanPagerFirst; order <= DoubleSkipBack; order++) {
+    BOOL jump = order >= JumpToC;
+    BOOL reload = order >= ReloadA && !jump;
+    NSString *context = order == NewContext ? @"spotify:playlist:another" : kPlaylist;
+    __block NSUInteger shots;
+    if (jump) {
+        BOOL doubleBack = order == DoubleSkipBack;
+        NSInteger departing = order == SkipBackToC ? 3 : (order == NewContext || doubleBack) ? 2 : 0;
+        SPTPlayerTrack *afterC = doubleBack ? b : d;
+        stepOnFrame(^{
+            watchA(nil, 8, 16);
+            movePager(departing);
+            [pager reloadData];
+            [pager layoutIfNeeded];
+        });
+        if (doubleBack) stepUntil(@"A settled at item two before double skip-back", ^BOOL {
+            return [SGRPlayerObservePage(pager).item isEqual:[NSIndexPath indexPathForItem:2 inSection:0]];
+        }, ^{ report(a, 8, 16, @[d], NO, context); });
+        else stepOnFrame(^{ playA(8, 16); });
+        stepOnFrame(^{
+            shots = SGRHarnessSnapshots();
+            if (order >= ReportsBeforePage) report(b, 1, 16, @[doubleBack ? a : c], NO, context);
+            if (order == CutWithAStillCentered) report(x, 1, 16, @[c], NO, context);
+            report(c, 12, 16, @[afterC], NO, context);
+            SGRHarnessSetTransition(facts(SGURIString(c.URI), SGURIString(afterC.URI), SGTransitionKindCrossfade, YES, 14, 16, 0, 2));
+            if (order == CutWithAStillCentered) sg_runningSince = CACurrentMediaTime();
+        });
+        BOOL cutOnB = order == CutWithBStillCentered || doubleBack;
+        if (order == ReportsThenBPage || cutOnB) {
+            stepOnFrame(^{ movePager(1); });
+            stepUntil(@"green B settles after C has reported", ^BOOL {
+                return [SGRPlayerObservePage(pager).item isEqual:[NSIndexPath indexPathForItem:1 inSection:0]] && pixels(0,1);
+            }, ^{
+                report(c, 12, 16, @[afterC], NO, context);
+                if (cutOnB) sg_runningSince = CACurrentMediaTime();
+            });
+        }
+        if (order == CutWithAStillCentered || cutOnB) {
+            stepUntil(@"C reaches its fade before its own page arrives", ^BOOL { return playing() >= 15; }, ^{
+                sg_playbackTime = playbackTime();
+                sg_runningSince = 0;
+                NSString *name = doubleBack ? @"double skip-back leaves delayed green B native through C's cut" :
+                    cutOnB ? @"C never snapshots the superseded green B" : @"successive unsettled reports never snapshot A as C";
+                check(A, name, !stage() && pixels(cutOnB ? 0 : 1, cutOnB ? 1 : 0) && SGRHarnessSnapshots() == shots, coverState());
+            });
+            continue;
+        }
+        stepOnFrame(^{
+            if (order == NewContext) {
+                [pager reloadData];
+                [pager layoutIfNeeded];
+            } else movePager(2);
+        });
+    } else {
+    stepOnFrame(^{
+        sg_arrivalTime = 1000;
+        watchA(blend(), 13.7, 16);
+    });
+    stepUntil(@"A owns before B gains its UID", ^BOOL { return stage() != nil; }, ^{
+        report(identifiedB, 1, 200, @[c], NO, kPlaylist);
+        SGRHarnessSetTransition(nil);
+    });
+    stepOnFrame(^{
+        check(A, @"incoming UID supplied at playback keeps the blend", stage() && pixels(0.5, 0.5), coverState());
+        shots = SGRHarnessSnapshots();
+        if (order == ReloadB) movePager(1);
+    });
+    if (reload) stepOnFrame(^{
+        [pager reloadData];
+        [pager layoutIfNeeded];
+    });
+    stepOnFrame(^{
+        if (reload) check(A, @"reloadData during the blend never uncovers A", stage() && pixels(0.5, 0.5), coverState());
+        if (!reload) movePager(1);
+        report(identifiedB, 2, 200, @[c], NO, kPlaylist);
+    });
+    if (reload) {
+    stepOnFrame(^{
+        check(A, @"invalidated mapping holds opaque B over A", stage() && pixels(0, 1), coverState());
+        if (order == ReloadA) movePager(1);
+        sg_arrivalTime += 2.9;
+    });
+    stepOnFrame(^{
+        check(A, @"reindexed item alone cannot prove handback", stage() && pixels(0, 1), coverState());
+        sg_arrivalTime += 0.2;
+    });
+    stepOnFrame(^{
+        check(A, @"unknown mapping releases at the bounded deadline", !stage() && (order == ReloadLateB ? pixels(1, 0) : pixels(0, 1)), coverState());
+        sg_arrivalTime = 0;
+        report(identifiedB, 12, 16, @[c], NO, kPlaylist);
+        SGRHarnessSetTransition(facts(@"spotify:track:mixB", @"spotify:track:mixC", SGTransitionKindCrossfade, YES, 14, 16, 0, 2));
+    });
+    stepOnFrame(^{ report(identifiedB, 15, 16, @[c], NO, kPlaylist); });
+    stepOnFrame(^{
+        check(A, @"unbound B stays native beyond the deadline", !stage() && SGRHarnessSnapshots() == shots, coverState());
+        if (order == ReloadLateB) movePager(1);
+    });
+    if (order == ReloadLateB) stepOnFrame(^{
+        check(A, @"B settled after its missed cut", !stage() && pixels(0, 1), coverState());
+    });
+    }
+    stepOnFrame(^{
+        sg_arrivalTime = 0;
+        if (order == CleanPagerFirst || order == ReloadB) movePager(2);
+    });
+    stepOnFrame(^{
+        report(identifiedB, 15, 16, @[c], NO, kPlaylist);
+        report(c, 12, 16, @[d], NO, kPlaylist);
+        SGRHarnessSetTransition(facts(@"spotify:track:mixC", @"spotify:track:mixD", SGTransitionKindCrossfade, YES, 14, 16, 0, 2));
+    });
+    if (order == CutBeforePage) {
+        stepOnFrame(^{ report(c, 13.7, 16, @[d], NO, kPlaylist); });
+        stepOnFrame(^{
+            check(A, @"C misses the lead rather than snapshot green B", pixels(0,1) && !stage() && SGRHarnessSnapshots() == shots, coverState());
+            movePager(2);
+        });
+        stepOnFrame(^{
+            report(c, 15, 16, @[d], NO, kPlaylist);
+            check(A, @"late verified C cannot replay a missed cut", !stage() && SGRHarnessSnapshots() == shots, coverState());
+            movePager(0);
+        });
+        continue;
+    }
+    if (order != CleanPagerFirst && order != ReloadB) stepOnFrame(^{
+        check(A, @"C report cannot snapshot the green B page", !stage() && pixels(0,1) && SGRHarnessSnapshots() == shots, coverState());
+        movePager(2);
+    });
+    }
+    stepUntil(@"native C settled before its lead", ^BOOL {
+        return [SGRPlayerObservePage(pager).item isEqual:[NSIndexPath indexPathForItem:2 inSection:0]];
+    }, ^{ report(c, 12, 16, @[d], NO, context); });
+    if (reload) {
+        stepOnFrame(^{ report(c, 13.7, 16, @[d], NO, context); });
+        stepOnFrame(^{
+            check(A, @"C remains native on the invalidated pager", !stage() && SGRHarnessSnapshots() == shots, coverState());
+            movePager(0);
+        });
+        continue;
+    }
+    stepOnFrame(^{
+        sg_runningSince = CACurrentMediaTime();
+        report(c, 12, 16, @[d], NO, context);
+    });
+    stepUntil(@"C acquires before its outgoing fade", ^BOOL { return stage() || playing() >= 14; }, ^{
+        sg_playbackTime = playbackTime();
+        sg_runningSince = 0;
+        CGFloat rgb[3];
+        colorAt(window, CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot)), rgb);
+        NSString *name = jump ? (@[@"manual jump binds the landed C", @"skip-back binds the landed C", @"new context binds C at the reloaded index",
+                                   @"C binds its own page after B reports without settling", @"C binds blue after the superseded green B settles"])[order - JumpToC] :
+            order == CleanPagerFirst ? @"pager-first C inherits blue after planless B" : @"report-first C inherits blue after planless B";
+        check(A, name,
+              stage() && native(2).hidden && rgb[2] > 0.9 && rgb[0] < 0.12 && SGRHarnessSnapshots() == shots + 1, coverState());
+        report(d, 1, 16, @[], NO, context);
+    });
+    stepOnFrame(^{
+        CGFloat rgb[3];
+        colorAt(window, CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot)), rgb);
+        check(A, @"fresh C visibly blends into purple D", stage() && rgb[0] > 0.15 && rgb[0] < 0.4 && rgb[1] < 0.1 && rgb[2] > 0.6, coverState());
+        movePager(3);
+        report(d, 2, 16, @[], NO, context);
+    });
+    stepOnFrame(^{
+        CGFloat rgb[3];
+        colorAt(window, CGPointMake(CGRectGetMidX(slot), CGRectGetMidY(slot)), rgb);
+        check(A, @"fresh C hands back to native D", !stage() && rgb[0] > 0.4 && rgb[1] < 0.1 && rgb[2] > 0.4, coverState());
+        movePager(0);
+    });
+    }
+    // Acquisition waits for the incoming image. Apply each stop only after the stage owns the slot.
+    stepOnFrame(^{ watchA(blend(), 13.7, 16); });
+    stepUntil(@"fresh pager renders after invalidation", ^BOOL { return stage() != nil; }, ^{
+        check(A, @"fresh pager restores verified A artwork", stage() && pixels(1,0), coverState());
+        playA(8, 16);
+    });
     void (^stops)(NSString *, dispatch_block_t, dispatch_block_t) = ^(NSString *name, dispatch_block_t up, dispatch_block_t stop) {
         stepOnFrame(up);
         stepUntil([name stringByAppendingString:@": the stage up inside the window"], ^BOOL { return stage() != nil; }, ^{
@@ -953,22 +1803,29 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
             wasOn = weakStage != nil;
             stop();
         });
-        stepUntil([name stringByAppendingString:@": cover restored and stage released"], ^BOOL { return coverBack() && weakStage == nil; }, ^{
+        stepOnFrame(^{
             check(A, name, wasOn && coverBack() && weakStage == nil, [NSString stringWithFormat:@"up before %d, now %@", wasOn, coverState()]);
         });
     };
-    stops(@"a seek back hands the cover back", ^{
-        playA(14.2, 16);
-        SGRHarnessSetTransition(blend());
-    }, ^{ playA(9, 16); });
-    // The player stops being seen while it stays in the window: a view over the cover hidden, faded out or moved off.
-    UIView *(^host)(void) = ^UIView *{ return tilt.superview; };
-    stops(@"a hidden player hands the cover back", ^{ playA(14.2, 16); }, ^{
-        UIView *running = stage();
-        host().hidden = YES;
-        SGRHarnessReport(SGPlayerState());
-        HARNESS_CHECK(running && stage() == running);
+    stops(@"current B command releases its active dissolve", ^{
+        watchA(blend(), 14.2, 16);
+    }, ^{
+        report(b, 0.5, 200, @[c], NO, kPlaylist);
+        SGRHarnessSkipCommand();
+        SGRHarnessSetTransition(nil);
+        sg_playbackTime += 1;
+        [tilt layoutSubviews];
     });
+    stepOnFrame(^{
+        BOOL restored = coverBack();
+        for (UIView *v in pager.superview.subviews) if ([v isKindOfClass:NSClassFromString(@"SGRShadowPlate")]) restored = NO;
+        for (UIView *v in viewsOf(pager, @"SGRHarnessMixCover")) restored &= !v.hidden;
+        check(A, @"no surviving plate or hidden cover after release", restored, coverState());
+        watchA(blend(), 9, 16);
+    });
+    // The player stops being seen while it stays in the window: a view over the cover hidden, faded out or moved off.
+    UIView *(^host)(void) = ^UIView *{ return pager; };
+    stops(@"a hidden player hands the cover back", ^{ playA(14.2, 16); }, ^{ host().hidden = YES; });
     stops(@"a faded player hands the cover back", ^{
         host().hidden = NO;
         playA(14.2, 16);
@@ -982,8 +1839,7 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     void (^factsChange)(NSString *, dispatch_block_t) = ^(NSString *name, dispatch_block_t change) {
         stepOnFrame(^{
             host().transform = CGAffineTransformIdentity;
-            playA(14.2, 16);
-            SGRHarnessSetTransition(blend());
+            watchA(blend(), 14.2, 16);
         });
         stepUntil([name stringByAppendingString:@": the stage up inside the window"], ^BOOL { return stage() != nil; }, ^{
             weakStage = stage();
@@ -991,7 +1847,7 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
             change();
             handedBack = stage() == nil && cover.alpha == 1;
         });
-        stepUntil([name stringByAppendingString:@": detached stage released"], ^BOOL { return weakStage == nil; }, ^{
+        stepOnFrame(^{
             check(A, name, wasOn && handedBack && weakStage == nil, [NSString stringWithFormat:@"up before %d, back in the same turn %d, now %@, old stage kept %d",
                                                                       wasOn, handedBack, coverState(), weakStage != nil]);
             playA(9, 16);
@@ -1006,15 +1862,160 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     });
     factsChange(@"facts gone hand the cover back", ^{ SGRHarnessSetTransition(nil); });
     stops(@"another song hands the cover back", ^{
-        playA(14.2, 16);
-        SGRHarnessSetTransition(blend());
+        watchA(blend(), 14.2, 16);
     }, ^{
         report(x, 0, 200, @[], NO, kPlaylist);
         SGRHarnessSetTransition(nil);
     });
+    stops(@"same URI with a different known UID is not B", ^{
+        SGTransitionFacts *plan = blend();
+        [plan setValue:@"other-queue-entry" forKey:@"toUID"];
+        watchA(plan, 13.5, 16);
+    }, ^{
+        report(identifiedB, 0.5, 200, @[c], NO, kPlaylist);
+    });
+    stops(@"user drag gives the pager back", ^{
+        watchA(blend(), 13.7, 14);
+    }, ^{ SGRHarnessSetCoverDragging(YES); });
+    stepOnFrame(^{ SGRHarnessSetCoverDragging(NO); });
+    stepOnFrame(^{
+        check(A, @"ended drag does not reacquire", coverBack(), coverState());
+        watchA(blend(), 13.7, 14);
+    });
+    stepUntil(@"stage before skip command", ^BOOL { return stage() != nil; }, ^{
+        BOOL forwarded = SGRHarnessSkipCommand();
+        check(A, @"skip command yields before B reports", forwarded && coverBack(), coverState());
+        watchA(blend(), 13.7, 14);
+    });
+    stepUntil(@"pre-cut stage before the forward seek", ^BOOL { return stage() != nil; }, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(15, 0); });
+        playA(13.8, 16);
+    });
+    stepOnFrame(^{ playA(15, 16); });
+    stepOnFrame(^{
+        check(A, @"forward seek ignores the in-flight pre-cut report", coverBack() && pixels(1, 0), coverState());
+        watchA(blend(), 13.5, 16);
+    });
+    stepUntil(@"stage before seek command", ^BOOL { return stage() != nil; }, ^{
+        playA(15, 16);
+        SGRHarnessSeekCommand(13.5, 0);
+        check(A, @"seek command restores A before its report", coverBack(), coverState());
+        playA(13.5, 16);
+    });
+    stepUntil(@"seek into the lead acquires after native A redraws", ^BOOL { return stage() != nil; }, ^{
+        check(A, @"seek back into the lead reacquires", stage() && pixels(1, 0), coverState());
+        playA(15, 16);
+        backgroundCommand(^{ SGRHarnessSeekCommand(13.6, 0); });
+        SGRHarnessStressAcquisition();
+        playA(13.6, 16);
+    });
+    stepUntil(@"reported restart reacquired after deferred command", ^BOOL { return stage() != nil; }, ^{
+        check(A, @"a qualifying report before command delivery rearms once", pixels(1, 0) && !SGRHarnessLayoutSnapshots() &&
+              viewsOf(window, @"SGRMixStageView").count == 1, coverState());
+        SGRHarnessPreviousCommand();
+        check(A, @"previous command yields before restart", coverBack(), coverState());
+        playA(0, 16);
+        playA(13.5, 16);
+    });
+    stepUntil(@"restart acquires after native A redraws", ^BOOL { return stage() != nil; }, ^{
+        check(A, @"restarted A mixes on the same plan", stage() && pixels(1, 0), coverState());
+        playA(15, 16);
+        backgroundCommand(^{
+            SGRHarnessSeekCommand(13.5, 0);
+            SGRHarnessSeekCommand(15, 0);
+        });
+        playA(13.5, 16);
+    });
+    stepOnFrame(^{ playA(15, 16); });
+    stepOnFrame(^{
+        check(A, @"queued forward seek supersedes queued seek-back", coverBack() && pixels(1, 0), coverState());
+        watchA(blend(), 15, 16);
+    });
+    stepUntil(@"relative seek starts on A at 15 seconds", ^BOOL { return stage() != nil; }, ^{
+        backgroundCommand(^{ SGRHarnessSeekCommand(-1.5, 2); });
+    });
+    stepOnFrame(^{
+        check(A, @"relative seek releases before its report", coverBack(), coverState());
+        playA(13.5, 16);
+    });
+    stepOnFrame(^{ playA(14, 16); });
+    stepOnFrame(^{
+        check(A, @"off-main relative seek-back rearms A", stage() && pixels(1, 0), coverState());
+        report(b, 1, 200, @[c], NO, kPlaylist);
+        SGRHarnessSetTransition(nil);
+    });
+    stepOnFrame(^{
+        check(A, @"relative seek-back continues into B", stage() && pixels(0.5, 0.5), coverState());
+        movePager(1);
+        report(b, 2, 200, @[c], NO, kPlaylist);
+    });
+    stepOnFrame(^{
+        check(A, @"relative seek-back hands off to B", coverBack() && pixels(0, 1), coverState());
+        movePager(0);
+    });
+    stepOnFrame(^{ watchA(blend(), 14.2, 16); });
+    stepUntil(@"incoming cover ready before render-wait command", ^BOOL { return stage() != nil; }, ^{ playA(8, 16); });
+    stepOnFrame(^{ check(A, @"native A restored before render-wait command", coverBack(), coverState()); });
+    stepOnFrame(^{
+        SGRHarnessReloadMixA(pager);
+        cover = native(0);
+        tilt = cover.superview;
+        backgroundCommand(^{ SGRHarnessSkipCommand(); });
+        playA(13.5, 16);
+    });
+    stepOnFrame(^{ playA(15, 16); });
+    stepOnFrame(^{
+        check(A, @"render wait preserves an in-flight skip", coverBack() && pixels(1, 0), coverState());
+    });
+
+    NSString *repeatURI = @"spotify:track:mixA";
+    SGRHarnessMixTrack *first = (id)song(repeatURI, @"First entry", picture(@"a1a1"));
+    SGRHarnessMixTrack *second = (id)song(repeatURI, @"Second entry", picture(@"b2b2"));
+    SGRHarnessMixTrack *third = (id)song(repeatURI, @"Third entry", picture(@"c3c3"));
+    first.UID = @"entry-a"; second.UID = @"entry-b"; third.UID = @"entry-c";
+    for (NSNumber *known in @[@YES, @NO]) {
+        stepOnFrame(^{
+            report(x, 0, 16, @[], NO, kPlaylist);
+            SGRHarnessSetTransition(nil);
+            report(first, 8, 16, @[second, third], NO, kPlaylist);
+            freshPager();
+            SGTransitionFacts *plan = facts(repeatURI, repeatURI, SGTransitionKindCrossfade, YES, 14, 16, 0, 2);
+            if (known.boolValue) [plan setValue:second.UID forKey:@"toUID"];
+            SGRHarnessSetTransition(plan);
+            report(first, 14.1, 16, @[second, third], NO, kPlaylist);
+        });
+        stepUntil(@"first repeated entry owns the cut", ^BOOL { return stage() != nil; }, ^{
+            report(second, 1, 16, @[third], NO, kPlaylist);
+            SGRHarnessSetTransition(nil);
+        });
+        stepOnFrame(^{
+            check(A, known.boolValue ? @"second occurrence of the same URI advances the dissolve" : @"UID-less facts follow the second occurrence",
+                  stage() && pixels(0.5, 0.5), coverState());
+            if (known.boolValue) {
+                movePager(1);
+                report(second, 2, 16, @[third], NO, kPlaylist);
+            } else report(third, 0.5, 16, @[], NO, kPlaylist);
+        });
+        stepOnFrame(^{
+            check(A, known.boolValue ? @"second repeated entry gets native handback" : @"third occurrence cannot keep the repeated-pair lease",
+                  coverBack() && (known.boolValue ? pixels(0, 1) : pixels(1, 0)), coverState());
+            movePager(0);
+        });
+    }
+    stepOnFrame(^{
+        watchA(blend(), 13.5, 16);
+    });
+    stepUntil(@"mix active before the morph", ^BOOL { return stage() != nil; }, ^{
+        SGRPlayerSetCoverHidden(YES);
+    });
+    stepUntil(@"morph owns the cover alone", ^BOOL { return !stage(); }, ^{
+        UIView *plate = viewsOf(tilt, @"SGRShadowPlate").firstObject;
+        check(A, @"teardown preserves morph concealment", cover.alpha == 0 && plate.alpha == 0, coverState());
+        playA(9, 16);
+        SGRPlayerSetCoverHidden(NO);
+    });
     stops(@"the player stopping hands the cover back", ^{
-        playA(14.2, 16);
-        SGRHarnessSetTransition(blend());
+        watchA(blend(), 14.2, 16);
     }, ^{ report(a, 14.8, 16, @[b, c], YES, kPlaylist); });
     // The playback clock is held at 14.2 s from here until the stage is back: the stage fetches its incoming cover
     // again before it shows, and on a slow simulator the real clock left the window first (hosted CI: 15.63 s, no stage).
@@ -1034,18 +2035,16 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     });
     // The next song does not come: the stage holds the incoming cover, then gives up 3 s after the window ended.
     stepOnFrame(^{
-        playA(15.5, 16);
-        SGRHarnessSetTransition(blend());
+        sg_arrivalTime = 1000;
+        watchA(blend(), 15.5, 16);
     });
     stepUntil(@"stage ready before the missing-next-song case", ^BOOL { return stage() != nil; }, ^{
-        sg_arrivalTime = 1000;
         sg_playbackTime += 17 - playing();
     });
-    // Start the grace period on the first frame past the window, then advance
-    // only this clock; neither image loading nor frame delivery consumes it.
+    // Only the scripted clock consumes the 0.5 s left of A and its arrival grace.
     stepUntil(@"incoming artwork fully shown at the end of the window", ^BOOL {
         return stage() && stage().subviews.lastObject.alpha == 1;
-    }, ^{ sg_arrivalTime += 2.9; });
+    }, ^{ sg_arrivalTime += 0.5 + 2.9; });
     stepOnFrame(^{
         UIView *on = stage();
         CGRect drawn = [cover convertRect:cover.bounds toView:nil];
@@ -1060,15 +2059,32 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         playA(9, 16);
         sg_arrivalTime = 0;
     });
+    stepOnFrame(^{
+        sg_arrivalTime = 1000;
+        watchA(blend(), 13.5, 14);
+    });
+    stepUntil(@"owns A before the stalled cut", ^BOOL { return stage() != nil; }, ^{
+        playA(14, 14);
+        sg_playbackTime += 2;
+        sg_arrivalTime += 5;
+    });
+    stepOnFrame(^{
+        check(A, @"stalled shortened clock never advances to B", stage() && pixels(1, 0), coverState());
+        sg_arrivalTime += 1;
+    });
+    stepOnFrame(^{
+        check(A, @"stalled cut releases the snapshot", coverBack(), coverState());
+        playA(9, 16);
+        sg_arrivalTime = 0;
+    });
 
     // Arm one fresh blend and prove its incoming cover loaded before checking holds;
-    // seeking back to 9 s stops the stage with done=NO while keeping _toImage loaded.
+    // Seeking before the lead returns to watching with the incoming image ready.
     stepOnFrame(^{
-        playA(14.2, 16);
-        SGRHarnessSetTransition(blend());
+        watchA(blend(), 14.2, 16);
     });
     stepUntil(@"incoming artwork loaded before hold checks", ^BOOL {
-        return stage() != nil && cover.alpha == 0;
+        return stage() != nil && cover.hidden;
     }, ^{ playA(9, 16); });
     stepUntil(@"stage cleared after seeking back before hold checks", ^BOOL {
         return coverBack();
@@ -1080,7 +2096,8 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
         @[@"held back: the app not active", ^{ sg_inactive = YES; }, ^{ sg_inactive = NO; }],
         @[@"held back: the wide layout", ^{ window.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassCompact; },
           ^{ [window.traitOverrides removeTrait:UITraitVerticalSizeClass.class]; }],
-        @[@"held back: the player not on screen", ^{ tilt.superview.hidden = YES; }, ^{ tilt.superview.hidden = NO; }],
+        @[@"held back: motion or lyric stage owns the cover", ^{ SGRPlayerLyricStageTakesCover(YES); }, ^{ SGRPlayerLyricStageTakesCover(NO); }],
+        @[@"held back: the player not on screen", ^{ pager.hidden = YES; }, ^{ pager.hidden = NO; }],
         @[@"held back: Reduce Motion", ^{ SGRHarnessSetReduceMotion(YES); }, ^{ SGRHarnessSetReduceMotion(NO); }],
     ];
     for (NSArray *hold in holds) {
@@ -1114,11 +2131,10 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     // Up again with nothing holding it, then the player taken out of the window.
     stepOnFrame(^{
         // Artwork readiness is asynchronous; keep the fixture inside the outgoing window while waiting.
-        playA(14.2, 16);
-        SGRHarnessSetTransition(blend());
+        watchA(blend(), 14.2, 16);
     });
     stepUntil(@"artwork stage up before removing the player", ^BOOL{
-        return stage() != nil && cover.alpha == 0;
+        return stage() != nil && cover.hidden;
     }, ^{
         weakStage = stage();
         wasOn = weakStage != nil;
