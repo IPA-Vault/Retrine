@@ -494,6 +494,50 @@ static BOOL queueViewIsVisible(UIView *view) {
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
 @end
 
+// The NPV list pan feeds scrollPanAction: (handleCollapsePan: on regular), but the overlay
+// also has a standalone dismiss/collapse pan. Present/expand belongs to the same delegate.
+@interface SGRQueuePlayerPanBoundary : UIGestureRecognizer
+@end
+@implementation SGRQueuePlayerPanBoundary
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    self.state = UIGestureRecognizerStateRecognized;
+}
+
+- (BOOL)shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other {
+    if (![other isKindOfClass:UIPanGestureRecognizer.class] || !other.view ||
+        ![self.view.superview isDescendantOfView:other.view]) return NO;
+    UIScrollView *list = (UIScrollView *)other.view;
+    if ([list isKindOfClass:UICollectionView.class] && other == list.panGestureRecognizer &&
+        [list.accessibilityIdentifier isEqualToString:@"scrolling_npv_collection_view_accessibility_identifier"]) return YES;
+
+    id coordinator = other.delegate;
+    Class cls = object_getClass(coordinator);
+    if (!cls) return NO;
+    const char *slot;
+    if (cls == objc_getClass("_TtC19MainUI_TabBarUIImpl25CompactGestureCoordinator") ||
+        cls == objc_getClass("_TtC19MainUI_TabBarUIImpl28DuoDismissGestureCoordinator"))
+        slot = "$__lazy_storage_$_dismissPanGesture";
+    else if (cls == objc_getClass("_TtC19MainUI_TabBarUIImpl18GestureCoordinator"))
+        slot = "$__lazy_storage_$_collapsePanGesture";
+    else return NO;
+    Ivar pan = class_getInstanceVariable(cls, slot);
+    const char *type = pan ? ivar_getTypeEncoding(pan) : NULL;
+    if (!type) return NO;
+    if (*type == '@') return object_getIvar(coordinator, pan) == other;
+    if (*type) return NO;
+
+    // Swift's untyped slot can be compared by identity, not retained as an Objective-C object.
+    const void *value;
+    ptrdiff_t offset = ivar_getOffset(pan);
+    size_t size = class_getInstanceSize(cls);
+    if (offset < 0 || size < sizeof(value) || (size_t)offset > size - sizeof(value)) return NO;
+    memcpy(&value, (const uint8_t *)(__bridge const void *)coordinator + offset, sizeof(value));
+    return value == (__bridge const void *)other;
+}
+
+- (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
+@end
+
 // The Music app's queue table: gripping a song's reorder control starts a drag at once rather than waiting through
 // UIScrollView's 150 ms touch delay (where a quick drag on iPad or inside Spotify's outer player scroll view turned
 // into scrolling instead of moving the row), while drags starting on the toggles or Clear still scroll the list.
@@ -507,11 +551,16 @@ static BOOL queueViewIsVisible(UIView *view) {
 - (instancetype)initWithFrame:(CGRect)frame style:(UITableViewStyle)style {
     if (!(self = [super initWithFrame:frame style:style])) return nil;
     self.delaysContentTouches = NO;
+    self.alwaysBounceVertical = YES;
     self.dragInteractionEnabled = NO;
     SGRQueueGripTouch *grip = [[SGRQueueGripTouch alloc] initWithTarget:nil action:nil];
     grip.cancelsTouchesInView = NO;
     grip.delaysTouchesEnded = NO;
     [self addGestureRecognizer:grip];
+    SGRQueuePlayerPanBoundary *boundary = [[SGRQueuePlayerPanBoundary alloc] initWithTarget:nil action:nil];
+    boundary.cancelsTouchesInView = NO;
+    boundary.delaysTouchesEnded = NO;
+    [self addGestureRecognizer:boundary];
     return self;
 }
 
