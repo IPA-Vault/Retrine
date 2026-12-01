@@ -4,7 +4,7 @@
 
 @implementation TouchPlayer
 - (id)setQueue:(QueueSnapshot *)queue options:(SPTCommandOptions *)options {
-    self.currentQueue = queue;
+    if (![NSProcessInfo.processInfo.arguments containsObject:@"-holdQueueAcknowledgement"]) self.currentQueue = queue;
     NSUInteger slot = [queue.nextTracks indexOfObjectPassingTest:^BOOL(SPTPlayerTrack *track, NSUInteger idx, BOOL *stop) {
         return [track.trackTitle isEqual:@"Song 2"];
     }];

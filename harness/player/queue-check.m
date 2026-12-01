@@ -299,6 +299,18 @@ static UIView *findReorderControl(UIView *view) {
 @implementation ReuseTable
 - (UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)identifier { return self.reused; }
 @end
+
+@interface SGRQueueTableView : UITableView
+@end
+@interface CountedQueueTable : SGRQueueTableView
+@end
+static NSUInteger queueReloads;
+@implementation CountedQueueTable
+- (void)reloadData {
+    queueReloads++;
+    [super reloadData];
+}
+@end
 @interface MusicQueueCheck : SGRPlayerQueueController
 @end
 @implementation MusicQueueCheck {
@@ -442,6 +454,62 @@ static void checkFetchRecovery(SGRPlayerQueueController *list, NSIndexPath *from
     report(@"306");
 }
 
+static void checkDropHandoff(SGRPlayerQueueController *list, NSIndexPath *from, NSIndexPath *to) {
+    UITableView *table = list.tableView;
+    Class original = object_setClass(table, CountedQueueTable.class);
+    NSIndexPath *other = row(from.section, from.row + 2);
+    CGFloat y = table.contentOffset.y;
+    NSUInteger loads = queueReloads, reads = player.fetches, moves = player.moves;
+    [list tableView:table willBeginReorderingRowAtIndexPath:other];
+    [list tableView:table didEndReorderingRowAtIndexPath:other];
+    [list tableView:table willBeginReorderingRowAtIndexPath:from];
+    check(queueReloads == loads, @"acquiring another grip does not reload its cell");
+    [list tableView:table didEndReorderingRowAtIndexPath:other];
+    [list tableView:table didCancelReorderingRowAtIndexPath:other];
+    __block BOOL drained = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ drained = YES; });
+    until(@"queued drag-A callbacks drained", ^BOOL { return drained; });
+    [list tableView:table moveRowAtIndexPath:from toIndexPath:to];
+    check(player.moves == moves + 1, @"a queued end and late duplicate terminals for A leave B able to submit");
+    [list tableView:table didEndReorderingRowAtIndexPath:to];
+    [list tableView:table didEndReorderingRowAtIndexPath:to];
+    until(@"drag B finished", ^BOOL { return ![[list valueForKey:@"reordering"] boolValue]; });
+    UIListContentConfiguration *shown = (id)[table cellForRowAtIndexPath:to].contentConfiguration;
+    check(queueReloads == loads + 1 && [shown.text isEqual:@"Upcoming 6"] && table.contentOffset.y == y &&
+          player.fetches == reads && [list valueForKey:@"submittedKey"] && ![list valueForKey:@"snapshot"],
+          @"a matching drop rebuilds the displayed destination once at the same offset without a read or write base");
+
+    report(@"handoff-clamp");
+    [list tableView:table willBeginReorderingRowAtIndexPath:from];
+    [list tableView:table moveRowAtIndexPath:from toIndexPath:to];
+    CGFloat bottom = table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.size.height;
+    table.contentOffset = CGPointMake(0, bottom + table.rowHeight);
+    [list tableView:table didEndReorderingRowAtIndexPath:to];
+    until(@"overscrolled drop finished", ^BOOL { return ![[list valueForKey:@"reordering"] boolValue]; });
+    check(table.contentOffset.y == bottom, @"an overscrolled drop clamps to the bottom of the queue");
+    table.contentOffset = CGPointMake(0, y);
+    report(@"handoff-disappear");
+    for (NSNumber *send in @[@NO, @YES]) {
+        [list tableView:table willBeginReorderingRowAtIndexPath:from];
+        if (send.boolValue) [list tableView:table moveRowAtIndexPath:from toIndexPath:to];
+        loads = queueReloads;
+        reads = player.fetches;
+        [list viewWillDisappear:NO];
+        check(queueReloads == loads && player.fetches == reads && ![list valueForKey:@"lifted"],
+              send.boolValue ? @"leaving after submission releases the lift without reloading or fetching"
+                             : @"leaving before submission releases the lift without reloading or fetching");
+        if (send.boolValue) {
+            [list viewIsAppearing:NO];
+        } else {
+            [list viewDidAppear:NO];
+            check([list tableView:table canMoveRowAtIndexPath:from],
+                  @"cancelling disappearance mid-lift restores the editable queue without viewIsAppearing");
+        }
+        check(queueReloads > loads && player.fetches > reads, @"the deferred disappearance sync runs on appearance");
+    }
+    object_setClass(table, original);
+}
+
 static void checkQueueDrag(SGRPlayerQueueController *list, UIViewController *page, UIScrollView *outer, NSArray *past) {
     UITableView *table = list.tableView;
     until(@"previous drop finished", ^BOOL { return ![[list valueForKey:@"reordering"] boolValue]; });
@@ -469,6 +537,9 @@ static void checkQueueDrag(SGRPlayerQueueController *list, UIViewController *pag
     table.contentOffset = CGPointMake(0, rest + shift);
     [table layoutIfNeeded];
     NSIndexPath *from = row(section, 6), *to = row(section, 7);
+    checkDropHandoff(list, from, to);
+    report(@"300");
+    [table layoutIfNeeded];
     UITableViewCell *lifted = [table cellForRowAtIndexPath:from];
     check(lifted && !table.dragInteractionEnabled && table.estimatedRowHeight == 0 && table.estimatedSectionHeaderHeight == 0,
           @"narrow queue uses measured heights and native editing grips");

@@ -41,12 +41,13 @@ final class QueueTouchTests: XCTestCase {
     }
 
     func testAutoscrollingDrop() throws {
+        app.launchArguments = ["-holdQueueAcknowledgement"]
         app.launch()
         let bottom = table.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.99))
         grip().press(forDuration: 0.35, thenDragTo: bottom, withVelocity: .slow, thenHoldForDuration: 6)
+        let screenshot = app.screenshot()
         let slot = Int(header.label.components(separatedBy: " ").last ?? "") ?? -1
         XCTAssertGreaterThan(slot, 12, "Drop must be beyond the initially visible rows: \(header.label)")
-        let screenshot = app.screenshot()
         let picture = XCTAttachment(screenshot: screenshot)
         picture.name = "Autoscrolled drop"
         picture.lifetime = .keepAlways
@@ -54,10 +55,15 @@ final class QueueTouchTests: XCTestCase {
         let titles = VNRecognizeTextRequest()
         titles.usesLanguageCorrection = false
         try VNImageRequestHandler(cgImage: XCTUnwrap(screenshot.image.cgImage)).perform([titles])
-        let visible = titles.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
-        for i in 1...4 {
-            XCTAssertTrue(visible.contains("Song \(slot - i)"), "Missing title after drop: \(visible)")
+        let visible = (titles.results ?? []).sorted { $0.boundingBox.midY > $1.boundingBox.midY }
+            .compactMap { $0.topCandidates(1).first?.string }
+        // Song 2 moved down: the track immediately above its new slot was originally at that slot.
+        for number in (slot - 3)...slot {
+            XCTAssertTrue(visible.contains("Song \(number)"), "Missing Song \(number) after drop: \(visible)")
         }
+        let songs = visible.filter { $0.hasPrefix("Song ") && Int($0.dropFirst(5)) != nil }
+        let moved = try XCTUnwrap(songs.firstIndex(of: "Song 2"), "Dropped title not rendered: \(visible)")
+        XCTAssertEqual(songs.prefix(moved).last, "Song \(slot)", "Wrong dropped order: \(songs)")
         let row = table.cells.containing(NSPredicate(format: "label == %@", "Song \(slot - 5)")).firstMatch
         XCTAssertTrue(row.isHittable)
         let start = row.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))

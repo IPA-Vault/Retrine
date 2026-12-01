@@ -626,6 +626,10 @@ static NSArray *statePast(SPTPlayerState *state);
 }
 @end
 
+typedef NS_ENUM(NSUInteger, SGRQueueDragFinish) {
+    SGRQueueDragEnd, SGRQueueDragCancel, SGRQueueDragReplaced, SGRQueueDragDisappear
+};
+
 @implementation SGRPlayerQueueController {
     NSArray<SPTPlayerTrack *> *_tracks;
     NSArray *_signature;
@@ -663,6 +667,7 @@ static NSArray *statePast(SPTPlayerState *state);
     // applies setQueue. Past it, a move still unanswered within its revision is taken as rejected (kSubmittedWait).
     CFTimeInterval _submittedUntil;
     id _dragSnapshot;
+    NSIndexPath *_dragSource, *_dragDestination;
     NSUInteger _dragGeneration;
     // The Music app's snapping between rest and History: where a drag started, and its tick.
     CGFloat _dragStart;
@@ -883,9 +888,10 @@ static NSArray *statePast(SPTPlayerState *state);
 - (void)updateQueueVisibility {
     if ([self queueIsVisible]) {
         [self syncVisibleQueue];
+    } else if (_reordering) {
+        [self finishReordering:SGRQueueDragDisappear];
     } else {
         [self suspendQueue];
-        [self finishReordering];
     }
 }
 
@@ -895,16 +901,26 @@ static NSArray *statePast(SPTPlayerState *state);
     if (self.visibilityChanged) self.visibilityChanged();
 }
 
-- (void)viewIsAppearing:(BOOL)animated {
-    [super viewIsAppearing:animated];
+- (void)resumeQueueOnAppearance {
     _disappeared = NO;
     [self syncVisibleQueue];
     if ([self queueIsVisible]) [self updateHistoryVisibility];
 }
 
+- (void)viewIsAppearing:(BOOL)animated {
+    [super viewIsAppearing:animated];
+    [self resumeQueueOnAppearance];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (_disappeared) [self resumeQueueOnAppearance];
+}
+
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    [self finishReordering];
+    if (_reordering) _disappeared = YES;
+    [self finishReordering:SGRQueueDragDisappear];
 }
 
 - (void)viewDidDisappear:(BOOL)animated {
@@ -1202,12 +1218,7 @@ static NSUInteger lastIndexOf(NSArray<SPTPlayerTrack *> *tracks, SPTPlayerTrack 
         // Taken by a slide placing started, or left unused where placing stopped early (not at rest, a finger on the
         // list, gliding back): never left for a later placing to slide by.
         _slideRemaining = 0;
-        if (preserveOffset) {
-            UITableView *table = self.tableView;
-            CGFloat maxY = table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.size.height;
-            CGFloat y = MAX([self leastOffset], MIN(maxY, oldOffset + [self restOffset] - oldRest));
-            if (fabs(table.contentOffset.y - y) > 0.01) table.contentOffset = CGPointMake(table.contentOffset.x, y);
-        }
+        if (preserveOffset) [self restoreOffsetY:oldOffset + [self restOffset] - oldRest];
     }
     [self showBlend];
 }
@@ -1675,6 +1686,13 @@ static const CGFloat kPinZ = 100;
     return -self.tableView.adjustedContentInset.top;
 }
 
+- (void)restoreOffsetY:(CGFloat)y {
+    UITableView *table = self.tableView;
+    CGFloat maxY = table.contentSize.height + table.adjustedContentInset.bottom - table.bounds.size.height;
+    y = MAX([self leastOffset], MIN(maxY, y));
+    if (table.contentOffset.y != y) table.contentOffset = CGPointMake(table.contentOffset.x, y);
+}
+
 - (CGFloat)historyOpenOffset {
     CGFloat least = [self leastOffset], rest = [self restOffset];
     return least + MAX(0, (rest - least) - self.tableView.bounds.size.height);
@@ -1859,13 +1877,14 @@ static const CGFloat kSnapDistance = 200;
     [player fetchQueue:^(id<SGRQueueSnapshot> queue) {
         typeof(self) self = weakSelf;
         if (!self) return;
-        NSArray *coming = [queue respondsToSelector:@selector(nextTracks)] ? queue.nextTracks : nil;
-        SGLog(@"redesign queue: the queue read came back after %.0f ms with %lu songs to come%@", (CACurrentMediaTime() - asked) * 1000,
-              (unsigned long)([coming isKindOfClass:NSArray.class] ? coming.count : 0), self->_submittedKey ? @", a move waiting" : @"");
-        if (generation != self->_fetchGeneration || !self->_fetching) return;
-        if (![self queueIsVisible]) { [self suspendQueue]; return; }
+        void (^logRead)(NSString *) = ^(NSString *disposition) {
+            SGLog(@"redesign queue: read %tu after %.0f ms: %@", generation, (CACurrentMediaTime() - asked) * 1000, disposition);
+        };
+        if (generation != self->_fetchGeneration || !self->_fetching) { logRead(@"stale generation"); return; }
+        if (![self queueIsVisible]) { logRead(@"not visible"); [self suspendQueue]; return; }
         self->_fetching = NO;
         if (self->_reportedKey != reported) {
+            logRead(@"superseded report");
             // A newer state is already on screen. Fetch for that report, not the one that just completed.
             self->_fetchGeneration++;
             if (self->_reportedKey) [self refreshQueue];
@@ -1876,6 +1895,7 @@ static const CGFloat kSnapDistance = 200;
             (queue.nextTracks && ![queue.nextTracks isKindOfClass:NSArray.class]) ||
             (queue.prevTracks && ![queue.prevTracks isKindOfClass:NSArray.class]) ||
             (queue.track && ![queue.track isKindOfClass:NSClassFromString(@"SPTPlayerTrack")])) {
+            logRead(@"invalid snapshot");
             if (!self->_submittedKey) self->_fetchGeneration++;
             [self restorePlayerStateRetrying:NO];
             return;
@@ -1886,6 +1906,7 @@ static const CGFloat kSnapDistance = 200;
         if ([self->_submittedKey isEqual:reported.firstObject]) {
             CFTimeInterval left = self->_submittedUntil - CACurrentMediaTime();
             if (left > 0) {
+                logRead(@"same-revision wait");
                 // Still within the move's wait. Its own deadline may have gone with a suspension: the move is given up
                 // once the wait is out, whichever of this and refreshQueue's deadline comes first.
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(0.05, left) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -1901,6 +1922,7 @@ static const CGFloat kSnapDistance = 200;
             // Past the wait the move did not take: this read is the queue as Spotify has it.
             [self releaseSubmission];
         }
+        logRead(@"accepted");
         self->_fetchGeneration++;
         if (self->_musicStyle) {
             self->_snapshot = queue;
@@ -2291,28 +2313,33 @@ static const CGFloat kMusicHistoryGap = 25;
 // it stops at the end.
 - (NSIndexPath *)tableView:(UITableView *)table targetIndexPathForMoveFromRowAtIndexPath:(NSIndexPath *)from
        toProposedIndexPath:(NSIndexPath *)proposed {
-    if (proposed.section == from.section) return proposed;
-    NSInteger last = MAX(0, (NSInteger)[self groupAt:from.section].tracks.count - 1);
-    return [NSIndexPath indexPathForRow:proposed.section < from.section ? 0 : last inSection:from.section];
+    if (proposed.section != from.section) {
+        NSInteger last = MAX(0, (NSInteger)[self groupAt:from.section].tracks.count - 1);
+        proposed = [NSIndexPath indexPathForRow:proposed.section < from.section ? 0 : last inSection:from.section];
+    }
+    if ([_dragSource isEqual:from]) _dragDestination = proposed;
+    return proposed;
 }
 
 // UIKit's own calls around a drag (the ones Spotify's queue screen answers), so a report coming in meanwhile does not
 // reload the list under the finger.
 - (void)tableView:(UITableView *)table willBeginReorderingRowAtIndexPath:(NSIndexPath *)path {
     if (!_musicStyle) return;
-    if (_reordering) [self finishReordering];
+    if (_reordering) [self finishReordering:SGRQueueDragReplaced];
     _dragGeneration++;
+    SGLog(@"redesign queue: drag %tu begin %ld:%ld", _dragGeneration, (long)path.section, (long)path.row);
     _reordering = YES;
+    _dragSource = path;
     _dragSnapshot = _snapshot;
     [self lift:[table cellForRowAtIndexPath:path]];
 }
 
 - (void)tableView:(UITableView *)table didEndReorderingRowAtIndexPath:(NSIndexPath *)path {
-    [self endReordering];
+    [self endReordering:SGRQueueDragEnd atPath:path];
 }
 
 - (void)tableView:(UITableView *)table didCancelReorderingRowAtIndexPath:(NSIndexPath *)path {
-    [self endReordering];
+    [self endReordering:SGRQueueDragCancel atPath:path];
 }
 
 // The row a finger moves, drawn as the Music app draws its own while it is reordered: white at 0.05 under a black shadow of radius 12, opacity 0.3, 1 pt
@@ -2331,42 +2358,93 @@ static const CGFloat kMusicHistoryGap = 25;
     _lifted = cell;
 }
 
-- (void)endReordering {
-    if (!_reordering) return;
+- (void)endReordering:(SGRQueueDragFinish)reason atPath:(NSIndexPath *)path {
+    BOOL matches = [_dragSource isEqual:path] || [_dragDestination isEqual:path];
+    SGLog(@"redesign queue: drag %tu %@ at %@ (%@)", _dragGeneration, reason == SGRQueueDragEnd ? @"end" : @"cancel",
+          path, matches ? @"matched" : @"ignored");
+    if (!matches) return;
     // Finish outside UIKit's delegate stack, including its moveRow callback. A long hold has no timeout.
     NSUInteger generation = _dragGeneration;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (self->_dragGeneration == generation) [self finishReordering];
+        if (self->_dragGeneration == generation) [self finishReordering:reason];
     });
 }
 
-- (void)finishReordering {
+- (void)logDrag:(NSUInteger)generation event:(NSString *)event {
+    UITableView *table = self.tableView;
+    CGRect viewport = UIEdgeInsetsInsetRect(table.bounds, UIEdgeInsetsMake(_cut, 0, 0, 0));
+    NSMutableArray *rows = [NSMutableArray array], *cells = [NSMutableArray array], *cuts = [NSMutableArray array];
+    for (NSIndexPath *path in [table indexPathsForRowsInRect:viewport])
+        [rows addObject:[NSString stringWithFormat:@"%ld:%ld", (long)path.section, (long)path.row]];
+    for (UITableViewCell *cell in table.visibleCells) {
+        CGRect rect = [cell convertRect:cell.bounds toView:table];
+        if (!CGRectIntersectsRect(rect, viewport) || cell.hidden || cell.alpha <= 0.01) continue;
+        NSIndexPath *path = [table indexPathForCell:cell];
+        NSString *row = path ? [NSString stringWithFormat:@"%ld:%ld", (long)path.section, (long)path.row] : @"?";
+        [cells addObject:row];
+        SGRQueueCutMask *mask = (id)cell.layer.mask;
+        if ([mask isKindOfClass:SGRQueueCutMask.class]) {
+            CGFloat fadeEnd = CGRectGetMinY(rect) + mask.locations.lastObject.doubleValue * CGRectGetHeight(rect);
+            [cuts addObject:[NSString stringWithFormat:@"%@:%+.1f", row, fadeEnd - CGRectGetMinY(viewport)]];
+        }
+    }
+    SGLog(@"redesign queue: drag %tu %@, active %d, offset %@ tracking %d dragging %d pin cut %.1f; rows [%@] cells [%@] mask ends relative to pin [%@]",
+          generation, event, _reordering && _dragGeneration == generation, NSStringFromCGPoint(table.contentOffset),
+          table.tracking, table.dragging, _cut, [rows componentsJoinedByString:@","], [cells componentsJoinedByString:@","],
+          [cuts componentsJoinedByString:@","]);
+}
+
+- (void)finishReordering:(SGRQueueDragFinish)reason {
     if (!_reordering) return;
+    NSString *event = @[@"finish end", @"finish cancel", @"finish new lift", @"finish disappearance"][reason];
     _reordering = NO;
+    _dragSource = _dragDestination = nil;
     _dragSnapshot = nil;
     _lifted.backgroundView = nil;
     _lifted = nil;
     // UIKit can have moved a row even though the snapshot changed and no command was sent.
-    if (!_movedRow) _signature = nil;
+    BOOL moved = _movedRow;
+    if (!moved) _signature = nil;
     _movedRow = NO;
-    if (![self queueIsVisible]) {
-        _heldShow = nil;
-        _needsSync = YES;
+    if (reason == SGRQueueDragDisappear || ![self queueIsVisible]) {
+        _signature = nil;
+        [self suspendQueue];
+        [self logDrag:_dragGeneration event:event];
         return;
     }
+    if (reason == SGRQueueDragReplaced) {
+        // UIKit is acquiring the next lift. Leave held rows for its own end.
+        _signature = nil;
+        [self logDrag:_dragGeneration event:event];
+        return;
+    }
+    NSArray *before = _signature;
     _finishingDrop = YES;
     [self applyHeldTracks];
     [self takeState:SGPlayerState()];
     if (!_signature) [self showTracks:_tracks past:_past current:_current];
     if (_badgeRefreshPending) [self refreshBadgeStyle];
+    if (moved && before == _signature) {
+        // showTracks replaces the signature when it reloads and places the reconciled rows.
+        // On a matching presentation UIKit still needs to rematerialize the autoscrolled cells.
+        UITableView *table = self.tableView;
+        CGFloat y = table.contentOffset.y;
+        [table reloadData];
+        [table layoutIfNeeded];
+        [self restoreOffsetY:y];
+        [table layoutIfNeeded];
+    }
     _finishingDrop = NO;
     [self reconcileArtwork:SGPlayerState() repaint:NO];
     [self repaintVisibleArtwork];
     [self showBlend];
     [self reportScroll];
+    [self logDrag:_dragGeneration event:event];
 }
 
 - (void)tableView:(UITableView *)table moveRowAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to {
+    SGLog(@"redesign queue: drag %tu move %ld:%ld to %ld:%ld (active %d)", _dragGeneration, (long)from.section,
+          (long)from.row, (long)to.section, (long)to.row, _reordering);
     // The frozen rows belong to the snapshot at lift. A report, a state-only fallback, or a fetch since
     // then cancels the move; endReordering shows Spotify's authoritative order after UIKit lets go.
     if (!_reordering) {
@@ -2374,6 +2452,8 @@ static const CGFloat kMusicHistoryGap = 25;
         dispatch_async(dispatch_get_main_queue(), ^{ if (!self->_reordering) [table reloadData]; });
         return;
     }
+    if (![_dragSource isEqual:from]) return;
+    _dragDestination = to;
     if (!_dragSnapshot || _snapshot != _dragSnapshot || _heldShow ||
         ![_reportedKey isEqual:reportKey(SGPlayerState())] || !queueEditable(_snapshot)) return;
     if ([from isEqual:to] || from.section != to.section) return;
@@ -2412,12 +2492,16 @@ static const CGFloat kMusicHistoryGap = 25;
     NSArray *submitted = _reportedKey;
     NSUInteger generation = _fetchGeneration;
     CFTimeInterval sendStart = CACurrentMediaTime();
+    NSUInteger drag = _dragGeneration;
     sendMove(snapshot, next);
-    SGLog(@"redesign queue: a move sent %lu songs to come, setQueue took %.0f ms", (unsigned long)next.count,
+    SGLog(@"redesign queue: drag %tu sent %lu songs to come, setQueue took %.0f ms", drag, (unsigned long)next.count,
           (CACurrentMediaTime() - sendStart) * 1000);
     // A queue command can be rejected without changing the reported revision. Reconcile from a fresh
     // Spotify snapshot in that case too. Until it arrives the grips stay drawn but no lift has a write base.
     __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        [weakSelf logDrag:drag event:@"post-move sample"];
+    });
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         typeof(self) self = weakSelf;
         if (self && self->_fetchGeneration == generation && !self->_fetching &&
