@@ -161,13 +161,14 @@ class BuildInputSelection(unittest.TestCase):
             "tweak/Sources/Redesigned/Player/PlayerControls.x",
             "tweak/Sources/Redesigned/Player/PlayerQueue.m",
             "tweak/Sources/Redesigned/Player/PlayerArtwork.x",
+            "tweak/Sources/Redesigned/Player/PlayerCoverCD.m",
             "tweak/Sources/Shared/AutoMix/AutoMixSettings.m",
         ]
         for path in paths:
             with self.subTest(path=path):
                 selected, _, _ = planner.plan(index, [path], False)
                 self.assertLessEqual(
-                    {"Player settings", "Player AutoMix UI"},
+                    {"Player settings", "Player AutoMix UI", "Player CD cover"},
                     {entry["name"] for entry in selected},
                 )
 

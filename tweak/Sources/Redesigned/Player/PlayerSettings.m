@@ -52,6 +52,7 @@
 #import "Shared/Player/PlayerSettings.h"
 #import "Shared/Player/SGLastTrack.h"
 #import "Player.h"
+#import "PlayerCoverCD.h"
 #import "PlayerLyricLine.h"
 
 extern NSString *const SGRKeyPlayerMusicClose;
@@ -211,6 +212,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     UILabel *_context;
     UIButton *_demoButton;
     UIImageView *_cover;
+    SGRPlayerCoverCDView *_cd;
     UIView *_chip;
     UIImageView *_chipGlyph;
     UILabel *_chipLabel;
@@ -435,6 +437,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
     }
     _cover.image = image ?: placeholder;
     _still.image = _cover.image;
+    _cd.artwork = _cover.image;
     if (image) [_field setArtwork:image identity:identity animated:self.window != nil];
     else [_field clearArtwork];
 }
@@ -531,6 +534,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
 // The clip, the hills, black, a photo or the full-screen cover cover the field, which then holds still, as in the
 // player; and so it does for a paused song, and for the demo where motion is not allowed.
 - (void)holdField {
+    if (_cd) _cd.playbackVisible = _active && !_paused && SGPlayerState().isPlaying && _still.hidden;
     // The visualizer still shows the field through its hills; a backdrop or full-screen still does not.
     _field.covered = !_active || _backdrop != nil || !_still.hidden || _motion != nil;
     _field.motionHeld = !_active || _paused || _motion != nil || _visualiser != nil || _backdrop != nil || !_still.hidden ||
@@ -626,6 +630,7 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
         if (self->_visualiser) [self->_background insertSubview:self->_visualiser aboveSubview:self->_field];
         self->_still.hidden = shows != SGRNoClipFullScreen;
         self->_cover.alpha = self->_still.hidden ? 1 : 0;
+        self->_cd.alpha = self->_cover.alpha;
         [self holdField];
         [self updateDemoButton];
         [self setNeedsLayout];
@@ -744,6 +749,19 @@ static CGRect mixRect(CGRect a, CGRect b, CGFloat t) {
         _cover.frame = t >= kCoverParkedBelow ? parked : mixRect(smallCover, parked, t / kCoverParkedBelow);
         _cover.layer.cornerRadius = SGRRadiusThumb;
         words = t >= kCoverParkedBelow ? (t - kCoverParkedBelow) / (kCoverParkedAbove - kCoverParkedBelow) : 0;
+    }
+    if (SGFlag(SGRKeyPlayerCoverCD, NO)) {
+        if (!_cd) {
+            _cd = [SGRPlayerCoverCDView new];
+            [_canvas insertSubview:_cd belowSubview:_cover];
+        }
+        [_cd placeBehindSleeve:_cover inSlot:_cover.frame];
+        _cd.artwork = _cover.image;
+        _cd.alpha = _cover.alpha;
+        _cd.playbackVisible = _active && !_paused && SGPlayerState().isPlaying && _still.hidden;
+    } else if (_cd) {
+        [_cd removeFromSuperview];
+        _cd = nil;
     }
     _chip.frame = mixRect(smallChip, bigChip, words);
     _chip.layer.cornerRadius = chipHeight / 2;
@@ -1306,6 +1324,12 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                                               SGL(@"settings.player.star_add.subtitle", @"The player's add button as a star beside the song title, next to the ⋯: outlined until the song is saved, filled in the accent once it is. The ⋯ menu then leaves out its add item."),
                                               SGRKeyPlayerStarAdd), @"playerStarAdd");
     starAdd.changed = ^(BOOL on) { [weakPlayerPage.preview reloadLook]; };
+    SGModRow *coverCD = SGOptionRow(SGL(@"settings.player.cover_cd.title", @"With CD"),
+                                   SGL(@"settings.player.cover_cd.subtitle", @"Spinning CD beside the album cover"), SGRKeyPlayerCoverCD);
+    coverCD.changed = ^(BOOL on) {
+        SGRPlayerCoverStyleChanged();
+        [weakPlayerPage.preview setNeedsLayout];
+    };
     // iPad turns Spotify's own player.
     SGModRow *landscape = SGWithNew(SGOptionRow(SGL(@"settings.player.landscape.title", @"Landscape player"),
                                                 SGL(@"settings.player.landscape.subtitle", @"Turn your iPhone while the player is open, even with the lyrics closed."),
@@ -1328,7 +1352,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                                       SGWithNew(SGOptionRow(SGL(@"settings.player.lyric_line.title", @"Lyrics Line"),
                                                   SGL(@"settings.player.lyric_line.subtitle", @"The line being sung, under the cover. Tap it to open the lyrics."),
                                                   SGRKeyPlayerLyricLine), @"playerLyricLine"),
-                                      size, SGSimplifyTitlesRow(),
+                                      size, coverCD, SGSimplifyTitlesRow(),
                                       SGWithNew(SGSwitchRow(SGL(@"settings.player.rolling_digits.title", @"Rolling time digits"),
                                                   SGL(@"settings.player.rolling_digits.subtitle", @"The digits that change under the progress bar roll into place."),
                                                   SGRKeyPlayerRollingDigits), @"playerRollingDigits"),

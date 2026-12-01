@@ -128,11 +128,19 @@ static void runChecks(void) {
         [UIColor.redColor setFill]; UIRectFill(CGRectMake(0, 0, 8, 8));
     }];
     SGTitleHarnessState(@"spotify:track:A", @"Song A", @"Artist A", NO);
+    SGTitleHarnessMissingLines = YES;
     screen = [SGRLandscapeLyricsController new];
     [screen loadViewIfNeeded];
     screen.view.frame = CGRectMake(0, 0, 844, 390);
     [screen.view layoutIfNeeded];
     UIImageView *cover = field(@"cover");
+    UIView *disc = field(@"cd");
+    HARNESS_CHECK(disc && disc.superview == cover.superview);
+    SGTitleHarnessMissingLines = NO;
+    SGTitleHarnessState(@"spotify:track:A", @"Song A", @"Artist A", NO);
+    [screen.view layoutIfNeeded];
+    HARNESS_CHECK(!disc.superview && CGRectGetWidth(cover.frame) == CGRectGetHeight(cover.frame) &&
+                  CGRectGetMaxY(cover.frame) < CGRectGetMinY([field(@"title") frame]));
     UIView *backdrop = field(@"field");
     id oldPixels = backdrop.layer.contents;
     HARNESS_CHECK(cover.image == SGTitleHarnessArtwork && oldPixels);

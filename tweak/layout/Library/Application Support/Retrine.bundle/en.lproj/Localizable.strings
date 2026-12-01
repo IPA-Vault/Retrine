@@ -2692,6 +2692,8 @@
 "settings.player.connect_sheet_switcher.title" = "Connect sheet from the video switcher";
 "settings.player.controls.footer" = "Volume puts a slider under the controls for this iPhone, or the speaker's while Spotify plays on another device. Follow the cover paints the like, shuffle and repeat in the color of the song playing. Restart Spotify to apply all control changes.";
 "settings.player.controls.header" = "Controls";
+"settings.player.cover_cd.subtitle" = "Spinning CD beside the album cover";
+"settings.player.cover_cd.title" = "With CD";
 "settings.player.disable_canvas.title" = "Disable Canvas";
 "settings.player.expand_sticky_header.title" = "Expand the sticky header on tap";
 "settings.player.fluid.blur" = "Blur";

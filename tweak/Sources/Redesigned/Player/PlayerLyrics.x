@@ -178,6 +178,10 @@ static void reportPlayerGeometry(void) {
           geometryIn(host, play), geometryIn(host, queue), geometryIn(host, volume), geometryIn(host, slider));
 }
 
+BOOL SGRPlayerReplacedCoverList(UIView *list) {
+    return list && list == sg_replacedCoverList;
+}
+
 // Restore the actual list we faded to full visibility, not a transient alpha captured during presentation.
 static void replaceCoverList(BOOL replaced) {
     UIView *list = replaced ? SGRPlayerCoverList() : nil;
@@ -186,6 +190,7 @@ static void replaceCoverList(BOOL replaced) {
         sg_replacedCoverList = list;
     }
     if (list) list.alpha = 0;
+    SGRPlayerRefreshCoverSpin();
 }
 
 #pragma mark - the wide player's control column

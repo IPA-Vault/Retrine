@@ -120,6 +120,11 @@ static const CGFloat SGRPlayerVolumeToRow = 50;
 
 #pragma mark - the cover (PlayerArtwork.x)
 
+#define SGRKeyPlayerCoverCD @"spotifyglass.redesign.player.coverCD"
+void SGRPlayerCoverStyleChanged(void);
+void SGRPlayerRefreshCoverSpin(void);
+BOOL SGRPlayerReplacedCoverList(UIView *list);
+
 // The sideways list of covers behind the player, nil until one has laid out.
 UIView *SGRPlayerCoverList(void);
 // The cover on screen itself (its corners clip, its transform is the paused shrink), nil when none has laid out:
@@ -350,6 +355,7 @@ void SGRPlayerPreparePortraitLyricsForReveal(void);
 BOOL SGRPlayerInteractiveMorph(void);
 // The playing track's lines came in, or turned out to be none: the landscape screen lays out for it.
 void SGRPlayerLandscapeLinesChanged(void);
+void SGRPlayerLandscapeCoverStyleChanged(void);
 
 // Animated's full-screen cover (PlayerMotion.x): a track with no clip shows its cover behind the player the way a clip
 // is shown, as a still, in place of the ordinary cover. Off until switched on; the open player follows the switch at

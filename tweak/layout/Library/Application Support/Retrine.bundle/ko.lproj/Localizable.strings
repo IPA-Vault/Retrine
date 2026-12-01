@@ -2695,6 +2695,8 @@
 "settings.player.connect_sheet_switcher.title" = "비디오 전환기에서 연결 시트 열기";
 "settings.player.controls.footer" = "음량 설정은 이 iPhone의 음량 슬라이더를 컨트롤 아래에 추가하고, 다른 기기에서 재생 중일 때는 스피커 음량 슬라이더를 추가합니다. '커버 색상 따르기'를 켜면 좋아요, 셔플, 반복 버튼이 재생 중인 노래의 색상으로 표시됩니다. 모든 컨트롤 변경 사항을 적용하려면 Spotify를 다시 시작하세요.";
 "settings.player.controls.header" = "컨트롤";
+"settings.player.cover_cd.subtitle" = "앨범 커버 옆에 회전하는 CD를 표시합니다";
+"settings.player.cover_cd.title" = "CD와 함께";
 "settings.player.disable_canvas.title" = "Canvas 비활성화";
 "settings.player.expand_sticky_header.title" = "탭하여 고정 헤더 펼치기";
 "settings.player.fluid.blur" = "흐림";

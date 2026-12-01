@@ -126,6 +126,24 @@ static void setOption(NSString *key, BOOL on) {
 
 #pragma mark - checks and steps
 
+dispatch_block_t SGRHarnessBeginCDMix(UIImage *incoming) {
+    NSString *key = picture(@"cdcd");
+    SPTPlayerTrack *a = song(@"spotify:track:harnessA", @"Sleeve A", picture(@"aaaa"));
+    SPTPlayerTrack *b = song(@"spotify:track:coverB", @"Sleeve B", key);
+    SGRHarnessServe(key, incoming);
+    report(a, 14.2, 16, @[b], NO, kPlaylist);
+    SGRHarnessSetTransition(facts(a.URI, b.URI, SGTransitionKindCrossfade, YES, 14, 16, 0, 2));
+    setOption(SGKeyAutoMixArtwork, YES);
+    return ^{
+        sg_playbackTime += 15.9 - playing();
+        report(b, 1.9, 200, @[], NO, kPlaylist);
+        SGRHarnessSetTransition(nil);
+        sg_playbackTime += 0.2;
+    };
+}
+
+void SGRHarnessAdvanceCDMix(double seconds) { sg_playbackTime += seconds; }
+
 static NSUInteger sg_right, sg_checks;
 
 static void check(NSString *area, NSString *name, BOOL ok, NSString *detail) {
@@ -945,7 +963,12 @@ void SGRHarnessRunAutoMix(UIWindow *window, UIViewController *durationUnit, UIVi
     }, ^{ playA(9, 16); });
     // The player stops being seen while it stays in the window: a view over the cover hidden, faded out or moved off.
     UIView *(^host)(void) = ^UIView *{ return tilt.superview; };
-    stops(@"a hidden player hands the cover back", ^{ playA(14.2, 16); }, ^{ host().hidden = YES; });
+    stops(@"a hidden player hands the cover back", ^{ playA(14.2, 16); }, ^{
+        UIView *running = stage();
+        host().hidden = YES;
+        SGRHarnessReport(SGPlayerState());
+        HARNESS_CHECK(running && stage() == running);
+    });
     stops(@"a faded player hands the cover back", ^{
         host().hidden = NO;
         playA(14.2, 16);

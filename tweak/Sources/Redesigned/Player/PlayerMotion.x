@@ -1402,6 +1402,7 @@ static void fadeCoverMask(CALayer *covers, CALayer *mask, float opacity, BOOL an
 // the list by its alpha as they come and go, cannot bring the cover back. Asked again for where it is going,
 // it does nothing, so the field's layout passes do not cut a fade short.
 static void setCoverShown(BOOL shown, BOOL animated) {
+    SGRPlayerRefreshCoverSpin();
     CALayer *covers = shown ? sg_maskedCovers : SGRPlayerCoverList().layer;
     if (!covers) return;
     CALayer *mask = covers.mask;

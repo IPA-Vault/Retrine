@@ -210,6 +210,8 @@ HARNESSES = [
      "run": "sh harness/player/upcoming-tracks-check.sh"},
     {"name": "Player settings", "dir": "player", "theos": True, "weight": 15, "simulator": True,
      "run": "sh harness/player/settings-check.sh"},
+    {"name": "Player CD cover", "dir": "player", "theos": True, "weight": 9, "simulator": True,
+     "run": "python3 harness/player/ui-check.py cd"},
     {"name": "Player visualizer shuffle and heat", "dir": "player", "theos": True, "weight": 9, "simulator": True,
      "run": "python3 harness/player/ui-check.py shuffle heat"},
     {"name": "Player AutoMix UI", "dir": "player", "theos": True, "weight": 11, "simulator": True,

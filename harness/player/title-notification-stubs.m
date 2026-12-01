@@ -68,8 +68,9 @@ NSInteger SGInt(NSString *key, NSInteger fallback) { return fallback; }
 void SGPresentDark(UIViewController *controller) {}
 BOOL SGEnabled(NSString *key) { return [key isEqualToString:SGRKeyLyricsAutoHide]; }
 SGRLyricsHide SGRLyricsHideMode(void) { return SGRLyricsHideAll; }
-BOOL SGRPlayerLyricsAvailable(void) { return YES; }
-BOOL SGRPlayerLyricsNone(void) { return NO; }
+BOOL SGTitleHarnessMissingLines;
+BOOL SGRPlayerLyricsAvailable(void) { return !SGTitleHarnessMissingLines; }
+BOOL SGRPlayerLyricsNone(void) { return SGTitleHarnessMissingLines; }
 // The lyrics turned sideways: with them closed the screen is the player's, laid out without lines.
 BOOL SGRPlayerLyricsOpen(void) { return YES; }
 BOOL SGRPlayerPageOpen(void) { return SGRPlayerLyricsOpen(); }
@@ -79,6 +80,7 @@ UIColor *SGRInkFor(UIView *view, CGFloat alpha, CGFloat lightAlpha, BOOL *plusL)
     return [UIColor.whiteColor colorWithAlphaComponent:alpha];
 }
 BOOL SGFlag(NSString *key, BOOL fallback) {
+    if ([key isEqual:SGRKeyPlayerCoverCD]) return YES;
     if ([key isEqual:SGKeyLyricsSimplifyTitles]) return simplify;
     if ([key isEqual:SGKeyLyricsTranslateTitles]) return translations;
     return fallback;

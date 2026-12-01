@@ -75,6 +75,9 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/Sing/Sing.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Player/PlayerCoverCD.h"
+#import "Redesigned/Player/PlayerMix.h"
+#import "../harness-fail.h"
 #import "Redesigned/Player/PlayerLyricLine.h"
 #import "Redesigned/Player/PlayerLyricFit.h"
 #import "Redesigned/Player/PlayerConnectVolume.h"
@@ -102,6 +105,14 @@
 
 @interface SGRPlayerMotionView : UIView
 - (void)playFile:(NSURL *)file poster:(UIImage *)poster;
+@end
+
+static NSUInteger discAllocations;
+@implementation SGRPlayerCoverCDView (SGHarnessAllocations)
++ (instancetype)allocWithZone:(NSZone *)zone {
+    discAllocations++;
+    return [super allocWithZone:zone];
+}
 @end
 
 // Spotify's report of the file it plays (SPTPlayerState's playbackQuality), as the timerow scenario gives it.
@@ -441,9 +452,12 @@ static NSUInteger sg_headerLayouts;
 @end
 
 @interface _TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView : UICollectionView @end
-static BOOL testCoverDrag;
+static BOOL testCoverTracking, testCoverDrag, testCoverDeceleration, testProgrammaticScroll;
 @implementation _TtC35NowPlaying_ContentLayerPlatformImpl24AccessibleCollectionView
+- (BOOL)isTracking { return testCoverTracking || [super isTracking]; }
 - (BOOL)isDragging { return testCoverDrag || [super isDragging]; }
+- (BOOL)isDecelerating { return testCoverDeceleration || [super isDecelerating]; }
+- (BOOL)isScrollAnimating { return testProgrammaticScroll || [super isScrollAnimating]; }
 @end
 
 @interface _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl : UICollectionViewCell @end
@@ -467,9 +481,15 @@ static BOOL testCoverDrag;
 @interface _TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView : UIView @end
 @implementation _TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView @end
 @interface _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView : UIView
+@property(nonatomic, weak) UIView *sleeveAwaitingLayout;
 - (void)handleTap;
 @end
 @implementation _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    _sleeveAwaitingLayout.frame = self.bounds;
+    _sleeveAwaitingLayout = nil;
+}
 - (void)handleTap {}
 @end
 
@@ -911,7 +931,7 @@ static void loadLyrics(void) {
     cover.image = picture;
     _cover = cover;
     cover.contentMode = UIViewContentModeScaleAspectFill;
-    if (stripCheck || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned"] containsObject:scenario()]) {
+    if (stripCheck || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"cd"] containsObject:scenario()]) {
         UIView *proxy = box(coverElement, NSClassFromString(@"_TtC22NowPlaying_ElementsKitP33_1D6A1393FEB35D7207F503DA17E7748E14ImageViewProxy"), coverElement.bounds, nil);
         UIView *image = box(proxy, NSClassFromString(@"_TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView"), proxy.bounds, @"Encore.ImageView");
         [image addSubview:cover];
@@ -1328,6 +1348,7 @@ static void loadLyrics(void) {
     else if (getenv("HARNESS_OPENING")) [self runOpeningChecks];
     else if ([scenario() isEqualToString:@"adaptive"]) [self runAdaptiveChecks];
     else if ([scenario() isEqualToString:@"artwork"]) [self runArtworkChecks];
+    else if ([scenario() isEqual:@"cd"]) [self runCoverCDChecks];
     else if ([scenario() isEqualToString:@"look"]) [self runLook];
     else if ([scenario() isEqualToString:@"scroll"]) [self runScrollChecks];
     else if ([scenario() isEqualToString:@"controls"]) [self runControlsChecks];
@@ -2227,6 +2248,8 @@ static void logLandscape(NSString *step, NSString *want) {
     NSLog(@"[harness] check %@: want %@, the Kit has %@ (for %@), the field draws %@ -- %@", step, want, kit, uri, field, ok ? @"ok" : @"WRONG");
 }
 
+#include "cover-cd-check.inc"
+
 // Issue #58: after a switch to another album the field kept the last one's picture until the next track.
 - (void)runArtworkChecks {
     UIImage *green = solid(UIColor.greenColor), *blue = solid(UIColor.blueColor), *yellow = solid(UIColor.yellowColor),
@@ -2272,12 +2295,17 @@ static void logLandscape(NSString *step, NSString *want) {
     @[PLAYER_GATE(offline.finished), ^{ [self showOnScreen:magenta]; }],
     @[PLAYER_GATE(draws(@"magenta")), ^{
         [self check:@"4 offline, the screens only" want:@"magenta"];
+        SGSetEnabled(SGRKeyPlayerCoverCD, YES);
+        SGRPlayerCoverStyleChanged();
+        [self->_tilt layoutIfNeeded];
         SGFixtureAlbum = @"spotify:album:0000000000000000000023";
         SGFixtureStill = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString]];
         HARNESS_CHECK([UIImagePNGRepresentation(yellow) writeToURL:SGFixtureStill atomically:YES]);
         SGRHarnessReportAlbum(SGFixtureAlbum);
     }],
     @[PLAYER_GATE(draws(@"yellow") && [colorName(overlay()) isEqual:@"yellow"]), ^{
+        SGRPlayerCoverCDView *cd = (id)firstOfClass(self->_tilt, @"SGRPlayerCoverCDView");
+        HARNESS_CHECK(cd.artwork == overlay());
         testCoverDrag = YES;
         self->_barCover.image = nil;
         serve(imageURI(@"ffff"), green, 0, YES);
@@ -2294,6 +2322,9 @@ static void logLandscape(NSString *step, NSString *want) {
         HARNESS_CHECK(!overlay());
         self->_cover.image = green;
         HARNESS_CHECK(SGRNowPlayingArtwork(&owner, NULL) == green && [owner isEqual:@"spotify:track:waiting"]);
+        HARNESS_CHECK(cd.artwork == green);
+        SGSetEnabled(SGRKeyPlayerCoverCD, NO);
+        SGRPlayerCoverStyleChanged();
         HARNESS_CHECK([NSFileManager.defaultManager removeItemAtURL:SGFixtureStill error:nil]);
         SGFixtureStill = nil;
         SGFixtureAlbum = nil;
@@ -3411,6 +3442,20 @@ static void installSettingsWorkProbes(void) {
     // Each choice through the menu's own block: the other switch off at every write, and the card shows it.
     step(0, ^{
         choose(@"Full-screen cover");
+        UIView *previewSleeve = [card() valueForKey:@"_cover"];
+        CGRect fullSlot = previewSleeve.frame;
+        SGModRow *row = rowTitled(@"With CD");
+        HARNESS_CHECK(row && !row.defaultOn && !firstOfClass(card(), @"SGRPlayerCoverCDView"));
+        SGSetEnabled(SGRKeyPlayerCoverCD, YES);
+        row.changed(YES);
+        [card() layoutIfNeeded];
+        UIView *disc = firstOfClass(card(), @"SGRPlayerCoverCDView");
+        HARNESS_CHECK(disc && disc.alpha == 0 && previewSleeve.alpha == 0 && CGRectContainsRect(fullSlot, disc.frame));
+        HARNESS_CHECK(previewSleeve.frame.size.width < fullSlot.size.width);
+        SGSetEnabled(SGRKeyPlayerCoverCD, NO);
+        row.changed(NO);
+        [card() layoutIfNeeded];
+        HARNESS_CHECK(!disc.superview && CGRectEqualToRect(fullSlot, previewSleeve.frame));
         [self expect:!pathOf(rowTitled(@"Keep background still")) && stored(SGRKeyPlayerAnimatedStill) && !stored(SGRKeyPlayerAnimatedVisualiser) && demo() && stillShown() && !motionOn() && !hillsOn()
                      && [playerNow() isEqualToString:playerBefore] && SGRHarnessPlayerCommands() == 0
                 step:@"Full-screen cover chosen: its switch alone on, the card shows it" detail:[NSString stringWithFormat:@"%@; %@", switches(), cardState()]];
@@ -7206,6 +7251,11 @@ static NSUInteger footerBandsIn(UIView *player) {
 
 // Before every %ctor, so the redesign's gate reads on, and every session gets the picture server.
 __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerCoverCD];
+    if ([scenario() isEqual:@"cd"]) {
+        harnessMotion = allowMotion;
+        [NSUserDefaults.standardUserDefaults setInteger:SGRPlayerBackgroundFluid forKey:SGRKeyPlayerBackground];
+    }
     if ([scenario() isEqual:@"preview-tap"] || [scenario() isEqual:@"preview-pending"]) {
         [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGKeyHideFullScreenCover];
     }

@@ -393,9 +393,10 @@ static BOOL seen(UIView *view) {
 }
 
 // What holds the stage back, cheap enough to ask on every frame: `view` is the stage or the cover.
-static BOOL heldBack(UIView *view) {
+static BOOL heldBack(UIView *stageOrCover) {
+    UIView *view = SGRPlayerReconcileMixStage(stageOrCover);
     return !sg_artworkOn || !seen(view) || SGRReduceMotion() || SGRPlayerIsTransitioning() || SGRPlayerPageOpen()
-        || SGRPlayerCoverHidden() || UIApplication.sharedApplication.applicationState != UIApplicationStateActive || wideLayout(view.traitCollection);
+        || SGRPlayerCoverHidden() || UIApplication.sharedApplication.applicationState != UIApplicationStateActive || wideLayout(stageOrCover.traitCollection);
 }
 
 // What the player state holds it back by: a pause or a stop, or the AI DJ.
@@ -406,7 +407,7 @@ static BOOL stateHolds(SPTPlayerState *state) {
 @interface SGRMixStage : NSObject
 - (void)follow;
 - (void)restart;
-- (void)coverLaidOut;
+- (void)coverLaidOut:(BOOL)preparedCD;
 @end
 
 @implementation SGRMixStage {
@@ -447,8 +448,8 @@ static BOOL stateHolds(SPTPlayerState *state) {
     [self follow];
 }
 
-- (void)coverLaidOut {
-    if (!_arm && !_view) [self follow];
+- (void)coverLaidOut:(BOOL)preparedCD {
+    if (!_view && (!_arm || preparedCD)) [self follow];
 }
 
 // A report, new facts or a cover that came in.
@@ -476,6 +477,7 @@ static BOOL stateHolds(SPTPlayerState *state) {
             return;
         }
         if (stateHolds(state)) [self stop:@"the player stopped" done:NO];
+        else SGRPlayerReconcileMixStage(_view);
         return;
     }
     if (_plan != sg_facts) {
@@ -591,7 +593,7 @@ static BOOL stateHolds(SPTPlayerState *state) {
     BOOL onNext = !onFrom && _plan == sg_arrived && SGRMixTrackIs(state.track, _plan.toURI, _plan.toUID);
     if (onFrom ? (position < _plan.outStart || position >= _plan.outEnd) : !(onNext && _fromImage && position < _plan.inEnd)) return NO;
     // A still of the cover as it shows now, while it still shows the playing song; the fetched one after.
-    UIView *outgoing = onFrom ? [cover snapshotViewAfterScreenUpdates:NO] : [[UIImageView alloc] initWithImage:_fromImage];
+    UIView *outgoing = onFrom ? SGRPlayerMixOutgoingSnapshot(cover) : [[UIImageView alloc] initWithImage:_fromImage];
     if (!outgoing) return NO;
     SGRMixStageView *view = [[SGRMixStageView alloc] initWithOutgoing:outgoing incoming:_toImage];
     if (!SGRPlayerStageCover(view)) return NO;
@@ -662,8 +664,12 @@ static void stageFollows(void) {
     [sg_mixStage follow];
 }
 
-void SGRPlayerMixCoverLaidOut(void) {
-    [sg_mixStage coverLaidOut];
+void SGRPlayerMixCoverLaidOut(BOOL preparedCD) {
+    [sg_mixStage coverLaidOut:preparedCD];
+}
+
+void SGRPlayerMixStageLostCover(void) {
+    [sg_mixStage stop:@"the staged sleeve left the player layout" done:NO];
 }
 
 #pragma mark - wiring
