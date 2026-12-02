@@ -170,6 +170,18 @@ static SGRMixBands *bandsOf(UISlider *slider) {
     return objc_getAssociatedObject(slider, &kBandsKey);
 }
 
+void SGRPlayerInsertRestingRail(UISlider *slider, UIView *rail) {
+    // SponsorBlock mounts above the episode bar, or at index zero without one.
+    Class marks = NSClassFromString(@"SGSponsorBlockMarks"), episode = NSClassFromString(@"_TtCO17NowPlaying_ECMKit11ProgressBar9AudioView");
+    for (UIView *view in slider.subviews.reverseObjectEnumerator) {
+        if ([view isKindOfClass:SGRMixBand.class] || [view isKindOfClass:marks] || [view isKindOfClass:episode]) {
+            [slider insertSubview:rail aboveSubview:view];
+            return;
+        }
+    }
+    [slider insertSubview:rail atIndex:0];
+}
+
 // Hidden itself or under a hidden view, as Spotify keeps the sliders not shown (alpha is not asked: a faded player
 // comes back by its alpha without laying its slider out again).
 static BOOL hiddenUp(UIView *view) {

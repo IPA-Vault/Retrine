@@ -539,7 +539,10 @@ static CGFloat sliderHighlightShift;
     [super layoutSubviews];
     // Simulator UIKit special-cases exact extrema. Model the reported thumb-clipped renderer there too.
     if (!self.clipsAtThumb || (self.value != self.minimumValue && self.value != self.maximumValue)) return;
-    UIView *visual = self.subviews.firstObject;
+    UIView *visual = nil;
+    for (UIView *view in self.subviews)
+        if ([view isKindOfClass:NSClassFromString(@"_UISlideriOSVisualElement")]) visual = view;
+    HARNESS_CHECK(visual != nil);
     [visual layoutIfNeeded];
     CGRect rail = [self trackRectForBounds:self.bounds];
     CGFloat cut = CGRectGetMidX([self thumbRectForBounds:self.bounds trackRect:rail value:self.value]);
@@ -5412,6 +5415,18 @@ static NSArray<NSNumber *> *drawnAlphas(UIView *view, NSArray<NSValue *> *points
     return alphas;
 }
 
+static UIView *heldRail(UISlider *slider);
+
+// Sample the played and remaining ink of spotifyBar's 30%-played fixture.
+static NSArray<NSNumber *> *progressAlphas(UISlider *slider) {
+    CGRect track = [slider trackRectForBounds:slider.bounds];
+    CGFloat y = floor(CGRectGetMidY(track) * 3);
+    return drawnAlphas(slider, @[
+        [NSValue valueWithCGPoint:CGPointMake(floor((track.origin.x + track.size.width * 0.15) * 3), y)],
+        [NSValue valueWithCGPoint:CGPointMake(floor((track.origin.x + track.size.width * 0.65) * 3), y)]
+    ]);
+}
+
 // A track image as Spotify's bar has it: a 7x7 rounded square in one color, resizable in the middle.
 static UIImage *spotifyTrack(UIColor *color) {
     UIImage *image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(7, 7)] imageWithActions:^(UIGraphicsImageRendererContext *context) {
@@ -5478,7 +5493,28 @@ static UISlider *spotifyBar(UIView *unit, NSArray<UILabel *> **labels) {
         else [slider endTrackingWithTouch:none withEvent:nil];
         [UIView setAnimationsEnabled:YES];
     }, shots);
-    exit(wrong ? 1 : 0);
+    if (!SBMarksOffRun()) {
+        // The last fixture episode is already active when this second slider enters the window.
+        UIViewController *next = [durationUnit.class new];
+        next.view.frame = unit.bounds;
+        [unit addSubview:next.view];
+        UISlider *marked = spotifyBar(next.view, &labels);
+        marked.backgroundColor = UIColor.blackColor;
+        [next viewDidLayoutSubviews];
+        [marked layoutIfNeeded];
+        CGRect track = [marked trackRectForBounds:marked.bounds];
+        NSArray *(^rgb)(CGFloat) = ^(CGFloat share) {
+            return [pixelAtPoint(marked, CGPointMake(CGRectGetMinX(track) + share * track.size.width,
+                CGRectGetMidY(track))) componentsSeparatedByString:@","];
+        };
+        NSArray *plain = rgb(.06), *sponsor = rgb(.175);
+        // A green mark over black adds no red. White played ink above it adds the same red as outside it.
+        [self expect:abs([sponsor[0] intValue] - [plain[0] intValue]) <= 1 && [sponsor[1] intValue] > [plain[1] intValue]
+                step:@"existing sponsor mark under the played rail" detail:[NSString stringWithFormat:@"%@ / %@", sponsor, plain]];
+    }
+    NSLog(@"[harness] sponsorblock checks: %lu of %lu right -- %@", (unsigned long)(_checks - _failures),
+          (unsigned long)_checks, wrong || _failures ? @"FAIL" : @"PASS");
+    exit(wrong || _failures ? 1 : 0);
 }
 
 // The glass styles asked for since the details last opened (+[UIGlassEffect effectWithStyle:], recorded from timerow on).
@@ -5495,6 +5531,14 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
     unit.frame = CGRectMake(unit.frame.origin.x, unit.frame.origin.y, unit.bounds.size.width, 41.33);
     NSArray<UILabel *> *labels;
     UISlider *slider = spotifyBar(unit, &labels);
+    UISlider *reference = [[slider.class alloc] initWithFrame:slider.frame];
+    [reference setThumbImage:[UIImage new] forState:UIControlStateNormal];
+    UIControlState combined = UIControlStateHighlighted | UIControlStateSelected;
+    UIImage *preset = SGRPlayerBarImage(UIColor.whiteColor, 11);
+    for (UISlider *s in @[slider, reference]) {
+        [s setMinimumTrackImage:preset forState:combined];
+        [s setMaximumTrackImage:preset forState:combined];
+    }
     [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGKeyPlayerAudioQuality];
     SGAudioQualitySettingChanged();
     SPTPlayerState *state = SGPlayerState();
@@ -5506,6 +5550,47 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
     SGRHarnessReport(state);
     [durationUnit viewDidLayoutSubviews];
     [unit layoutIfNeeded];
+
+    void (^expectState)(NSString *) = ^(NSString *name) {
+        [slider layoutIfNeeded];
+        CGRect track = [slider trackRectForBounds:slider.bounds], expected = [reference trackRectForBounds:reference.bounds];
+        NSArray *alpha = progressAlphas(slider);
+        // UIKit can represent its default track by no image, or by a track-height image when given a tint.
+        CGFloat min = slider.currentMinimumTrackImage.size.height ?: track.size.height;
+        CGFloat max = slider.currentMaximumTrackImage.size.height ?: track.size.height;
+        CGFloat refMin = reference.currentMinimumTrackImage.size.height ?: expected.size.height;
+        CGFloat refMax = reference.currentMaximumTrackImage.size.height ?: expected.size.height;
+        CGRect thumb = [slider thumbRectForBounds:slider.bounds trackRect:track value:.5];
+        CGRect refThumb = [reference thumbRectForBounds:reference.bounds trackRect:expected value:.5];
+        [self expect:CGRectEqualToRect(track, expected) && CGRectEqualToRect(thumb, refThumb) && min == refMin && max == refMax &&
+                     abs([alpha[0] intValue] - 153) <= 1 && abs([alpha[1] intValue] - 51) <= 1
+                step:name detail:[NSString stringWithFormat:@"track %@ (native %@), images %.0f/%.0f (native %.0f/%.0f), alpha %@/%@",
+                    NSStringFromCGRect(track), NSStringFromCGRect(expected), min, max, refMin, refMax, alpha[0], alpha[1]]];
+    };
+    UIImage *replacement = SGRPlayerBarImage(UIColor.whiteColor, 9);
+    for (UISlider *s in @[slider, reference]) {
+        [s setMinimumTrackImage:replacement forState:UIControlStateNormal];
+        [s setMaximumTrackImage:replacement forState:UIControlStateNormal];
+        s.highlighted = YES;
+    }
+    expectState(@"highlight follows replacement normal track");
+    slider.selected = reference.selected = YES;
+    expectState(@"preset selected and highlighted track has only rail ink");
+    for (UISlider *s in @[slider, reference]) {
+        s.selected = NO;
+        [s setMinimumTrackImage:nil forState:UIControlStateNormal];
+        [s setMaximumTrackImage:nil forState:UIControlStateNormal];
+    }
+    expectState(@"highlight follows cleared normal track");
+    slider.selected = reference.selected = YES;
+    expectState(@"preset compound track survives cleared normal track");
+    slider.selected = NO;
+    slider.highlighted = NO;
+    [slider setMinimumTrackImage:nil forState:combined];
+    [slider setMaximumTrackImage:nil forState:combined];
+    [slider setMinimumTrackImage:spotifyTrack(UIColor.whiteColor) forState:UIControlStateNormal];
+    [slider setMaximumTrackImage:spotifyTrack([UIColor colorWithWhite:1 alpha:0.3]) forState:UIControlStateNormal];
+    [slider layoutIfNeeded];
 
     __block UIView *badge = SGAudioQualityShownBadge(unit);
     UILabel *elapsed = labels.firstObject;
@@ -5539,7 +5624,8 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
     [badge updateTraitsIfNeeded];
     [self expect:contrast[1].intValue > lit[1].intValue + 17 step:@"Increase Contrast more opaque"
           detail:[NSString stringWithFormat:@"fill %@, %@ without it", contrast[1], lit[1]]];
-    CGFloat fill =middleAlpha([slider minimumTrackImageForState:UIControlStateNormal]), rest = middleAlpha([slider maximumTrackImageForState:UIControlStateNormal]);
+    NSArray<NSNumber *> *paint = progressAlphas(slider);
+    CGFloat fill = paint.firstObject.doubleValue / 255, rest = paint.lastObject.doubleValue / 255;
     [self expect:fill > 0.5 && fill < 0.7 && rest > 0.15 && rest < 0.25 step:@"the bar translucent"
           detail:[NSString stringWithFormat:@"fill %.2f (want 0.5 to 0.7), track %.2f (want 0.15 to 0.25)", fill, rest]];
 
@@ -5660,8 +5746,8 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
               detail:[NSString stringWithFormat:@"times %.1f pt lower, badge moved %.1f pt", lower, CGRectGetMinY(badge.frame) - badgeAt]];
         [slider endTrackingWithTouch:[UITouch new] withEvent:nil];
     }],
-    @[PLAYER_GATE(fabs(uikitBaseline(elapsed, unit) - baseline) < 0.01), ^{
-        CGFloat back = middleAlpha([slider minimumTrackImageForState:UIControlStateNormal]);
+    @[PLAYER_GATE(!heldRail(slider) && fabs(uikitBaseline(elapsed, unit) - baseline) < 0.01), ^{
+        CGFloat back = progressAlphas(slider).firstObject.doubleValue / 255;
         [self expect:back > 0.5 && back < 0.7 && fabs(uikitBaseline(elapsed, unit) - baseline) < 0.01 step:@"the scrub over"
               detail:[NSString stringWithFormat:@"fill %.2f, times %.2f pt off their place", back, uikitBaseline(elapsed, unit) - baseline]];
         [badge accessibilityActivate];
@@ -5875,7 +5961,8 @@ static BOOL trackImagesHidden(UISlider *slider, BOOL hidden) {
     [self expect:barTrack == 7 && volumeTrack == 7 step:@"the track as the progress bar's, 7pt"
           detail:[NSString stringWithFormat:@"volume %.1f pt, progress bar %.1f pt", volumeTrack, barTrack]];
     CGFloat fill = middleAlpha([remote minimumTrackImageForState:UIControlStateNormal]), rest = middleAlpha([remote maximumTrackImageForState:UIControlStateNormal]);
-    CGFloat barFill = middleAlpha([bar minimumTrackImageForState:UIControlStateNormal]), barRest = middleAlpha([bar maximumTrackImageForState:UIControlStateNormal]);
+    NSArray<NSNumber *> *paint = progressAlphas(bar);
+    CGFloat barFill = paint.firstObject.doubleValue / 255, barRest = paint.lastObject.doubleValue / 255;
     [self expect:fill == barFill && rest == barRest && fill > 0.5 && fill < 0.7 step:@"the colors as the progress bar's"
           detail:[NSString stringWithFormat:@"volume fill %.2f track %.2f, progress bar fill %.2f track %.2f", fill, rest, barFill, barRest]];
     UIImage *volumeFill = [volume minimumVolumeSliderImageForState:UIControlStateNormal], *volumeRest = [volume maximumVolumeSliderImageForState:UIControlStateNormal];
@@ -5991,7 +6078,7 @@ static BOOL trackImagesHidden(UISlider *slider, BOOL hidden) {
     when(PLAYER_GATE(grown), ^{
         UIView *held = heldRail(remote);
         UIView *rail = [held valueForKey:@"rail"];
-        CALayer *fill = [held valueForKey:@"fill"];
+        CALayer *fill = [held valueForKeyPath:@"rail.fill"];
         [self expect:remote.tracking && rail.bounds.size.height == 12 && rail.layer.cornerRadius == 6 && fill.opacity > 0.95 && barScrub == 12
                      && capsule && between && trackImagesHidden(remote, YES)
                 step:@"a drag thickens it and lights the fill as a scrub does, a capsule all the way"
@@ -6028,7 +6115,7 @@ static BOOL trackImagesHidden(UISlider *slider, BOOL hidden) {
         // The held fill follows the value the drag writes.
         UIView *held = heldRail(remote);
         CGFloat railHeight = [[held valueForKey:@"rail"] bounds].size.height;
-        CALayer *fill = [held valueForKey:@"fill"];
+        CALayer *fill = [held valueForKeyPath:@"rail.fill"];
         CGFloat want = held.bounds.size.width * remote.value;
         [self expect:railHeight == 12 && fill.opacity > 0.95 && fabs(fill.frame.size.width - want) < 1 && trackImagesHidden(remote, YES)
                 step:@"a drag from the far end thickens it too, the fill at the value"

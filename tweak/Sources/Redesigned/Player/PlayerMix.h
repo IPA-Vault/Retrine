@@ -22,6 +22,7 @@ BOOL SGRMixShowsQueue(void);
 // A progress bar's slider laid out (PlayerControls.x): its own bands, put into it once, follow the facts and its
 // bounds and are placed again only when either changed; a hidden slider does nothing.
 void SGRPlayerMixSliderLaidOut(UISlider *slider, BOOL fullPlayer);
+void SGRPlayerInsertRestingRail(UISlider *slider, UIView *rail);
 // First CD layout can make a previously ineligible sleeve ready before the next arm fires.
 void SGRPlayerMixCoverLaidOut(BOOL preparedCD);
 void SGRPlayerMixStageLostCover(void);

@@ -18,16 +18,15 @@
         [self expect:fabs(low - (rtl ? host.bounds.size.width - 3 : 3)) < 0.001 &&
                      fabs(high - (rtl ? 3 : host.bounds.size.width - 3)) < 0.001
               step:@"out-of-range split stays on its end" detail:[NSString stringWithFormat:@"%.2f/%.2f",low,high]];
-        for (NSNumber *value in @[@0, @0.02, @0.5, @0.98, @1]) {
+        for (NSNumber *value in @[@0, @0.005, @0.02, @0.5, @0.98, @0.995, @1]) {
             slider.value = value.floatValue;
-            [slider setNeedsLayout];
             [slider layoutIfNeeded];
-            // At y=mid the two 7pt images in the 9.2.0 device tree paint x=3 through width-3.
+            // At y=mid the 9.2.0 rail spans x=3 through width-3. Allow only the pixel straddling the cut.
             CGFloat cut = 3 + (host.bounds.size.width - 6) * (rtl ? 1 - value.doubleValue : value.doubleValue);
             NSMutableArray *points = [NSMutableArray array];
             BOOL matches = YES;
             for (NSInteger x = 10; x < 3 * (host.bounds.size.width - 3) - 1; x++) {
-                if (fabs((x + 0.5) / 3 - cut) < 0.5) continue;
+                if (fabs(x + 0.5 - cut * 3) < 0.5) continue;
                 [points addObject:[NSValue valueWithCGPoint:CGPointMake(x, floor(CGRectGetMidY(slider.bounds) * 3))]];
             }
             NSArray *alpha = drawnAlphas(host, points);
