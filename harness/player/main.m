@@ -125,6 +125,54 @@ static NSUInteger discAllocations;
 @implementation SGRHarnessQuality
 @end
 
+@interface RailObservation : NSObject
+@property (copy) dispatch_block_t changed;
+@end
+@implementation RailObservation
+- (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+    self.changed();
+}
+@end
+
+@interface HarnessTailLink : NSObject
+@property (weak) id target;
+@property SEL callback;
+@property BOOL invalid;
+@end
+static NSMutableArray<HarnessTailLink *> *tailLinks;
+@implementation HarnessTailLink
+- (void)addToRunLoop:(NSRunLoop *)loop forMode:(NSString *)mode {}
+- (void)invalidate { _invalid = YES; }
+- (void)fire { ((void(*)(id,SEL,id))objc_msgSend)(_target,_callback,self); }
+@end
+
+@interface TailItem : SPTPlayerState
+@property (copy) NSString *playbackId;
+@end
+@implementation TailItem
+@end
+
+@interface SPTEsperantoPlayer : NSObject
+- (id)seekTo:(double)position relative:(long long)relative options:(id)options creatorTimestampPositionMs:(double)creator;
+@end
+@implementation SPTEsperantoPlayer
+- (id)seekTo:(double)position relative:(long long)relative options:(id)options creatorTimestampPositionMs:(double)creator { return nil; }
+@end
+
+static void driveTailLinks(void) {
+    tailLinks = [NSMutableArray array];
+    SEL factory = @selector(displayLinkWithTarget:selector:);
+    Method method = class_getClassMethod(CADisplayLink.class,factory);
+    id (*original)(id,SEL,id,SEL) = (void *)method_getImplementation(method);
+    method_setImplementation(method,imp_implementationWithBlock(^id(id cls,id target,SEL callback) {
+        if (callback != NSSelectorFromString(@"tailFrame:")) return original(cls,factory,target,callback);
+        HarnessTailLink *link = [HarnessTailLink new];
+        link.target = target; link.callback = callback;
+        [tailLinks addObject:link];
+        return link;
+    }));
+}
+
 // Inspect the first display frame for which the real close animation has returned the covers.
 @interface SGRHarnessFrameCheck : NSObject
 @property(nonatomic, copy) BOOL (^check)(void);
@@ -517,13 +565,26 @@ static BOOL testCoverTracking, testCoverDrag, testCoverDeceleration, testProgram
 @implementation _TtC22Lyrics_NPVContainerKit19LyricsContainerView @end
 
 // The progress bar's slider (01.txt:224), tracking without a touch so the harness can scrub it in code.
-@interface _TtCO17NowPlaying_ECMKit11ProgressBar6Slider : UISlider
+@interface _TtCO17NowPlaying_ECMKit11ProgressBar6Slider : UISlider {
+@public
+    struct { float speed; uint8_t absent; } animationSpeed;
+    uint8_t model[64];
+    void *seekHandler;
+}
 @property (nonatomic) BOOL clipsAtThumb;
+@property NSUInteger maximumWrites, valueWrites, events, layouts;
 @end
 @implementation _TtCO17NowPlaying_ECMKit11ProgressBar6Slider
 static NSUInteger sliderIdentifierReads;
 // Spotify places its highlighted track elsewhere than its resting one (issue #82): this far lower while highlighted.
 static CGFloat sliderHighlightShift;
+- (void)setMaximumValue:(float)value { _maximumWrites++; [super setMaximumValue:value]; }
+- (void)setValue:(float)value { _valueWrites++; [super setValue:value]; }
+- (void)setValue:(float)value animated:(BOOL)animated {
+    _valueWrites++;
+    [super setValue:value animated:animated];
+}
+- (void)sendActionsForControlEvents:(UIControlEvents)events { _events++; [super sendActionsForControlEvents:events]; }
 - (CGRect)trackRectForBounds:(CGRect)bounds {
     CGRect track = [super trackRectForBounds:bounds];
     return self.highlighted ? CGRectOffset(track, 0, sliderHighlightShift) : track;
@@ -536,6 +597,7 @@ static CGFloat sliderHighlightShift;
     return thumb;
 }
 - (void)layoutSubviews {
+    _layouts++;
     [super layoutSubviews];
     // Simulator UIKit special-cases exact extrema. Model the reported thumb-clipped renderer there too.
     if (!self.clipsAtThumb || (self.value != self.minimumValue && self.value != self.maximumValue)) return;
@@ -1981,6 +2043,9 @@ static void loadLyrics(void) {
     else if ([scenario() isEqualToString:@"preview"]) [self runPreviewChecks];
     else if ([scenario() isEqualToString:@"seek"]) [self runSeekChecks];
     else if ([scenario() isEqualToString:@"timerow"]) afterState(PLAYER_GATE(duration.view.window), ^{ [self runTimeRowChecks]; });
+    else if ([scenario() isEqualToString:@"rail-tail"]) afterState(PLAYER_GATE(
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+        !CGRectIsEmpty(SGRVisibleRectInWindow(duration.view))), ^{ [self runRailTailChecks]; });
     else if ([scenario() hasPrefix:@"sponsorblock"]) afterState(PLAYER_GATE(duration.view.window), ^{ [self runSponsorBlockChecks]; });
     else if ([scenario() isEqualToString:@"volumebar"]) afterState(PLAYER_GATE(duration.view.window), ^{ [self runVolumeBarChecks]; });
     else if ([scenario() isEqualToString:@"visualiser"]) [self runVisualiserChecks];
@@ -5524,6 +5589,8 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
     [sg_glassStylesAsked addObject:@(style)];
     return ((id (*)(id, SEL, NSInteger))sg_glassEffectWithStyle)(self, _cmd, style);
 }
+
+#include "rail-tail.inc"
 
 - (void)runTimeRowChecks {
     UIViewController *durationUnit = _units[2];

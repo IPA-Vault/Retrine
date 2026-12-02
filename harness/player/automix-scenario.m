@@ -52,6 +52,7 @@ extern NSString *const SGPlayerTransitionNotification;
 static CFTimeInterval sg_playbackTime = 1000;
 static CFTimeInterval sg_arrivalTime;
 CFTimeInterval SGHarnessMediaTime(void) { return sg_arrivalTime ?: CACurrentMediaTime(); }
+void SGRHarnessSetMediaTime(CFTimeInterval time) { sg_arrivalTime = time; }
 static CFTimeInterval playbackTime(void) {
     return sg_playbackTime;
 }
