@@ -179,7 +179,11 @@ Shared:
                   rewritten on the way in (AdNetwork.x, Premium.m over the protobuf walker in Protobuf.m, which refuses a varint over 64 bits), with crossfade
                   and automix switched on in the player core, the core and Settings both kept on the audio.crossfade
                   prefs rather than the account's Playback Settings, and crossfade's switch kept in step with its
-                  slider (Crossfade.x).
+                  slider (Crossfade.x). The same rewrite switches music videos on (`Premium.m`) and forces the
+                  SongDNA card flags (`Shared/SongDNA/SongDNA.x`) under Spoof Premium.
+                  Hide ads suppresses the sponsorship and player survey flags; Hide upsells suppresses the
+                  search, skip and download prompts. A single FetchMessage reply is filtered only with Hide
+                  upsells on and only when its assembled body links to the purchase page.
                   Spotify 9.2.0 has no v1/customize: the account attributes come from nebula/v1/configuration/attributes
                   and the remote config from remote-config-resolver/v3/configuration. On 9.2 and later Spoof Premium
                   sends both without cache validators and rewrites them with the same attributes and flag rules
@@ -1036,7 +1040,7 @@ Shared:
                   Full screen cover on tap (spotifyglass.hide.fullScreenCover, shown unless switched off) is the
                   player's single tap on the cover, which opens Spotify's full screen cover, as a switch of its own:
                   off, each look's handleTap hook on CoverArtTiltView (PlayerGestures.x) returns before Spotify's, as
-                  it does while Gestures is on (the tap is then half of a double tap), the native look's on the
+                  it does when Gestures has admitted this touch and its zone can still perform its action, the native look's on the
                   player's cover only. Spotify's cover_art_tilt_enabled flag is left alone: with it off the cover has
                   no CoverArtTiltView, which the redesign's cover rounding and the native hold to play faster hang on.
                   Spotify's own lyric preview under the cover takes no touch, so a tap on it reached the covers' list,
@@ -1843,7 +1847,8 @@ Redesigned:
                   keeps every other add button; a disabled player button goes back to Spotify's own glyph, which shows
                   it disabled, and gets the star again once enabled (SGRPlainCheck.x, which owns the add button's glyph
                   and finds the player's by the InformationElementsUnit its button answers to). A Free account gets it too: Spotify's Reinvented Free player mode, whose units none of
-                  the hooks reach, declines while the redesign runs, so the track falls to Spotify's other Free mode,
+                  the hooks reach, declines while the redesign runs. Where only its service is hookable, the
+                  redesign suppresses its loads and matching unloads instead. The track falls to Spotify's other Free mode,
                   built from the units the redesign styles (PlayerFree.x, read from the binary, not yet seen on a Free
                   account). Header glass (spotifyglass.redesign.player.headerGlass, on until switched off) keeps the glass circles
                   behind the AI DJ's header down arrow and ⋯ (PlayerHeader.x; the ordinary player's has only the grabber); off, only
@@ -2407,8 +2412,8 @@ App:
                    that came over from upstream is left out, so a build without its own has no sheet). The Mod
                    page offers both again. Environment.m says once per install state, a few seconds in, when
                    EeveeSpotify is injected too (a dyld image named so, or its settings page's Swift class), or Spotify
-                   is on neither version list in Onboarding.h (supported: 9.1.90 and release base 9.2.0; likely works:
-                   none). The version warning does not block launch. Other warnings cover a redesign below iOS 26 that
+                   is on neither version list in Onboarding.h (supported: 9.1.90, 9.2.0 and release base 9.2.2;
+                   likely works: 9.2.4). The version warning does not block launch. Other warnings cover a redesign below iOS 26 that
                    did not start and missing IPA changes, as with a .deb injected by hand: a glass opt-out
                    (UIDesignRequiresCompatibility, under the redesign), or NSSupportsLiveActivities or MusicHapticsSupported
                    missing, each named in the warning and the last two under Live Activity and Vibrations too.

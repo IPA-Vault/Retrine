@@ -2,6 +2,10 @@
 #import "Shared/Gestures/Gestures.h"
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Player/SpeedPitch.h"
+#import "Shared/Player/PlayerState.h"
+
+id SGPlayer(void) { return nil; }
+id SGPlayerAdvanceRepeat(id<SPTPlayer> player, SPTPlayerOptions *options) { return nil; }
 
 __weak UIView *sg_npvBackdropRoot;
 #import "Headers/SPTNowPlayingPlaybackController.h"

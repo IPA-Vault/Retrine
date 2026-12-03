@@ -13,6 +13,26 @@ static BOOL sg_platformReported, sg_identifiedSource;
 static uint64_t sg_publishedDomain, sg_publishedTicket, sg_fenceTicket;
 static double sg_publishedWall = NAN;
 static void publish(SPTPlayerState *state);
+static __weak id<SPTPlayer> sg_publishedPlayer;
+static uint64_t sg_publicationSerial, sg_notifyingSerial;
+
+id<SPTPlayer> SGPublishedPlayer(void) {
+    return sg_publishedPlayer;
+}
+
+static void publishFrom(id player, SPTPlayerState *state) {
+    uint64_t outer = sg_notifyingSerial;
+    sg_notifyingSerial = ++sg_publicationSerial;
+    sg_publishedPlayer = player;
+    @try { publish(state); }
+    @finally { sg_notifyingSerial = outer; }
+}
+
+BOOL SGCurrentPlayerPublication(SPTPlayerState *snapshot, id<SPTPlayer> *source) {
+    if (snapshot != SGPlayerState() || (sg_notifyingSerial && sg_notifyingSerial != sg_publicationSerial)) return NO;
+    *source = sg_publishedPlayer;
+    return YES;
+}
 
 #ifndef SG_PLAYER_REPORT_FIXTURE
 
@@ -122,14 +142,14 @@ static void publishReport(id player, SPTPlayerState *state, uint64_t domain, uin
             sg_fenceTicket = sg_publishedTicket = fence;
             SPTPlayerState *snapshot = current;
             sg_publishedWall = snapshot.timestamp ? snapshot.timestamp.timeIntervalSinceReferenceDate : NAN;
-            if (snapshot != SGPlayerState()) publish(snapshot);
+            if (snapshot != SGPlayerState() || player != sg_publishedPlayer) publishFrom(player, snapshot);
             return;
         }
     }
     if (!newer) return;
     sg_publishedTicket = ticket;
     sg_publishedWall = wall;
-    publish(state);
+    publishFrom(player, state);
 }
 
 static dispatch_block_t captureReport(id player, id state, BOOL platform) {
