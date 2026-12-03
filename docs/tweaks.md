@@ -942,8 +942,13 @@ Shared:
                   dispatcher versions retain Spotify's original handlers and cold-start inputs.
                   A plain HTTPS link opened in Safari shows Spotify's web page, whose "Open app" button
                   cannot reach a re-signed app: use the share sheet or enable the bundled Open in Retrine
-                  extension in Settings > Safari > Extensions and allow `open.spotify.com`. On track, album,
-                  artist, playlist, show and episode pages, its button hands off the current item only on tap.
+                  extension in Settings > Safari > Extensions and allow `open.spotify.com`, `spotify.link`
+                  and `spotify.app.link`. On direct track, album, artist, playlist, show and episode pages
+                  it tries once to open that item in Retrine. If Safari stays open, tap **Open in Retrine**
+                  at the bottom right. Profiles (`user`), `embed` pages and Jam invitations (`socialsession`)
+                  use the button only. While Safari shows a short-link domain, the button hands the link
+                  to Retrine for resolution. If Safari has already followed a redirect to a direct media
+                  page when the extension runs, the direct-page behavior applies.
                   The extension needs its own App ID; free-account signing that strips extensions removes it.
                   The share-sheet handoff relies on iOS behavior that must be confirmed on a device.
                   A different app can register retrine: too; sideload signing does not reliably provide

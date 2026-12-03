@@ -38,13 +38,38 @@
   });
   shadow.append(style, button, close);
 
-  function update() {
-    const current = retrineDestination(location.href);
+  function updateButton(current) {
     if (current && dismissed !== current) dismissed = null;
     if (!current || dismissed) host.remove();
     else if (!host.isConnected) document.body?.append(host);
   }
+  const storageKey = "retrine.autoOpen.v1";
+  const maxAttemptsStored = 64;
+  let storageDisabled = false;
+  function attemptAutoOpen(match) {
+    if (!match?.autoOpen || storageDisabled || window.top !== window || document.visibilityState === "hidden") return;
+    try {
+      const attempts = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]");
+      if (!Array.isArray(attempts) || attempts.length >= maxAttemptsStored || attempts.includes(match.destination)) return;
+      attempts.push(match.destination);
+      sessionStorage.setItem(storageKey, JSON.stringify(attempts));
+    } catch {
+      storageDisabled = true;
+      return; // Without a durable attempt record, a reload could trigger another handoff.
+    }
+    try {
+      location.assign(match.destination);
+    } catch {
+      // Safari can deny an automatic navigation; the button remains available.
+    }
+  }
+  function update() {
+    const match = retrineMatch(location.href);
+    updateButton(match?.destination);
+    attemptAutoOpen(match);
+  }
   document.addEventListener("DOMContentLoaded", update, { once: true });
+  document.addEventListener("visibilitychange", update);
   window.addEventListener("pageshow", update);
   window.addEventListener("popstate", update);
   if (window.navigation) window.navigation.addEventListener("currententrychange", update);
