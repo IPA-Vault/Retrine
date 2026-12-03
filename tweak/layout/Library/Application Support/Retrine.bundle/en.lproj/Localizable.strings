@@ -2700,7 +2700,7 @@
 "settings.player.buttons.video" = "Video";
 "settings.player.connect_bottom_sheet.title" = "Connect as a bottom sheet";
 "settings.player.connect_sheet_switcher.title" = "Connect sheet from the video switcher";
-"settings.player.controls.footer" = "Volume puts a slider under the controls for this iPhone, or the speaker's while Spotify plays on another device. Follow the cover paints the like, shuffle and repeat in the color of the song playing. Restart Spotify to apply all control changes.";
+"settings.player.controls.footer" = "Volume puts a slider under the controls for this iPhone, or the speaker's while Spotify plays on another device. Follow the cover paints the like, shuffle and repeat in the color of the song playing. Music app icons and Color the device button apply immediately. Some other controls require restarting Spotify.";
 "settings.player.controls.header" = "Controls";
 "settings.player.cover_cd.subtitle" = "Spinning CD beside the album cover";
 "settings.player.cover_cd.title" = "With CD";
@@ -2758,6 +2758,9 @@
 "settings.player.landscape.title" = "Landscape player";
 "settings.player.like_dislike.subtitle" = "Off and locked while Switch with the star is on: the star takes their place";
 "settings.player.like_dislike.title" = "Like and dislike buttons";
+"settings.player.lit_device.keywords" = "AirPlay Connect output speaker route tint";
+"settings.player.lit_device.subtitle" = "Use the accent color for the active device in Music app icons.";
+"settings.player.lit_device.title" = "Color the device button";
 "settings.player.lockscreen.title" = "Lock screen";
 "settings.player.lyric_line.hint" = "Opens the lyrics.";
 "settings.player.lyric_line.size" = "Lyrics line size";
@@ -2826,6 +2829,9 @@
 "settings.player.queue_style.subtitle" = "Choose how the queue opens after restart. The two-column iPad player always shows it in the side column.";
 "settings.player.queue_style.title" = "Queue";
 "settings.player.redesigned_header.title" = "Redesigned header";
+"settings.player.remember_speed.keywords" = "playback rate tempo semitones persist sliders";
+"settings.player.remember_speed.subtitle" = "Restore your last slider values when Spotify opens again.";
+"settings.player.remember_speed.title" = "Remember Speed & Pitch";
 "settings.player.rolling_digits.subtitle" = "The digits that change under the progress bar roll into place.";
 "settings.player.rolling_digits.title" = "Rolling time digits";
 "settings.player.sheet_style.title" = "Sheet style player";

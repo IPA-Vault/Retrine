@@ -339,6 +339,14 @@ static void runChecks(void) {
         [store setObject:@[search, search] forKey:apart];
         HARNESS_CHECK(([SGRReadNavbarGroups(store, @[@"Library"]) isEqual:@[@[home, own, @{@"id":@"Library", @"title":@"Library"}], @[search]]]));
         checkPresetBackups(store, suite);
+        NSDictionary *switches = @{@"spotifyglass.speed.remember":@NO, @"spotifyglass.redesign.player.litDevice":@NO};
+        NSDictionary *sliders = @{@"spotifyglass.speed.savedRate":@1.75, @"spotifyglass.speed.savedPitch":@3};
+        NSMutableDictionary *player = [switches mutableCopy];
+        [player addEntriesFromDictionary:sliders];
+        HARNESS_CHECK([exportSettings(player) isEqual:switches]);
+        [store setPersistentDomain:sliders forName:suite];
+        importSettings(switches, store, sliders);
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:player]);
         NSString *wg = @"spotifyglass.wireguard", *server = SGKeySponsorBlockServer;
         NSString *ordinary = SGKeySponsorBlock;
         NSDictionary *local = @{wg: @{@"host": @"local.example"}, server: @"https://local.example", ordinary: @NO};

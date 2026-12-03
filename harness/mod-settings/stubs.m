@@ -17,6 +17,7 @@ BOOL SGAlbumCoverRemoveAll(NSError **error) { return YES; }
 // The page previews' cards read the player and the artwork the redesign publishes; with no player here, they are
 // never told anything, and the preview draws its placeholder instead.
 void SGAddPlayerStateObserver(id<SGPlayerStateObserver> observer) {}
+void SGPlayerRememberSpeedPitchChanged(BOOL on) {}
 SPTPlayerState *SGPlayerState(void) { return nil; }
 NSString *SGURIString(id uri) { return nil; }
 UIImage *SGPlaceholderArtwork(UIColor *tint) { return nil; }

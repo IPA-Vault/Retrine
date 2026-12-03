@@ -96,7 +96,7 @@ float SGPlayerPitch(void) { return sg_pitch; }
 void SGSetPlayerPitch(float semitones) { sg_pitch = semitones; NSLog(@"[harness] pitch %.0f", semitones); }
 BOOL SGPlayerPitchAvailable(void) { return YES; }
 BOOL SGPlayerPitchFollowsSpeed(void) { return sg_follows; }
-void SGSetPlayerPitchFollowsSpeed(BOOL follows) { sg_follows = follows; }
+BOOL SGSetPlayerPitchFollowsSpeed(BOOL follows) { sg_follows = follows; return YES; }
 float SGPlayerReverb(void) { return sg_reverb; }
 void SGPlayerSetReverb(float amount) { sg_reverb = amount; }
 BOOL SGPlayerMenuOffersAnimatedArtwork(void) { return YES; }
