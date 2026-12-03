@@ -1,0 +1,5 @@
+{
+  "open": { "message": "Open in Retrine" },
+  "dismiss": { "message": "Dismiss for this item" },
+  "description": { "message": "Open the current Spotify item in Retrine when you tap the button." }
+}

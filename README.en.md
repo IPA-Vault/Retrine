@@ -185,6 +185,8 @@ On a Mac, `make release` keeps Spotify’s `com.spotify.client` in the IPA unles
 environment: `BUNDLE_ID=<your App ID> make release`. (The GitHub Actions build defaults to
 `BUNDLE_ID=app.retrine.player`.)
 
+To open a Spotify item from Safari, enable **Open in Retrine** in **Settings > Safari > Extensions** and allow it on `open.spotify.com`. Tap **Open in Retrine** on a track, album, artist, playlist, show or episode page. It never redirects automatically. The extension needs its own App ID; it won't be available with `NO_PLUGINS=1` or if your free-account signer strips extensions.
+
 `make install` reads `SIGN_P12`, `SIGN_PROFILE` and `SIGN_P12_PASSWORD` from `.signing.env`; copy
 `.signing.env.example` and fill it in.
 

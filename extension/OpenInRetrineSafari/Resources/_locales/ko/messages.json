@@ -1,0 +1,5 @@
+{
+  "open": { "message": "Retrine에서 열기" },
+  "dismiss": { "message": "이 항목에서 숨기기" },
+  "description": { "message": "버튼을 누르면 현재 Spotify 페이지의 항목을 Retrine에서 엽니다." }
+}
