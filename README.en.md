@@ -58,7 +58,7 @@ The redesign turns off native-screen tweaks. Both looks share ad and privacy con
 
 Search Mod Settings to go straight to an option, or browse its six sections. They cover **Look & navigation**, **Screens**, **Audio & playback**, **Outside Spotify & devices**, **Privacy, network & downloads**, and **Advanced & about**.
 
-Choose from six **app icons** under **Appearance → App icon**.
+Choose from seven **app icons** under **Appearance → App icon**.
 
 <p align="center">
   <img src="icons/Retrine.png" width="56" alt="Retrine">
@@ -66,6 +66,7 @@ Choose from six **app icons** under **Appearance → App icon**.
   <img src="icons/Retrine_Emerald.png" width="56" alt="Retrine Emerald">
   <img src="icons/Retrine_Ember.png" width="56" alt="Retrine Ember">
   <img src="icons/Retrine_Twilight.png" width="56" alt="Retrine Twilight">
+  <img src="icons/Retrine_Smoke.png" width="56" alt="Retrine Smoke">
   <img src="icons/20th_Anniversary.png" width="56" alt="20th Anniversary">
 </p>
 

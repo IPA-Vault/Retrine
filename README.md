@@ -58,7 +58,7 @@ Retrine은 [Vitrine](https://github.com/My-Name-Is-Jeff/vitrine)에서 갈라져
 
 설정 검색으로 원하는 항목을 바로 찾을 수 있습니다. 직접 둘러볼 때는 **모양 및 탐색**, **화면**, **오디오 및 재생**, **Spotify 외부 및 기기**, **개인정보 보호, 네트워크 및 다운로드**, **고급 및 정보**의 여섯 구역을 이용하세요.
 
-**앱 아이콘**은 **화면 모양 → 앱 아이콘**에서 여섯 가지 중 고를 수 있습니다.
+**앱 아이콘**은 **화면 모양 → 앱 아이콘**에서 일곱 가지 중 고를 수 있습니다.
 
 <p align="center">
   <img src="icons/Retrine.png" width="56" alt="Retrine">
@@ -66,6 +66,7 @@ Retrine은 [Vitrine](https://github.com/My-Name-Is-Jeff/vitrine)에서 갈라져
   <img src="icons/Retrine_Emerald.png" width="56" alt="Retrine Emerald">
   <img src="icons/Retrine_Ember.png" width="56" alt="Retrine Ember">
   <img src="icons/Retrine_Twilight.png" width="56" alt="Retrine Twilight">
+  <img src="icons/Retrine_Smoke.png" width="56" alt="Retrine Smoke">
   <img src="icons/20th_Anniversary.png" width="56" alt="20th Anniversary">
 </p>
 
