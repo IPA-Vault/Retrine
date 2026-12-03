@@ -1,8 +1,7 @@
 # Agent skills
 
 Skills for agents working on the mod. Each directory is one skill, a `SKILL.md` and the files it
-reads. The repository keeps no `.claude/skills/` links to them: Mixdog refuses to remove a worktree
-that holds symlinks, so every agent worktree of this repository would be left behind.
+reads.
 
     liquid-glass/          Liquid Glass APIs, migration and pitfalls; SwiftUI first, with UIKit in
                            references/uikit.md, which is what the tweak builds on
