@@ -11,6 +11,37 @@
 
 #pragma mark - Spotify's classes, by the names the hooks look for
 
+@interface HarnessScrollWrapper : UIView
+@property (nonatomic) Class containerClass;
+@property (nonatomic) NSUInteger classifications;
+@end
+@implementation HarnessScrollWrapper
+- (BOOL)isKindOfClass:(Class)type {
+    if (_containerClass && type == _containerClass) _classifications++;
+    return [super isKindOfClass:type];
+}
+@end
+
+@interface HarnessDiscoveryLeaf : UIView
+@property (nonatomic) NSUInteger visits;
+@end
+@implementation HarnessDiscoveryLeaf
+- (NSArray<UIView *> *)subviews {
+    self.visits++;
+    return super.subviews;
+}
+@end
+
+static void checkStockDiscovery(UIView *item) {
+    HarnessDiscoveryLeaf *leaf = [HarnessDiscoveryLeaf new];
+    [item addSubview:leaf];
+    [item layoutSubviews];
+    leaf.visits = 0;
+    [item layoutSubviews];
+    HARNESS_CHECK(leaf.visits <= 1);
+    [leaf removeFromSuperview];
+}
+
 @interface _TtC23NavigationUI_TabBarImpl10TabBarView : UIView
 @end
 @implementation _TtC23NavigationUI_TabBarImpl10TabBarView
@@ -1428,7 +1459,8 @@ static void samplePanel(SGHarnessChrome *chrome, UIViewPropertyAnimator *animati
     }
     BOOL reparentFling = [mode isEqualToString:@"reparent-fling"];
     if (reparentFling || [mode isEqualToString:@"reparent-drag"]) {
-        UIView *wrapper = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 380, 560)];
+        HarnessScrollWrapper *wrapper = [[HarnessScrollWrapper alloc] initWithFrame:CGRectMake(0, 100, 380, 560)];
+        wrapper.containerClass = chrome.tabs.class;
         UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:wrapper.bounds];
         scroll.contentSize = CGSizeMake(380, 3000);
         [wrapper addSubview:scroll];
@@ -1452,7 +1484,9 @@ static void samplePanel(SGHarnessChrome *chrome, UIViewPropertyAnimator *animati
             return;
         }
         after(.7, ^{
+            NSUInteger before = wrapper.classifications;
             scroll.contentOffset = CGPointMake(0, 1);
+            HARNESS_CHECK(wrapper.classifications == before);
             [chrome.tabs.view addSubview:wrapper];
             fling(chrome, 250);
         });

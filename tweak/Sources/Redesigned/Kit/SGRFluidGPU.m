@@ -690,6 +690,8 @@ static float easeInOut(float x) {
 
 // The field owns playback, accessibility and power holds. Only the finite settle/fade
 // or a dirty still can keep the link after motion stops.
+- (BOOL)rendering { return _link != nil; }
+
 - (void)update {
     if ((_held || _resigning) && _progress < 1) {
         _fromPicture = nil;
@@ -715,9 +717,11 @@ static float easeInOut(float x) {
         _link.preferredFrameRateRange = CAFrameRateRangeMake(15, 120, kDrawFramesPerSecond);
         _last = 0;
         [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+        if (_renderingChanged) _renderingChanged();
     } else if (!wants && _link) {
         [_link invalidate];
         _link = nil;
+        if (_renderingChanged) _renderingChanged();
     }
 }
 
@@ -901,7 +905,8 @@ static float easeInOut(float x) {
     [shown drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:kMeshCells * kMeshCells * 6];
     [shown endEncoding];
 
-    BOOL presentsDestination = !self.hasPresentedCover && _progress >= 1;
+    // The final held frame can arrive after the nominal settle interval under GPU backpressure.
+    BOOL presentsDestination = _progress >= 1 && (!self.hasPresentedCover || (!_moving && _settle == 0));
     self.presentsWithTransaction = presentsDestination;
     if (presentsDestination) {
         _firstPending = YES;

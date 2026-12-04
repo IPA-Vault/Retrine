@@ -783,6 +783,12 @@ static void checkShownTitle(dispatch_block_t next) {
     sg_state.track.URI = @"spotify:track:shown";
     [window layoutIfNeeded];
     expectShown(@"both settings off", page, @"Echo");
+    UIView *replacement = makePage(@"Late arrival", nil, NO, @"Neighbor");
+    [bar.view addSubview:replacement];
+    [bar.view setNeedsLayout];
+    [container.view setNeedsLayout];
+    [window layoutIfNeeded];
+    expectShown(@"new page in a joint container and child layout", replacement, @"Late arrival");
     switchTitles(SGKeyLyricsTranslateTitles, YES, ^{
         [window layoutIfNeeded];
         expectShown(@"Translate song titles switched on", page, @"Echo (translated)");

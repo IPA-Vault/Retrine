@@ -54,7 +54,7 @@ static BOOL sg_minimized, sg_keepApart;
 @property (nonatomic, weak) UITabBarItem *shown;
 @end
 
-static void syncBar(UIView *stockBar);
+static void syncBar(UIView *stockBar, SGRTabItemPass *pass);
 static void noteGlassRow(void);
 static BOOL isTabButton(UIView *view);
 static BOOL isLitCopy(UIView *view, UIView *host);
@@ -85,26 +85,34 @@ static BOOL isOwnTab(UIView *item) {
     return [NSStringFromClass(item.class) isEqualToString:@"SGRTabItemView"];
 }
 
-static UILabel *labelIn(UIView *item) {
-    __block UILabel *label = nil;
+@implementation SGRTabItemViews
+- (instancetype)initWithItem:(UIView *)item {
+    if (!(self = [super init])) return nil;
     SGForEachView(item, ^(UIView *v) {
-        if (!label && [v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length) label = (UILabel *)v;
+        if (!self->_label && [v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length) self->_label = (UILabel *)v;
+        if (self->_icon && self->_sizingIcon) return;
+        CGFloat width = v.bounds.size.width;
+        if (width <= 1) return;
+        BOOL encore = [NSStringFromClass(v.class) containsString:@"IconView"];
+        if (!self->_sizingIcon && encore) self->_sizingIcon = v;
+        if (!self->_icon && width >= 2 && (encore || [v isKindOfClass:UIImageView.class])) self->_icon = v;
     });
-    return label;
+    return self;
 }
+@end
 
-static UIView *iconIn(UIView *item) {
-    __block UIView *icon = nil;
-    SGForEachView(item, ^(UIView *v) {
-        if (icon || v.bounds.size.width < 2) return;
-        if ([v isKindOfClass:UIImageView.class] || [NSStringFromClass(v.class) containsString:@"IconView"]) icon = v;
-    });
-    return icon;
+SGRTabItemViews *SGRTabViewsFor(UIView *item, SGRTabItemPass *pass) {
+    SGRTabItemViews *views = [pass objectForKey:item];
+    if (!views) {
+        views = [[SGRTabItemViews alloc] initWithItem:item];
+        [pass setObject:views forKey:item];
+    }
+    return views;
 }
 
 // Spotify paints the selected tab's label white and the rest #B3B3B3.
-static BOOL isActive(UIView *item) {
-    UIColor *color = labelIn(item).textColor;
+static BOOL isActive(UILabel *label) {
+    UIColor *color = label.textColor;
     CGFloat white = 0, alpha = 0, r, g, b;
     if (![color getWhite:&white alpha:&alpha] && [color getRed:&r green:&g blue:&b alpha:&alpha]) white = MIN(r, MIN(g, b));
     return white > 0.95;
@@ -253,7 +261,7 @@ static UIImage *glyphOfIcon(UIView *live, BOOL active) {
 
 // A tab's glyph from what its view holds now.
 static UIImage *glyphOf(UIView *item, BOOL active) {
-    return glyphOfIcon(iconIn(item), active);
+    return glyphOfIcon(SGRTabViewsFor(item, nil).icon, active);
 }
 
 // An SF Symbol on a tab, its filled variant on the selected tab where the symbol has one: UIKit's own symbol image
@@ -352,22 +360,22 @@ static UIImage *stockGlyph(NSString *symbol, BOOL active) {
     return symbolGlyph(symbol, active);
 }
 
-static NSString *sourceStockID(UIView *item) {
-    return labelIn(item).text ?: SGRLastStockID(item);
+static NSString *sourceStockID(UIView *item, UILabel *label) {
+    return label.text ?: SGRLastStockID(item);
 }
 
 // Search is identified by its stock destination, not its displayed title or position.
-static BOOL isSearch(UIView *item) {
+static BOOL isSearch(UIView *item, SGRTabItemPass *pass) {
     if (isOwnTab(item)) return NO;
-    NSString *title = sourceStockID(item);
+    NSString *title = sourceStockID(item, SGRTabViewsFor(item, pass).label);
     NSString *uri = title ? SGRNavbarStockURIs()[title] : nil;
     return [uri isEqualToString:kSearchURI] || [uri isEqualToString:kFindURI];
 }
 
-static NSString *tabTitle(UIView *item) {
+static NSString *tabTitle(UIView *item, UILabel *label) {
     NSDictionary *entry = SGRTabPresentation(item);
     if (entry) return SGRNavbarEntryTitle(entry);
-    return isOwnTab(item) ? labelIn(item).text : SGRStockTabTitle(sourceStockID(item));
+    return isOwnTab(item) ? label.text : SGRStockTabTitle(sourceStockID(item, label));
 }
 
 // For the Tab bar page's list and preview: a tab of Spotify's drawn from its item on the bar, hidden or not,
@@ -384,7 +392,8 @@ UIImage *SGRNavbarGlyph(NSDictionary *entry, BOOL active) {
     if (symbol) return stockGlyph(symbol, active);
     for (UIView *item in SGRowIn(sg_stockBar).arrangedSubviews) {
         if (isOwnTab(item)) continue;
-        if ([sourceStockID(item) isEqual:entry[SGRNavbarID]]) return glyphOf(item, active);
+        SGRTabItemViews *views = SGRTabViewsFor(item, nil);
+        if ([sourceStockID(item, views.label) isEqual:entry[SGRNavbarID]]) return glyphOfIcon(views.icon, active);
     }
     return nil;
 }
@@ -557,7 +566,7 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
     if (!isOwnTab(source)) SGRNavbarForgetTab();
     // Home tapped while on Home pops Spotify's stack, which would take Mod Settings straight off it.
     if (!self.holding && !routeTap(source, YES)) {
-        syncBar(self.stockBar);
+        syncBar(self.stockBar, nil);
         return;
     }
     self.partner.selectedItem = nil;
@@ -565,7 +574,7 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
     // Spotify repaints its labels a moment later; a tap it did not take snaps the selection back.
     UIView *stockBar = self.stockBar;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (stockBar) syncBar(stockBar);
+        if (stockBar) syncBar(stockBar, nil);
     });
 }
 
@@ -807,21 +816,22 @@ static void setGlyphs(UITabBarItem *item, UIImage *image, UIImage *selectedImage
 // glyph and gives the tab the width the two need as the bar takes the item, never again when the glyph comes later:
 // items handed over bare kept the width of the title alone, which the glyph then took 21 pt of (iPad Pro 11-inch,
 // iOS 26.5: "홈" 4 pt wide for 10.5, "만들기" 19.5 for 31.5, cut to "만…").
-static BOOL fillBar(SGRSystemTabBar *bar, NSArray<UIView *> *sources, BOOL hideLabels, NSUInteger generation) {
+static BOOL fillBar(SGRSystemTabBar *bar, NSArray<UIView *> *sources, BOOL hideLabels, NSUInteger generation, SGRTabItemPass *pass) {
     bar.tintColor = SGRAccent();
     if (![sources isEqualToArray:bar.sources] || bar.items.count != sources.count) {
         NSMutableArray<UITabBarItem *> *items = [NSMutableArray array];
-        for (UIView *source in sources) [items addObject:[[UITabBarItem alloc] initWithTitle:hideLabels ? nil : tabTitle(source) image:nil tag:items.count]];
+        for (UIView *source in sources) [items addObject:[[UITabBarItem alloc] initWithTitle:hideLabels ? nil : tabTitle(source, SGRTabViewsFor(source, pass).label) image:nil tag:items.count]];
         bar.sources = sources;
         [bar setItems:items animated:NO];
         NSMutableString *out = [NSMutableString stringWithString:@"tab bar icons"];
         for (UIView *source in sources) {
-            UIView *live = iconIn(source);
+            SGRTabItemViews *views = SGRTabViewsFor(source, pass);
+            UIView *live = views.icon;
             id icon = live ? encoreIconOf(live) : nil;
             id variant = activeVariantOf(icon);
-            [out appendFormat:@"\n  %@: %@ icon %@ active-variant %@ live-isActive %d label-white %d", labelIn(source).text, NSStringFromClass(live.class),
+            [out appendFormat:@"\n  %@: %@ icon %@ active-variant %@ live-isActive %d label-white %d", views.label.text, NSStringFromClass(live.class),
                  iconName(icon) ?: icon ?: (live ? swiftIconKey(live) : nil), iconName(variant) ?: variant,
-                 [live respondsToSelector:@selector(isActive)] ? [(SPTEncoreIconView *)live isActive] : -1, isActive(source)];
+                 [live respondsToSelector:@selector(isActive)] ? [(SPTEncoreIconView *)live isActive] : -1, isActive(views.label)];
         }
         SGLogLong(@"navbar", out);
     }
@@ -843,9 +853,10 @@ static BOOL fillBar(SGRSystemTabBar *bar, NSArray<UIView *> *sources, BOOL hideL
         // going or naming another symbol: one of Spotify's tabs is then drawn with its symbol, not off its view. A tab
         // of the mod's own wearing an SF Symbol is drawn with that symbol (SGTabIconSymbolName), as Apple symbols draws
         // Spotify's.
-        UIView *live = iconIn(sources[i]);
+        SGRTabItemViews *views = SGRTabViewsFor(sources[i], pass);
+        UIView *live = views.icon;
         BOOL own = isOwnTab(sources[i]);
-        NSString *symbol = own ? SGTabIconSymbolName(live) : stockSymbol(sourceStockID(sources[i]));
+        NSString *symbol = own ? SGTabIconSymbolName(live) : stockSymbol(sourceStockID(sources[i], views.label));
         NSDictionary *entry = SGRTabPresentation(sources[i]);
         BOOL explicit = [entry[SGRNavbarIcon] length] > 0;
         NSArray *key = explicit ? @[entry[SGRNavbarIconSet] ?: @"encore", entry[SGRNavbarIcon]] : @[symbol ?: @""];
@@ -878,7 +889,7 @@ static BOOL fillBar(SGRSystemTabBar *bar, NSArray<UIView *> *sources, BOOL hideL
             if (item.image && item.selectedImage) objc_setAssociatedObject(item, &kGlyphKeysKey, keys, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         missing |= !item.image || !item.selectedImage;
-        NSString *resolvedTitle = tabTitle(sources[i]);
+        NSString *resolvedTitle = tabTitle(sources[i], views.label);
         item.accessibilityLabel = resolvedTitle;
         item.largeContentSizeImage = item.image;
         item.accessibilityHint = sg_minimized && bar == objc_getAssociatedObject(bar.stockBar, &kBarKey) ? SGL(@"settings.tabbar.minimized.hint", @"Shows all tabs") : nil;
@@ -917,9 +928,9 @@ static UIView *selectedSource(SGRSystemTabBar *bar) {
 
 // The tab the minimized bar keeps on a circle at its trailing end: the last split tab, or with none Spotify's Search
 // wherever the row holds it, as the Music app keeps Search there. Nil for neither.
-static UIView *trailingTab(NSArray<UIView *> *sources, NSArray<UIView *> *apart) {
+static UIView *trailingTab(NSArray<UIView *> *sources, NSArray<UIView *> *apart, SGRTabItemPass *pass) {
     if (apart.count) return apart.lastObject;
-    for (UIView *source in sources) if (isSearch(source)) return source;
+    for (UIView *source in sources) if (isSearch(source, pass)) return source;
     return nil;
 }
 
@@ -966,12 +977,13 @@ static void retryMissingGlyphs(SGRSystemTabBar *bar, NSArray<UIView *> *sources,
         bar.glyphTimer = nil;
         if (!stockBar || stockBar != sg_stockBar || !stockBar.window) return;
         bar.glyphRetries++;
-        syncBar(stockBar);
+        syncBar(stockBar, nil);
     }];
 }
 
-static void syncBar(UIView *stockBar) {
+static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     NSUInteger generation = ++sg_syncGeneration;
+    if (!pass) pass = [NSMapTable strongToStrongObjectsMapTable];
     if (sg_stockBar != stockBar) {
         retryMissingGlyphs(objc_getAssociatedObject(sg_stockBar, &kBarKey), nil, NO);
         sg_stockBar = stockBar;
@@ -1057,7 +1069,7 @@ static void syncBar(UIView *stockBar) {
     SGRSystemTabBar *apartBar = objc_getAssociatedObject(stockBar, &kApartBarKey);
     UIView *active = SGRNavbarLitTab();
     if (![sources containsObject:active]) active = nil;
-    for (UIView *source in sources) if (!active && isActive(source)) active = source;
+    for (UIView *source in sources) if (!active && isActive(SGRTabViewsFor(source, pass).label)) active = source;
     if (!active) {
         UIView *previous = selectedSource(bar);
         if (![sources containsObject:previous]) previous = selectedSource(apartBar);
@@ -1066,7 +1078,7 @@ static void syncBar(UIView *stockBar) {
 
     NSMutableArray<UIView *> *main = [NSMutableArray array], *apart = [NSMutableArray array];
     for (UIView *source in sources) [(SGRTabIsApart(source) ? apart : main) addObject:source];
-    UIView *trailing = sg_minimized ? trailingTab(sources, apart) : nil;
+    UIView *trailing = sg_minimized ? trailingTab(sources, apart, pass) : nil;
     if (!main.count) {
         main = [sources mutableCopy];
         [apart removeAllObjects];
@@ -1115,10 +1127,10 @@ static void syncBar(UIView *stockBar) {
     // their names at full width (harness/tabbar, `names`).
     [host layoutIfNeeded];
     if (generation != sg_syncGeneration) return;
-    BOOL missing = fillBar(bar, main, hideLabels, generation);
+    BOOL missing = fillBar(bar, main, hideLabels, generation, pass);
     if (generation != sg_syncGeneration) return;
     if (apart.count) {
-        missing |= fillBar(apartBar, apart, hideLabels, generation);
+        missing |= fillBar(apartBar, apart, hideLabels, generation, pass);
         if (generation != sg_syncGeneration) return;
     }
     selectActive(bar, active);
@@ -1522,7 +1534,7 @@ static void setMinimized(BOOL minimized, BOOL animated) {
         if (change != sg_barChange) return;
         handOver();
         sg_keepApart = NO;
-        syncBar(stockBar);
+        syncBar(stockBar, nil);
         // At rest the second bar stands over the main one, as the main bar grows back under split tabs' bar.
         UIView *apartBar = objc_getAssociatedObject(stockBar, &kApartBarKey);
         if (apartBar) [host bringSubviewToFront:apartBar];
@@ -1548,12 +1560,12 @@ static void setMinimized(BOOL minimized, BOOL animated) {
     // held the circle's one item, its platter a circle: "Your Library" stayed cut. So they are made a second time,
     // the platters now the full row's, and the names are whole all the way.
     [UIView performWithoutAnimation:^{
-        syncBar(stockBar);
+        syncBar(stockBar, nil);
         [host layoutIfNeeded];
         if (!minimized) {
             ((SGRSystemTabBar *)objc_getAssociatedObject(stockBar, &kBarKey)).sources = nil;
             ((SGRSystemTabBar *)objc_getAssociatedObject(stockBar, &kApartBarKey)).sources = nil;
-            syncBar(stockBar);
+            syncBar(stockBar, nil);
             [host layoutIfNeeded];
         }
         if (!animated) SGRNowPlayingBarFollowTabBar();
@@ -1579,8 +1591,10 @@ static void setMinimized(BOOL minimized, BOOL animated) {
                 CGRect from = [host convertRect:ownGlyph.bounds fromView:ownGlyph];
                 apartBar.frame = CGRectOffset(apartBar.frame, CGRectGetMidX(glyphTo) - CGRectGetMidX(from), 0);
                 UIView *rowGlass = platterOf(bar), *circleGlass = platterOf(apartBar);
+                // The spring translates the circle's bar; UIKit's press magnification is inside it.
+                CGRect circleTo = [host convertRect:shownIn(circleGlass, apartBar) fromView:apartBar];
                 circleShare = touchFraction(rowGlassFrom, [host convertRect:rowGlass.bounds fromView:rowGlass],
-                                            circleGlassFrom, [host convertRect:circleGlass.bounds fromView:circleGlass]);
+                                            circleGlassFrom, circleTo);
             }
             [host bringSubviewToFront:bar];
             return;
@@ -1689,28 +1703,24 @@ static UIView *tabBarOf(UIView *item) {
     return nil;
 }
 
-// The bar in its own pass, and whether one of its items laid out during it.
+// Items laid out during the stock pass are composed together after their labels exist.
 static __weak UIView *sg_passBar;
-static BOOL sg_itemsLaidOut;
 
 %hook _TtC23NavigationUI_TabBarImpl10TabBarView
 - (void)layoutSubviews {
     // A pass nested in another (an item's layoutIfNeeded) hands both back, so the outer one still composes.
     UIView *bar = (UIView *)self, *outer = sg_passBar;
-    BOOL outerLaidOut = sg_itemsLaidOut;
     sg_passBar = bar;
     %orig;
-    SGRComposeTabBar(bar);
-    sg_itemsLaidOut = NO;
     for (UIView *sub in bar.subviews) {
         if (![sub isKindOfClass:SGRTabBarHost.class] && ![sub isKindOfClass:SGRBarFade.class]) [sub layoutIfNeeded];
     }
     // Items the row's pass laid out are composed once, all together, rather than once each.
-    if (sg_itemsLaidOut) SGRComposeTabBar(bar);
+    SGRTabItemPass *pass = [NSMapTable strongToStrongObjectsMapTable];
+    SGRComposeTabBar(bar, pass);
     sg_passBar = outer;
-    sg_itemsLaidOut = outerLaidOut;
     holdHome(bar);
-    syncBar(bar);
+    syncBar(bar, pass);
 }
 %end
 
@@ -1719,13 +1729,11 @@ static BOOL sg_itemsLaidOut;
 static void itemDidLayOut(UIView *item) {
     UIView *bar = tabBarOf(item);
     if (!bar) return;
-    if (bar == sg_passBar) {
-        sg_itemsLaidOut = YES;
-        return;
-    }
-    SGRComposeTabBar(bar);
+    if (bar == sg_passBar) return;
+    SGRTabItemPass *pass = [NSMapTable strongToStrongObjectsMapTable];
+    SGRComposeTabBar(bar, pass);
     holdHome(bar);
-    syncBar(bar);
+    syncBar(bar, pass);
 }
 
 %hook _TtC23NavigationUI_TabBarImpl21TabBarItemElementView
@@ -1750,7 +1758,7 @@ static void itemDidLayOut(UIView *item) {
         // Another tab brings the minimized bar back (HIG, Tab bars).
         SGRSetTabBarMinimized(NO, YES);
         UIView *bar = sg_stockBar;
-        if (bar) syncBar(bar);
+        if (bar) syncBar(bar, nil);
     });
 }
 // The message bar coming or going changes the view's safe area before Spotify lays the bar out for it,

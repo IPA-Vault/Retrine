@@ -3199,6 +3199,29 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
                     && SGRPlayerClipDim(0, NO, NO) == 0.10 && fabs(SGRPlayerClipDim(0, NO, YES) - 0.25) < 1e-6
                     && fabs(SGRPlayerClipDim(0.5, NO, NO) - 0.37) < 0.01;
         self->_dimAlone = dim.opacity;
+        AVPlayer *dimPlayer = [motion valueForKey:@"player"];
+        float rate = dimPlayer.rate;
+        [dimPlayer pause];
+        SGRArtworkField *inkField = SGRPlayerField();
+        void (^originalInk)(NSTimeInterval) = inkField.backdropChanged;
+        __block NSInteger inkRequests = 0;
+        __block NSTimeInterval followed = 0;
+        inkField.backdropChanged = ^(NSTimeInterval duration) { inkRequests++; followed = duration; };
+        id measured = [motion valueForKey:@"luminances"];
+        float sample = dim.opacity < 0.2 ? 1 : 0;
+        [motion setValue:[NSMutableData dataWithBytes:&sample length:sizeof sample] forKey:@"luminances"];
+        [CATransaction begin];
+        [CATransaction setDisableActions:NO];
+        [CATransaction setAnimationDuration:0.4];
+        ((void (*)(id, SEL))objc_msgSend)(motion, @selector(updateDim));
+        HARNESS_CHECK(dim.opacity != self->_dimAlone && inkRequests == 1 && followed == 0.4);
+        ((void (*)(id, SEL))objc_msgSend)(motion, @selector(updateDim));
+        HARNESS_CHECK(inkRequests == 1);
+        [CATransaction commit];
+        inkField.backdropChanged = originalInk;
+        [motion setValue:measured forKey:@"luminances"];
+        ((void (*)(id, SEL))objc_msgSend)(motion, @selector(updateDim));
+        dimPlayer.rate = rate;
         [self expect:rule && banded && dim && dim.superlayer == clip.superlayer.superlayer && (!expected || fabs(dim.opacity - atof(expected) * 0.7) < 0.02)
                 step:@"the dim" detail:[NSString stringWithFormat:@"rule %@, dim %.2f %@%@", rule ? @"right" : @"wrong", dim.opacity,
                                         banded ? [NSString stringWithFormat:@"fading from the top to %@ and whole at %@", dim.locations[1], dim.locations[14]] : @"not banded",

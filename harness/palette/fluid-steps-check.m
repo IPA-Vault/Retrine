@@ -159,6 +159,26 @@ static void checkPreparation(SGRFluidLayer *layer) {
     drainMain();
     HARNESS_CHECK(!layer.hidden);
     puts("PASS: inactive and hidden changes coalesce, late preparation is discarded, visible paused artwork prepares");
+    [preparations removeAllObjects];
+    SGRResetFluidSettings();
+    preparations.firstObject();
+    drainMain();
+    [preparations removeAllObjects];
+    SGRSetFluidValue(SGRFluidSpeed, 125);
+    SGRSetFluidValue(SGRFluidWarp, 75);
+    SGRSetFluidValue(SGRFluidGrain, 50);
+    SGRFluidGPULayer *gpu = (id)layer.sublayers.firstObject;
+    HARNESS_CHECK(gpu.rate == 1.25 && gpu.warp == 0.75 && gpu.grain == 0.5 && !preparations.count);
+    SGRSetFluidValue(SGRFluidBlur, 16);
+    SGRSetFluidValue(SGRFluidSaturation, 150);
+    SGRSetFluidValue(SGRFluidBrightness, 110);
+    HARNESS_CHECK(preparations.count == 1);
+    preparations.firstObject();
+    drainMain();
+    HARNESS_CHECK(preparations.count == 2);
+    preparations.lastObject();
+    drainMain();
+    SGRResetFluidSettings();
 }
 
 int main(void) {

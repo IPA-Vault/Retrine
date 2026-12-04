@@ -400,6 +400,7 @@ void SGRPlayerMotionCoverLaidOut(void);
 // A clip is playing in place of the cover, which is then hidden: the lyrics' thumbnail and the open's
 // flown cover fade where they are rather than flying to or from it.
 BOOL SGRPlayerMotionShowing(void);
+BOOL SGRPlayerMotionMoving(void);
 // The Visualizer's Poster or Cut shows a line (PlayerVisualiser.m): the cover fades away by the clip's own mask so the
 // type owns its place, and fades back when `takes` is NO, unless a clip holds it.
 void SGRPlayerLyricStageTakesCover(BOOL takes);
@@ -482,6 +483,7 @@ UIViewController *SGRVisualiserSettingsPage(void);
 // The background is the Visualizer, or it stands in for a track's missing clip (SGRPlayerVisualiserFallbackWanted)
 // and the thermal state does not stand it down.
 BOOL SGRPlayerVisualiserShowing(void);
+BOOL SGRPlayerVisualiserMoving(void);
 // Puts the hills on the field or takes them off as the background says, lays them out, and blurs them while the
 // lyrics are open. Called on every layout pass of the field (PlayerField.x), when the lyrics come or go
 // (PlayerFooter.x), and when the ⋯ menu switches the background (PlayerMotion.x and here); cheap when nothing

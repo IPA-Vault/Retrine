@@ -20,7 +20,7 @@ BOOL sgHarnessTabBarRefreshedOffMain = NO;
 #ifndef HARNESS_COMPOSED
 NSDictionary *SGRTabPresentation(UIView *source) { return nil; }
 NSString *SGRLastStockID(UIView *source) { return nil; }
-void SGRComposeTabBar(UIView *tabBar) {}
+void SGRComposeTabBar(UIView *tabBar, NSMapTable *pass) {}
 NSArray<UIView *> *SGRComposedTabItems(UIView *tabBar) { return nil; }
 
 // With `split` among the launch words, Search is a split tab, which TabBar.x stands on a bar of its own;

@@ -56,7 +56,13 @@ BOOL SGRNavbarSamePage(NSString *uri, NSString *other);
 NSURL *SGRNavbarTabURL(NSString *uri);
 
 // Navbar.x, called from the tab bar's layout passes in TabBar.x.
-void SGRComposeTabBar(UIView *tabBar);
+@interface SGRTabItemViews : NSObject
+@property (nonatomic, readonly) UILabel *label;
+@property (nonatomic, readonly) UIView *icon, *sizingIcon;
+@end
+typedef NSMapTable<UIView *, SGRTabItemViews *> SGRTabItemPass;
+SGRTabItemViews *SGRTabViewsFor(UIView *item, SGRTabItemPass *pass);
+void SGRComposeTabBar(UIView *tabBar, SGRTabItemPass *pass);
 // Visible sources in their composed order, including custom tabs awaiting their first stack layout.
 NSArray<UIView *> *SGRComposedTabItems(UIView *tabBar);
 // Lays the bar out again after the Navbar page changes something, so it does not wait for a touch.

@@ -71,7 +71,8 @@ static void updateFieldVisibility(BOOL visible) {
     sg_field.offscreen = (!visible && !SGRPlayerClosePending()) || SGRPlayerLandscapeCovers(sg_field.window);
     BOOL sampling = visible && !sg_field.offscreen && sg_appeared && !sg_resigned &&
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-    SGRBackdropInkSetSource(sampling ? sg_field : nil);
+    SGRBackdropInkSetSource(sampling ? sg_field : nil, sampling && !sg_field.backdropCovered &&
+        (sg_field.artworkMoving || SGRPlayerMotionMoving() || SGRPlayerVisualiserMoving()));
 }
 
 static void visibilityChanged(void) {
@@ -86,6 +87,7 @@ static void visibilityChanged(void) {
     sg_wasClosing = closing;
     sg_coveredWindow = window;
     sg_coveredRect = rect;
+    SGRBackdropInkFollow(0);
     [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
 }
 
@@ -137,6 +139,7 @@ static void commitBackground(SGRPlayerBackgroundKind kind, dispatch_block_t chan
         SGSetInt(SGRKeyPlayerArtworkBackground, old);
     SGSetInt(SGRKeyPlayerBackground, kind);
     if (sg_field.window) reconcileField(kind == SGRPlayerBackgroundAnimated || old == SGRPlayerBackgroundAnimated);
+    SGRBackdropInkFollow(0);
     if (changed) changed();
 }
 
@@ -294,6 +297,12 @@ static SGRArtworkField *fieldIn(UIView *plane) {
     field.bleed = kBleed;
     objc_setAssociatedObject(plane, &kFieldKey, field, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     sg_field = field;
+    __weak SGRArtworkField *weakField = field;
+    field.backdropChanged = ^(NSTimeInterval duration) {
+        if (weakField != sg_field) return;
+        updateFieldVisibility(SGRPlayerIsVisible());
+        SGRBackdropInkFollow(duration);
+    };
     SGRObserveVisibility(field, ^{ visibilityChanged(); });
     [field setProvisionalColor:sg_spotifyColor];
     // Made while the player is about to open: whatever is read lands in the first frames of the
@@ -343,7 +352,10 @@ static SGRArtworkField *fieldIn(UIView *plane) {
         if (!field.covered && SGRPlayerMotionShowing()) SGRPlayerMotionFieldLaidOut();
         [plane addSubview:field];
     } else if (plane.subviews.lastObject != field) [plane bringSubviewToFront:field];
-    if (!CGRectEqualToRect(field.frame, plane.bounds)) field.frame = plane.bounds;
+    if (!CGRectEqualToRect(field.frame, plane.bounds)) {
+        field.frame = plane.bounds;
+        SGRBackdropInkFollow(0);
+    }
     visibilityChanged();
     reconcileField(NO);
 }
@@ -428,7 +440,7 @@ static SGRPlayerCoverWatcher *sg_coverWatcher;
     %init(SGRFieldMorphCoverage);
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         sg_resigned = YES;
-        SGRBackdropInkSetSource(nil);
+        SGRBackdropInkSetSource(nil, NO);
     }];
     // Whatever the appearance callbacks said, a close the coordinator has ended is over, a drag let go back included.
     [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerTransitionEndedNotification object:nil queue:nil usingBlock:^(NSNotification *note) {

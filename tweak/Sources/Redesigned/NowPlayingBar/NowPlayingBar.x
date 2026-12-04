@@ -1221,13 +1221,16 @@ static void placeText(UIView *page) {
     void (^place)(void) = ^{
         if (text.superview != unit) [unit addSubview:text];
         else if (unit.subviews.lastObject != text) [unit bringSubviewToFront:text];
+        BOOL inlineArtist = SGHidden(SGRKeyBarInlineArtist);
         if (!CGRectEqualToRect(text.frame, frame)) text.frame = frame;
-        text.title.text = title;
-        text.artists.text = artists ?: @"";
-        // Every pass: the artists can come in after the title.
-        text.inRow = inRow;
-        text.artistInRow = SGHidden(SGRKeyBarInlineArtist);
-        [text setNeedsLayout];
+        if (![text.title.text isEqual:title] || ![text.artists.text isEqual:artists ?: @""] ||
+            text.inRow != inRow || text.artistInRow != inlineArtist) {
+            text.title.text = title;
+            text.artists.text = artists ?: @"";
+            text.inRow = inRow;
+            text.artistInRow = inlineArtist;
+            [text setNeedsLayout];
+        }
         [text layoutIfNeeded];
     };
     // A new page's text is placed where it belongs, never grown from nothing inside the bar's animation.
@@ -1344,6 +1347,8 @@ static void styleNowPlayingBar(UIViewController *container) {
     placeCapsuleButtons(bar, capsule);
     placeInline(container);
 
+    // A Jam's autoresizing host can have its new width before its constrained card has it.
+    if (card.superview != bar && [card isDescendantOfView:bar]) [card.superview layoutIfNeeded];
     CGRect frame = card ? SGFrameIn(card, container.view) : contentBounds(bar, container.view);
     if (CGRectIsNull(frame)) return;
     // The strip comes out of the card's glass from its side: all of it when the card is a view around both,
@@ -1391,7 +1396,10 @@ static void styleNowPlayingBar(UIViewController *container) {
 %hook _TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController
 - (void)viewDidLayoutSubviews {
     %orig;
-    styleNowPlayingBar((UIViewController *)self);
+    UIViewController *container = (UIViewController *)self, *child = container.childViewControllers.firstObject;
+    if (child.viewIfLoaded.superview == container.view && [child isKindOfClass:NSClassFromString(@"_TtC18NowPlaying_BarImpl27NowPlayingBarViewController")]) {
+        [child.view setNeedsLayout];
+    } else styleNowPlayingBar(container);
 }
 %end
 

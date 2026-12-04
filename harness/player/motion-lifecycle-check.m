@@ -17,7 +17,11 @@ BOOL SGFlag(NSString *key, BOOL fallback) { return fallback; }
 SPTPlayerState *SGPlayerState(void) { return nil; }
 static UIView *inkSource;
 static UIWindow *coveredWindow;
-static void SGRBackdropInkSetSource(UIView *source) { inkSource = source; }
+static BOOL inkMoving, clipMoving, visualiserMoving;
+static void SGRBackdropInkSetSource(UIView *source, BOOL moving) { inkSource = source; inkMoving = moving; }
+static void SGRBackdropInkFollow(NSTimeInterval duration) {}
+static BOOL SGRPlayerMotionMoving(void) { return clipMoving; }
+static BOOL SGRPlayerVisualiserMoving(void) { return visualiserMoving; }
 static BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return window && window == coveredWindow; }
 static void resumeCoverAccent(void) {}
 BOOL SGRPlayerTrackHasNoClip(void);
@@ -38,6 +42,7 @@ static BOOL inScreen;   // set once the hierarchy is built: UIKit's own addSubvi
 static int redraws;
 @interface SGRArtworkField : UIView
 @property (nonatomic) BOOL offscreen, motionHeld;
+@property (nonatomic) BOOL artworkMoving, backdropCovered;
 @property (nonatomic) BOOL flows, fluid;
 @end
 @implementation SGRArtworkField
@@ -349,6 +354,21 @@ static void closeEnds(void) {
 static void coveredInk(void) {
     seat();
     HARNESS_CHECK(inkSource == sg_field);
+    HARNESS_CHECK(!inkMoving);
+    clipMoving = YES;
+    SGRPlayerHoldField();
+    HARNESS_CHECK(inkMoving);
+    clipMoving = NO;
+    visualiserMoving = YES;
+    SGRPlayerHoldField();
+    HARNESS_CHECK(inkMoving);
+    visualiserMoving = NO;
+    sg_field.artworkMoving = YES;
+    SGRPlayerHoldField();
+    HARNESS_CHECK(inkMoving);
+    sg_field.artworkMoving = NO;
+    SGRPlayerHoldField();
+    HARNESS_CHECK(!inkMoving);
     coveredWindow = sg_field.window;
     post(SGRPlayerVisibilityDidChangeNotification);
     HARNESS_CHECK(posts == 1 && !inkSource && sg_field.offscreen);
