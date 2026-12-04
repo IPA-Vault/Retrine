@@ -147,6 +147,7 @@ typedef struct {
     float bufferBalance;                    // target when this buffer began, even across handoff
     atomic_bool sleepStarting;              // next render starts at the global level, not a saved level
     BOOL musicBuffer;                       // ownership at this buffer's pre-render
+    BOOL filledMusic;
     BOOL controlledMusic;                   // previous buffer's output-control ownership
     atomic_uint_fast64_t loudAt;             // host time of its last rendered buffer with sound
     // Under sg_outputsLock: when Spotify last started or connected it, as an order and as a host time,
@@ -166,6 +167,17 @@ static BOOL sg_reachable;                    // Spotify's AudioOutputUnitStart c
 static BOOL sg_observesDisposal;
 static _Atomic(SGPlayerOutputEffects) sg_outputEffects;
 static _Atomic(SGPlayerOutputProcessor) sg_outputReader;
+static uint64_t sg_muteGeneration;
+static _Atomic uint64_t sg_muteUntilNS;
+
+uint64_t SGPlayerArmDJMute(NSTimeInterval seconds) {
+    atomic_store(&sg_muteUntilNS, clock_gettime_nsec_np(CLOCK_UPTIME_RAW) + (uint64_t)(seconds * NSEC_PER_SEC));
+    return ++sg_muteGeneration;
+}
+
+void SGPlayerEndDJMute(uint64_t token) {
+    if (token == sg_muteGeneration) atomic_store(&sg_muteUntilNS, 0);
+}
 // Under sg_outputsLock. Coefficients are made off render for each hardware rate.
 static double sg_outputGain = 1, sg_outputThreshold = INFINITY, sg_outputReleaseMS = 100;
 // The timer publishes the process-wide fade level through SGPlayerSetGain.
@@ -582,6 +594,7 @@ static OSStatus feed(void *refCon, AudioUnitRenderActionFlags *flags, const Audi
         status = pullSource(output, source, timestamp, frames, data, NULL, NO);
     } else {
         BOOL consumed = NO;
+        output->filledMusic = YES;
         status = -1;
         if (SGRenderGateEnter(&sg_dspGate)) {
             if (sg_dspUnit && sg_bound.pull && sg_bound.output == output && verifiedFormat(output) && fitsUnit(data, frames, sg_dspUnit)) {
@@ -818,6 +831,7 @@ static OSStatus rendered(void *refCon, AudioUnitRenderActionFlags *flags, const 
     if (*flags & kAudioUnitRenderAction_PreRender) {
         output->bufferBalance = atomic_load_explicit(&sg_balanceTarget, memory_order_relaxed);
         output->musicBuffer = output == music();
+        output->filledMusic = NO;
     }
     if (!(*flags & kAudioUnitRenderAction_PostRender) || !data || !data->mNumberBuffers || !frames) return noErr;
     BOOL sourceMetered = atomic_load(&sg_sourceSelector) && atomic_load(&output->taken) && output == music();
@@ -835,6 +849,14 @@ static OSStatus rendered(void *refCon, AudioUnitRenderActionFlags *flags, const 
     SGPlayerOutputEffects effects = admitted ? atomic_load(&sg_outputEffects) : NULL;
     SGPlayerOutputProcessor reader = atomic_load(&sg_outputReader);
     applyOutputControl(output, flags, frames, data, musicBuffer, effects);
+    uint64_t until = atomic_load(&sg_muteUntilNS);
+    if (until && (musicBuffer || output->filledMusic)) {
+        if (clock_gettime_nsec_np(CLOCK_UPTIME_RAW) < until) {
+            for (UInt32 b = 0; b < data->mNumberBuffers; ++b)
+                if (data->mBuffers[b].mData) memset(data->mBuffers[b].mData, 0, data->mBuffers[b].mDataByteSize);
+            *flags |= kAudioUnitRenderAction_OutputIsSilence;
+        } else atomic_compare_exchange_strong(&sg_muteUntilNS, &until, 0);
+    }
     if (admitted && reader) reader(flags, frames, data);
     if (admitted) SGPlayerEndProcessing();
     return noErr;

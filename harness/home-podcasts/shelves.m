@@ -61,6 +61,30 @@ UIFont *SGMonospacedDigitsFont(UIFont *font) { return font; }
 
 #include "HomeSections.gen.m"
 
+@interface Fixture_Home_HeadingElementKit : UIView @end
+@implementation Fixture_Home_HeadingElementKit @end
+@interface Fixture_MediumDensityCard : UIView @end
+@implementation Fixture_MediumDensityCard @end
+@interface Fixture_DJMDCView : UIView @end
+@implementation Fixture_DJMDCView @end
+
+static void djReuse(void) {
+    UICollectionViewCell *cell = [[_TtC12Element_List18CollectionViewCell alloc] initWithFrame:CGRectMake(0,0,400,200)];
+    UIView *element = cell.contentView.subviews.firstObject;
+    [element.subviews.firstObject removeFromSuperview];
+    UIView *heading = [Fixture_Home_HeadingElementKit new], *preview = [Fixture_MediumDensityCard new], *dj = [Fixture_DJMDCView new];
+    [preview addSubview:dj];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[heading,preview]];
+    [element addSubview:stack];
+    UICollectionViewLayoutAttributes *attr = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+    attr.size = cell.bounds.size;
+    HARNESS_CHECK([cell preferredLayoutAttributesFittingAttributes:attr].size.height == 200 && !heading.alpha && !heading.userInteractionEnabled);
+    [cell prepareForReuse];
+    [dj removeFromSuperview];
+    HARNESS_CHECK(heading.alpha == 1 && heading.userInteractionEnabled && stack.arrangedSubviews.firstObject == heading);
+    HARNESS_CHECK([cell preferredLayoutAttributesFittingAttributes:attr].size.height == 0);
+}
+
 @interface ShelfFeedFixture : NSObject
 + (NSObject *)renderer;
 + (BOOL)rejectsScalarRenderer;
@@ -242,6 +266,7 @@ static void observeStoreState(id self, SEL command, id state) {
 @end
 @implementation ShelvesDelegate
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    djReuse();
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.rootViewController = [Home_EvoPageImplShelvesController new];
     [self.window makeKeyAndVisible];

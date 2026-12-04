@@ -725,6 +725,7 @@ int main(void) {
         artworkChecks();
         activityChecks();
         publicationChecks();
+        platformChecks();
         printf(failures ? "%d failed\n" : "all passed\n", failures);
         return failures ? 1 : 0;
     }

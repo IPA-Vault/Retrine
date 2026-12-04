@@ -31,9 +31,12 @@ static void fixtureAfter(dispatch_time_t when, dispatch_queue_t queue, dispatch_
 }
 #define pthread_mutex_lock fixtureLock
 #define dispatch_after fixtureAfter
+static uint64_t renderClockNS;
+#define clock_gettime_nsec_np(clock) renderClockNS
 #define AudioComponentGetDescription fixtureDescription
 #define AudioUnitGetProperty fixtureGetProperty
 #import "SpeedPitch.gen.m"
+#undef clock_gettime_nsec_np
 #undef AudioUnitGetProperty
 #undef AudioComponentGetDescription
 #undef dispatch_after
@@ -42,6 +45,7 @@ static void fixtureAfter(dispatch_time_t when, dispatch_queue_t queue, dispatch_
 #import "../harness-fail.h"
 #import "Shared/Haptics/Haptics.h"
 #import "Settings/SGPageStyle.h"
+#import "Shared/Lossless/SGPCMReplacement.h"
 
 static SPTPlayerState *state;
 static BOOL remotePlayback;
@@ -778,6 +782,72 @@ static void followsCases(NSUserDefaults *d) {
     mixer(YES);
     HARNESS_CHECK(!SGPlayerPitchFollowsSpeed() && ![d objectForKey:SGKeySpeedPitchBaseline]);
 }
+@interface DJPCMFixture : NSObject
+@end
+@implementation DJPCMFixture
+- (double)sampleRate { return 48000; }
+- (uint64_t)frameCount { return 8; }
+- (const float *)left { static const float lane[] = {1,2,3,4,5,6,7,8}; return lane; }
+- (const float *)right { static const float lane[] = {8,7,6,5,4,3,2,1}; return lane; }
+@end
+
+static void djMuteCase(void) {
+    Output *first = &sg_outputs[0], *next = &sg_outputs[1];
+    atomic_store(&next->unit, (AudioUnit)next);
+    SGPCMReplacementEnable();
+    HARNESS_CHECK(SGPCMReplacementInstall((id)[DJPCMFixture new], (AudioUnit)next, SGPlayerSourceEpoch(), 0, 0));
+    uint64_t old = SGPlayerArmDJMute(2);
+    ++renderClockNS;
+    uint64_t current = SGPlayerArmDJMute(1);
+    SGPlayerEndDJMute(old);
+    dispatch_group_t renders = dispatch_group_create();
+    dispatch_group_async(renders, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+        for (int step = 0; step < 5; ++step) {
+            float l = 0.25, r = 0.25;
+            struct { AudioBufferList list; AudioBuffer right; } data = {{2, {{1,4,&l}}}, {1,4,&r}};
+            if (step == 2) atomic_store(&sg_music, next);
+            Output *output = step == 0 || step == 3 ? first : next;
+            AudioUnitRenderActionFlags pre = kAudioUnitRenderAction_PreRender;
+            rendered(output,&pre,NULL,0,1,&data.list);
+            if (step == 2 || step == 4) {
+                SGPCMReplacementApply((AudioUnit)next, SGPlayerSourceEpoch(), step, 48000, 1, &data.list);
+                HARNESS_CHECK(l == step+1 && r == 8-step);
+            }
+            if (step == 4) renderClockNS += NSEC_PER_SEC;
+            if (step == 0) atomic_store(&sg_music, next);
+            if (step == 1) atomic_store(&sg_music, next);
+            AudioUnitRenderActionFlags flags = kAudioUnitRenderAction_PostRender;
+            rendered(output,&flags,NULL,0,1,&data.list);
+            if (step <= 2) HARNESS_CHECK(l == 0 && r == 0 && (flags & kAudioUnitRenderAction_OutputIsSilence));
+            else if (step == 4) HARNESS_CHECK(l == 5 && r == 4);
+            else HARNESS_CHECK(l == 0.25 && r == 0.25);
+            if (step == 0) atomic_store(&sg_music, first);
+        }
+        uint64_t fillToken = SGPlayerArmDJMute(1);
+        marker = .25f;
+        for (NSUInteger cycle=0;cycle<2;cycle++) {
+            float lane = .25f;
+            AudioBufferList data = {1,{{1,sizeof(lane),&lane}}};
+            AudioTimeStamp stamp = {.mFlags=kAudioTimeStampSampleTimeValid};
+            AudioUnitRenderActionFlags flags = kAudioUnitRenderAction_PreRender;
+            rendered(first,&flags,&stamp,0,1,&data);
+            if (!cycle) {
+                atomic_store(&sg_music,first);
+                flags = 0; HARNESS_CHECK(!feed(first,&flags,&stamp,0,1,&data) && lane != 0);
+                atomic_store(&sg_music,next);
+            }
+            flags = kAudioUnitRenderAction_PostRender;
+            rendered(first,&flags,&stamp,0,1,&data);
+            if (!cycle) HARNESS_CHECK(lane == 0 && (flags & kAudioUnitRenderAction_OutputIsSilence));
+            else HARNESS_CHECK(lane == .25f && !(flags & kAudioUnitRenderAction_OutputIsSilence));
+        }
+        SGPlayerEndDJMute(fillToken);
+    });
+    HARNESS_CHECK(!dispatch_group_wait(renders,dispatch_time(DISPATCH_TIME_NOW,3*NSEC_PER_SEC)));
+    SGPlayerEndDJMute(current);
+    SGPCMReplacementCancel();
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
         HARNESS_CHECK(argc == 3);
@@ -792,7 +862,8 @@ int main(int argc, char **argv) {
                 play(@"ordinary");
                 prepareSource();
                 mixer(YES);
-                if ([scenario isEqual:@"race"]) raceCases();
+                if ([scenario isEqual:@"dj-mute"]) djMuteCase();
+                else if ([scenario isEqual:@"race"]) raceCases();
                 else if ([scenario isEqual:@"rollback"]) rollbackCases(d);
                 else if ([scenario isEqual:@"seek"]) seekCases();
                 else if ([scenario isEqual:@"neutral"]) neutralCases();

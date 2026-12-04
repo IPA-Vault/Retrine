@@ -37,6 +37,8 @@ TWEAK = "tweak/Sources"
 # Explicit weights estimate CI minutes. Mutation checks prove a check catches its
 # bug while it is written; they run by hand, not on every push.
 HARNESSES = [
+    {"name": "DJ queue", "dir": "dj-queue", "theos": True,
+     "run": "sh harness/dj-queue/check.sh"},
     {"name": "Tab organizer backup", "dir": "backup",
      "run": "sh harness/backup/build.sh"},
     {"name": "Tab organizer editor", "dir": "addtab", "theos": True, "simulator": True,

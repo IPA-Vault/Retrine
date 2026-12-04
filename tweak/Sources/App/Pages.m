@@ -281,6 +281,7 @@ UIViewController *SGPlayerSettingsPage(void) {
 
     // The redesign's page leads with a card of its player and the background's control, the background's
     // rows and the Mini player section under it.
+    [sections addObject:SGDJSettingsSection()];
     if (!native) return SGRPlayerSettingsPage(sections);
     return [[SGModPage alloc] initWithTitle:SGL(@"settings.player.title", @"Player") intro:SGRestartNote sections:sections footer:nil];
 }

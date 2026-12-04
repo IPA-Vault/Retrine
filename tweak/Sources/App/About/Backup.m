@@ -14,11 +14,12 @@
 #import "About.h"
 #import "SGDiagnosticRedaction.h"
 #import "Redesigned/Player/Player.h"
+#import "Shared/Player/DJQueue.h"
 
 // Install-local state must survive replacement as well as stay out of the exported document.
 static BOOL isSetting(NSString *key) {
     if (![key hasPrefix:@"spotifyglass."]) return NO;
-    if ([key isEqual:SGKeySearchRecents] || [key isEqual:SGKeySeenNew]) return NO;
+    if ([key isEqual:SGKeyDJQueueSession] || [key isEqual:SGKeySearchRecents] || [key isEqual:SGKeySeenNew]) return NO;
     if (SGPrivatePreferenceKey(key) || [key isEqual:SGKeySponsorBlockServer] || [key isEqual:SGKeyLyricsOpenAIBaseURL] ||
         [key isEqual:@"spotifyglass.wireguard"] || [key isEqual:SGKeyRedesignUntested] ||
         ([key hasPrefix:@"spotifyglass.dsp."] && [key hasSuffix:@".file"])) return NO;
@@ -203,6 +204,7 @@ static Class kindOf(id value) {
 // Most settings use fallback arguments, not NSRegistrationDomain. Describe those portable
 // settings here; never let the document itself decide the type of an unset preference.
 static Class settingClass(NSString *key, NSDictionary *registered) {
+    if ([key isEqual:SGKeyDJQueue] || [key isEqual:SGKeyDJQueuePickButton] || [key isEqual:SGKeyDJQueueSetMode]) return NSNumber.class;
     Class kind = kindOf(registered[key]);
     if (kind) return kind;
     if (![key hasPrefix:@"spotifyglass."]) return Nil;

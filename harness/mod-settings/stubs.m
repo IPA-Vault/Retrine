@@ -11,6 +11,9 @@
 #import "Redesigned/Kit/SGRHeaderInfo.h"
 #import "App/About/About.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
+#import "Shared/AnimatedArtwork/SGArtistLogos.h"
+BOOL SGArtistLogosUsage(NSUInteger *count, uint64_t *bytes, NSError **error) { *count = 0; *bytes = 0; return YES; }
+SGArtistLogoClearResult SGArtistLogosRemoveAll(NSError **error) { return SGArtistLogoClearComplete; }
 void SGAlbumCoverUsage(void (^done)(NSUInteger, uint64_t, NSError *)) { done(2, 4000, nil); }
 BOOL SGAlbumCoverRemoveAll(NSError **error) { return YES; }
 
@@ -109,6 +112,7 @@ NSArray<SGModRow *> *SGOnDeviceTranslatorRows(void) {
     return rows;
 }
 SGModSection *SGPlaybackRulesSection(SGModRow *artists, SGModRow *songs) { return SGSection(nil, @[artists, songs]); }
+SGModSection *SGDJSettingsSection(void) { return SGSection(nil, @[]); }
 SGModSection *SGSponsorBlockSettingsSection(void) { return SGSection(nil, @[]); }
 SGModSection *SGRPlayerButtonsSection(void) { return SGSection(nil, @[]); }
 void SGMotionCacheBytes(void (^done)(uint64_t bytes)) { done(0); }

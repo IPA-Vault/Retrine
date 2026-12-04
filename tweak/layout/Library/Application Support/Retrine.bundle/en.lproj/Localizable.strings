@@ -22,6 +22,30 @@
 
 "common.save" = "Save";
 
+"dj.change_failed" = "Couldn't change DJ set";
+
+"dj.changing" = "Changing…";
+
+"dj.load_failed" = "DJ didn't load another segment. Try again.";
+
+"dj.local_wait" = "Local playback isn't ready for the transition yet.";
+
+"dj.mixed_edit" = "Edit queued songs and DJ tracks separately";
+
+"dj.next_set" = "Next DJ Set";
+
+"dj.not_ready" = "DJ isn't ready to accept a request right now.";
+
+"dj.queued_first" = "Play your queued tracks before changing DJ sets.";
+
+"dj.request_hint" = "Ask DJ for a new set using a neutral suggestion";
+
+"dj.send_failed" = "DJ couldn't send the request. Try again.";
+
+"dj.skip_hint" = "Skip to the next DJ segment";
+
+"dj.unavailable" = "Next DJ Set unavailable";
+
 "player.audio_quality.about_kbps" = "About %ld kbps";
 "player.audio_quality.accessibility" = "Audio quality, %@";
 "player.audio_quality.badge.high" = "High Quality";
@@ -618,6 +642,20 @@
 
 "settings.cover_viewer.close" = "Close";
 "settings.cover_viewer.share" = "Share";
+
+"settings.dj.action" = "Next DJ Set action";
+"settings.dj.action_detail" = "Choose what the queue button does";
+"settings.dj.button" = "Next DJ Set button";
+"settings.dj.button_detail" = "Show Next DJ Set beside Edit in the DJ queue";
+"settings.dj.footer" = "Reorder or remove tracks on Spotify's DJ queue page. Restart after changing DJ queue. The button and its action update immediately.";
+"settings.dj.keywords" = "AI DJ reorder remove upcoming tracks";
+"settings.dj.queue" = "DJ queue";
+"settings.dj.queue_detail" = "Show the DJ's upcoming tracks in the queue";
+"settings.dj.request" = "Let DJ pick (request)";
+"settings.dj.request_note" = "Ask DJ for a new mix based on your taste. The request is sent in English.";
+"settings.dj.section" = "DJ";
+"settings.dj.skip" = "Skip to next DJ segment";
+"settings.dj.skip_note" = "Start the next segment without sending a request.";
 
 "settings.edit_info.cover.change" = "Change";
 "settings.edit_info.cover.change_a11y" = "Change cover";

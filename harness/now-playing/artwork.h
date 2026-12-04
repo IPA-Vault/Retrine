@@ -23,6 +23,7 @@ NSUInteger harnessSets(void);
 void artworkChecks(void);
 void activityChecks(void);
 void publicationChecks(void);
+void platformChecks(void);
 extern NSString *harnessLanguage;
 extern NSDictionary *harnessTranslations;
 extern BOOL harnessHoldTranslation;
