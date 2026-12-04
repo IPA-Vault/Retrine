@@ -1783,6 +1783,7 @@ static void loadLyrics(void) {
     else if ([scenario() isEqualToString:@"scroll"]) [self runScrollChecks];
     else if ([scenario() isEqualToString:@"controls"]) [self runControlsChecks];
     else if ([scenario() isEqualToString:@"landscape-owner"]) [self runLandscapeOwner];
+    else if ([scenario() isEqualToString:@"landscape-motion"]) [self runLandscapeMotion];
     else if ([scenario() isEqualToString:@"landscape"]) [self runLandscape];
     else if ([scenario() isEqual:@"motion"] || [scenario() isEqual:@"motion-mirror"]) [self runMotionChecks];
     else if ([scenario() hasPrefix:@"lyric-line"] && !stripCheck) afterState(PLAYER_GATE(
@@ -3017,6 +3018,66 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
     for (NSUInteger y = whole + 1; y < kTall; y++) ok = ok && pixels[y * 4] <= pixels[(y - 1) * 4] + 1 && pixels[y * 4] <= start;
     *detail = [NSString stringWithFormat:@"gray %u where the dim is whole (row %lu of %d), %u at the bottom", start, (unsigned long)whole, kTall, end];
     return ok;
+}
+
+- (void)runLandscapeMotion {
+    UIView *(^clip)(void) = ^{ return firstOfClass(self.window, @"SGRPlayerMotionView"); };
+    AVPlayer *(^player)(void) = ^{ return (AVPlayer *)[clip() valueForKey:@"_player"]; };
+    __block AVPlayer *held;
+    __block NSTimer *timer;
+    __block AVPlayerLayer *waitingLayer;
+    __block NSTimer *oldDeadline;
+    runScript(@[
+        @[PLAYER_GATE(motionView() && player().rate > 0 && self.window.isKeyWindow), ^{
+            held = player();
+            timer = [motionView() valueForKey:@"_liveTimer"];
+            HARNESS_CHECK(timer.valid);
+            // With no decoded frame to show, the deadline must span uninterrupted visible time.
+            waitingLayer = [motionView() valueForKey:@"_clip"];
+            waitingLayer.player = nil;
+        }],
+        @[PLAYER_GATE(!waitingLayer.readyForDisplay), ^{
+            [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
+            oldDeadline = [motionView() valueForKey:@"_firstFrameDeadline"];
+            HARNESS_CHECK(oldDeadline.valid);
+            SGRPlayerShowLandscape(YES);
+        }],
+        @[PLAYER_GATE(SGRPlayerLandscapeCovers(self.window)), ^{
+            HARNESS_CHECK(player() == held && held.rate == 0 && !timer.valid);
+            SGRHarnessSetTrack(@"spotify:track:harnessA", imageURI(@"aaaa"), YES);
+            SGRHarnessSetTrack(@"spotify:track:harnessA", imageURI(@"aaaa"), NO);
+            HARNESS_CHECK(held.rate == 0 && ![motionView() valueForKey:@"_liveTimer"]);
+            SGRPlayerShowLandscape(NO);
+            [oldDeadline fire]; // deliver the old expiry after uncover while the same layer still has no frame
+            HARNESS_CHECK(!waitingLayer.readyForDisplay && SGRPlayerMotionShowing() && player() == held);
+            NSTimer *fresh = [motionView() valueForKey:@"_firstFrameDeadline"];
+            HARNESS_CHECK(fresh.valid && fresh != oldDeadline);
+            waitingLayer.player = held;
+        }],
+        @[PLAYER_GATE(self.window.isKeyWindow && player().rate > 0), ^{
+            HARNESS_CHECK(player() == held && [[motionView() valueForKey:@"_liveTimer"] isValid]);
+            SGRPlayerShowLandscape(YES);
+        }],
+        @[PLAYER_GATE(SGRPlayerLandscapeCovers(self.window)), ^{
+            setenv("HARNESS_CANVAS", "https://canvas.harness/square-landscape.mp4", 1);
+            [self playTrack:@"spotify:track:landscape-square" image:imageURI(@"bbbb")];
+            HARNESS_CHECK(held.rate == 0 && player().rate == 0);
+            SGRPlayerShowLandscape(NO);
+        }],
+        @[PLAYER_GATE(self.window.isKeyWindow && [[clip() valueForKey:@"inCover"] boolValue] && player().rate > 0), ^{
+            held = player();
+            SGRPlayerShowLandscape(YES);
+        }],
+        @[PLAYER_GATE(SGRPlayerLandscapeCovers(self.window)), ^{
+            HARNESS_CHECK(player() == held && held.rate == 0);
+            SGRPlayerShowLandscape(NO);
+        }],
+        @[PLAYER_GATE(self.window.isKeyWindow && player().rate > 0), ^{
+            HARNESS_CHECK(player() == held && ![clip() valueForKey:@"_liveTimer"]);
+            NSLog(@"[harness] landscape-motion checks: 1 of 1 right -- PASS");
+            exit(0);
+        }],
+    ], 0);
 }
 
 - (void)runMotionChecks {
@@ -8056,7 +8117,7 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
         SGRSetPlayerLineSmall(NO);
         [NSUserDefaults.standardUserDefaults setInteger:4 forKey:@"spotifyglass.redesign.lyricsSize.underCover"]; // retired choice is ignored
     }
-    if ([scenario() isEqual:@"motion"] || [scenario() isEqual:@"motion-mirror"] || [scenario() isEqualToString:@"settings"] ||
+    if ([scenario() isEqual:@"motion"] || [scenario() isEqual:@"motion-mirror"] || [scenario() isEqual:@"landscape-motion"] || [scenario() isEqualToString:@"settings"] ||
         [scenario() isEqualToString:@"lyric-line-clip"] || [scenario() isEqual:@"lyric-line-chip-clip"] || [scenario() isEqual:@"lyric-line-owner-clip"] || [scenario() isEqualToString:@"lyric-line-switch"]) {
         [NSUserDefaults.standardUserDefaults setInteger:3 forKey:@"spotifyglass.redesign.player.background"];
         setenv("HARNESS_CANVAS", "https://canvas.harness/clip.mp4", 1);

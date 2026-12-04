@@ -36,7 +36,7 @@ static UIColor *sg_spotifyColor;
 
 NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"SGRPlayerVisibilityDidChangeNotification";
 static BOOL sg_disappeared, sg_wasVisible;
-static BOOL sg_appeared;
+static BOOL sg_appeared, sg_resigned;
 static __weak id sg_followedMorph;
 static __weak UIWindow *sg_coveredWindow;
 static CGRect sg_coveredRect;
@@ -69,13 +69,14 @@ static void updateFieldVisibility(BOOL visible) {
     // the field leaving its window), each of which calls visibilityChanged again. A separate window can hide the
     // portrait player while its own view stays onscreen.
     sg_field.offscreen = (!visible && !SGRPlayerClosePending()) || SGRPlayerLandscapeCovers(sg_field.window);
+    BOOL sampling = visible && !sg_field.offscreen && sg_appeared && !sg_resigned &&
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+    SGRBackdropInkSetSource(sampling ? sg_field : nil);
 }
 
 static void visibilityChanged(void) {
     BOOL visible = SGRPlayerIsVisible();
     updateFieldVisibility(visible);
-    BOOL sampling = visible && sg_appeared && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-    SGRBackdropInkSetSource(sampling ? sg_field : nil);
     UIWindow *window = sg_appeared && visible && !sg_followedMorph ? sg_field.window : nil;
     CGRect rect = window ? SGRVisibleRectInWindow(sg_field) : CGRectNull;
     BOOL closing = SGRPlayerClosePending();
@@ -426,6 +427,7 @@ static SGRPlayerCoverWatcher *sg_coverWatcher;
     %init;
     %init(SGRFieldMorphCoverage);
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        sg_resigned = YES;
         SGRBackdropInkSetSource(nil);
     }];
     // Whatever the appearance callbacks said, a close the coordinator has ended is over, a drag let go back included.
@@ -434,6 +436,7 @@ static SGRPlayerCoverWatcher *sg_coverWatcher;
         visibilityChanged();
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        sg_resigned = NO;
         dispatch_async(dispatch_get_main_queue(), ^{
             visibilityChanged();
             resumeCoverAccent();

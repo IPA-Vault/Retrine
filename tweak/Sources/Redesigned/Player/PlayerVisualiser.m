@@ -342,6 +342,7 @@ static UIColor *lit(UIColor *color, CGFloat luminance, CGFloat saturationFloor) 
     [center addObserver:self selector:@selector(resignActive) name:UIApplicationWillResignActiveNotification object:nil];
     [center addObserver:self selector:@selector(tellCover) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [center addObserver:self selector:@selector(becomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
+    [center addObserver:self selector:@selector(updateMotion) name:SGRPlayerVisibilityDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(artworkChanged) name:SGRNowPlayingArtworkDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(styleChanged) name:SGRVisualiserStyleDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(nebulaParamsChanged) name:SGRVisualiserParamsDidChangeNotification object:nil];
@@ -857,14 +858,18 @@ static UIColor *lit(UIColor *color, CGFloat luminance, CGFloat saturationFloor) 
     return YES;
 }
 
+- (BOOL)mayRender {
+    return self.window && !self.hidden && !_inactive && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+        && !SGRPlayerLandscapeCovers(self.window) && !NSProcessInfo.processInfo.lowPowerModeEnabled
+        && !SGRVisualiserStandsDownFor(NSProcessInfo.processInfo.thermalState);
+}
+
 // Moving while it may and there is something to show: the song playing, or the hills still settling after it
 // stopped. While the player animates, it comes back once the animation is expected to be over.
 - (void)updateMotion {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(updateMotion) object:nil];
     if (_stopped) return;
-    BOOL front = !_inactive && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-    BOOL may = self.window && !self.hidden && front && !NSProcessInfo.processInfo.lowPowerModeEnabled
-        && !SGRVisualiserStandsDownFor(NSProcessInfo.processInfo.thermalState);
+    BOOL may = [self mayRender];
     NSTimeInterval wait = SGPlayerTransitionEnds() - CACurrentMediaTime();
     if (may && (wait > 0 || SGRPlayerIsTransitioning())) {
         may = NO;
@@ -875,11 +880,11 @@ static UIColor *lit(UIColor *color, CGFloat luminance, CGFloat saturationFloor) 
     BOOL playing = state && !state.isPaused;
     // The settings card's sample has no track to play: its clock steps the lines for as long as it is on screen.
     BOOL sampleTicking = _sample && readsLyrics(_style);
+    // Reattaching the reader resets the idle clock before deciding whether to draw.
+    [self setReading:may && playing];
     // The lyric styles keep their clock while the song plays even through a quiet passage, since the next line
     // must come in then; the other styles may stop once the hills have settled.
     BOOL moving = sampleTicking || (readsLyrics(_style) && playing) || (playing && !_idle) || !self.settled;
-    // The card's preview reads the same sound as the player's, so its hills move there too.
-    [self setReading:may && playing];
     [self setMoving:may && moving];
     BOOL waiting = may && playing && _idle && !moving;
     if (waiting && !_wakeTimer) {
@@ -959,9 +964,7 @@ static float ease(float value, float target, double dt, double up, double down) 
 
 - (void)tick:(CADisplayLink *)link {
     // Notifications normally stop us first; this also covers a power/thermal change queued behind this tick.
-    if (!self.window || self.hidden || _inactive || UIApplication.sharedApplication.applicationState != UIApplicationStateActive
-        || NSProcessInfo.processInfo.lowPowerModeEnabled || SGRVisualiserStandsDownFor(NSProcessInfo.processInfo.thermalState)
-        || SGRPlayerIsTransitioning() || SGPlayerTransitionEnds() > CACurrentMediaTime()) {
+    if (![self mayRender] || SGRPlayerIsTransitioning() || SGPlayerTransitionEnds() > CACurrentMediaTime()) {
         [self updateMotion];
         return;
     }

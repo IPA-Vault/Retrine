@@ -588,7 +588,7 @@ static CGImageRef veilImage(NSData *rowData, CGFloat seam, CGFloat bottom, CGFlo
     NSUInteger _blurTurn;   // counts the lyrics' turns, so a fade cut short leaves the filter to the turn after it
     UIVisualEffectView *_seamBlur;
     CGFloat _aspect;
-    BOOL _timing;   // the give-up's count is running
+    NSTimer *_firstFrameDeadline;
     BOOL _checking;   // a failure's pass is on its way, so the item and the looper are read once for it
     BOOL _drawWatched;   // the layer's readiness is observed, so it comes off once
     AVPlayerItem *_watchedItem;   // the item the player has, watched for failing
@@ -640,6 +640,14 @@ static NSArray *liftColors(void) {
 
 static UIBlurEffect *blurEffect(void) {
     return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
+}
+
+static BOOL sg_inactive;
+
+static BOOL seen(UIView *view) {
+    UIWindow *window = view.window;
+    return window && !sg_inactive && UIApplication.sharedApplication.applicationState == UIApplicationStateActive
+        && !SGRPlayerLandscapeCovers(window);
 }
 
 // `mask` comes in from `from` to `to` (points down a layer `width` by `total`) in the middle, kBlurArc higher at the sides.
@@ -754,6 +762,7 @@ static CAReplicatorLayer *softCopy(void) {
         [center addObserver:self selector:@selector(updateMotionSoon) name:name object:nil];
     }
     [center addObserver:self selector:@selector(updateDim) name:UIAccessibilityDarkerSystemColorsStatusDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(updateMotion) name:SGRPlayerVisibilityDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(updateDim) name:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
     SGRObservePlayerTransition(self, ^(id owner) { [owner updateMotion]; });
     SGAddPlayerStateObserver(self);
@@ -769,6 +778,7 @@ static CAReplicatorLayer *softCopy(void) {
     // and the layer lets the player go before any of them can be freed playing.
     [self unwatch];
     [self dropLive];
+    [_firstFrameDeadline invalidate];
     [_player pause];
     [_looper disableLooping];
     _clip.player = nil;
@@ -1289,13 +1299,11 @@ static CAReplicatorLayer *softCopy(void) {
 // being in one. A failure is rebuilt only while this holds, so a pause, a detachment or a stand-down cancels
 // the recovery it would have had.
 - (BOOL)mayPlay {
-    BOOL front = UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-    return self.window && front && !SGRPlayerIsTransitioning() && !SGRReduceMotion() && !SGRMotionHeldForPowerOrHeat()
+    return seen(self) && !SGRPlayerIsTransitioning() && !SGRReduceMotion() && !SGRMotionHeldForPowerOrHeat()
         && !SGPlayerState().isPaused;
 }
 
 - (void)updateMotion {
-    BOOL front = UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
     BOOL may = [self mayPlay];
     if (may) [_player play];
     else [_player pause];
@@ -1309,18 +1317,19 @@ static CAReplicatorLayer *softCopy(void) {
         if (_watchedItem.status == AVPlayerItemStatusFailed || _looper.status == AVPlayerLooperStatusFailed) [self recover];
     }
     // A paused player still draws the clip's first frame, so the count runs whenever it is on screen in front.
-    if (_player && self.window && front && !_timing && !_clip.readyForDisplay) {
-        _timing = YES;
+    if (!_player || !seen(self) || _clip.readyForDisplay) {
+        [_firstFrameDeadline invalidate];
+        _firstFrameDeadline = nil;
+    } else if (!_firstFrameDeadline) {
         __weak SGRPlayerMotionView *weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kGiveUp * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        _firstFrameDeadline = [NSTimer timerWithTimeInterval:kGiveUp repeats:NO block:^(NSTimer *timer) {
             SGRPlayerMotionView *view = weakSelf;
             if (!view) return;
-            view->_timing = NO;
-            // Taken off screen meanwhile, the count starts again when it is back.
-            BOOL shown = view.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
-            if (shown && !view->_clip.readyForDisplay && view.gaveUp)
+            view->_firstFrameDeadline = nil;
+            if (seen(view) && !view->_clip.readyForDisplay && view.gaveUp)
                 view.gaveUp([NSString stringWithFormat:@"drew nothing in %.0f s", kGiveUp]);
-        });
+        }];
+        [NSRunLoop.mainRunLoop addTimer:_firstFrameDeadline forMode:NSRunLoopCommonModes];
     }
 }
 
@@ -1597,17 +1606,16 @@ UIView *SGRPlayerMotionPreview(void (^arrived)(BOOL)) {
 }
 
 static SGMotionFollower *sg_follower;
-static BOOL sg_inactive;
 
 static BOOL consumerVisible(void) {
-    return !sg_inactive && UIApplication.sharedApplication.applicationState == UIApplicationStateActive && SGRPlayerIsVisible();
+    return seen(SGRPlayerField()) && SGRPlayerIsVisible();
 }
 
-// An open player under Notification Center or another app, or a close the user may still cancel.
+// An open player under landscape, Notification Center or another app, or a close the user may still cancel.
 // Its view holds its frame (mayPlay); retaining the view does not require keeping the follower's tickets.
 static BOOL brieflyUnseen(void) {
     if (!sg_motion && !sg_coverClip) return NO;
-    return SGRPlayerClosePending() || (sg_inactive && SGRPlayerIsVisible());
+    return SGRPlayerClosePending() || (SGRPlayerIsVisible() && (sg_inactive || SGRPlayerLandscapeCovers(SGRPlayerField().window)));
 }
 
 // Spotify's units that are showing its music video, held weakly: one that goes without saying so lets go.
@@ -1630,11 +1638,6 @@ static BOOL animatedBackground(void) {
 
 static BOOL clipWanted(void) {
     return animatedBackground() && motionAllowed();
-}
-
-// The clip can be seen: in a window, with the app in front.
-static BOOL seen(UIView *view) {
-    return view.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
 }
 
 // The clip fades out over the cover coming back where the player is seen, and goes at once where not.
@@ -1878,15 +1881,20 @@ void SGPlayerMenuSetAnimatedArtwork(BOOL on) {
 }
 
 static void lifecycleChanged(NSNotificationName name) {
+    static BOOL reconciledVisible;
     BOOL background = [name isEqualToString:UIApplicationDidEnterBackgroundNotification];
     if (background || [name isEqualToString:UIApplicationWillResignActiveNotification]) sg_inactive = YES;
     else if ([name isEqualToString:UIApplicationDidBecomeActiveNotification]) sg_inactive = NO;
+    BOOL visible = consumerVisible();
+    if (visible && reconciledVisible && [name isEqualToString:SGRPlayerVisibilityDidChangeNotification]) return;
+    BOOL memoryWarning = [name isEqualToString:UIApplicationDidReceiveMemoryWarningNotification];
+    reconciledVisible = visible && !memoryWarning;
     sg_begun++;
-    if ([name isEqualToString:UIApplicationDidReceiveMemoryWarningNotification]) {
+    if (memoryWarning) {
         if (sg_motion || sg_coverClip) clear(NO);
         return;
     }
-    if (!consumerVisible()) {
+    if (!visible) {
         if (!brieflyUnseen() || (background && !sg_motionFile)) clear(NO);
         else if (!background) return;
     }
