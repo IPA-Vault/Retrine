@@ -52,6 +52,9 @@ static void (^gBeforeAnimate)(void);
 
 NSNotificationName const SGKaraokeLinesKeptNotification = @"harness.linesKept";
 NSNotificationName const SGRNowPlayingArtworkDidChangeNotification = @"harness.artwork";
+NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"harness.visibility";
+static UIWindow *coveredWindow;
+BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return window && window == coveredWindow; }
 const NSTimeInterval SGRCrossfade = 0.35;
 
 NSString *SGL(NSString *key, NSString *english) { return english; }
@@ -71,7 +74,8 @@ NSInteger SGKaraokePositionMs(void) { return gPositionMs; }
 NSInteger SGKaraokeDelayMs(void) { return 0; }
 NSArray<SGKaraokeLine *> *SGRLyricsSampleLines(void) { return nil; }
 NSInteger SGRLyricsSampleLength(void) { return 1; }
-void SGAudioSetOutputReader(SGAudioOutputReader reader) {}
+static SGAudioOutputReader outputReader;
+void SGAudioSetOutputReader(SGAudioOutputReader reader) { outputReader = reader; }
 void SGAddPlayerStateObserver(id<SGPlayerStateObserver> observer) {}
 // The playing track's URI, whatever is asked: the artwork below is always the playing track's own.
 NSString *SGURIString(id uri) { return gTrack; }
@@ -366,6 +370,18 @@ int main(void) {
 
         // The link asks for the rate the view draws at, its maximum the screen's.
         gWindow = window;
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        HARNESS_CHECK([view valueForKey:@"_link"] && outputReader);
+        coveredWindow = (UIWindow *)window;
+        [center postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
+        HARNESS_CHECK(![view valueForKey:@"_link"] && !outputReader);
+        [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        HARNESS_CHECK(![view valueForKey:@"_link"] && !outputReader);
+        coveredWindow = nil;
+        [center postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
+        HARNESS_CHECK([view valueForKey:@"_link"] && outputReader);
         HARNESS_CHECK(window.screen.maximumFramesPerSecond == 120);
         id<Probe> probe = (id<Probe>)view;
         [probe setMoving:YES];
