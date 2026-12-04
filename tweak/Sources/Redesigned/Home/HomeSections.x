@@ -353,11 +353,13 @@ void SGRHomeMeasureAgain(UIView *view) {
     return result;
 }
 
-// The cell's own passes may size the content to the cell again.
+// The cell's own passes may size the content to the cell again. A section kept and laid out (a banner come into view)
+// is what the page shows (HomeHeader.x).
 - (void)layoutSubviews {
     %orig;
     NSNumber *natural = objc_getAssociatedObject(self, &kCollapsedKey);
     if (natural) SGRCollapseCell((UICollectionViewCell *)self, natural.doubleValue, &kCollapsedKey);
+    else SGRHomeContentChanged((UIView *)self);
 }
 
 - (void)prepareForReuse {

@@ -14,6 +14,8 @@ void SGRRollingDigitsTextChanged(UIView *view) {}
 BOOL SGRRollingDigitsWatched(UIView *view) { return NO; }
 UIColor *SGRAccentColor(void) { return UIColor.whiteColor; }
 UIFont *SGMonospacedDigitsFont(UIFont *font) { return font; }
+// The Friday ring's reading of a page (HomeHeader.x), which these sections do not need.
+void SGRHomeContentChanged(UIView *view) {}
 
 @interface ShelfNoIntrinsicContentSizeButton : UIView
 @end

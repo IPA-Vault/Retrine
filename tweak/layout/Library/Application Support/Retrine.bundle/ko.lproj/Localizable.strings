@@ -3015,6 +3015,7 @@
 "settings.search_tab.cards.header" = "카테고리 카드";
 "settings.search_tab.glass_cards.subtitle" = "각 카드를 고유 색상의 Liquid Glass로 표시합니다. 끄면 Spotify 기본 카드로 표시됩니다.";
 "settings.search_tab.glass_cards.title" = "색조 글래스";
+"settings.search_tab.header.header" = "헤더";
 "settings.search_tab.hide.header" = "검색에서 숨기기";
 "settings.search_tab.hide.note" = "카테고리 카드는 항상 표시됩니다.";
 "settings.search_tab.hide.other.subtitle" = "프로모션과 Spotify가 보내는 기타 섹션";
@@ -3022,6 +3023,8 @@
 "settings.search_tab.hide.watch_feeds.subtitle" = "볼 수 있는 플레이리스트, 추천 에피소드 둘러보기";
 "settings.search_tab.hide.watch_feeds.title" = "동영상 캐러셀";
 "settings.search_tab.preview.a11y" = "검색 미리보기";
+"settings.search_tab.spotify_codes.subtitle" = "Spotify 코드를 스캔하는 Spotify 카메라를 프로필 사진 옆에 표시합니다";
+"settings.search_tab.spotify_codes.title" = "Spotify 코드";
 "settings.search_tab.title" = "검색";
 
 "settings.signing.action.copy_bundle_id" = "번들 ID 복사";

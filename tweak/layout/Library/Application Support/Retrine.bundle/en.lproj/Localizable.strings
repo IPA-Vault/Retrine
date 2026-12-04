@@ -3064,6 +3064,7 @@
 "settings.search_tab.cards.header" = "Category cards";
 "settings.search_tab.glass_cards.subtitle" = "Each card as Liquid Glass in its own color. Off, the cards are Spotify's own.";
 "settings.search_tab.glass_cards.title" = "Tinted glass";
+"settings.search_tab.header.header" = "Header";
 "settings.search_tab.hide.header" = "Hide on Search";
 "settings.search_tab.hide.note" = "The category cards always stay.";
 "settings.search_tab.hide.other.subtitle" = "Promos and any other section Spotify sends";
@@ -3071,6 +3072,8 @@
 "settings.search_tab.hide.watch_feeds.subtitle" = "Playlists you can watch, Explore episodes for you";
 "settings.search_tab.hide.watch_feeds.title" = "Video carousels";
 "settings.search_tab.preview.a11y" = "Preview of Search";
+"settings.search_tab.spotify_codes.subtitle" = "Spotify's camera beside the avatar, to scan a Spotify Code";
+"settings.search_tab.spotify_codes.title" = "Spotify Codes";
 "settings.search_tab.title" = "Search";
 
 "settings.signing.action.copy_bundle_id" = "Copy the bundle id";
