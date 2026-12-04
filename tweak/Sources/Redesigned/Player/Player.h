@@ -129,6 +129,7 @@ UIView *SGRPlayerShowingCover(void);
 // The cover on screen as it is drawn, its paused shrink included, in `host`'s coordinates; CGRectNull
 // when no cover has laid out.
 CGRect SGRPlayerCoverFrameIn(UIView *host);
+CGRect SGRPlayerCoverCDFrameIn(UIView *host, CFTimeInterval *phase);
 // The scale the cover is drawn at: 1 while playing, its shrink while paused, so a stand-in can draw its
 // corners the size the cover's are.
 CGFloat SGRPlayerCoverScale(void);
