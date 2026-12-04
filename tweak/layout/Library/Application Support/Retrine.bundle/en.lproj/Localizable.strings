@@ -693,11 +693,11 @@
 
 "settings.environment.app_changes.message" = "Some of what Retrine does needs changes to the app that only its IPA build makes. Without them, %@. Build the IPA with Retrine instead of injecting its .deb.";
 "settings.environment.app_changes.title" = "Installed without Retrine's app changes";
-"settings.environment.chroma.action.keep" = "Keep";
-"settings.environment.chroma.alert.message" = "Its Karaoke voice model and its saved lock screen videos are still in Spotify's storage, and Retrine uses neither. Your listening history and audio effects stay.";
-"settings.environment.chroma.alert.title" = "Chroma left %@ on this iPhone";
-"settings.environment.chroma.subtitle" = "%@ Retrine never uses. Tap to delete";
-"settings.environment.chroma.title" = "Chroma left files behind";
+"settings.environment.leftovers.action.keep" = "Keep";
+"settings.environment.leftovers.alert.message" = "Its Karaoke voice model and its saved lock screen videos are still in Spotify's storage, and Retrine uses neither. Your listening history and audio effects stay.";
+"settings.environment.leftovers.alert.title" = "A previous tweak left %@ on this iPhone";
+"settings.environment.leftovers.subtitle" = "%@ Retrine never uses. Tap to delete";
+"settings.environment.leftovers.title" = "A previous tweak left files behind";
 "settings.environment.current_version.subtitle" = "This is %@. Tap for what that does";
 "settings.environment.eevee.message" = "Retrine already blocks ads and brings lyrics, and EeveeSpotify hooks the same parts of Spotify. With both, Spotify can freeze as it starts or show the wrong lyrics. Sign Spotify again without EeveeSpotify.";
 "settings.environment.eevee.title" = "EeveeSpotify is injected too";

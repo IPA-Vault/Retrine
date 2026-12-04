@@ -322,10 +322,10 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
     return [NSPropertyListSerialization propertyList:value isValidForFormat:NSPropertyListBinaryFormat_v1_0];
 }
 
-// Settings exported by Chroma (spoti.pw 0.50) under its own names, in ours. Its player background knows only
+// Settings exported by spoti.pw 0.50 under its own names, in ours. Its player background knows only
 // Fluid (0) and Animated (1); its artwork sources call Spotify's clips "spotify". Its menu row cache and
 // one-time notices have no counterpart and are left out.
-static NSDictionary *fromChroma(NSDictionary *settings) {
+static NSDictionary *fromSpotiExport(NSDictionary *settings) {
     NSDictionary<NSString *, NSString *> *renamed = @{
         @"spotifyglass.redesign.sing": @"spotifyglass.sing",
         @"spotifyglass.redesign.sing.ignoreHeat": @"spotifyglass.sing.ignoreHeat",
@@ -358,7 +358,7 @@ static NSDictionary *fromChroma(NSDictionary *settings) {
 }
 
 static void importSettings(NSDictionary *settings, NSUserDefaults *store, NSDictionary *stored) {
-    settings = fromChroma(settings);
+    settings = fromSpotiExport(settings);
     NSDictionary *registered = [store volatileDomainForName:NSRegistrationDomain];
     for (NSString *key in stored)
         if (!settings[key] && importable(key, stored[key], registered)) [store removeObjectForKey:key];

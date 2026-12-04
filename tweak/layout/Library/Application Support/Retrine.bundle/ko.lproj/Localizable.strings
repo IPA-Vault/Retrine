@@ -770,11 +770,11 @@
 
 "settings.environment.app_changes.message" = "Retrine의 일부 기능은 IPA 빌드 과정에서만 적용할 수 있는 앱 수정 사항이 필요합니다. 이러한 수정이 없으면 %@. .deb 파일을 주입하는 대신 Retrine을 포함하여 IPA를 직접 빌드하세요.";
 "settings.environment.app_changes.title" = "Retrine의 앱 수정 사항 없이 설치됨";
-"settings.environment.chroma.action.keep" = "유지";
-"settings.environment.chroma.alert.message" = "Chroma의 노래방 음성 모델과 저장된 잠금 화면 비디오가 여전히 Spotify 저장 공간에 남아 있으며, Retrine은 둘 다 사용하지 않습니다. 감상 기록과 오디오 효과는 유지됩니다.";
-"settings.environment.chroma.alert.title" = "Chroma가 이 iPhone에 남긴 파일 %@";
-"settings.environment.chroma.subtitle" = "Retrine이 사용하지 않는 %@. 탭하여 삭제";
-"settings.environment.chroma.title" = "Chroma 잔여 파일이 남아 있음";
+"settings.environment.leftovers.action.keep" = "유지";
+"settings.environment.leftovers.alert.message" = "이전에 설치한 트윅의 노래방 음성 모델과 저장된 잠금 화면 비디오가 여전히 Spotify 저장 공간에 남아 있으며, Retrine은 둘 다 사용하지 않습니다. 감상 기록과 오디오 효과는 유지됩니다.";
+"settings.environment.leftovers.alert.title" = "이전 트윅이 이 iPhone에 남긴 파일 %@";
+"settings.environment.leftovers.subtitle" = "Retrine이 사용하지 않는 %@. 탭하여 삭제";
+"settings.environment.leftovers.title" = "이전 트윅이 남긴 파일이 있음";
 "settings.environment.current_version.subtitle" = "현재 버전은 %@입니다. 탭하여 영향 확인";
 "settings.environment.eevee.message" = "Retrine은 이미 광고를 차단하고 가사를 제공하며, EeveeSpotify는 Spotify의 동일한 부분을 후킹합니다. 둘 다 사용하면 시작 시 Spotify가 멈추거나 잘못된 가사가 표시될 수 있습니다. EeveeSpotify 없이 Spotify를 다시 서명하세요.";
 "settings.environment.eevee.title" = "EeveeSpotify도 함께 주입됨";
