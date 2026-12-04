@@ -16,6 +16,22 @@
 * 푸터 AirPlay·기기 색상·가사 상태·배속/피치 기억 반영 ([19cc206](https://github.com/oneulddu/Retrine/commit/19cc206f38fe44b2f3c173c6bc1fe2897f88f3e2))
 * 플레이어를 닫았다 연 뒤 믹스 아트워크 전환 누락 수정 ([#91](https://github.com/oneulddu/Retrine/issues/91)) ([7b8d197](https://github.com/oneulddu/Retrine/commit/7b8d1974b9f30ea2af4b5378ded9aa930b84c2de))
 
+<!-- en -->
+**English**
+
+### Fixes
+
+* Added AI DJ queue support and Let DJ Pick ([47ea193](https://github.com/oneulddu/Retrine/commit/47ea1939c7e7b4de39ed4b9a412f0dd0315fadc1))
+* Kept player card height steady while expanding on iPad to reduce the black flash ([#98](https://github.com/oneulddu/Retrine/issues/98)) ([#103](https://github.com/oneulddu/Retrine/issues/103)) ([1bf65be](https://github.com/oneulddu/Retrine/commit/1bf65be2183fba3e8a245b08ad71e55716955415))
+* Hid the Redesigned settings search bar until pulled down ([#101](https://github.com/oneulddu/Retrine/issues/101)) ([#102](https://github.com/oneulddu/Retrine/issues/102)) ([eb2da95](https://github.com/oneulddu/Retrine/commit/eb2da955e744e895bd6803856f8095801a84a5ad))
+* Improved Safari extension link coverage and single automatic handoff ([#100](https://github.com/oneulddu/Retrine/issues/100)) ([38ccf58](https://github.com/oneulddu/Retrine/commit/38ccf5882d79e451780fea4686b52a8825544aec))
+* Added a Safari extension to open Spotify links in Retrine ([#100](https://github.com/oneulddu/Retrine/issues/100)) ([b67c53c](https://github.com/oneulddu/Retrine/commit/b67c53c8899388e690df522c527f89caff0b6703))
+* Updated compatibility for Spotify 9.2.4 alongside ad, upsell, SongDNA, and music video improvements ([4cfffcb](https://github.com/oneulddu/Retrine/commit/4cfffcb73af32dc392d8b7c9a15660c11369d76c))
+* Updated menus, grouped headers, Search camera button, Library Create, entity sorting, and Friday rings ([d15555a](https://github.com/oneulddu/Retrine/commit/d15555a007c6c0bc3b1503904d94201606487c38))
+* Added speed and pitch memory tile, DJ action search, and updated feature documentation ([8250d62](https://github.com/oneulddu/Retrine/commit/8250d62ffd7e4f34c7995b0e9446550e4628bf32))
+* Updated footer AirPlay route handling, device colors, lyrics state, and per-song speed and pitch memory ([19cc206](https://github.com/oneulddu/Retrine/commit/19cc206f38fe44b2f3c173c6bc1fe2897f88f3e2))
+* Fixed missing mix artwork transitions after closing and reopening the player ([#91](https://github.com/oneulddu/Retrine/issues/91)) ([7b8d197](https://github.com/oneulddu/Retrine/commit/7b8d1974b9f30ea2af4b5378ded9aa930b84c2de))
+
 ## [1.0.1-beta.10](https://github.com/oneulddu/Retrine/compare/v1.0.1-beta.9...v1.0.1-beta.10) (2026-12-03)
 
 
