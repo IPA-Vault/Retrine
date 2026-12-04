@@ -252,7 +252,7 @@ UIViewController *SGPlayerSettingsPage(void) {
     // AirPods gestures, the lock screen widget and Vibrations have rows of their own on Mod Settings' main page.
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObject:SGSection(nil, @[
         named(SGPageRow(SGL(@"settings.player.gestures.title", @"Gestures"), ^UIViewController *{ return SGGesturesSettingsPage(); }), @"player.gestures"),
-        remember,
+        SGWithTile(remember, @"speedometer", UIColor.systemOrangeColor),
     ])];
     if (native) {
         [sections addObject:SGSection(nil, @[
@@ -283,5 +283,7 @@ UIViewController *SGPlayerSettingsPage(void) {
     // rows and the Mini player section under it.
     [sections addObject:SGDJSettingsSection()];
     if (!native) return SGRPlayerSettingsPage(sections);
-    return [[SGModPage alloc] initWithTitle:SGL(@"settings.player.title", @"Player") intro:SGRestartNote sections:sections footer:nil];
+    SGModPage *page = [[SGModPage alloc] initWithTitle:SGL(@"settings.player.title", @"Player") intro:SGRestartNote sections:sections footer:nil];
+    page.tiles = YES;
+    return page;
 }

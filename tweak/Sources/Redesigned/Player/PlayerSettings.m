@@ -1386,6 +1386,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
     [sections addObjectsFromArray:more];
     NSString *footer = SGL(@"settings.player.footer.v2", @"Background changes apply immediately. You can also choose a background from the player's ⋯ menu.");
     SGRPlayerPage *page = [[SGRPlayerPage alloc] initWithTitle:SGL(@"settings.player.title", @"Player") intro:nil sections:sections footer:footer];
+    page.tiles = YES;
     weakPlayerPage = page;
     page.preview = preview;
     page.backgrounds = backgrounds;

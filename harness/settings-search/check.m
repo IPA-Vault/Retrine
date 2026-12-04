@@ -128,9 +128,9 @@ static void runChecks(void) {
         SGSetEnabled(SGKeyDJQueuePickButton, on.boolValue);
         SGSettingsIndex *dj = [SGSettingsIndex new];
         [dj startWithRoot:[[SGModPage alloc] initWithTitle:@"Player" intro:nil sections:@[SGDJSettingsSection()] footer:nil]];
-        check([[titles([dj hitsForQuery:@"Next DJ Set action"]) filteredArrayUsingPredicate:
+        check([[titles([dj hitsForQuery:@"Let DJ pick"]) filteredArrayUsingPredicate:
                [NSPredicate predicateWithFormat:@"SELF == %@", @"Next DJ Set action"]] count] == on.unsignedIntegerValue,
-              @"DJ action search follows the button switch");
+              @"searching for Let DJ pick finds the visible action setting");
     }
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyDJQueuePickButton];
     [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyDJQueue];

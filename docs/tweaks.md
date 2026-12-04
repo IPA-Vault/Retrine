@@ -134,6 +134,22 @@ music/off isolation, failure caching, migration, Ask, markers, stats and request
 without a network or Spotify account. `harness/onboarding/sponsorblock-check.sh` renders
 the settings and tour opt-in in English and Korean.
 
+## Player, queue and header controls
+
+In either look, **Player → Remember Speed & Pitch** restores the last values the listener set
+with the sliders, not a temporary speed applied for an individual song. **Player → DJ queue**
+shows the DJ's upcoming tracks in Spotify's queue, where they can be reordered or removed.
+Restart after changing DJ queue. The **Next DJ Set** button and its action change immediately:
+skip to the next segment, or let the DJ pick a new mix by sending a request in English.
+
+In the iOS 26 redesign, **Music app icons** follows the active audio route in the player footer.
+**Color the device button** controls its accent independently. The lyrics glyph distinguishes
+available and unavailable lyrics. The Search settings can put Spotify's own Codes camera beside
+the avatar. Grouped header controls restore when their menu closes, and Library's + opens
+Spotify's Create actions. Album rows and entity headers follow their page layout; the Friday
+ring around Home's header pill takes its color from New Music Friday artwork (the banner, then
+the card cover, else pink and purple).
+
 ## Layers
 
 The mod has two looks, picked by Redesigned UI at the top of Mod Settings: Spotify's own screens with the mod's
@@ -2185,7 +2201,7 @@ Redesigned:
                   Podcasts and Audiobooks chips and takes Home back to the default chip once when one was chosen, at once
                   when flipped; harness/home-podcasts/) and the avatar, 6 pt apart and kept so through an iPad's turns and
                   window resizes (the page's pass lays the header out before reading it; harness/home-header/), on a Friday (the device's calendar, read as the
-                  header lays out) a thin ring of pinks and purples turning round that pill (a turn in 6 s at no more than
+                  header lays out) a thin ring turning round that pill, colored from New Music Friday artwork (the banner's color, else the card cover's, else pinks and purples; a turn in 6 s at no more than
                   30 frames a second, still under Reduce Motion, going and coming back with the pill as the title row
                   scrolls and still while gone), and Top picks
                   (the first shelf, or the one Cards from names, found in Spotify's feed model before its cells are
@@ -2200,7 +2216,7 @@ Redesigned:
                   of each scroll's frames and the hooks' time (Home.h lists its files)
     Search/       the Browse page decluttered to its category cards (an allow list of the list's cells: the watch feed
                   carousels and promos collapse (each on a switch of the Search page, on until switched off, and back when it is off), and the cards move up by the spacing they leave, the list's end with them), the header the way Home
-                  has it without the camera, and each card as Liquid Glass tinted by its own color, read off the Box's
+                  has it, without the camera by default (with Spotify Codes on, Spotify's camera sits beside the avatar), and each card as Liquid Glass tinted by its own color, read off the Box's
                   shape layer, its name the redesign's own label over Spotify's transparent one, Headline semibold (17 pt,
                   capped at Large) 12 pt in from the top leading corner on up to two lines on every card, where Spotify
                   draws 16 or 14 by the name's length (SearchCards.x placeTitle; Search.h lists its files)

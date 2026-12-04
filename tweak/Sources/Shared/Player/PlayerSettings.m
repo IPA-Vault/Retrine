@@ -15,9 +15,11 @@ SGModSection *SGDJSettingsSection(void) {
         SGL(@"settings.dj.button_detail", @"Show Next DJ Set beside Edit in the DJ queue"), SGKeyDJQueuePickButton);
     button.waitsOn = SGKeyDJQueue;
     button.visible = ^BOOL { return SGEnabled(SGKeyDJQueue); };
+    NSArray *modes = @[SGL(@"settings.dj.skip", @"Skip to next DJ segment"), SGL(@"settings.dj.request", @"Let DJ pick (request)")];
     SGModRow *action = SGChoiceRow(SGL(@"settings.dj.action", @"Next DJ Set action"),
         SGL(@"settings.dj.action_detail", @"Choose what the queue button does"), SGKeyDJQueueSetMode,
-        @[SGL(@"settings.dj.skip", @"Skip to next DJ segment"), SGL(@"settings.dj.request", @"Let DJ pick (request)")], SGDJQueueSetModeSkip);
+        modes, SGDJQueueSetModeSkip);
+    SGSearchKeywords(action, [modes componentsJoinedByString:@" "]);
     action.visible = ^BOOL { return SGEnabled(SGKeyDJQueue) && SGEnabled(SGKeyDJQueuePickButton); };
     action.choiceNotes = @[SGL(@"settings.dj.skip_note", @"Start the next segment without sending a request."),
         SGL(@"settings.dj.request_note", @"Ask DJ for a new mix based on your taste. The request is sent in English.")];
