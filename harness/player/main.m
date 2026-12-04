@@ -1607,6 +1607,13 @@ static void loadLyrics(void) {
     unitSpace(!ownerChip);
     if (emptyLine) SGKaraokeKeepLines(SGKaraokePlayingTrack(), nil);
     [self layOut];
+    if ([scenario() isEqual:@"lyrics-open"]) {
+        HarnessWhen(@"portrait player with artwork and lyrics", ^BOOL{
+            return host.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+                   SGRNowPlayingArtwork(NULL, NULL) && SGRPlayerLyricsAvailable();
+        }, ^{ [self checkLyricsOpen:player info:info]; });
+        return YES;
+    }
     if ([scenario() isEqual:@"cancel-dismissal"]) {
         afterState(PLAYER_GATE(SGRPlayerLyricsAvailable() && host.window), ^{
             SGRPlayerToggleLyrics();
@@ -5602,6 +5609,8 @@ static UIView *lyricsOverlay(UIView *host) {
     }
     return nil;
 }
+
+#include "lyrics-open.inc"
 
 // Whether the lines' own tap, the one that seeks, is on.
 static BOOL linesSeek(SGRKaraokeView *lyrics) {
