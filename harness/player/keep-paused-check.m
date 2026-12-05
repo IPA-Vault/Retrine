@@ -97,9 +97,10 @@ static void report(SPTEsperantoPlayer *source, SPTPlayerState *state) {
 }
 
 static void next(SPTEsperantoPlayer *player) {
+    BOOL outerExpectation = expectedMuteAtIngress;
     expectedMuteAtIngress = YES;
     HARNESS_CHECK([player skipToNextTrackWithOptions:nil track:nil loggingParams:nil] == player);
-    expectedMuteAtIngress = NO;
+    expectedMuteAtIngress = outerExpectation;
 }
 
 static void previous(SPTEsperantoPlayer *player) {
@@ -112,7 +113,7 @@ static void awaitSignal(dispatch_semaphore_t s) {
     HARNESS_CHECK(dispatch_semaphore_wait(s, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)) == 0);
 }
 
-static void overlapRead(dispatch_block_t skip, dispatch_block_t intervening) {
+static dispatch_block_t stallRead(dispatch_block_t skip) {
     dispatch_semaphore_t captured = dispatch_semaphore_create(0), proceed = dispatch_semaphore_create(0);
     dispatch_semaphore_t returned = dispatch_semaphore_create(0);
     duringRead = ^{
@@ -125,10 +126,17 @@ static void overlapRead(dispatch_block_t skip, dispatch_block_t intervening) {
         dispatch_semaphore_signal(returned);
     });
     awaitSignal(captured);
+    return ^{
+        dispatch_semaphore_signal(proceed);
+        awaitSignal(returned);
+        duringRead = nil;
+    };
+}
+
+static void overlapRead(dispatch_block_t skip, dispatch_block_t intervening) {
+    dispatch_block_t resumeRead = stallRead(skip);
     intervening();
-    dispatch_semaphore_signal(proceed);
-    awaitSignal(returned);
-    duringRead = nil;
+    resumeRead();
 }
 
 static void foreignCommands(SPTEsperantoPlayer *owner) {
@@ -210,6 +218,72 @@ static void nextAfterCompletion(SPTEsperantoPlayer *player) {
         expectLanding(player, @"B", @"C");
     });
     expectLanding(player, @"C", nil);
+}
+
+static void nextAcrossThreeProgressions(SPTEsperantoPlayer *player) {
+    live = snapshot(@"C", @"D", YES, NO);
+    [live setValue:@30 forKey:@"position"];
+    previous(player);
+    NSArray<dispatch_block_t> *progressions = @[
+        ^{
+            live = snapshot(@"C", @"D", NO, NO);
+            report(player, live);
+        },
+        ^{
+            live = snapshot(@"C", @"D", YES, NO);
+            report(player, live);
+        },
+        ^{
+            next(player);
+            expectLanding(player, @"D", @"E");
+        }
+    ];
+    __block NSUInteger i = 0;
+    duringRead = ^{
+        progressions[i++]();
+        interceptRead = i < progressions.count;
+    };
+    interceptRead = YES;
+    next(player);
+    interceptRead = NO;
+    duringRead = nil;
+    expectLanding(player, @"E", nil);
+}
+
+static SPTPlayerState *rewindSnapshot(BOOL paused, double position) {
+    SPTPlayerState *state = snapshot(@"C", nil, paused, NO);
+    [state setValue:@[entry(@"B")] forKey:@"reverse"];
+    [state setValue:@(position) forKey:@"position"];
+    return state;
+}
+
+static void previousInsideRewindPause(SPTEsperantoPlayer *player) {
+    unsigned beforePause = pauses, beforeSeek = seeks;
+    live = rewindSnapshot(YES, 30);
+    previous(player);
+    duringPause = ^{ previous(player); };
+    live = rewindSnapshot(NO, 3.2);
+    report(player, live);
+    duringPause = nil;
+    HARNESS_CHECK(pauses == beforePause + 1 && seeks == beforeSeek && live.position == 3.2 && muted);
+    expectLanding(player, @"C", nil);
+}
+
+static void previousAcrossRewindSeek(SPTEsperantoPlayer *player) {
+    live = rewindSnapshot(YES, 30);
+    previous(player);
+    __block dispatch_block_t resumeRead;
+    duringPause = ^{
+        resumeRead = stallRead(^{ previous(player); });
+        // seekTo: updates live; the stalled getter must retain its pre-seek snapshot.
+        live = rewindSnapshot(NO, 3.2);
+    };
+    live = rewindSnapshot(NO, 3.2);
+    report(player, live);
+    duringPause = nil;
+    HARNESS_CHECK(resumeRead && live.position == 0 && muted);
+    resumeRead();
+    expectLanding(player, @"B", nil);
 }
 
 static void synchronousAck(SPTEsperantoPlayer *player) {
@@ -314,7 +388,7 @@ static void cancelDuringRead(SPTEsperantoPlayer *player, dispatch_block_t cancel
 
 static void twoPrevious(SPTEsperantoPlayer *player, BOOL rewindReported) {
     pauses = seeks = 0;
-    NSArray *history = @[entry(@"B"), entry(@"A")];
+    NSArray *history = @[entry(@"A"), entry(@"B")];
     live = snapshot(@"C", nil, YES, NO);
     [live setValue:@30 forKey:@"position"];
     [live setValue:history forKey:@"reverse"];
@@ -331,6 +405,9 @@ static void twoPrevious(SPTEsperantoPlayer *player, BOOL rewindReported) {
     report(player, live);
     HARNESS_CHECK(muted && pauses == (unsigned)rewindReported && seeks == (unsigned)rewindReported);
     expectLanding(player, @"B", nil);
+    [live setValue:@[entry(@"A")] forKey:@"reverse"];
+    previous(player);
+    expectLanding(player, @"A", nil);
 }
 
 static void glyphTimeout(SPTEsperantoPlayer *player) {
@@ -377,6 +454,9 @@ __attribute__((constructor)) static void runKeepPausedChecks(void) {
                 queuedSkips(player, YES);
                 unmatchableSkips(player);
                 nextAfterCompletion(player);
+                nextAcrossThreeProgressions(player);
+                previousInsideRewindPause(player);
+                previousAcrossRewindSeek(player);
                 cancelDuringRead(player, ^{ next(player); deadlines.lastObject(); });
                 synchronousAck(player);
                 previousAtTwoSeconds(player);

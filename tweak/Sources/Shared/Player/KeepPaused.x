@@ -169,7 +169,10 @@ static BOOL rewound(double position, double from) {
     os_unfair_lock_lock(&sg_lock);
     if (sg_generation == token) {
         if (sg_phase == PauseAcknowledged) endHoldLocked(StateEpoch);
-        else sg_phase = AwaitPaused;
+        else {
+            sg_phase = AwaitPaused;
+            bumpReceiverEpoch(player, StateEpoch);
+        }
     }
     os_unfair_lock_unlock(&sg_lock);
 }
@@ -185,7 +188,7 @@ static SGSkipQueue *queueOf(SPTPlayerState *state) {
     SGSkipQueue *queue = [SGSkipQueue new];
     queue->playback = playback;
     NSMutableArray *uids = [NSMutableArray array];
-    for (id track in state.reverse.reverseObjectEnumerator) [uids addObject:entryUID(track) ?: @""];
+    for (id track in state.reverse) [uids addObject:entryUID(track) ?: @""];
     queue->current = uids.count;
     [uids addObject:entryUID(state.track) ?: @""];
     for (id track in state.future) [uids addObject:entryUID(track) ?: @""];
@@ -208,8 +211,8 @@ static void commitSkipLocked(id<SPTPlayer> player, BOOL previous, BOOL dj, BOOL 
     BOOL liveAtCursor = !continuing;
     if (continuing && queue && [sg_destination isEqual:queue->entries[queue->current]]) {
         BOOL samePlayback = [queue->playback isEqual:sg_queue->playback];
-        // A pending rewind already has this UID before Spotify moves the playhead.
-        liveAtCursor = sg_rewindFrom ? samePlayback && (sg_pausedPlayback || rewound(position, sg_rewindFrom)) : !samePlayback;
+        // Only after the seek returns is the rewind cursor at zero regardless of the reported position.
+        liveAtCursor = sg_rewindFrom ? sg_phase != AwaitPaused && samePlayback && rewound(position, sg_rewindFrom) : !samePlayback;
     }
     if (!queue) queue = sg_queue;
     NSUInteger cursor = queue->current;
@@ -242,7 +245,7 @@ static void willSkip(id<SPTPlayer> player, id track, BOOL previous) {
     os_unfair_lock_unlock(&sg_lock);
     if (!local || !SGFlag(SGKeyKeepPausedOnSkip, NO)) return;
 
-    const unsigned maxStateReads = 3;
+    const unsigned maxStateReads = 16;
     for (unsigned read = 0; read < maxStateReads; ++read) {
         SPTPlayerState *state = player.state;
         BOOL dj = SGIsDJSession(state), paused = state.isPaused;
