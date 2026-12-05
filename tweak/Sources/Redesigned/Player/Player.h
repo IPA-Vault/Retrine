@@ -320,6 +320,10 @@ void SGRPlayerPaintCover(UIView *stack);
 #define SGRKeyPlayerMusicIcons @"spotifyglass.redesign.player.musicIcons"
 #define SGRKeyPlayerLitDevice @"spotifyglass.redesign.player.litDevice"
 void SGRPlayerRefreshConnect(void);
+// The footer's Connect glyph while it names the product this iPhone plays through (AirPods, Beats, a HomePod), for
+// Spotify's Connect sheet (PlayerConnectSheet.x); nil while a Connect device plays, the output has only a generic glyph,
+// it changed since the player last looked, or the switch above is off.
+NSString *SGRPlayerLocalProductSymbol(void);
 // What one of the redesign's footer buttons draws (PlayerFooter.x): its own symbol while the switch above is on; while
 // it is off, Spotify's Encore glyph `encoreName` ("quote", "quoteActive" or "queue") in its place, in the
 // symbol's color, the symbol hidden. Asked on every pass of the footer, so the switch reaches it live; hands back the
@@ -330,6 +334,8 @@ UIView *SGRPlayerFooterGlyph(SGRGlyphButton *button, NSString *encoreName);
 // Player page (PlayerSettings.m), so the open player follows without a restart. Watching a view again changes nothing.
 void SGRPlayerWatchLook(UIView *unitView);
 void SGRPlayerLookChanged(void);
+// Music app icons flipped: the Connect glyph is looked up again, the connected device's own with them on (PlayerFooter.x).
+void SGRPlayerMusicIconsChanged(void);
 
 // Shuffle and repeat left out of the controls (PlayerControls.x), each on its own switch under Hide on the player, the
 // way the Music app keeps them off its main controls. Off until switched on, read at launch. The buttons go by alpha
