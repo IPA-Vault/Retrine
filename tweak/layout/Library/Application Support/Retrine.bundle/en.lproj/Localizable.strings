@@ -2790,7 +2790,7 @@
 "settings.player.ipad.repeat.all" = "All";
 "settings.player.ipad.repeat.one" = "One";
 "settings.player.ipad.shuffle" = "Shuffle";
-"settings.player.keep_paused.subtitle" = "Next and previous keep a paused song paused";
+"settings.player.keep_paused.subtitle" = "Keep playback paused when skipping on this device";
 "settings.player.keep_paused.title" = "Stay paused on skip";
 "settings.player.landscape.pause" = "Pause";
 "settings.player.landscape.play" = "Play";
