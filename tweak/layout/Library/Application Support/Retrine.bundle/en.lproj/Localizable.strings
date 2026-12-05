@@ -46,6 +46,34 @@
 
 "dj.unavailable" = "Next DJ Set unavailable";
 
+"menu.default" = "Default";
+
+"menu.edit_hint" = "Tap an item to move it between menus. Drag the handle to change its order.";
+
+"menu.hide" = "Hide song";
+
+"menu.icons" = "Show menu icons";
+
+"menu.icons_hint" = "Show icons beside menu items. Changes apply immediately.";
+
+"menu.keywords" = "reorder\nmore\nSpotify options";
+
+"menu.lyrics_pip" = "Lyrics Picture in Picture";
+
+"menu.main" = "Main menu";
+
+"menu.more" = "More";
+
+"menu.more_count" = "%lu in More";
+
+"menu.player" = "Player menu";
+
+"menu.reset" = "Reset to default";
+
+"menu.section" = "Menus";
+
+"menu.spotify" = "Spotify options";
+
 "player.audio_quality.about_kbps" = "About %ld kbps";
 "player.audio_quality.accessibility" = "Audio quality, %@";
 "player.audio_quality.badge.high" = "High Quality";
@@ -693,16 +721,16 @@
 
 "settings.environment.app_changes.message" = "Some of what Retrine does needs changes to the app that only its IPA build makes. Without them, %@. Build the IPA with Retrine instead of injecting its .deb.";
 "settings.environment.app_changes.title" = "Installed without Retrine's app changes";
-"settings.environment.leftovers.action.keep" = "Keep";
-"settings.environment.leftovers.alert.message" = "Its Karaoke voice model and its saved lock screen videos are still in Spotify's storage, and Retrine uses neither. Your listening history and audio effects stay.";
-"settings.environment.leftovers.alert.title" = "A previous tweak left %@ on this iPhone";
-"settings.environment.leftovers.subtitle" = "%@ Retrine never uses. Tap to delete";
-"settings.environment.leftovers.title" = "A previous tweak left files behind";
 "settings.environment.current_version.subtitle" = "This is %@. Tap for what that does";
 "settings.environment.eevee.message" = "Retrine already blocks ads and brings lyrics, and EeveeSpotify hooks the same parts of Spotify. With both, Spotify can freeze as it starts or show the wrong lyrics. Sign Spotify again without EeveeSpotify.";
 "settings.environment.eevee.title" = "EeveeSpotify is injected too";
 "settings.environment.fallback.message" = "Spotify did not get going with the redesign on iOS %@, so it is back in Native and Redesigned UI is off. Mod Settings can turn it on again.";
 "settings.environment.fallback.title" = "The redesign did not start";
+"settings.environment.leftovers.action.keep" = "Keep";
+"settings.environment.leftovers.alert.message" = "Its Karaoke voice model and its saved lock screen videos are still in Spotify's storage, and Retrine uses neither. Your listening history and audio effects stay.";
+"settings.environment.leftovers.alert.title" = "A previous tweak left %@ on this iPhone";
+"settings.environment.leftovers.subtitle" = "%@ Retrine never uses. Tap to delete";
+"settings.environment.leftovers.title" = "A previous tweak left files behind";
 "settings.environment.missing.live_activity" = "the Live Activity is missing";
 "settings.environment.missing.music_haptics" = "iOS does not list Spotify for Music Haptics, which stops vibrations in the background";
 "settings.environment.missing.tabbar" = "the tab bar stays Spotify's own, without its glass";

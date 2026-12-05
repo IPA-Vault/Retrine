@@ -8,6 +8,10 @@
 
 @implementation SGModRow @end
 @implementation SGModSection @end
+UIViewController *SGRPlayerMenuSettingsPage(void) { return nil; }
+SGModRow *SGPageRow(NSString *title, UIViewController *(^page)(void)) {
+    SGModRow *row = [SGModRow new]; row.title = title; row.page = page; return row;
+}
 SGModSection *SGSection(NSString *title, NSArray *rows) {
     SGModSection *section = [SGModSection new]; section.title = title; section.rows = rows; return section;
 }
@@ -150,7 +154,7 @@ int main(void) {
         expect([SGAccentRecentAdding(@[], 0x37F200, 0x1ED760) isEqual:@[@0x37F200]], @"native history owns its colors");
         values = [@{SGRKeyAccent: @0x123456} mutableCopy];
         NSArray *nativeSections = SGNativeAppearanceSections(), *redesignSections = SGRAppearanceSections();
-        expect([[redesignSections valueForKey:@"title"] isEqual:@[@"Accent", @"Glass", @"Pages & badges"]], @"redesigned look groups");
+        expect([[redesignSections valueForKey:@"title"] isEqual:@[@"Accent", @"Glass", @"Menus", @"Pages & badges"]], @"redesigned look groups");
         NSArray *native = [nativeSections valueForKeyPath:@"@unionOfArrays.rows"], *redesign = [redesignSections valueForKeyPath:@"@unionOfArrays.rows"];
         SGModRow *mode = named(redesign, @"Accent source");
         SGModRow *bars = named([redesignSections.lastObject rows], @"Playing bars in lists");

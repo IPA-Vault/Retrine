@@ -19,7 +19,13 @@
 #import "Settings/SGModPage.h"
 #import "Native/Appearance/Appearance.h"
 #import "Redesigned/Kit/SGRAccent.h"
+#import "Redesigned/ContextMenu/MenuLayout.h"
 #import "Shared/Fonts/Fonts.h"
+
+@protocol SPTPageController <NSObject>
+- (NSString *)spt_pageIdentifier;
+- (NSURL *)spt_pageURI;
+@end
 
 static void findViews(UIView *root, Class kind, NSMutableArray *found) {
     if ([root isKindOfClass:kind]) [found addObject:root];
@@ -36,6 +42,45 @@ static NSInteger hex(NSString *text) {
 @end
 
 @implementation AppDelegate
+
+- (void)checkMenuEditor {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    [prefs removeObjectForKey:SGRKeyPlayerMenuLayout];
+    SGModRow *editor = nil, *icons = nil;
+    for (SGModSection *section in SGRAppearanceSections()) if ([section.title isEqual:@"Menus"]) {
+        for (SGModRow *row in section.rows) {
+            if ([row.title isEqual:@"Player menu"]) editor = row;
+            if ([row.title isEqual:@"Show menu icons"]) icons = row;
+        }
+    }
+    HARNESS_CHECK(editor.page && [editor.value() isEqual:@"Default"] && icons.readSwitch);
+    UITableViewController *page = (UITableViewController *)editor.page();
+    SGRegisterPages();
+    HARNESS_CHECK([page conformsToProtocol:@protocol(SPTPageController)]);
+    [self.nav pushViewController:page animated:NO];
+    UITableView *table = page.tableView;
+    HARNESS_CHECK(table.editing);
+    HARNESS_CHECK(page.overrideUserInterfaceStyle == UIUserInterfaceStyleDark);
+    HARNESS_CHECK(table.numberOfSections == 2);
+    NSIndexPath *mainFirst = [NSIndexPath indexPathForRow:0 inSection:0], *moreFirst = [NSIndexPath indexPathForRow:0 inSection:1];
+    [table.delegate tableView:table didSelectRowAtIndexPath:mainFirst];
+    [table.delegate tableView:table didSelectRowAtIndexPath:mainFirst];
+    HARNESS_CHECK([editor.value() isEqual:@"2 in More"]);
+    [table.dataSource tableView:table moveRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:1] toIndexPath:moreFirst];
+    [self.nav popViewControllerAnimated:NO];
+    page = (UITableViewController *)editor.page();
+    [self.nav pushViewController:page animated:NO];
+    table = page.tableView;
+    UITableViewCell *cell = [table.dataSource tableView:table cellForRowAtIndexPath:moreFirst];
+    HARNESS_CHECK([((UIListContentConfiguration *)cell.contentConfiguration).text isEqual:@"Hide song"]);
+    [table.delegate tableView:table didSelectRowAtIndexPath:moreFirst];
+    HARNESS_CHECK([editor.value() isEqual:@"1 in More"]);
+    UIBarButtonItem *reset = page.navigationItem.rightBarButtonItem;
+    [UIApplication.sharedApplication sendAction:reset.action to:reset.target from:reset forEvent:nil];
+    HARNESS_CHECK(![table numberOfRowsInSection:1] && [editor.value() isEqual:@"Default"]);
+    NSLog(@"[harness] player menu editor passed");
+    exit(0);
+}
 
 // Exercise the production look-specific sections and the shared font controls.
 - (UIViewController *)appearancePage {
@@ -74,6 +119,10 @@ static NSInteger hex(NSString *text) {
     self.nav = [[UINavigationController alloc] initWithRootViewController:[self appearancePage]];
     self.window.rootViewController = self.nav;
     [self.window makeKeyAndVisible];
+    if ([actions containsObject:@"menu-editor"]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self checkMenuEditor]; });
+        return YES;
+    }
 
     [actions enumerateObjectsUsingBlock:^(NSString *action, NSUInteger i, BOOL *stop) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((1 + 0.9 * i) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{

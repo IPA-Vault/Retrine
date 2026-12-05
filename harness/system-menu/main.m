@@ -25,6 +25,7 @@
 // player-menu fixtures do not provide an album page or the shared album footer.
 void SGAlbumQueueInstall(UIViewController *menu) {}
 
+#import "Redesigned/ContextMenu/MenuLayout.h"
 void SGRPlayerMenuWatch(UIView *button);
 UIMenu *SGRPlayerLyricsHoldMenu(UIView *glyph);
 void SGRPlayerMenuInTitleRow(UIView *title);
@@ -182,7 +183,10 @@ NSString *SGLyricsPiPMenuTitle(void) { return @"Open lyrics Picture in Picture";
 void SGLyricsPiPToggle(UIView *from) { NSLog(@"[harness] lyrics PiP"); }
 // LyricsStyle.m and PlayerQueue.m are not built. Playing Next presents a real navigation panel, after the
 // menu's transition, so the production menu handler exercises ContextMenu.x's presentation interception.
-UIMenu *SGRLyricsStyleMenu(NSString *title) { return [UIMenu menuWithTitle:title children:@[]]; }
+UIMenu *SGRLyricsStyleMenu(NSString *title) {
+    UIAction *choice = [UIAction actionWithTitle:@"Apple Music" image:nil identifier:nil handler:^(UIAction *picked) {}];
+    return [UIMenu menuWithTitle:title image:[UIImage systemImageNamed:@"textformat"] identifier:@"lyricsStyle" options:0 children:@[choice]];
+}
 static __weak UIViewController *sg_modPanel;
 void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {
     UIViewController *root = from.window.rootViewController;
@@ -232,7 +236,7 @@ static NSArray<NSArray<NSString *> *> *spotifyRows(void) {
                               @[@"square.and.arrow.up", @"Share", @"9"]] mutableCopy];
     // Spotify's own Like row (18), as 9.1.90's and 9.2.0's sheets have it for a song not saved yet; a saved one's
     // (titleitems') has none.
-    if (!is(@"titleitems")) [rows addObject:@[@"heart", @"Add to Liked Songs", @"18"]];
+    if (!is(@"titleitems") && !is(@"layout-missing")) [rows addObject:@[@"heart", @"Add to Liked Songs", @"18"]];
     // Hide in this playlist (7), the X's action, as those sheets have it in a playlist.
     if (sg_inPlaylist) [rows addObject:@[@"eye.slash", @"Hide in this playlist", @"7"]];
     [rows addObjectsFromArray:@[@[@"square.stack", @"Go to album", @"1"], @[@"quote.bubble", @"Lyrics", @"28"]]];
@@ -250,7 +254,7 @@ static NSArray<NSString *> *spotifyRowTitles(void) {
     return titles;
 }
 
-static NSString *sg_selected;
+static NSString *sg_selected, *sg_selectedRowID;
 static NSUInteger sg_spotifyTaps;
 static NSUInteger sg_selectionCount;
 // Hold the presentation itself, not just its rows, until the menu has released its session.
@@ -389,6 +393,7 @@ static SGHarnessPlayer *sg_player;
 - (void)rowTapped:(SGHarnessListRow *)row {
     sg_selectionCount++;
     sg_selected = row.title;
+    sg_selectedRowID = row.accessibilityIdentifier;
     NSLog(@"[harness] selected %@", row.title);
     UINavigationController *navigation = self.navigationController;
     if ([row.title isEqualToString:@"Share"] || ([row.title isEqualToString:@"Sleep timer"] && !is(@"sleeppresent"))) {
@@ -587,12 +592,17 @@ static void flatten(UIMenuElement *element, NSMutableArray<NSString *> *titles) 
     [titles addObject:element.title ?: @""];
 }
 
-static NSArray<NSString *> *shownOrder(UIButton *front) {
+static UIMenu *visibleMenu(UIButton *front) {
     __block UIMenu *visible = nil;
     [front.contextMenuInteraction updateVisibleMenuWithBlock:^UIMenu *(UIMenu *menu) {
         visible = menu;
         return menu;
     }];
+    return visible;
+}
+
+static NSArray<NSString *> *shownOrder(UIButton *front) {
+    UIMenu *visible = visibleMenu(front);
     NSMutableArray<NSString *> *titles = [NSMutableArray array];
     if (visible) flatten(visible, titles);
     return titles;
@@ -609,11 +619,15 @@ static BOOL inOrder(NSArray<NSString *> *titles, NSArray<NSString *> *want) {
     return YES;
 }
 
-static void pick(NSString *title) {
+static void pickElement(UIMenuElement *element) {
     UIView *menu = openMenu();
+    if (menu && element) ((void (*)(id, SEL, id))objc_msgSend)(menu, NSSelectorFromString(@"_handleSelectionForElement:"), element);
+}
+
+static void pick(NSString *title) {
     UIMenuElement *element = sg_elements[title];
     NSLog(@"[harness] picking %@ (%@)", title, element ? @"made" : @"never made");
-    if (menu && element) ((void (*)(id, SEL, id))objc_msgSend)(menu, NSSelectorFromString(@"_handleSelectionForElement:"), element);
+    pickElement(element);
 }
 
 @implementation SGHarnessPlayer
@@ -865,6 +879,87 @@ static NSArray<NSString *> *quickTitles(void) {
     return @[@"Share", @"Add to Playlist", @"Add to Queue"];
 }
 
+static UIMenu *moreMenu(UIMenu *root) {
+    for (UIMenuElement *item in root.children) if ([item.title isEqual:@"More"]) return (UIMenu *)item;
+    return nil;
+}
+
+static NSArray *moreTitles(UIMenu *root) {
+    UIMenu *more = moreMenu(root);
+    if (!more) return nil;
+    NSMutableArray *titles = [NSMutableArray array];
+    for (UIMenuElement *child in more.children) flatten(child, titles);
+    return titles;
+}
+
+static BOOL noIcons(UIMenuElement *item) {
+    if (item.image) return NO;
+    if ([item isKindOfClass:UIMenu.class])
+        for (UIMenuElement *child in ((UIMenu *)item).children) if (!noIcons(child)) return NO;
+    return YES;
+}
+
+- (void)checkLayout:(NSString *)run finish:(dispatch_block_t)finish {
+    NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+    BOOL reverse = is(@"layout-reverse"), missing = is(@"layout-missing"), fail = is(@"layout-failure");
+    [prefs setObject:reverse
+        ? @{@"main": @[@"sound", @"spotify", @"background"], @"more": @[@"hide", @"save", @"queue"]}
+        : @{@"main": @[@"background", @"hide", @"save", @"lyricsStyle", @"lyricsPiP"], @"more": @[@"queue", @"spotify", @"audioEffects", @"sound"]}
+        forKey:SGRKeyPlayerMenuLayout];
+    if (missing || fail) storePlaylistRows();
+    sg_rowsHeld = YES;
+    sg_inPlaylist = !missing;
+    self.banElement.hidden = NO;
+    [self.view layoutIfNeeded];
+    [self tap:^(CFTimeInterval took) {
+        waitFor(^BOOL { return self.sheetWindow != nil; }, 3, ^{
+            NSArray *lead = reverse ? moreTitles(visibleMenu(self.front)) : shownOrder(self.front);
+            check(inOrder(lead, missing || fail ? @[@"Hide in this playlist", @"Add to Liked Songs"] : @[@"Don't play this", @"Save to Your Library"]),
+                  @"configured lead slots reflect cached rows or loading");
+            if (is(@"layout-open")) {
+                pick(@"More");
+                waitFor(^BOOL { return menuShows(@"Playing Next"); }, 3, ^{
+                    [self.mockSheet giveRows];
+                    waitFor(^BOOL { return menuShows(@"Go to album"); }, 3, ^{
+                        pick(@"Go to album");
+                        [self gone:@"picked from the open More submenu" selected:@"Go to album" from:CACurrentMediaTime() finish:finish];
+                    });
+                });
+                return;
+            }
+            if (!fail) [self.mockSheet giveRows];
+            NSString *last = fail ? @"Spotify's options did not load" : @"Sleep timer";
+            waitFor(^BOOL {
+                return [(reverse ? shownOrder(self.front) : moreTitles(visibleMenu(self.front))) containsObject:last];
+            }, 6, ^{
+                NSMutableArray *spotify = fail ? [NSMutableArray arrayWithObject:last] : [spotifyRowTitles() mutableCopy];
+                [spotify removeObjectsInArray:@[@"Hide in this playlist", @"Add to Liked Songs"]];
+                NSArray *controls = missing || fail ? @[@"Don't play this", @"Save to Your Library"] : @[@"Hide in this playlist", @"Add to Liked Songs"];
+                NSMutableArray *main = [quickTitles() mutableCopy], *more = [NSMutableArray array];
+                if (reverse) {
+                    [main addObject:@"Speed, Pitch & Reverb"];
+                    [main addObjectsFromArray:spotify];
+                    [main addObjectsFromArray:@[@"Background", @"Audio effects", @"Open lyrics Picture in Picture", @"[Lyrics Style]"]];
+                    [more addObjectsFromArray:controls];
+                    [more addObject:@"Playing Next"];
+                } else {
+                    [main addObject:@"Background"];
+                    [main addObjectsFromArray:controls];
+                    [main addObjectsFromArray:@[@"[Lyrics Style]", @"Open lyrics Picture in Picture"]];
+                    [more addObject:@"Playing Next"];
+                    [more addObjectsFromArray:spotify];
+                    [more addObjectsFromArray:@[@"Audio effects", @"Speed, Pitch & Reverb"]];
+                }
+                [main addObject:@"[More]"];
+                NSArray *actualMain = shownOrder(self.front), *actualMore = moreTitles(visibleMenu(self.front));
+                check([main isEqual:actualMain] && [more isEqual:actualMore],
+                      [NSString stringWithFormat:@"configured Main = %@; More = %@", actualMain, actualMore]);
+                finish();
+            });
+        });
+    }];
+}
+
 - (_TtC24ContextMenu_InternalImpl25ContextMenuViewController *)mockSheet {
     return (id)self.sheet.viewControllers.firstObject;
 }
@@ -935,9 +1030,80 @@ static NSArray<NSString *> *quickTitles(void) {
         NSLog(@"[harness] done");
         exit(0);
     };
+    if ([run isEqual:@"layout-empty"]) {
+        sg_state = [SPTPlayerState new];
+        sg_state.track = [SPTPlayerTrack new];
+        sg_state.track.URI = @"spotify:episode:harness";
+        [NSUserDefaults.standardUserDefaults setObject:@{@"more": @[@"lyricsStyle", @"lyricsSource", @"lyricsSearch"]} forKey:SGRKeyPlayerMenuLayout];
+        [self tap:^(CFTimeInterval took) {
+            NSArray *order = shownOrder(self.front);
+            check([order containsObject:@"Playing Next"] && ![order containsObject:@"[More]"], @"an episode omits More when no configured item applies");
+            finish();
+        }];
+        return;
+    }
+    if (is(@"layout-same-section")) {
+        [NSUserDefaults.standardUserDefaults setObject:@{@"more": @[@"save", @"sound", @"hide", @"spotify"]} forKey:SGRKeyPlayerMenuLayout];
+        sg_rowsHeld = sg_inPlaylist = YES;
+        self.banElement.hidden = NO;
+        [self.view layoutIfNeeded];
+        storePlaylistRows();
+        [self tap:^(CFTimeInterval took) {
+            waitFor(^BOOL { return self.sheetWindow != nil; }, 3, ^{
+                NSArray *cached = @[@"Add to Liked Songs", @"Speed, Pitch & Reverb", @"Hide in this playlist", @"Go to album"];
+                check([moreTitles(visibleMenu(self.front)) isEqual:cached], @"cached Like and Hide occupy their configured slots in More");
+                [self.mockSheet giveRows];
+                waitFor(^BOOL { return [moreTitles(visibleMenu(self.front)) containsObject:@"Sleep timer"]; }, 3, ^{
+                    NSArray *live = [cached arrayByAddingObjectsFromArray:@[@"Lyrics", @"Row 1", @"Row 2", @"Row 3", @"Row 4",
+                        @"Row 5", @"Row 6", @"Row 7", @"Row 8", @"Sleep timer"]];
+                    UIMenu *root = visibleMenu(self.front), *more = moreMenu(root);
+                    check([moreTitles(root) isEqual:live], @"live Like and Hide are each shown once at the configured positions");
+                    UIMenuElement *firstSlot = more.children.firstObject;
+                    pickElement(more);
+                    waitFor(^BOOL { return menuShows(@"Speed, Pitch & Reverb"); }, 3, ^{
+                        pickElement(firstSlot);
+                        [self gone:@"picked the first slot in More" selected:@"Add to Liked Songs" from:CACurrentMediaTime() finish:^{
+                            check([sg_selectedRowID isEqual:@"18"] && sg_selectionCount == 1 && !self.addTaps,
+                                  @"the relocated Like picks Spotify row 18 once, not the title control");
+                            finish();
+                        }];
+                    });
+                });
+            });
+        }];
+        return;
+    }
+    if ([run hasPrefix:@"layout-"]) { [self checkLayout:run finish:finish]; return; }
+    if ([run isEqual:@"icons"]) {
+        NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
+        [prefs setBool:NO forKey:SGRKeyMenuIcons];
+        [prefs setObject:@{@"more": @[@"lyricsStyle", @"sound"]} forKey:SGRKeyPlayerMenuLayout];
+        [self tap:^(CFTimeInterval took) {
+            waitFor(^BOOL { return menuShows(@"Go to album"); }, 3, ^{
+                UIMenu *root = visibleMenu(self.front);
+                UIMenu *quick = (UIMenu *)root.children.firstObject;
+                check([[quick.children valueForKey:@"title"] isEqual:quickTitles()] &&
+                      quick.preferredElementSize == UIMenuElementSizeMedium, @"quick row remains a three-button palette");
+                for (UIAction *action in quick.children) check(action.image != nil, @"quick button keeps its symbol");
+                for (UIMenuElement *item in root.children) if (item != quick) check(noIcons(item), @"list items and submenus hide their icons");
+                [self.front.contextMenuInteraction dismissMenu];
+                waitFor(^BOOL { return !openMenu() && self.sheetGone && !self.presentedViewController; }, 3, ^{
+                    sg_rowsHeld = YES;
+                    [prefs setBool:YES forKey:SGRKeyMenuIcons];
+                    [self tap:^(CFTimeInterval second) {
+                        check(menuShows(@"Go to album") && sg_elements[@"Go to album"].image && sg_elements[@"More"].image &&
+                              sg_elements[@"Speed, Pitch & Reverb"].image, @"turning icons on restores cached glyphs, mod rows and the submenu before live rows arrive");
+                        finish();
+                    }];
+                });
+            });
+        }];
+        return;
+    }
     // A page's pinned ⋯ tapped: Spotify's sheet for it is taken over and its menu opens from the ⋯. Closed, a track's ⋯
     // tapped well within the claim's window (SGRPinnedMoreWindow): its sheet is Spotify's, not the page's menu again.
-    if ([run isEqualToString:@"pinned"]) {
+    if ([run isEqualToString:@"pinned"] || is(@"pinned-icons")) {
+        if (is(@"pinned-icons")) [NSUserDefaults.standardUserDefaults setBool:NO forKey:SGRKeyMenuIcons];
         UIButton *pinned = [UIButton systemButtonWithImage:[UIImage systemImageNamed:@"ellipsis"] target:nil action:nil];
         pinned.frame = CGRectMake(self.view.bounds.size.width - 60, 62, 44, 44);
         [self.view addSubview:pinned];
@@ -948,6 +1114,13 @@ static NSArray<NSString *> *quickTitles(void) {
             check(openMenu() && !self.sheetShown, @"the pinned ⋯'s sheet is taken over: its menu is up, the sheet unseen");
             UIButton *anchor = nil;
             for (UIView *view in pinned.subviews) if ([NSStringFromClass(view.class) isEqualToString:@"SGRMenuAnchor"]) anchor = (UIButton *)view;
+            if (is(@"pinned-icons")) {
+                waitFor(^BOOL { return [shownOrder(anchor) containsObject:@"Sleep timer"]; }, 3, ^{
+                    check(noIcons(visibleMenu(anchor)), @"pinned page list has no icons");
+                    finish();
+                });
+                return;
+            }
             [anchor.contextMenuInteraction dismissMenu];
             waitFor(^BOOL { return self.sheetGone && !openMenu(); }, 4, ^{
                 check(self.sheetGone && !openMenu(), @"closed with no pick, the menu and its sheet went");
@@ -1640,6 +1813,19 @@ static NSArray<NSString *> *quickTitles(void) {
 
 @implementation SGHarnessApp
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    if (is(@"normalize")) {
+        NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        NSArray *all = @[@"save", @"hide", @"spotify", @"sound", @"audioEffects", @"songCard", @"blockSong",
+                         @"lyricsPiP", @"queue", @"lyricsSearch", @"lyricsStyle", @"background", @"lyricsSource"];
+        for (id corrupt in @[@"not a dictionary", @{@"main": @1, @"more": @{}}]) {
+            [defaults setObject:corrupt forKey:SGRKeyPlayerMenuLayout];
+            check([SGRPlayerMenuLayout() isEqual:@{@"main":all, @"more":@[]}], @"malformed layout restores default order");
+        }
+        [defaults setObject:@{@"main":@[@"queue", @17, @"invalid", @"queue"], @"more":@[@"queue", @"sound", @"sound", @{}]} forKey:SGRKeyPlayerMenuLayout];
+        check([SGRPlayerMenuLayout() isEqual:@{@"main":@[@"queue", @"save", @"hide", @"spotify", @"audioEffects", @"songCard", @"blockSong",
+             @"lyricsPiP", @"lyricsSearch", @"lyricsStyle", @"background", @"lyricsSource"], @"more":@[@"sound"]}], @"main wins duplicates and missing known items return in default order");
+        exit(0);
+    }
     if (is(@"lyrics-hold")) {
         UIControl *glyph = [UIControl new];
         sg_state = [SPTPlayerState new];
@@ -1701,6 +1887,8 @@ static NSArray<NSString *> *quickTitles(void) {
 __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults setBool:YES forKey:@"spotifyglass.redesign"];
+    [defaults removeObjectForKey:SGRKeyMenuIcons];
+    [defaults removeObjectForKey:SGRKeyPlayerMenuLayout];
     for (NSString *key in defaults.dictionaryRepresentation.allKeys) {
         if ([key hasPrefix:@"spotifyglass.redesign.player.menuRows"]) [defaults removeObjectForKey:key];
     }

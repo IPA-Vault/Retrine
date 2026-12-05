@@ -13,6 +13,7 @@ xcrun -sdk iphonesimulator clang -target $(uname -m)-apple-ios17.4-simulator -fo
     -I"$SRC" -I"$SRC/Redesigned/ContextMenu" -isysroot "$SDK" -Wno-deprecated-declarations \
     "$(dirname "$0")/main.m" "$(dirname "$0")/../scene.m" "$(dirname "$0")/../tabbar/touch.m" "$OUT"/gen/*.m "$SRC"/Redesigned/Player/PlayerMenu.m "$SRC"/Redesigned/ContextMenu/FireControl.m "$SRC"/Redesigned/ContextMenu/SGRContextMenuRows.m \
     "$SRC"/Core/SGLog.m "$SRC"/Core/SGPrefs.m "$SRC"/Core/SGViewTree.m "$SRC"/Core/SGUIMode.m "$SRC"/Core/SGLocalize.m \
+    "$SRC"/Redesigned/ContextMenu/MenuLayout.m \
     -framework UIKit -framework IOKit -framework QuartzCore -framework CoreGraphics -framework Foundation \
     -o "$OUT/SystemMenuHarness.app/SystemMenuHarness"
 

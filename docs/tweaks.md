@@ -1654,7 +1654,11 @@ Redesigned:
                   missing. A stored row picked that stands for an item is any stored row: Spotify's live row of its
                   title if enabled, else Spotify's own sheet; never the item, which could act on another song or do
                   another thing. Then the rest of
-                  Spotify's rows laid out in the menu, then the player's own items, waiting on
+                  Spotify's rows laid out in the menu, then the player's own items by default. Appearance → Menus
+                  can reorder them and put any in More. In a custom layout the enabled Spotify Like and Hide
+                  actions move to their configured slots, even within the same section. Show menu icons applies at the next opening
+                  to the player, pinned page and Library Create menus, but leaves the quick buttons' symbols intact.
+                  The menu opens waiting on
                   nothing of Spotify's (the button holds a stand-in menu from the start, since UIKit opens
                   a button's menu on touch down only while it holds one, and the session's replaces it as the touch
                   asks); Spotify's ⋯ action is then run from code and its sheet presented

@@ -1,5 +1,20 @@
 /* Retrine's Korean. Historical license and Pixie lookup keys remain stable. Follow existing terminology and tone. */
 
+"menu.default" = "기본값";
+"menu.edit_hint" = "항목을 탭하면 다른 메뉴로 옮길 수 있어요. 순서를 바꾸려면 손잡이를 드래그하세요.";
+"menu.hide" = "곡 숨기기";
+"menu.icons" = "메뉴 아이콘 표시";
+"menu.icons_hint" = "메뉴 항목 옆에 아이콘을 표시해요. 변경 사항은 바로 적용돼요.";
+"menu.keywords" = "순서 변경\n더 보기\nSpotify 옵션";
+"menu.lyrics_pip" = "가사 화면 속 화면";
+"menu.main" = "기본 메뉴";
+"menu.more" = "더 보기";
+"menu.more_count" = "더 보기에 %lu개";
+"menu.player" = "플레이어 메뉴";
+"menu.reset" = "기본값으로 재설정";
+"menu.section" = "메뉴";
+"menu.spotify" = "Spotify 옵션";
+
 "settings.lyrics.load_failed" = "가사를 불러오지 못했어요 · 다시 시도";
 "settings.lyrics.retry" = "다시 시도";
 "settings.lyrics.pip.open_retry" = "Spotify를 열어 다시 시도";
