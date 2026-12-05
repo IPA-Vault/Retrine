@@ -28,9 +28,15 @@ SGRSavedMark SGRSavedMarkFrom(NSInteger stored, BOOL plainCheckOn) {
     return plainCheckOn ? SGRSavedMarkPlainCheck : SGRSavedMarkSpotify;
 }
 
-SGRAddGlyph SGRAddGlyphFor(BOOL saved, BOOL enabled, BOOL inPlayer, BOOL starOn, SGRSavedMark savedMark) {
-    if (inPlayer && starOn) {
-        if (!enabled) return SGRAddGlyphSpotify;
+SGRPlayerAddStyle SGRPlayerAddStyleFrom(NSInteger stored, BOOL starAddOn) {
+    if (stored == SGRPlayerAddStyleOff || stored == SGRPlayerAddStyleStar || stored == SGRPlayerAddStyleSpotify || stored == SGRPlayerAddStyleHeart) return stored;
+    return starAddOn ? SGRPlayerAddStyleStar : SGRPlayerAddStyleOff;
+}
+
+SGRAddGlyph SGRAddGlyphFor(BOOL saved, BOOL enabled, BOOL inPlayer, SGRPlayerAddStyle style, SGRSavedMark savedMark) {
+    if (inPlayer && style != SGRPlayerAddStyleOff) {
+        if (style == SGRPlayerAddStyleSpotify || !enabled) return SGRAddGlyphSpotify;
+        if (style == SGRPlayerAddStyleHeart) return saved ? SGRAddGlyphHeartFilled : SGRAddGlyphHeartOutline;
         return saved ? SGRAddGlyphStarFilled : SGRAddGlyphStarOutline;
     }
     if (!saved) return SGRAddGlyphSpotify;

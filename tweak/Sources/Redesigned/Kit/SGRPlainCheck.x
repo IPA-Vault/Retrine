@@ -1,7 +1,7 @@
 // The add button's glyph: Saved mark (Appearance), Spotify's circled tick on a saved song swapped for a plain
-// checkmark or a filled dot in the accent, and Star add button (the Player page), the player's button as a star,
-// outlined until the song is saved and filled in the accent once it is. In the player the star wins (SGRAddGlyphFor,
-// SGRRefinements.h).
+// checkmark or a filled dot in the accent, and Add button (the Player page), the player's button as a star or a heart,
+// outlined until the song is saved and filled in the accent once it is, or as Spotify's own whatever Saved mark is. In
+// the player the add style wins (SGRAddGlyphFor, SGRRefinements.h).
 //
 // The Add button (id=Components.UI.AddToButton, a UIButton) draws its state with a Lottie animation in a
 // StateMicroInteractionView<AddToButtonState> (trees: player 1434-1436, the rows' buttons the same): a plus when the
@@ -9,7 +9,7 @@
 // playlist"), so the button's own selected state tells which. Where a glyph of the Kit's stands in, the animation
 // goes transparent; elsewhere Spotify's plus or tick shows as it is. The button stays Spotify's: its action, its
 // selected state, its size and its accessibility; the glyph takes no touches and is no element. A disabled player's
-// button goes back to Spotify's own glyph, which shows it disabled, and gets the star again once enabled.
+// button goes back to Spotify's own glyph, which shows it disabled, and gets the star or the heart again once enabled.
 //
 // The player's button is the one inside the information unit's view, which answers to the unit as its next
 // responder (PlayerLyrics.x finds the units the same way).
@@ -28,11 +28,15 @@ SGRSavedMark SGRSavedMarkChosen(void) {
     return mark;
 }
 
-BOOL SGRStarAddOn(void) {
-    static BOOL on;
+SGRPlayerAddStyle SGRPlayerAddStyleChosen(void) {
+    static SGRPlayerAddStyle style;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ on = SGHidden(SGRKeyPlayerStarAdd); });
-    return on;
+    dispatch_once(&once, ^{ style = SGRPlayerAddStyleFrom(SGInt(SGRKeyPlayerAddStyle, -1), SGHidden(SGRKeyPlayerStarAdd)); });
+    return style;
+}
+
+BOOL SGRStarAddOn(void) {
+    return SGRPlayerAddStyleChosen() != SGRPlayerAddStyleOff;
 }
 
 static BOOL inPlayer(UIView *button) {
@@ -47,7 +51,9 @@ static UIImage *imageOf(SGRAddGlyph glyph) {
     BOOL check = glyph == SGRAddGlyphPlainCheck, dot = glyph == SGRAddGlyphDot;
     UIImageSymbolConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:check ? kCheckSize : dot ? kDotSize : kStarSize
                                                                                                  weight:check ? UIImageSymbolWeightBold : UIImageSymbolWeightMedium];
-    NSString *name = check ? @"checkmark" : dot ? @"circle.fill" : glyph == SGRAddGlyphStarFilled ? @"star.fill" : @"star";
+    NSString *name = check ? @"checkmark" : dot ? @"circle.fill"
+                   : glyph == SGRAddGlyphStarFilled ? @"star.fill" : glyph == SGRAddGlyphStarOutline ? @"star"
+                   : glyph == SGRAddGlyphHeartFilled ? @"heart.fill" : @"heart";
     return [UIImage systemImageNamed:name withConfiguration:configuration];
 }
 
@@ -64,7 +70,8 @@ static void showState(UIButton *button) {
     UIView *animation = animationIn(button);
     if (!animation) return;
     UIImageView *view = objc_getAssociatedObject(button, &kGlyphKey);
-    SGRAddGlyph glyph = SGRAddGlyphFor(button.isSelected, button.isEnabled, SGRStarAddOn() && inPlayer(button), SGRStarAddOn(), SGRSavedMarkChosen());
+    SGRPlayerAddStyle style = SGRPlayerAddStyleChosen();
+    SGRAddGlyph glyph = SGRAddGlyphFor(button.isSelected, button.isEnabled, style != SGRPlayerAddStyleOff && inPlayer(button), style, SGRSavedMarkChosen());
     BOOL drawn = glyph != SGRAddGlyphSpotify;
     // A button that never had a glyph of the Kit's is left to Spotify.
     if (!drawn && !view) return;
@@ -78,8 +85,8 @@ static void showState(UIButton *button) {
     if (drawn) {
         view.image = imageOf(glyph);
         // The accent glyphs carry the identifier Follow the cover paints by, and are given the accent as they come in;
-        // the star's outline is drawn in the primary color, as Spotify's plus is.
-        BOOL accent = glyph != SGRAddGlyphStarOutline;
+        // the outlines are drawn in the primary color, as Spotify's plus is.
+        BOOL accent = glyph != SGRAddGlyphStarOutline && glyph != SGRAddGlyphHeartOutline;
         BOOL wasAccent = [view.accessibilityIdentifier isEqualToString:SGRPlainCheckIdentifier];
         if (accent && !wasAccent) view.tintColor = SGRAccent();
         if (!accent) view.tintColor = SGRPrimary();
@@ -110,6 +117,7 @@ static void showState(UIButton *button) {
 %end
 
 %ctor {
-    if (!SGRedesignedUI() || !(SGRSavedMarkChosen() != SGRSavedMarkSpotify || SGRStarAddOn())) return;
+    SGRPlayerAddStyle style = SGRPlayerAddStyleChosen();
+    if (!SGRedesignedUI() || !(SGRSavedMarkChosen() != SGRSavedMarkSpotify || style == SGRPlayerAddStyleStar || style == SGRPlayerAddStyleHeart)) return;
     %init;
 }

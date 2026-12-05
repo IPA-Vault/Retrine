@@ -382,10 +382,10 @@ void SGRPlayerMenuInTitleRow(UIView *title) {
         [more setImage:[UIImage systemImageNamed:@"ellipsis" withConfiguration:size] forState:UIControlStateNormal];
         more.tintColor = SGRPrimary();
         SGLog(@"redesign player: the ⋯ beside the title, %@%@", !add ? @"in place of no add button"
-              : SGRStarAddOn() ? @"in the row's end after the add button's star" : @"in place of the add button",
+              : SGRStarAddOn() ? @"in the row's end after the add button" : @"in place of the add button",
               ban ? @" and Spotify's X" : @"");
     }
-    // Star add button keeps the add button's slot as Spotify draws it, the star on Spotify's own button.
+    // Add button keeps the add button's slot as Spotify draws it, the add style on Spotify's own button.
     UIView *slot = SGRStarAddOn() ? nil : slotIn(add, row), *banSlot = slotIn(ban, row);
     if (slot) hideForMore(slot);
     if (banSlot) hideForMore(banSlot);
