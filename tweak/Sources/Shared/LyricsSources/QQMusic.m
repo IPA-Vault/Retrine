@@ -12,11 +12,6 @@ static const NSInteger kLengthSlack = 6;
 static const NSUInteger kTrackLimit = 4;
 static NSString *const kLyricRequest = @"music.musichallSong.PlayLyricInfo.GetPlayLyricInfo";
 
-NSString *SGLyricsLeadArtist(NSString *artist) {
-    NSRange featuring = [artist rangeOfString:@" feat" options:NSCaseInsensitiveSearch];
-    return featuring.location == NSNotFound ? artist : [artist substringToIndex:featuring.location];
-}
-
 static NSDictionary *headers(void) {
     return @{@"Referer": @"https://y.qq.com/", @"User-Agent": SGLyricsBrowserAgent, @"Accept": @"application/json"};
 }
