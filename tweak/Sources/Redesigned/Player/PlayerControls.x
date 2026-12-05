@@ -27,6 +27,7 @@
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/Player/AudioQuality.h"
+#import "Shared/Player/PlayerSettings.h"
 #import "Shared/SGMediaClock.h"
 #import "Shared/SponsorBlock/SponsorBlock.h"
 #import "Player.h"
@@ -431,6 +432,11 @@ static UILabel *monospaced(UIView *host, NSString *identifier, const void *findK
 // Only the player's button turns the glyph: the sticky header and every page with a play button of
 // its own use the same class.
 %hook _TtC28EncoreConsumerMobile_BaseKit14PlayButtonView
+// Spotify dims the button to half while a song loads; a skip that keeps the song paused (Shared/Player/KeepPaused.x)
+// loads one, and the dip read as a blink.
+- (void)setAlpha:(CGFloat)alpha {
+    %orig((UIView *)self == sg_playView && SGKeepPausedHolding() ? 1 : alpha);
+}
 - (void)uiButtonTapped {
     %orig;
     if ((UIView *)self != sg_playView) return;

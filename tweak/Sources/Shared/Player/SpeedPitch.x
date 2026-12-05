@@ -1746,6 +1746,14 @@ void SGPlayerSetGain(float gain) {
     storeFloat(&sg_sleepLevelBits, fmaxf(0, fminf(gain, 1)));
 }
 
+void SGPlayerSetGainNow(float gain) {
+    SGPlayerSetGain(gain);
+    // Every output the level reaches, not only the music's: two run at once while a route hands over.
+    for (int i = 0; i < kMaxOutputs; ++i) {
+        if (atomic_load(&sg_outputs[i].unit)) atomic_store(&sg_outputs[i].sleepStarting, true);
+    }
+}
+
 AudioUnit SGPlayerMusicOutput(void) {
     Output *output = music();
     return output ? atomic_load(&output->unit) : NULL;
