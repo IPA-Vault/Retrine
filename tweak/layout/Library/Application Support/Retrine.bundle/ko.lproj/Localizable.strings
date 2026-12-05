@@ -2752,6 +2752,8 @@
 "settings.player.ipad.repeat.all" = "전체";
 "settings.player.ipad.repeat.one" = "한 곡";
 "settings.player.ipad.shuffle" = "셔플";
+"settings.player.keep_paused.subtitle" = "이 기기에서 다음 곡이나 이전 곡으로 넘겨도 일시정지를 유지합니다";
+"settings.player.keep_paused.title" = "넘겨도 일시정지 유지";
 "settings.player.landscape.subtitle" = "가사를 닫은 상태에서도 플레이어를 연 채 iPhone을 돌립니다.";
 "settings.player.landscape.title" = "가로 모드 플레이어";
 "settings.player.like_dislike.subtitle" = "'별로 전환'이 켜져 있으면 끔으로 고정되며 별이 이 자리를 대신합니다";
