@@ -16,6 +16,8 @@ SGModSection *SGSection(NSString *title, NSArray *rows) {
     SGModSection *section = [SGModSection new]; section.title = title; section.rows = rows; return section;
 }
 static BOOL glassAvailable = YES;
+static BOOL redesignRunning = YES;
+extern NSUInteger legacyBackdrops;
 BOOL SGRedesignAvailable(void) { return glassAvailable; }
 // In-memory settings boundary: row callbacks are real, no shared preferences domain is written.
 static NSMutableDictionary *values;
@@ -25,11 +27,11 @@ BOOL SGEnabled(NSString *key) { return SGFlag(key, YES); }
 BOOL SGHidden(NSString *key) { return SGFlag(key, NO); }
 SGModRow *SGSearchIdentified(SGModRow *row, NSString *identifier) { row.searchIdentifier = identifier; return row; }
 // What SGRGlass.m draws with; the rows only read and store the choices.
-UIVisualEffect *SGGlassEffect(void) { return nil; }
-void SGShapeGlass(UIView *glass, CGFloat radius, BOOL capsule) {}
+static BOOL offeredRestart;
+void SGOfferRestart(NSString *message) { offeredRestart = message.length > 0; }
 BOOL SGRReduceTransparency(void) { return NO; }
 BOOL SGRReduceMotion(void) { return NO; }
-BOOL SGRedesignedUI(void) { return YES; }
+BOOL SGRedesignedUI(void) { return redesignRunning; }
 UIColor *SGRSolidGlassFill(void) { return UIColor.clearColor; }
 void SGSetInt(NSString *key, NSInteger value) { values[key] = @(value); }
 void SGSetEnabled(NSString *key, BOOL on) { values[key] = @(on); }
@@ -39,7 +41,7 @@ SGModRow *SGMenuRow(NSString *title, NSArray *choices, NSString *(^value)(void),
     SGModRow *row = [SGModRow new]; row.title = title; row.menu = choices; row.value = value; row.chosen = chosen; return row;
 }
 SGModRow *SGStatActionRow(NSString *title, NSString *subtitle, NSString *(^value)(void), void (^action)(void)) {
-    SGModRow *row = [SGModRow new]; row.title = title; row.value = value; row.action = action; return row;
+    SGModRow *row = [SGModRow new]; row.title = title; row.subtitle = subtitle; row.value = value; row.action = action; return row;
 }
 SGModRow *SGSwitchRow(NSString *title, NSString *subtitle, NSString *key) {
     SGModRow *row = [SGModRow new]; row.title = title; row.subtitle = subtitle; row.key = key; row.defaultOn = YES; return row;
@@ -86,8 +88,18 @@ static void checkRecents(NSArray<NSNumber *> *(*from)(id),
 // as Regular and None, on the rows and in what SGRGlass.m builds the launch's glass from.
 static void checkGlassRows(void) {
     values = [NSMutableDictionary dictionary];
+    values[@"spotifyglass.redesign.legacyglass"] = @YES;
+    expect(!named(SGRAppearanceSections()[1].rows, @"Legacy Liquid Glass") && !legacyBackdrops, @"system glass never probes Legacy");
     glassAvailable = NO;
-    expect(![[SGRAppearanceSections() valueForKey:@"title"] containsObject:@"Glass"], @"older systems omit Glass");
+    redesignRunning = NO;
+    SGModRow *pending = named(SGRAppearanceSections()[1].rows, @"Legacy Liquid Glass");
+    expect([pending.key isEqual:@"spotifyglass.redesign.legacyglass"] && !legacyBackdrops && !pending.defaultOn, @"pre-restart opt-in without probing in Native");
+    pending.changed(YES);
+    expect(offeredRestart, @"changing Legacy glass offers a restart");
+    redesignRunning = YES;
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{@"harness.failMesh":@YES}];
+    SGModRow *unavailable = named(SGRAppearanceSections()[1].rows, @"Legacy Liquid Glass");
+    expect(unavailable && !unavailable.key && unavailable.subtitle.length && legacyBackdrops == 1, @"unsupported device explains the blur instead of offering a switch");
     glassAvailable = YES;
     NSArray *rows = SGRAppearanceSections()[1].rows;
     SGModRow *material = named(rows, @"Glass material"), *tint = named(rows, @"Glass tint"), *touch = named(rows, @"Glass touch response");

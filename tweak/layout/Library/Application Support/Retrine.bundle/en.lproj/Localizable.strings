@@ -277,18 +277,23 @@
 "settings.appearance.glass.header" = "Glass";
 "settings.appearance.glass_material.clear" = "Clear";
 "settings.appearance.glass_material.regular" = "Regular";
-"settings.appearance.glass_material.subtitle" = "Clear lets more of what is behind the buttons through. On iOS 26";
+"settings.appearance.glass_material.subtitle" = "Clear shows more through the buttons. Applies to system and Legacy Liquid Glass.";
 "settings.appearance.glass_material.title" = "Glass material";
 "settings.appearance.glass_tint.dark" = "Dark";
 "settings.appearance.glass_tint.light" = "Light";
 "settings.appearance.glass_tint.none" = "None";
-"settings.appearance.glass_tint.subtitle" = "A light or dark shade in the glass. On iOS 26";
+"settings.appearance.glass_tint.subtitle" = "Add a light or dark shade to system or Legacy Liquid Glass.";
 "settings.appearance.glass_tint.title" = "Glass tint";
 "settings.appearance.glass_touch.subtitle" = "The glass gives under your finger. Its button works either way";
 "settings.appearance.glass_touch.title" = "Glass touch response";
 "settings.appearance.hide_explicit.subtitle" = "Hide the E mark, without changing content restrictions or VoiceOver";
 "settings.appearance.hide_explicit.title" = "Hide explicit badge";
 "settings.appearance.intro" = "Explicit badge applies immediately. Restart Spotify to apply Saved mark and some color and layout changes.";
+"settings.appearance.legacy_glass.pending" = "Restart in Redesigned UI to check device support.";
+"settings.appearance.legacy_glass.restart" = "Restart Spotify to apply the glass setting.";
+"settings.appearance.legacy_glass.subtitle" = "Approximate Liquid Glass on this version of iOS. Off uses a dark blur.";
+"settings.appearance.legacy_glass.title" = "Legacy Liquid Glass";
+"settings.appearance.legacy_glass.unavailable" = "Unavailable on this device. Buttons use a dark blur instead.";
 "settings.appearance.native.intro" = "Hide explicit badge applies immediately. Some color and layout changes require restarting Spotify.";
 "settings.appearance.page_zoom.subtitle" = "Albums and playlists grow from the cover you tap and return to it when you go back. Restart to apply";
 "settings.appearance.page_zoom.title" = "Open pages from their artwork";
@@ -3031,7 +3036,7 @@
 "settings.redesign.restart_off.alert.message" = "Spotify's own look comes back when Spotify starts again. Spotify closes now; open it again to see it.";
 "settings.redesign.restart_on.alert.message" = "The redesign takes over when Spotify starts again. Spotify closes now; open it again to see it.";
 "settings.redesign.title" = "Redesigned UI";
-"settings.redesign.untested.alert.message" = "The redesign is built on iOS 26's Liquid Glass. iOS %@ draws a blur in its place, and nobody has tested the redesign there: pages can be laid out wrongly, and Spotify can freeze as it starts. If Spotify does not start with it, the next launch goes back to Native.";
+"settings.redesign.untested.alert.message" = "On iOS %@ the redesign uses a dark blur. On supported devices you can try Legacy Liquid Glass in Appearance. The redesign is untested here: pages may not fit, and Spotify may freeze at startup. If it cannot start, the next launch goes back to Native.";
 "settings.redesign.untested.subtitle" = "Untested on iOS %@";
 
 "settings.report.action.ok" = "OK";

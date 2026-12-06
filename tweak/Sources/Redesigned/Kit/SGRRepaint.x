@@ -33,7 +33,7 @@ enum { kInNowPlaying = 1, kInLyrics = 2, kInPage = 4 };
         if ([view isKindOfClass:UIView.class] && view.layer == self && !SGKeepsColor(view)) {
             NSUInteger inside = 0;
             for (UIView *v = view; v && !(inside & kInNowPlaying); v = v.superview) {
-                if ([v isKindOfClass:UIVisualEffectView.class]) break;
+                if (SGIsGlassSurface(v)) break;
                 if (v == nowPlaying) inside |= kInNowPlaying;
                 if (v == lyrics) inside |= kInLyrics;
                 if (v == playlist || v == album || v == artist) inside |= kInPage;

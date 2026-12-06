@@ -21,7 +21,7 @@
 static void collectPanes(UIView *view, NSMutableArray<UIView *> *panes) {
     for (UIView *sub in view.subviews) {
         if (sub.hidden || sub.alpha < 0.01) continue;
-        if ([sub isKindOfClass:UIVisualEffectView.class] || [NSStringFromClass(sub.class) hasSuffix:@"PlatterView"]) {
+        if ([sub isKindOfClass:UIVisualEffectView.class] || [sub isKindOfClass:SGLegacyGlassView.class] || [NSStringFromClass(sub.class) hasSuffix:@"PlatterView"]) {
             [panes addObject:sub];
             continue;
         }
@@ -29,7 +29,13 @@ static void collectPanes(UIView *view, NSMutableArray<UIView *> *panes) {
     }
 }
 
-static UIVisualEffectView *copyPane(UIView *pane) {
+static UIView *copyPane(UIView *pane) {
+    if ([pane isKindOfClass:SGLegacyGlassView.class]) {
+        UIView *copy = SGNewLegacyPane();
+        SGShapeGlass(copy, ((SGLegacyGlassView *)pane).cornerRadius, ((SGLegacyGlassView *)pane).capsule);
+        copy.userInteractionEnabled = NO;
+        return copy;
+    }
     BOOL platter = ![pane isKindOfClass:UIVisualEffectView.class];
     UIVisualEffect *effect = platter ? SGRGlassEffect() : ((UIVisualEffectView *)pane).effect;
     UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:effect];
@@ -60,7 +66,7 @@ static void backWithGlass(UIView *snapshot, UIView *source, NSString *what) {
     CGFloat sx = from.width > 0 ? to.width / from.width : 1, sy = from.height > 0 ? to.height / from.height : 1;
     for (UIView *pane in panes) {
         CGRect frame = [pane.superview convertRect:pane.frame toView:source];
-        UIVisualEffectView *glass = copyPane(pane);
+        UIView *glass = copyPane(pane);
         glass.frame = CGRectMake(frame.origin.x * sx, frame.origin.y * sy, frame.size.width * sx, frame.size.height * sy);
         glass.autoresizingMask = UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleRightMargin | UIViewAutoresizingFlexibleWidth
             | UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleBottomMargin | UIViewAutoresizingFlexibleHeight;

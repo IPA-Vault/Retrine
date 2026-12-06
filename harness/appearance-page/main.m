@@ -19,6 +19,7 @@
 #import "Settings/SGModPage.h"
 #import "Native/Appearance/Appearance.h"
 #import "Redesigned/Kit/SGRAccent.h"
+#import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/ContextMenu/MenuLayout.h"
 #import "Shared/Fonts/Fonts.h"
 
@@ -42,6 +43,26 @@ static NSInteger hex(NSString *text) {
 @end
 
 @implementation AppDelegate
+
+- (void)checkAppearance:(BOOL)native {
+    extern NSUInteger legacyBackdrops;
+    HARNESS_CHECK(SGNativeUI() == native && SGRedesignedUIStored() && SGFlag(SGKeyLegacyGlass, NO));
+    UITableView *table = self.table;
+    NSIndexPath *firstGlass = [NSIndexPath indexPathForRow:0 inSection:1];
+    UITableViewCell *row = [table.dataSource tableView:table cellForRowAtIndexPath:firstGlass];
+    NSString *title = ((UIListContentConfiguration *)row.contentConfiguration).text;
+    HARNESS_CHECK([title isEqual:native ? @"Legacy Liquid Glass" : @"Glass material"]);
+    if (native) {
+        UIView *pane = SGGlassFor([UIView new], @selector(checkAppearance:));
+        HARNESS_CHECK([pane isKindOfClass:UIVisualEffectView.class] && [((UIVisualEffectView *)pane).effect isKindOfClass:UIBlurEffect.class]);
+    } else if (@available(iOS 26, *)) {
+        UIGlassEffect *effect = (id)SGRGlassEffect();
+        HARNESS_CHECK([effect isKindOfClass:UIGlassEffect.class] && !effect.interactive && effect.tintColor);
+    }
+    HARNESS_CHECK(!legacyBackdrops);
+    puts("PASS appearance");
+    exit(0);
+}
 
 - (void)checkMenuEditor {
     NSUserDefaults *prefs = NSUserDefaults.standardUserDefaults;
@@ -114,11 +135,17 @@ static NSInteger hex(NSString *text) {
         else if (![arg isEqualToString:@"keep"]) [actions addObject:arg];
     }
 
+    BOOL nativeCheck = [args containsObject:@"pre-restart"];
+    if (nativeCheck) SGSetEnabled(SGKeyRedesignUntested, YES);
     self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
     self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.nav = [[UINavigationController alloc] initWithRootViewController:[self appearancePage]];
     self.window.rootViewController = self.nav;
     [self.window makeKeyAndVisible];
+    if ([[store stringForKey:@"harness.scene"] isEqual:@"appearance"]) {
+        dispatch_async(dispatch_get_main_queue(), ^{ [self checkAppearance:nativeCheck]; });
+        return YES;
+    }
     if ([actions containsObject:@"menu-editor"]) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self checkMenuEditor]; });
         return YES;
