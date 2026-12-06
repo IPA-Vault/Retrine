@@ -1591,6 +1591,8 @@
 "settings.lyrics.prefer_words.subtitle" = "순서대로 모드에서도 줄 단위 싱크 가사를 지나 단어 단위 싱크를 계속 찾습니다";
 "settings.lyrics.prefer_words.title" = "단어 단위 싱크 끝까지 찾기";
 "settings.lyrics.pronunciation.alphabet" = "발음 표기 문자";
+"settings.lyrics.progressive_backing.subtitle" = "서브 가사를 부르는 시점에 맞춰 펼쳐 표시합니다";
+"settings.lyrics.progressive_backing.title" = "백킹 보컬 타이밍에 맞춰 표시";
 "settings.lyrics.pronunciation.alphabet.footer" = "한글은 오프라인에서 일본어와 중국어를 읽어 주며, 일본어 읽기 선택을 대체합니다. 다른 언어는 기존 발음 표기를 유지합니다. 즉시 적용됩니다.";
 "settings.lyrics.pronunciation.hangul" = "한글";
 "settings.lyrics.pronunciation.latin" = "로마자";

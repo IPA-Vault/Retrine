@@ -190,11 +190,15 @@ static UIViewController *lyricsPage(void) {
                          @"Sync in the lyrics' corner menu adds an offset for one song, and one for the headphones it plays through. Applies at once.")
                    : SGL(@"settings.lyrics.timing.footer", @"Every line shows this much later than the song, for Bluetooth headphones that play a little behind the lyrics. Applies at once."));
     if (redesigned) {
+        SGModRow *backing = SGOptionRow(SGL(@"settings.lyrics.progressive_backing.title", @"Show backing vocals on cue"),
+                                        SGL(@"settings.lyrics.progressive_backing.subtitle", @"Keep sub-lyrics hidden until they are sung"), SGRKeyLyricsProgressiveBacking);
+        backing.changed = ^(BOOL on) { [NSNotificationCenter.defaultCenter postNotificationName:SGRLyricsTextDidChangeNotification object:nil]; };
         [sections addObject:SGNotedSection(SGL(@"settings.lyrics.display.header", @"Display"), @[
                 SGWithNew(named(SGPageRow(SGL(@"settings.lyricsstyle.title", @"Lyrics styles"), ^UIViewController *{ return SGRLyricsStylesSettingsPage(); }), @"lyricsstyles"), @"lyricsStyles"),
                 SGRLyricsTextSizesRow(), SGLyricsWordTimingRow(), SGLyricsRomanisedRow(),
                 SGLyricsAlphabetRow(), SGLyricsJapaneseReadingRow(), SGLyricsFuriganaRow(), SGRLyricsKeepAwakeRow(), SGRLyricsFullRateRow(),
                 SGOptionRow(SGL(@"settings.lyrics.break_labels.title", @"Name the breaks"), SGL(@"settings.lyrics.break_labels.subtitle", @"Intro, Interlude or Outro beside the dots"), SGRKeyLyricsBreakLabels),
+                backing,
                 SGRLyricsHideRow(),
                 SGRLyricsKeepMicRow(),
                 SGSwitchRow(SGL(@"settings.lyrics.landscape.title", @"Landscape lyrics"), SGL(@"settings.lyrics.landscape.subtitle", @"Turn the phone with the lyrics open"), SGRKeyLyricsLandscape)],

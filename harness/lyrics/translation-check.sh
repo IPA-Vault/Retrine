@@ -49,6 +49,8 @@ codesign -f -s - "$APP" >/dev/null 2>&1
 if [ "${SG_LYRICS_CLOCK_ONLY:-0}" = 1 ]; then
     "$APP/Contents/MacOS/Check" -song plain -frameRateCheck 1
     "$APP/Contents/MacOS/Check" -song static -plainIdle 1
+elif [ "${SG_LYRICS_PROGRESSIVE_BACKING_ONLY:-0}" = 1 ]; then
+    "$APP/Contents/MacOS/Check" -translationCheck 1 -progressiveBackingOnly 1
 else
     "$APP/Contents/MacOS/Check" -translationCheck 1
 fi

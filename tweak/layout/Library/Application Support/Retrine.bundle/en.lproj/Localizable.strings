@@ -1548,6 +1548,8 @@
 "settings.lyrics.pixie.unavailable" = "Could not read the download library or queue.";
 "settings.lyrics.prefer_words.subtitle" = "In In order mode, keep looking past line-timed lyrics";
 "settings.lyrics.prefer_words.title" = "Prefer word-by-word timing";
+"settings.lyrics.progressive_backing.subtitle" = "Keep sub-lyrics hidden until they are sung";
+"settings.lyrics.progressive_backing.title" = "Show backing vocals on cue";
 "settings.lyrics.pronunciation.alphabet" = "Pronunciation alphabet";
 "settings.lyrics.pronunciation.alphabet.footer" = "Hangul reads Japanese and Chinese offline, replacing the Japanese reading choice. Other languages keep their usual readings. Applies at once.";
 "settings.lyrics.pronunciation.hangul" = "Hangul";

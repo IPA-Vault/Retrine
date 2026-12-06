@@ -2090,6 +2090,9 @@ Redesigned:
                   landscape window is opaque; landscape retires its link, fallback poll and boundary wake after fading out.
                   A held interactive dismissal keeps
                   the hidden page and its browse position, not its clocks; cancel paints from song time before reveal.
+                  In Lyrics → Display, “Show backing vocals on cue” lets timed backing vocals unfold just before
+                  they are sung and fold away afterwards. It applies immediately and is off by default.
+                  Untimed backing vocals stay visible; browsing holds the layout still until playback is followed again.
                   An instrumental break of 7 s or more is held by three dots
                   that breathe and fill over its length on a Core Animation timeline laid against the song's clock; and
                   a line's pronunciation (under the words it spells) and translation, switched on from a glass button in
