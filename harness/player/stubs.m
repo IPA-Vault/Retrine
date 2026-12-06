@@ -59,6 +59,8 @@ UIImage *SGRAccentTintedImage(UIImage *image, UIColor *override) { return image;
 void SGRAccentSetLayerOverride(CALayer *layer, UIColor *override) {}
 // NowPlayingBar.x: no now playing bar follows the tab bar here.
 void SGRNowPlayingBarFollowTabBar(void) {}
+UIView *SGRInlineGlassSource(CGFloat *shift) { return nil; }
+void SGRRestoreInlineGlass(void) {}
 
 #pragma mark - Shared/Player/PlayerEvents.x
 

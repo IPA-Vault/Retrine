@@ -3313,6 +3313,11 @@
 "settings.tabbar.status.stock_tab" = "Spotify 기본 탭";
 "settings.tabbar.symbols.subtitle" = "Spotify 탭을 SF Symbols로 표시하며, 직접 추가한 탭은 지정한 아이콘을 유지합니다";
 "settings.tabbar.symbols.title" = "Apple 기호 아이콘";
+"settings.tabbar.lens_accent.title" = "탭에 강조색 사용";
+"settings.tabbar.lens_accent.subtitle" = "아이콘과 이름은 탭 렌즈 안에서만 강조색으로 빛나고 밖에서는 흰색으로 표시됩니다";
+"settings.tabbar.legacy.apart" = "표시되는 마지막 탭만 따로 배치됩니다. 나머지 탭은 기본 막대에 표시되며 저장한 순서는 유지됩니다.";
+"settings.nowplayingbar.expand.title" = "위로 스크롤하면 펼치기";
+"settings.nowplayingbar.expand.subtitle" = "끄면 페이지 맨 위에 도달하거나 탭을 누를 때만 펼쳐집니다";
 "settings.tabbar.tab.albums" = "앨범";
 "settings.tabbar.tab.artists" = "아티스트";
 "settings.tabbar.tab.audiobooks" = "오디오북";

@@ -32,6 +32,7 @@
 #import "NowPlayingBar.h"
 #import "Redesigned/Kit/SGRAnimatedCovers.h"
 #import "Redesigned/Navbar/Navbar.h"
+#import "Redesigned/Navbar/TabBarLegacy.h"
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRRestyle.h"
 #import "Redesigned/Player/Player.h"
@@ -142,8 +143,25 @@ CGRect SGRNowPlayingCardFrameIn(UIView *host, CGFloat *radius) {
     settleCard();
     UIView *glass = sg_cardGlass;
     if (!glass.superview || !glass.window || !host) return CGRectNull;
-    if (radius) *radius = sg_capsule ? glass.bounds.size.height / 2 : MIN(kCardRadius, glass.bounds.size.height / 2);
+    if (radius) *radius = sg_capsule || (SGBelowiOS26() && sg_inline) ? glass.bounds.size.height / 2 : MIN(kCardRadius, glass.bounds.size.height / 2);
     return [host convertRect:glass.bounds fromView:glass];
+}
+
+CGRect SGRLegacyNowPlayingTouchRect(UIView *host) {
+    return sg_cardGlass.window && sg_cardGlass.window == host.window ? [host convertRect:sg_cardGlass.bounds fromView:sg_cardGlass] : CGRectNull;
+}
+
+UIView *SGRInlineGlassSource(CGFloat *shift) {
+    if (!SGBelowiOS26() || !sg_inline.window || !sg_cardGlass.window) return nil;
+    if (shift) *shift = sg_inline.transform.ty;
+    return sg_cardGlass;
+}
+
+void SGRRestoreInlineGlass(void) {
+    if (!sg_inline.window) return;
+    sg_cardGlass.hidden = NO;
+    sg_cardGlass.alpha = 1;
+    [sg_container.viewIfLoaded setNeedsLayout];
 }
 
 // The square in the middle of `video`'s bounds, the cover's side.
@@ -1366,7 +1384,8 @@ static void styleNowPlayingBar(UIViewController *container) {
     frame.size.height = MIN(frame.size.height, 80);
     if (frame.size.height < 30 || frame.size.width < 100) return;
 
-    CGFloat radius = capsule ? frame.size.height / 2 : MIN(kCardRadius, frame.size.height / 2);
+    BOOL roundCard = capsule || (SGBelowiOS26() && sg_inline);
+    CGFloat radius = roundCard ? frame.size.height / 2 : MIN(kCardRadius, frame.size.height / 2);
     if (card) {
         roundView(card, radius);
         restyleCardContent(card);
@@ -1380,7 +1399,8 @@ static void styleNowPlayingBar(UIViewController *container) {
     if (glass.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) glass.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     sg_cardGlass = glass;
     glass.frame = frame;
-    SGShapeGlass(glass, radius, capsule);
+    SGShapeGlass(glass, radius, roundCard);
+    SGRDarkenLegacyBarGlass(glass);
     placeStripGlass(container.view, strip, frame, stripAbove);
     watchCard(container.view, frame, radius);
 

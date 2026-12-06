@@ -46,6 +46,8 @@ HARNESSES = [
     {"name": "Tab bar rendering", "dir": "tabbar", "theos": True, "simulator": True,
      "builders": ["harness/tabbar/build.sh"],
      "run": "sh harness/tabbar/fade-check.sh && sh harness/tabbar/bar-check.sh"},
+    {"name": "Legacy tab bar", "dir": "tabbar", "theos": True, "simulator": True,
+     "builders": ["harness/tabbar/build.sh"], "run": "sh harness/tabbar/legacy-check.sh"},
     {"name": "Data migration", "dir": "data-migration",
      "run": "bash harness/data-migration/build.sh"},
     {"name": "Unavailable clip storage", "dir": "data-migration", "theos": True,
