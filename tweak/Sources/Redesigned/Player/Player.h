@@ -324,6 +324,7 @@ void SGRPlayerRefreshConnect(void);
 // Spotify's Connect sheet (PlayerConnectSheet.x); nil while a Connect device plays, the output has only a generic glyph,
 // it changed since the player last looked, or the switch above is off.
 NSString *SGRPlayerLocalProductSymbol(void);
+BOOL SGRConnectIsPlayingRemotely(void);
 NSString *SGRPlayerBluetoothProductSymbol(NSUInteger product);
 void SGRPlayerWatchProduct(UIViewController *sheet, BOOL visible);
 extern NSNotificationName const SGRLocalProductChanged;
