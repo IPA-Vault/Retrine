@@ -1111,6 +1111,37 @@ static void checkFridayListReplaced(void) {
 }
 
 static void run(void) {
+    if (SGBelowiOS26()) {
+        HarnessHomePage *page = openPage(kPortrait, YES);
+        UIButton *chip = [UIButton new];
+        chip.accessibilityIdentifier = @"home-feed-music";
+        chip.accessibilityLabel = @"음악";
+        __block BOOL filtered = NO;
+        [chip addAction:[UIAction actionWithHandler:^(__unused UIAction *action){ filtered = YES; }] forControlEvents:UIControlEventTouchUpInside];
+        [page.element.header.stack addSubview:chip];
+        UIButton *filter = buttonsIn(page.element.header).filter;
+        [filter layoutIfNeeded];
+        CGPoint center = CGPointMake(CGRectGetMidX(filter.bounds), CGRectGetMidY(filter.bounds));
+        UIView *target = [filter hitTest:center withEvent:nil];
+        HARNESS_CHECK([target.accessibilityLabel isEqual:@"홈 필터"] && [target accessibilityActivate]);
+        __block UIButton *pick = nil;
+        waitFor(@"the Korean Home filter action", ^BOOL {
+            SGForEachView(filter.window, ^(UIView *v) {
+                if ([v isKindOfClass:UIButton.class] && [((UIButton *)v).configuration.title isEqual:@"음악"]) pick = (id)v;
+            });
+            return pick != nil;
+        });
+        UIScrollView *panel = (id)pick.superview;
+        while (panel && ![panel isKindOfClass:UIScrollView.class]) panel = (id)panel.superview;
+        CGRect buttonRect = [filter convertRect:filter.bounds toView:panel.superview];
+        HARNESS_CHECK(panel && fabs(panel.center.y-panel.bounds.size.height/2-CGRectGetMinY(buttonRect)) < 1);
+        [pick sendActionsForControlEvents:UIControlEventTouchUpInside];
+        waitFor(@"the original Home filter chip", ^BOOL { return filtered; });
+        HARNESS_CHECK(HarnessFocus == target && target.isAccessibilityElement && !target.accessibilityElementsHidden && !target.hidden);
+        closePage(page);
+        puts("[harness] PASS Korean Home filter");
+        exit(0);
+    }
     withPage(^{ checkFriday(); });
     withPage(^{ checkFridayHomes(); });
     withPage(^{ checkFridayCoverShared(YES); });

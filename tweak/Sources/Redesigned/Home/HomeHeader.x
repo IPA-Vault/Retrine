@@ -24,6 +24,7 @@
 #import "Redesigned/Kit/SGRMotionBudget.h"
 #import "Redesigned/Player/Player.h"
 #import "Home.h"
+#import "Redesigned/ContextMenu/SGRDropdownController.h"
 
 // Tries at finding the tab's name before settling for the English one: a miss walks the window.
 static const NSUInteger kTitleTries = 8;
@@ -232,6 +233,7 @@ static SGRHomePillButtons *buttonsIn(UIView *header) {
     if (!buttons) {
         buttons = [SGRHomePillButtons new];
         buttons.filter = pillButton(@"line.3.horizontal.decrease", SGL(@"settings.home.filter", @"Filter Home"));
+        buttons.filter.accessibilityIdentifier = SGRHomeFilterAnchorID;
         buttons.filter.menu = [UIMenu menuWithChildren:@[[UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
             completion(menuElements());
         }]]];

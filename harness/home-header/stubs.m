@@ -12,7 +12,7 @@
 
 // The hooks install: this is the redesign.
 BOOL SGRedesignedUI(void) { return YES; }
-BOOL SGRedesignAvailable(void) { return YES; }
+BOOL SGRedesignAvailable(void) { return ![NSUserDefaults.standardUserDefaults boolForKey:@"harness.below26"]; }
 BOOL SGRHomeLook(void) { return YES; }
 UIFont *SGCategoryCappedFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategory largest) { return [UIFont systemFontOfSize:34 weight:weight]; }
 UIView *SGRGlassCapsuleInside(UIView *control, const void *key, CGSize size, BOOL prominent) { return nil; }
@@ -21,6 +21,7 @@ void SGRGlassBacks(UIView *shape, UIControl *control) {}
 // The pill's group with no menu up (system-menu/group-check.sh runs the Kit's group for real): the avatar fades itself.
 UIView *SGRGlassGroupPillInside(UIView *holder, NSArray<UIView *> *controls, const void *key, CGSize size) { return nil; }
 void SGRGlassGroupMenuOpened(UIView *source, id<UIContextMenuInteractionAnimating> animator) {}
+void SGRGlassGroupDropdownOpened(UIView *source, void (*hold)(UIView *, BOOL)) {}
 void SGRGlassGroupMenuClosed(UIView *source) {}
 void SGRGlassGroupSetAlpha(UIView *control, CGFloat alpha) { control.alpha = alpha; }
 void SGRHardTopEdge(UIScrollView *scrollView) {}

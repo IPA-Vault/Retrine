@@ -1,5 +1,6 @@
 #import "Core/SGCore.h"
 #import "SGRGlass.h"
+#import "SGRHeldAlpha.h"
 #import "SGRTokens.h"
 #import <objc/message.h>
 
@@ -217,7 +218,7 @@ UIView *SGRGlassInside(UIView *control, const void *key, CGFloat side) {
 static const CGFloat kGroupGap = 16;
 // The fade and the capsule's return out of the control whose menu ended.
 static const NSTimeInterval kGroupReturn = 0.25;
-static char kGroupKey;
+static char kGroupKey, kOpenGroupKey;
 
 // The controls one capsule backs. While a menu opened from one of them is up: its source, and the alphas the others
 // come back at. The source is held until its menu ends, so the group is never left waiting on a source that is gone.
@@ -226,6 +227,7 @@ static char kGroupKey;
 @property (nonatomic, strong) UIView *source;
 @property (nonatomic, strong) NSHashTable<UIView *> *controls;
 @property (nonatomic, strong) NSMapTable<UIView *, NSNumber *> *peerAlphas;
+@property (nonatomic) void (*holdPeer)(UIView *, BOOL);
 @end
 
 @implementation SGRGlassGroup
@@ -283,7 +285,7 @@ UIView *SGRGlassGroupPill(UIView *host, NSArray<UIView *> *controls, const void 
     // apart (a button Spotify shows later stands at the row's leading edge until it is placed) does not stretch it.
     NSMutableArray<UIView *> *visible = [NSMutableArray array];
     for (UIView *control in controls) {
-        if (control.bounds.size.width >= 1 && !control.hidden && control.alpha >= 0.01) [visible addObject:control];
+        if (SGRGlassGroupPeerHasSlot(control)) [visible addObject:control];
     }
     [visible sortUsingComparator:^NSComparisonResult(UIView *a, UIView *b) {
         CGFloat ax = CGRectGetMaxX(SGFrameIn(a, host)), bx = CGRectGetMaxX(SGFrameIn(b, host));
@@ -313,15 +315,20 @@ UIView *SGRGlassGroupPill(UIView *host, NSArray<UIView *> *controls, const void 
     return pane;
 }
 
-void SGRGlassGroupMenuOpened(UIView *source, id<UIContextMenuInteractionAnimating> animator) {
+static void openGroup(UIView *source, id<UIContextMenuInteractionAnimating> animator, void (*holdPeer)(UIView *, BOOL)) {
     SGRGlassGroup *group = groupHolding(source);
     UIView *holder = group.holder;
     if (!group.pane || group.source || group.controls.count < 2 || source.window != holder.window) return;
     group.source = source;
+    group.holdPeer = holdPeer;
+    if (holdPeer) objc_setAssociatedObject(source, &kOpenGroupKey, group, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     group.peerAlphas = [NSMapTable weakToStrongObjectsMapTable];
     // The control the menu comes out of stays: the source itself, or the control a menu's anchor sits in.
     for (UIView *control in group.controls) {
-        if (![source isDescendantOfView:control]) [group.peerAlphas setObject:@(control.alpha) forKey:control];
+        if (![source isDescendantOfView:control]) {
+            [group.peerAlphas setObject:@(control.alpha) forKey:control];
+            if (holdPeer) holdPeer(control, YES);
+        }
     }
     NSMapTable<UIView *, NSNumber *> *peers = group.peerAlphas;
     // The material stays installed, hidden with its holder, so it samples its backdrop as soon as it is back.
@@ -331,6 +338,21 @@ void SGRGlassGroupMenuOpened(UIView *source, id<UIContextMenuInteractionAnimatin
     };
     if (animator) [animator addAnimations:fade];
     else fade();
+}
+
+void SGRGlassGroupDropdownOpened(UIView *source, void (*holdPeer)(UIView *, BOOL)) {
+    openGroup(source, nil, holdPeer);
+}
+
+void SGRGlassGroupMenuOpened(UIView *source, id<UIContextMenuInteractionAnimating> animator) {
+    openGroup(source, animator, NULL);
+}
+
+BOOL SGRGlassGroupPeerHasSlot(UIView *control) {
+    if (CGRectIsEmpty(control.bounds) || control.hidden) return NO;
+    if (SGRGlassGroupAlpha(control) > 0.01 || objc_getAssociatedObject(control, SGRHeldAlphaKey())) return YES;
+    SGRGlassGroup *group = groupHolding(control);
+    return group.holdPeer && [group.peerAlphas objectForKey:control];
 }
 
 static void slideBack(CALayer *layer, NSString *keyPath, CGFloat from, CGFloat to, BOOL additive) {
@@ -346,9 +368,12 @@ static void slideBack(CALayer *layer, NSString *keyPath, CGFloat from, CGFloat t
 // Restored through a UIView animation rather than the menu's animator: that sets the alphas at once, so they are back
 // even when the animator's animations never run (its completion did not come on the phone, ContextMenu.x).
 void SGRGlassGroupMenuClosed(UIView *source) {
-    SGRGlassGroup *group = groupHolding(source);
+    SGRGlassGroup *group = objc_getAssociatedObject(source, &kOpenGroupKey) ?: groupHolding(source);
     if (!group.source || group.source != source) return;
     NSMapTable<UIView *, NSNumber *> *peers = group.peerAlphas;
+    for (UIView *peer in peers) if (group.holdPeer) group.holdPeer(peer, NO);
+    group.holdPeer = NULL;
+    objc_setAssociatedObject(source, &kOpenGroupKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     group.source = nil;
     group.peerAlphas = nil;
     UIView *holder = group.holder, *pane = group.pane;

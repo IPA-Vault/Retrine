@@ -109,7 +109,7 @@ static NSMutableArray<UIView *> *controlsIn(UIView *header, NSArray<NSString *> 
     for (NSUInteger i = 0; i < identifiers.count; i++) {
         UIView *control = SGRFindByIdentifier(header, identifiers[i], keys[i]);
         // A control the + menu holds out of its group keeps its place (SGRGlassGroupAlpha), so nothing moves under the menu.
-        if (control && !control.hidden && SGRGlassGroupAlpha(control) > 0.01 && control.bounds.size.width > 1) [found addObject:control];
+        if (SGRGlassGroupPeerHasSlot(control)) [found addObject:control];
     }
     return found;
 }

@@ -1,6 +1,8 @@
 /* Retrine's Korean. Historical license and Pixie lookup keys remain stable. Follow existing terminology and tone. */
 
 "menu.default" = "기본값";
+"menu.dropdown.back" = "뒤로";
+"menu.dropdown.title" = "메뉴";
 "menu.edit_hint" = "항목을 탭하면 다른 메뉴로 옮길 수 있어요. 순서를 바꾸려면 손잡이를 드래그하세요.";
 "menu.hide" = "곡 숨기기";
 "menu.icons" = "메뉴 아이콘 표시";

@@ -15,6 +15,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import "Redesigned/ContextMenu/ContextMenu.h"
+#import "Redesigned/Album/Album.h"
 #import "Core/SGViewTree.h"
 #import "Headers/SPTPlayer.h"
 #import "Shared/LyricsSources/LyricsSources.h"
@@ -168,6 +169,8 @@ void SGRAnimate(NSInteger motion, void (^animations)(void), void (^completion)(B
 // group's menu opened from and closed on.
 static __weak UIView *sg_groupOpened, *sg_groupClosed;
 void SGRGlassGroupMenuOpened(UIView *source, id<UIContextMenuInteractionAnimating> animator) { sg_groupOpened = source; }
+void SGRGlassGroupDropdownOpened(UIView *source, void (*hold)(UIView *, BOOL)) { sg_groupOpened = source; }
+void SGRHideDropdownPeer(UIView *peer, BOOL hide) {}
 void SGRGlassGroupMenuClosed(UIView *source) { sg_groupClosed = source; }
 // AudioEffectsPage.m is not built (harness/audio-effects-page has the page): the summary reads 2 effects, and
 // Audio effects counts the sheet it is asked for, with the player's ⋯ as its source.
@@ -493,6 +496,13 @@ static NSUInteger sg_creates;
     sg_creates++;
     sg_created = row.title;
     NSLog(@"[harness] Spotify's Create row %@ ran", row.title);
+    if (is(@"legacy-create-deferred")) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            check(!HarnessFocus, @"focus returned before the scheduled dismissal");
+            [self.presentingViewController dismissViewControllerAnimated:NO completion:nil];
+        });
+        return;
+    }
     [self.presentingViewController dismissViewControllerAnimated:YES completion:nil];
 }
 @end
@@ -527,6 +537,15 @@ static UIView *openMenu(void) {
             UIView *found = menuView(window);
             if (found) return found;
         }
+    }
+    return nil;
+}
+
+static UIButton *dropdownRow(UIView *root, NSString *title) {
+    if ([root isKindOfClass:UIButton.class] && [((UIButton *)root).configuration.title isEqual:title]) return (id)root;
+    for (UIView *child in root.subviews) {
+        UIButton *button = dropdownRow(child, title);
+        if (button) return button;
     }
     return nil;
 }
@@ -871,7 +890,10 @@ static void pick(NSString *title) {
     static BOOL started;
     if (started) return;
     started = YES;
-    HarnessWhen(@"player attached and laid out", ^BOOL { return self.view.window && !self.transitionCoordinator; },
+    HarnessWhen(@"active player window ready for a finger", ^BOOL {
+                    UIWindow *window = self.view.window;
+                    return window.isKeyWindow && window.windowScene.activationState == UISceneActivationStateForegroundActive && !self.transitionCoordinator;
+                },
                 ^{ [self run:scenario()]; });
 }
 
@@ -1030,6 +1052,40 @@ static BOOL noIcons(UIMenuElement *item) {
         NSLog(@"[harness] done");
         exit(0);
     };
+    if ([run isEqual:@"cover-repeat"]) {
+        UIView *art = [[UIView alloc] initWithFrame:CGRectMake(0, 120, 180, 180)];
+        [self.view addSubview:art];
+        dispatch_block_t open = ^{
+            check(SGRAlbumCoverShowMenu(art, CGPointMake(90, 90), @"spotify:album:0000000000000000000001", @"Artist", @"Album"), @"cover tap accepted");
+        };
+        open();
+        HarnessWhen(@"first cover menu", ^BOOL { return menuShows(@"Automatic"); }, ^{
+            UIWindow *menuWindow = openMenu().window;
+            SGHarnessTap(menuWindow, CGPointMake(20, CGRectGetMaxY(menuWindow.bounds)-80));
+            HarnessWhen(@"cover menu closed", ^BOOL { return !openMenu() && [art.subviews.lastObject isKindOfClass:UIButton.class] && !art.subviews.lastObject.userInteractionEnabled; }, ^{
+                [art setNeedsLayout];
+                [art layoutIfNeeded];
+                open();
+                HarnessWhen(@"second cover menu", ^BOOL { return menuShows(@"Automatic"); }, finish);
+            });
+        });
+        return;
+    }
+    if ([run isEqual:@"legacy-replace"]) {
+        [self touch:self.front];
+        waitFor(^BOOL { return dropdownRow(self.view.window, @"Go to album") != nil; }, 4, ^{
+            check(dropdownRow(self.view.window, @"Go to album") && self.sheetAlpha == 0, @"dropdown read the live Player sheet rows");
+            UIViewController *replacement = [UIViewController new];
+            [self presentViewController:replacement animated:NO completion:^{
+                check(self.presentedViewController == replacement && !dropdownRow(self.view.window, @"Go to album") && sg_spotifyTaps == 1, @"modal replaces the dropdown without reopening it on finger-up");
+                waitFor(^BOOL { return self.sheetGone; }, 3, ^{
+                    check(self.sheetGone && self.presentedViewController == replacement, @"dropdown cleanup dismissed the replacement");
+                    finish();
+                });
+            }];
+        });
+        return;
+    }
     if ([run isEqual:@"layout-empty"]) {
         sg_state = [SPTPlayerState new];
         sg_state.track = [SPTPlayerTrack new];
@@ -1148,7 +1204,7 @@ static BOOL noIcons(UIMenuElement *item) {
     // The Library header's +, Spotify's control between Search and the avatar: a finger on it brings Spotify's Create
     // sheet up, which is taken over and its rows read into the system menu from the +. A Create sheet that no touch on
     // the + brought is Spotify's. `create-wrapped` presents an empty wrapper and puts the sheet in once it is up.
-    if ([run isEqualToString:@"create"] || [run isEqualToString:@"create-wrapped"]) {
+    if ([run isEqualToString:@"create"] || [run isEqualToString:@"create-wrapped"] || [run hasPrefix:@"legacy-create"]) {
         UIView *row = [[UIView alloc] initWithFrame:CGRectMake(self.view.bounds.size.width - 152, 62, 144, 48)];
         [self.view addSubview:row];
         NSArray<NSString *> *symbols = @[@"magnifyingglass", @"plus", @"person.crop.circle"];
@@ -1160,9 +1216,37 @@ static BOOL noIcons(UIMenuElement *item) {
             if (i == 1) plus = button;
         }
         plus.accessibilityIdentifier = @"YourLibraryHeader.plus";
+        plus.isAccessibilityElement = YES;
+        plus.accessibilityLabel = @"만들기";
         [plus addTarget:self action:@selector(presentCreateSheet) forControlEvents:UIControlEventTouchUpInside];
         SGRSystemMenuWatchCreate(plus);
         [self touch:plus];
+        if ([run hasPrefix:@"legacy-create"]) {
+            waitFor(^BOOL { return dropdownRow(self.view.window, @"블렌드") != nil; }, 3, ^{
+                UIButton *pick = dropdownRow(self.view.window, @"블렌드");
+                check(pick.enabled && [sg_groupOpened isDescendantOfView:plus] && !self.createShown, @"Create rows opened from Library +");
+                if ([run isEqual:@"legacy-create-replace"]) {
+                    check(self.createSheet.view.window == self.view.window, @"fixture must replace a hidden same-window sheet");
+                    UIViewController *replacement = [UIViewController new];
+                    [self presentViewController:replacement animated:NO completion:^{
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            check(self.presentedViewController == replacement && replacement.view.window && !self.createSheet.viewIfLoaded.window &&
+                                  !dropdownRow(self.view.window, @"블렌드"), @"same-window replacement lost to dropdown cleanup");
+                            finish();
+                        });
+                    }];
+                    return;
+                }
+                [pick sendActionsForControlEvents:UIControlEventTouchUpInside];
+                waitFor(^BOOL { return !self.createSheet.viewIfLoaded.window; }, 3, ^{
+                    check(sg_creates == 1 && [sg_created isEqual:@"블렌드"] && sg_groupOpened == sg_groupClosed, @"dropdown fires Spotify's original Create row and closes its group");
+                    check(HarnessFocus == plus && plus.isAccessibilityElement && !plus.accessibilityElementsHidden && !plus.hidden,
+                          [NSString stringWithFormat:@"Library focus %@, expected %@", HarnessFocus, plus]);
+                    finish();
+                });
+            });
+            return;
+        }
         waitFor(^BOOL { return openMenu() != nil; }, 3, ^{
             check(openMenu() && self.createSheet.viewIfLoaded.window && !self.createShown,
                   @"a finger on the + opens the system menu over Spotify's Create sheet, the sheet unseen");

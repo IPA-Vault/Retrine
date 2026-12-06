@@ -11,6 +11,7 @@ typedef struct {
 void SGInstallGlassChoices(SGGlassChoices choices);
 typedef NS_ENUM(NSInteger, SGPaneKind) { SGPaneSystem, SGPaneLegacy, SGPaneBlur };
 SGPaneKind SGGlassPaneKind(void);
+static inline BOOL SGUseLegacyGlass(void) { return SGGlassPaneKind() == SGPaneLegacy; }
 void SGSetLegacyGlassProminent(UIView *pane, BOOL prominent);
 UIView *SGNewLegacyPane(void);
 

@@ -48,6 +48,9 @@
 
 "menu.default" = "Default";
 
+"menu.dropdown.back" = "Back";
+"menu.dropdown.title" = "Menu";
+
 "menu.edit_hint" = "Tap an item to move it between menus. Drag the handle to change its order.";
 
 "menu.hide" = "Hide song";
