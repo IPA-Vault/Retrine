@@ -68,6 +68,7 @@ export SGR_COVER_ROOT="$OUT/data"
 "$OUT/hero/cover-hero-check" nav-appearance
 "$OUT/hero/cover-hero-check" row-settle
 "$OUT/hero/cover-hero-check" motion-identifiers -spotifyglass.redesign.album.adaptiveCover YES
+"$OUT/hero/cover-hero-check" motion-align
 SGR_COVER_ROOT="$OUT/verified" "$OUT/hero/cover-hero-check" motion-verified
 "$OUT/hero/cover-hero-check" on -spotifyglass.redesign.album.adaptiveCover YES
 "$OUT/hero/cover-hero-check" swap -spotifyglass.redesign.album.adaptiveCover YES
