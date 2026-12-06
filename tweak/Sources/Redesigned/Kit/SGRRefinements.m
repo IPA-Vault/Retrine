@@ -24,7 +24,7 @@ NSIndexSet *SGRDigitsRolled(NSString *before, NSString *after) {
 #pragma mark - the add button's glyph
 
 SGRSavedMark SGRSavedMarkFrom(NSInteger stored, BOOL plainCheckOn) {
-    if (stored == SGRSavedMarkSpotify || stored == SGRSavedMarkPlainCheck || stored == SGRSavedMarkDot) return stored;
+    if (stored >= SGRSavedMarkSpotify && stored <= SGRSavedMarkHeart) return stored;
     return plainCheckOn ? SGRSavedMarkPlainCheck : SGRSavedMarkSpotify;
 }
 
@@ -42,5 +42,6 @@ SGRAddGlyph SGRAddGlyphFor(BOOL saved, BOOL enabled, BOOL inPlayer, SGRPlayerAdd
     if (!saved) return SGRAddGlyphSpotify;
     if (savedMark == SGRSavedMarkPlainCheck) return SGRAddGlyphPlainCheck;
     if (savedMark == SGRSavedMarkDot) return SGRAddGlyphDot;
+    if (savedMark == SGRSavedMarkHeart) return SGRAddGlyphSavedHeart;
     return SGRAddGlyphSpotify;
 }

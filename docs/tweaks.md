@@ -2630,15 +2630,15 @@ background behind a button names the button: the control SGRGlassBacks gave it, 
 pill keeps its glass in a holder beside the buttons, and Redesigned/Home/HomeHeader.x gives it the Filter button), and the glass answers the control's touches while the control keeps them,
 with its action, highlight and VoiceOver; a disabled control names nothing and its glass stays still. A shape that took
 touches itself left its button without a tap (iOS 26.5 simulator). Switched off, the glass is not interactive and the
-control works as ever. Saved mark (`spotifyglass.redesign.savedMark`; Spotify's, Plain checkmark or Dot) replaced the
-Plain checkmark switch: a saved song's circled tick stays Spotify's, becomes a plain checkmark in the accent, or a filled
-dot in the accent in the same place, only while the button is selected (saved), the unsaved plus always Spotify's
-(SGRPlainCheck.x, SGRAddGlyphFor). With nothing stored, or a value that is none of the three, it follows the old switch
+control works as ever. Saved mark (`spotifyglass.redesign.savedMark`; Spotify's, Plain checkmark, Dot or Heart) replaced the
+Plain checkmark switch: a saved song keeps Spotify's circled tick or shows an accent-colored checkmark, filled dot or
+filled Apple Music-style heart. The list heart is 18 pt Medium, smaller than the player's 22 pt heart. Unsaved songs keep
+Spotify's plus (SGRPlainCheck.x, SGRAddGlyphFor). With nothing stored, or an unknown value, it follows the old switch
 (`spotifyglass.redesign.plainCheck`: Plain checkmark when on, Spotify's when not; SGRSavedMarkFrom), which is read and
 never written or removed. The Player page's Add button, on any style but Off, still wins in the player. The button's action, its selected
 state, size and accessibility label stay Spotify's, and the mark follows the selected state on every set and layout, so
 a reused row or a song unsaved gets the right glyph back. Checked against harness/appearance-page/ (rows-check: the
-defaults, out of range values, the old switch carried over and left alone), harness/player-refinements/ (`dot`) and
+defaults, out of range values, the old switch carried over and left alone), harness/player-refinements/ (`dot`, `saved-heart`) and
 harness/glass-choices/ (an iOS 26 simulator: each material and tint, touch response on and off judged from screenshots
 held against at rest, Reduce Transparency, and Dot over a list scrolled for reuse, unsaved and saved again). Hide explicit badge
 (off, `spotifyglass.hideExplicit`, Native/Appearance/ExplicitBadge.x) ends the native look's list; in the redesign it is

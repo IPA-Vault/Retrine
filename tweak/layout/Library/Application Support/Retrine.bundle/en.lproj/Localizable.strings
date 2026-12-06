@@ -300,9 +300,10 @@
 "settings.appearance.round_artist_play.subtitle" = "On artist pages, Play is a round button with its symbol alone";
 "settings.appearance.round_artist_play.title" = "Round artist Play";
 "settings.appearance.saved_mark.dot" = "Dot";
+"settings.appearance.saved_mark.heart" = "Heart";
 "settings.appearance.saved_mark.plain_checkmark" = "Plain checkmark";
 "settings.appearance.saved_mark.spotify" = "Spotify's";
-"settings.appearance.saved_mark.subtitle" = "How a saved song shows: Spotify's circled tick, or a tick or a dot in the accent";
+"settings.appearance.saved_mark.subtitle" = "Show Spotify's circled tick on saved songs, or a checkmark, dot, or heart in the accent color";
 "settings.appearance.saved_mark.title" = "Saved mark";
 "settings.appearance.scroll_veil.subtitle" = "Album, playlist and artist pictures blur and dim into the page's color as you scroll, and the title is cut off under the top bar";
 "settings.appearance.scroll_veil.title" = "Blur covers on scroll";

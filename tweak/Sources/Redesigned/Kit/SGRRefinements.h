@@ -72,6 +72,7 @@ typedef NS_ENUM(NSInteger, SGRSavedMark) {
     SGRSavedMarkSpotify,       // Spotify's circled tick
     SGRSavedMarkPlainCheck,    // a plain checkmark in the accent
     SGRSavedMarkDot,           // a filled dot in the accent
+    SGRSavedMarkHeart = 3,     // a filled heart in the accent
 };
 // The mark from what is stored under SGRKeySavedMark (`stored`, -1 when nothing is) and Plain checkmark's switch of
 // before (SGRKeyPlainCheck, read and never written): a stored mark wins, and nothing stored or a value that is none of
@@ -88,6 +89,7 @@ typedef NS_ENUM(NSInteger, SGRAddGlyph) {
     SGRAddGlyphStarFilled,    // a filled star in the accent
     SGRAddGlyphHeartOutline,  // a heart outline in the primary color
     SGRAddGlyphHeartFilled,   // a filled heart in the accent
+    SGRAddGlyphSavedHeart,    // Saved mark's smaller filled heart
 };
 // The glyph of an add button: `saved` is the button's own selected state, `enabled` its enabled state, `inPlayer`
 // whether it is the player's, `style` the player's add style. A disabled button the star or the heart would take is

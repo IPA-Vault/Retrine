@@ -359,9 +359,10 @@
 "settings.appearance.glass_touch.subtitle" = "손가락이 닿으면 유리가 반응합니다. 버튼은 어느 쪽이든 그대로 작동합니다";
 "settings.appearance.glass_touch.title" = "유리 터치 반응";
 "settings.appearance.saved_mark.dot" = "점";
+"settings.appearance.saved_mark.heart" = "하트";
 "settings.appearance.saved_mark.plain_checkmark" = "단순 체크표시";
 "settings.appearance.saved_mark.spotify" = "Spotify 기본";
-"settings.appearance.saved_mark.subtitle" = "저장된 노래의 표시: Spotify의 원 안 체크표시, 또는 강조 색상의 체크표시나 점";
+"settings.appearance.saved_mark.subtitle" = "저장된 노래에 Spotify의 원 안 체크표시 또는 강조 색상의 체크표시, 점, 하트를 표시합니다";
 "settings.appearance.saved_mark.title" = "저장 표시";
 "settings.appearance.play_page_color.subtitle" = "재생 버튼의 기호와 글자가 페이지 색상을 따릅니다. 끄면 강조 색상을 따릅니다";
 "settings.appearance.play_page_color.title" = "페이지 색상의 재생 버튼";

@@ -1,10 +1,10 @@
 #!/bin/sh
 # Rolling time digits and Add button with Saved mark (Redesigned/Kit/SGRRefinements.h) as a Mac Catalyst
-# app; no simulator. SGRPlainCheck.x goes through Logos. Needs Theos ($THEOS, else ~/theos). Runs six times, the
+# app; no simulator. SGRPlainCheck.x goes through Logos. Needs Theos ($THEOS, else ~/theos). Runs seven times, the
 # settings as launch arguments: `both` (Plain checkmark's and Star add button's old switches on), `plain` (the old
 # Plain checkmark switch alone, Saved mark unset), `dot` (Saved mark's Dot stored beside the old switch), `off` (Add
 # button's Off stored beside both old switches), `heart` (Add button's Heart with Saved mark's Dot) and `spotify` (Add
-# button's Spotify stored beside both old switches). The
+# button's Spotify stored beside both old switches), plus `saved-heart` (Saved mark's Heart with Spotify's player button). The
 # build goes to a temporary folder (or OUT) and is removed on exit unless OUT is given.
 set -eu
 HERE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -41,6 +41,8 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 codesign -f -s - "$APP" >/dev/null 2>&1
+"$APP/Contents/MacOS/player-refinements-check" -harness.mode saved-heart \
+    -spotifyglass.redesign.savedMark 3 -spotifyglass.redesign.player.addStyle 2
 "$APP/Contents/MacOS/player-refinements-check" -harness.mode both \
     -spotifyglass.redesign.plainCheck YES -spotifyglass.redesign.player.starAdd YES
 "$APP/Contents/MacOS/player-refinements-check" -harness.mode plain \

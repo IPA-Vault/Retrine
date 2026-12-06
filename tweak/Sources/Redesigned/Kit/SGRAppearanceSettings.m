@@ -90,11 +90,12 @@ NSArray<SGModSection *> *SGRAppearanceSections(void) {
     // stores only Saved mark's own key.
     NSArray *marks = @[SGL(@"settings.appearance.saved_mark.spotify", @"Spotify's"),
                        SGL(@"settings.appearance.saved_mark.plain_checkmark", @"Plain checkmark"),
-                       SGL(@"settings.appearance.saved_mark.dot", @"Dot")];
+                       SGL(@"settings.appearance.saved_mark.dot", @"Dot"),
+                       SGL(@"settings.appearance.saved_mark.heart", @"Heart")];
     SGModRow *mark = SGMenuRow(SGL(@"settings.appearance.saved_mark.title", @"Saved mark"), marks,
         ^NSString *{ return marks[(NSUInteger)SGRSavedMarkFrom(SGInt(SGRKeySavedMark, -1), SGHidden(SGRKeyPlainCheck))]; },
         ^(NSInteger index) { SGSetInt(SGRKeySavedMark, index); });
-    mark.subtitle = SGL(@"settings.appearance.saved_mark.subtitle", @"How a saved song shows: Spotify's circled tick, or a tick or a dot in the accent");
+    mark.subtitle = SGL(@"settings.appearance.saved_mark.subtitle", @"Show Spotify's circled tick on saved songs, or a checkmark, dot, or heart in the accent color");
     SGModSection *accent = SGSection(SGL(@"settings.appearance.accent.header", @"Accent"), @[
         SGWithSymbol(SGSearchIdentified(mode, SGRKeyAccentAuto), @"paintbrush"),
         SGWithSymbol(SGSearchIdentified(menu, @"menu.redesigned.accentPreset"), @"paintpalette"),

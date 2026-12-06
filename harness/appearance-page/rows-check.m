@@ -121,21 +121,23 @@ static void checkSavedMark(void) {
     // The decoder first: the row indexes its names by it.
     expect(SGRSavedMarkFrom(-1, NO) == SGRSavedMarkSpotify && SGRSavedMarkFrom(-1, YES) == SGRSavedMarkPlainCheck
            && SGRSavedMarkFrom(2, NO) == SGRSavedMarkDot && SGRSavedMarkFrom(1, NO) == SGRSavedMarkPlainCheck
-           && SGRSavedMarkFrom(0, YES) == SGRSavedMarkSpotify && SGRSavedMarkFrom(3, YES) == SGRSavedMarkPlainCheck
-           && SGRSavedMarkFrom(9, YES) == SGRSavedMarkPlainCheck && SGRSavedMarkFrom(9, NO) == SGRSavedMarkSpotify,
+           && SGRSavedMarkFrom(0, YES) == SGRSavedMarkSpotify && SGRSavedMarkFrom(3, YES) == SGRSavedMarkHeart
+           && SGRSavedMarkFrom(4, YES) == SGRSavedMarkPlainCheck && SGRSavedMarkFrom(4, NO) == SGRSavedMarkSpotify,
            @"what the launch reads (SGRSavedMarkFrom)");
     values = [NSMutableDictionary dictionary];
     NSArray *rows = SGRAppearanceSections().lastObject.rows;
     expect(named(rows, @"Plain checkmark") == nil, @"no Plain checkmark switch beside Saved mark");
     SGModRow *mark = named(rows, @"Saved mark");
-    expect([mark.menu isEqual:@[@"Spotify's", @"Plain checkmark", @"Dot"]], @"exact saved mark choices");
+    expect([mark.menu isEqual:@[@"Spotify's", @"Plain checkmark", @"Dot", @"Heart"]], @"exact saved mark choices");
     expect([mark.value() isEqualToString:@"Spotify's"], @"nothing stored is Spotify's");
     values[oldKey] = @YES;
     expect([mark.value() isEqualToString:@"Plain checkmark"], @"Plain checkmark switched on carries over");
-    values[newKey] = @9;
+    values[newKey] = @4;
     expect([mark.value() isEqualToString:@"Plain checkmark"], @"an unknown mark keeps the old switch's choice");
     mark.chosen(2);
     expect([values[newKey] isEqual:@2] && [mark.value() isEqualToString:@"Dot"], @"Dot stored and shown");
+    mark.chosen(3);
+    expect([values[newKey] isEqual:@3] && [mark.value() isEqualToString:@"Heart"], @"Heart stored and shown");
     expect([values[oldKey] isEqual:@YES], @"the old switch is left as it was");
     mark.chosen(0);
     expect([mark.value() isEqualToString:@"Spotify's"], @"Spotify's chosen wins over the old switch");

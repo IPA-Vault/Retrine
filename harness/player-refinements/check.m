@@ -11,7 +11,8 @@
 // Star add button's old switch on (Add button unset, so it carries the switch's Star), `plain` the old Plain checkmark
 // switch alone (Saved mark unset, so it carries the switch's Plain checkmark), `dot` Saved mark's Dot stored beside the
 // old switch, on, `off` Add button's Off stored beside both old switches, on, `heart` Add button's Heart stored with
-// Saved mark's Dot, `spotify` Add button's Spotify stored beside both old switches, on. Reduce Motion and the accent are test
+// Saved mark's Dot, `spotify` Add button's Spotify stored beside both old switches, on, `saved-heart` Saved mark's Heart
+// with Spotify's player button. Reduce Motion and the accent are test
 // doubles (the system's setting cannot be set from here); everything else is the tweak's own code.
 #import <objc/runtime.h>
 #import <CoreText/CoreText.h>
@@ -331,6 +332,7 @@ static void checkAddMapping(void) {
     }
 
     const SGRSavedMark spotify = SGRSavedMarkSpotify, plain = SGRSavedMarkPlainCheck, dot = SGRSavedMarkDot;
+    CHECK(SGRSavedMarkFrom(3, NO) == SGRSavedMarkHeart, @"stored mark 3 is Heart");
     const SGRPlayerAddStyle off = SGRPlayerAddStyleOff, star = SGRPlayerAddStyleStar, native = SGRPlayerAddStyleSpotify, heart = SGRPlayerAddStyleHeart;
     struct { BOOL saved, enabled, player; SGRPlayerAddStyle style; SGRSavedMark mark; SGRAddGlyph want; NSString *what; } cases[] = {
         {NO, YES, YES, star, spotify, SGRAddGlyphStarOutline, @"player, unsaved, star"},
@@ -368,6 +370,8 @@ static void checkAddMapping(void) {
         {YES, NO, YES, off, dot, SGRAddGlyphDot, @"player, saved, dot only, disabled"},
         {NO, YES, NO, off, dot, SGRAddGlyphSpotify, @"row, unsaved, dot: Spotify's plus"},
         {YES, YES, YES, off, spotify, SGRAddGlyphSpotify, @"player, saved, neither"},
+        {YES, YES, NO, off, SGRSavedMarkHeart, SGRAddGlyphSavedHeart, @"row, saved, Heart with player Off"},
+        {NO, YES, NO, off, SGRSavedMarkHeart, SGRAddGlyphSpotify, @"row, unsaved, Heart keeps Spotify's plus"},
     };
     for (size_t i = 0; i < sizeof cases / sizeof *cases; i++) {
         SGRAddGlyph got = SGRAddGlyphFor(cases[i].saved, cases[i].enabled, cases[i].player, cases[i].style, cases[i].mark);
@@ -375,7 +379,7 @@ static void checkAddMapping(void) {
     }
 
     // What the launch read (SGRPlainCheck.x), the settings being the launch arguments of the mode.
-    NSDictionary<NSString *, NSNumber *> *chosen = @{@"both": @(star), @"plain": @(off), @"dot": @(off), @"off": @(off), @"heart": @(heart), @"spotify": @(native)};
+    NSDictionary<NSString *, NSNumber *> *chosen = @{@"both": @(star), @"plain": @(off), @"dot": @(off), @"off": @(off), @"heart": @(heart), @"spotify": @(native), @"saved-heart": @(native)};
     SGRPlayerAddStyle want = chosen[sg_mode].integerValue;
     CHECK(SGRPlayerAddStyleChosen() == want, @"the launch's add style: got %ld, want %ld", (long)SGRPlayerAddStyleChosen(), (long)want);
     CHECK(SGRStarAddOn() == (want != off), @"the add button beside the title is %@ with style %ld", SGRStarAddOn() ? @"kept" : @"put away", (long)want);
@@ -429,9 +433,10 @@ static NSString *shownNow(UIButton *button, UIView *animation) {
                    : [description containsString:@"checkmark"] ? @"checkmark"
                    : [description containsString:@"circle.fill"] ? @"dot" : description;
     if ([name hasPrefix:@"star"] || [name hasPrefix:@"heart"]) {
-        UIImageSymbolConfiguration *want = [[UIImageSymbolConfiguration configurationWithPointSize:22 weight:UIImageSymbolWeightMedium]
+        NSInteger size = [sg_mode isEqualToString:@"saved-heart"] ? 18 : 22;
+        UIImageSymbolConfiguration *want = [[UIImageSymbolConfiguration configurationWithPointSize:size weight:UIImageSymbolWeightMedium]
                                             configurationWithTraitCollection:glyph.image.symbolConfiguration.traitCollection];
-        CHECK([glyph.image.symbolConfiguration isEqualToConfiguration:want], @"%@ is drawn at %@, want 22 pt medium", name, glyph.image.symbolConfiguration);
+        CHECK([glyph.image.symbolConfiguration isEqualToConfiguration:want], @"%@ is drawn at %@, want %ld pt medium", name, glyph.image.symbolConfiguration, (long)size);
     }
     BOOL accent = [glyph.tintColor isEqual:SGRAccent()] && [glyph.accessibilityIdentifier isEqualToString:SGRPlainCheckIdentifier];
     // UIKit can expose the symbol's identifier when the view's own identifier is unset.
@@ -477,9 +482,11 @@ static void checkAddButtons(UIWindow *window) {
     NSString *outline = nil, *filled = nil;
     if ([sg_mode isEqualToString:@"both"]) outline = @"star primary", filled = @"star.fill accent";
     if ([sg_mode isEqualToString:@"heart"]) outline = @"heart primary", filled = @"heart.fill accent";
-    BOOL native = [sg_mode isEqualToString:@"spotify"];
+    BOOL savedHeart = [sg_mode isEqualToString:@"saved-heart"];
+    BOOL native = [sg_mode isEqualToString:@"spotify"] || savedHeart;
     // `dot` stores Saved mark's Dot beside Plain checkmark's old switch, on: the stored mark wins. `heart` stores Dot too.
     NSString *mark = [@[@"dot", @"heart"] containsObject:sg_mode] ? @"dot accent" : @"checkmark accent";
+    if (savedHeart) mark = @"heart.fill accent";
     NSString *unsaved = outline ?: @"spotify", *saved = filled ?: native ? @"spotify" : mark;
     expectShown(player, playerAnimation, NO, unsaved, @"the player's button, unsaved");
     expectShown(player, playerAnimation, YES, saved, @"the player's button, saved");
@@ -501,6 +508,7 @@ static void checkAddButtons(UIWindow *window) {
     expectShown(player, playerAnimation, NO, unsaved, @"the player's button, unsaved after enabled again");
     expectShown(rowButton, rowAnimation, YES, mark, @"a row's button, saved");
     expectShown(rowButton, rowAnimation, NO, @"spotify", @"a row's button, unsaved");
+    CHECK(glyphIn(rowButton).accessibilityIdentifier == nil, @"unsaved row retained glyph identifier %@", glyphIn(rowButton).accessibilityIdentifier);
     // A song saved again after it was unsaved gets the mark back.
     expectShown(rowButton, rowAnimation, YES, mark, @"a row's button, saved again");
     // Reuse can replace the whole state view while the old animation still has a superview.
@@ -567,8 +575,8 @@ static void run(UIWindow *window) {
 int main(int argc, char *argv[]) {
     @autoreleasepool {
         sg_mode = [NSUserDefaults.standardUserDefaults stringForKey:@"harness.mode"];
-        if (![@[@"both", @"plain", @"dot", @"off", @"heart", @"spotify"] containsObject:sg_mode ?: @""]) {
-            fprintf(stderr, "usage: -harness.mode both|plain|dot|off|heart|spotify with the settings as launch arguments\n");
+        if (![@[@"both", @"plain", @"dot", @"off", @"heart", @"spotify", @"saved-heart"] containsObject:sg_mode ?: @""]) {
+            fprintf(stderr, "usage: -harness.mode both|plain|dot|off|heart|spotify|saved-heart with the settings as launch arguments\n");
             return 2;
         }
         return UIApplicationMain(argc, argv, nil, NSStringFromClass(PlayerRefinementsApp.class));

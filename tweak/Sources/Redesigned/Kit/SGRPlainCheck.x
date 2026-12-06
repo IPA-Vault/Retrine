@@ -1,5 +1,5 @@
 // The add button's glyph: Saved mark (Appearance), Spotify's circled tick on a saved song swapped for a plain
-// checkmark or a filled dot in the accent, and Add button (the Player page), the player's button as a star or a heart,
+// checkmark, filled dot or filled heart in the accent, and Add button (the Player page), the player's button as a star or a heart,
 // outlined until the song is saved and filled in the accent once it is, or as Spotify's own whatever Saved mark is. In
 // the player the add style wins (SGRAddGlyphFor, SGRRefinements.h).
 //
@@ -18,7 +18,7 @@
 #import "SGRKit.h"
 #import "SGRRefinements.h"
 
-static const CGFloat kCheckSize = 19, kDotSize = 10, kStarSize = 22;
+static const CGFloat kCheckSize = 19, kDotSize = 10, kSavedHeartSize = 18, kStarSize = 22;
 static char kGlyphKey, kAnimationKey;
 
 SGRSavedMark SGRSavedMarkChosen(void) {
@@ -49,11 +49,12 @@ static BOOL inPlayer(UIView *button) {
 
 static UIImage *imageOf(SGRAddGlyph glyph) {
     BOOL check = glyph == SGRAddGlyphPlainCheck, dot = glyph == SGRAddGlyphDot;
-    UIImageSymbolConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:check ? kCheckSize : dot ? kDotSize : kStarSize
+    BOOL savedHeart = glyph == SGRAddGlyphSavedHeart;
+    UIImageSymbolConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:check ? kCheckSize : dot ? kDotSize : savedHeart ? kSavedHeartSize : kStarSize
                                                                                                  weight:check ? UIImageSymbolWeightBold : UIImageSymbolWeightMedium];
     NSString *name = check ? @"checkmark" : dot ? @"circle.fill"
                    : glyph == SGRAddGlyphStarFilled ? @"star.fill" : glyph == SGRAddGlyphStarOutline ? @"star"
-                   : glyph == SGRAddGlyphHeartFilled ? @"heart.fill" : @"heart";
+                   : (savedHeart || glyph == SGRAddGlyphHeartFilled) ? @"heart.fill" : @"heart";
     return [UIImage systemImageNamed:name withConfiguration:configuration];
 }
 
@@ -91,6 +92,10 @@ static void showState(UIButton *button) {
         if (accent && !wasAccent) view.tintColor = SGRAccent();
         if (!accent) view.tintColor = SGRPrimary();
         view.accessibilityIdentifier = accent ? SGRPlainCheckIdentifier : nil;
+    } else {
+        // UIImageView exposes its symbol name when its own identifier is nil.
+        view.image = nil;
+        view.accessibilityIdentifier = nil;
     }
     if (view && view.superview != button) [button addSubview:view];
     view.frame = button.bounds;
