@@ -13,14 +13,34 @@ SDK=$(xcrun --sdk macosx --show-sdk-path)
 CC="xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -g -O0 -isysroot $SDK -iframework $SDK/System/iOSSupport/System/Library/Frameworks -Wno-deprecated-declarations"
 FRAMEWORKS="-framework UIKit -framework QuartzCore -framework CoreGraphics -framework CoreImage -framework Foundation -framework Vision"
 
+mkdir -p "$OUT/CoverRead.app/Contents/MacOS"
+cat > "$OUT/CoverRead.app/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>cover-read-check</string>
+<key>CFBundleIdentifier</key><string>app.retrine.harness.album-cover-read</string>
+<key>CFBundleVersion</key><string>1</string>
+</dict></plist>
+PLIST
 $CC -DSGR_COVER_READ_TEST -I"$SRC" "$HERE/cover-read-check.m" "$SRC/Redesigned/Kit/SGRCoverRead.m" "$SRC/Redesigned/Kit/SGRTokens.m" \
-    "$SRC/Core/SGLog.m" "$SRC/Core/SGPrefs.m" $FRAMEWORKS -o "$OUT/cover-read-check"
-"$OUT/cover-read-check"
+    "$SRC/Core/SGLog.m" "$SRC/Core/SGPrefs.m" $FRAMEWORKS -o "$OUT/CoverRead.app/Contents/MacOS/cover-read-check"
+codesign -f -s - "$OUT/CoverRead.app"
+"$OUT/CoverRead.app/Contents/MacOS/cover-read-check"
 
 # hero <out dir>: the album harness's sources under $SRC (build.sh's) with cover-hero-check.m for main.
 hero() {
     dir=$1
-    mkdir -p "$dir/gen"
+    mkdir -p "$dir/gen" "$dir/CoverHero.app/Contents/MacOS"
+    cat > "$dir/CoverHero.app/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>cover-hero-check</string>
+<key>CFBundleIdentifier</key><string>app.retrine.harness.album-cover-hero</string>
+<key>CFBundleVersion</key><string>1</string>
+</dict></plist>
+PLIST
     # The redesign's AMOLED rule (SGRAmoled.x) paints the page as the phone does: a low grey field shows black.
     for f in Shared/Fonts/Fonts.x Redesigned/Album/AlbumField.x Redesigned/Album/AlbumHeader.x Redesigned/Album/AlbumRows.x Redesigned/Album/AlbumSections.x \
              Redesigned/Kit/SGRAmoled.x; do
@@ -58,38 +78,33 @@ hero() {
         "$SRC"/Redesigned/Album/AlbumNotes.m "$SRC"/Shared/AnimatedArtwork/SGMotionClip.m "$SRC"/Shared/AdBlock/Protobuf.m \
         "$SRC"/Redesigned/Album/AlbumPlaysPlace.m "$SRC"/Redesigned/Kit/SGRRollingDigits.m "$SRC"/Redesigned/Kit/SGRRefinements.m \
         $FRAMEWORKS -framework Metal -framework Symbols -framework CoreText -framework AVFoundation -framework CoreMedia -framework CoreVideo \
-        -o "$dir/cover-hero-check"
+        -o "$dir/CoverHero.app/Contents/MacOS/cover-hero-check"
+    codesign -f -s - "$dir/CoverHero.app"
 }
 
 hero "$OUT/hero"
 export SGR_COVER_ROOT="$OUT/data"
-host="$OUT/TallPage.app/Contents"
-mkdir -p "$host/MacOS"
-cp "$OUT/hero/cover-hero-check" "$host/MacOS/TallPage"
-plutil -create xml1 "$host/Info.plist"
-plutil -insert CFBundleIdentifier -string app.retrine.harness.tallpage "$host/Info.plist"
-plutil -insert CFBundleExecutable -string TallPage "$host/Info.plist"
-codesign -f -s - "$OUT/TallPage.app"
-"$host/MacOS/TallPage" tall-window -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO
-"$OUT/hero/cover-hero-check" rebuilt
-"$OUT/hero/cover-hero-check" motion-row
-"$OUT/hero/cover-hero-check" nav-appearance
-"$OUT/hero/cover-hero-check" row-settle
-"$OUT/hero/cover-hero-check" motion-identifiers -spotifyglass.redesign.album.adaptiveCover YES
-"$OUT/hero/cover-hero-check" motion-align
-"$OUT/hero/cover-hero-check" tall-page -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO
-"$OUT/hero/cover-hero-check" tall-page -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO -spotifyglass.redesign.album.adaptiveCover YES
-SGR_COVER_ROOT="$OUT/verified" "$OUT/hero/cover-hero-check" motion-verified
-"$OUT/hero/cover-hero-check" on -spotifyglass.redesign.album.adaptiveCover YES
-"$OUT/hero/cover-hero-check" swap -spotifyglass.redesign.album.adaptiveCover YES
-"$OUT/hero/cover-hero-check" still-swap -spotifyglass.redesign.album.adaptiveCover YES
-"$OUT/hero/cover-hero-check" cache-reuse -spotifyglass.redesign.album.adaptiveCover YES
-"$OUT/hero/cover-hero-check" off "$OUT/off.png"
+HERO_BIN="$OUT/hero/CoverHero.app/Contents/MacOS/cover-hero-check"
+"$HERO_BIN" tall-window -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO
+"$HERO_BIN" rebuilt
+"$HERO_BIN" motion-row
+"$HERO_BIN" nav-appearance
+"$HERO_BIN" row-settle
+"$HERO_BIN" motion-identifiers -spotifyglass.redesign.album.adaptiveCover YES
+"$HERO_BIN" motion-align
+"$HERO_BIN" tall-page -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO
+"$HERO_BIN" tall-page -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO -spotifyglass.redesign.album.adaptiveCover YES
+SGR_COVER_ROOT="$OUT/verified" "$HERO_BIN" motion-verified
+"$HERO_BIN" on -spotifyglass.redesign.album.adaptiveCover YES
+"$HERO_BIN" swap -spotifyglass.redesign.album.adaptiveCover YES
+"$HERO_BIN" still-swap -spotifyglass.redesign.album.adaptiveCover YES
+"$HERO_BIN" cache-reuse -spotifyglass.redesign.album.adaptiveCover YES
+"$HERO_BIN" off "$OUT/off.png"
 if [ -n "${BASELINE:-}" ]; then
     git -C "$HERE/../.." archive --prefix=baseline/ "$BASELINE" tweak/Sources | tar -x -C "$OUT"
     SRC=$OUT/baseline/tweak/Sources
     hero "$OUT/baseline/hero"
-    "$OUT/baseline/hero/cover-hero-check" off "$OUT/baseline-off.png"
+    "$OUT/baseline/hero/CoverHero.app/Contents/MacOS/cover-hero-check" off "$OUT/baseline-off.png"
     if ! cmp -s "$OUT/off.png" "$OUT/baseline-off.png"; then
         echo "[harness] FAIL the album hero with the setting off is not drawn as at $BASELINE"
         exit 1
