@@ -138,6 +138,10 @@ static UIView *newShape(SGRGlassMode mode) {
 
 static char kInsideModeKey, kFilmKey;
 
+BOOL SGRIsGlassShape(UIView *view) {
+    return SGIsGlassSurface(view) || objc_getAssociatedObject(view, &kInsideModeKey) != nil;
+}
+
 // The film that makes a shape prominent, inside the effect's own content view so the corners clip it.
 static void keepFilm(UIView *shape, BOOL prominent, SGRGlassMode mode) {
     if (mode == SGRGlassModeSolid) {

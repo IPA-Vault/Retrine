@@ -13,6 +13,7 @@ __weak UIView *sgr_artistRoot = nil;
 // One walk up from the view says which roots it is inside, the way SGIsInside would for each: not past a
 // visual effect view. The roots are then taken in their order, not in the order the walk meets them.
 enum { kInNowPlaying = 1, kInLyrics = 2, kInPage = 4 };
+static BOOL legacyPaint;
 
 %hook CALayer
 - (void)setBackgroundColor:(CGColorRef)color {
@@ -22,6 +23,10 @@ enum { kInNowPlaying = 1, kInLyrics = 2, kInPage = 4 };
     }
     if (!color) {
         %orig;
+        return;
+    }
+    if (legacyPaint && objc_getAssociatedObject(self, SGRClearPaintKey())) {
+        %orig(NULL);
         return;
     }
     UIView *nowPlaying = sgr_nowPlayingRoot, *lyrics = sgr_lyricsPageRoot;
@@ -56,5 +61,6 @@ enum { kInNowPlaying = 1, kInLyrics = 2, kInPage = 4 };
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    legacyPaint = SGBelowiOS26();
     %init;
 }

@@ -150,6 +150,15 @@ Spotify's Create actions. Album rows and entity headers follow their page layout
 ring around Home's header pill takes its color from New Music Friday artwork (the banner, then
 the card cover, else pink and purple).
 
+Below iOS 26, the redesign places the Library list behind its header without moving a
+scrolled row. Home’s filter keeps Spotify’s localized chip names. Page bars, playlist
+tools, the Codes scanner, chat and account controls use the selected glass or its blur
+fallback; the original controls still handle taps. Mod pages presented outside
+Spotify’s navigation stack keep their own navigation.
+On the Music feed, Friday artwork is read from the committed banner section, not from the
+language of its label. The Releases list scrolls under the header; Live Events and its
+galleries give the space under the bottom bars back to their lists.
+
 ## Layers
 
 The mod has two looks, picked by Redesigned UI at the top of Mod Settings: Spotify's own screens with the mod's

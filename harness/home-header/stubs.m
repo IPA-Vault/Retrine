@@ -14,6 +14,20 @@
 BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGRedesignAvailable(void) { return ![NSUserDefaults.standardUserDefaults boolForKey:@"harness.below26"]; }
 BOOL SGRHomeLook(void) { return YES; }
+BOOL harnessFridaySection;
+NSArray<NSURL *> *harnessItemURIs;
+NSURL *harnessCampaignTarget;
+id harnessEpoch;
+BOOL harnessEpochUnavailable;
+id SGRHomeArtworkSlots(UICollectionView *list, NSIndexPath **banner, NSIndexPath **shelf, NSIndexPath **playlist) {
+    NSIndexPath *first = [NSIndexPath indexPathForItem:0 inSection:0];
+    NSUInteger item = harnessCampaignTarget ? [harnessItemURIs indexOfObject:harnessCampaignTarget] : NSNotFound;
+    NSIndexPath *target = item == NSNotFound ? nil : [NSIndexPath indexPathForItem:item inSection:0];
+    if (banner) *banner = harnessFridaySection ? first : nil;
+    if (shelf) *shelf = target ? first : nil;
+    if (playlist) *playlist = target;
+    return harnessEpochUnavailable ? nil : harnessEpoch ?: list;
+}
 UIFont *SGCategoryCappedFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategory largest) { return [UIFont systemFontOfSize:34 weight:weight]; }
 UIView *SGRGlassCapsuleInside(UIView *control, const void *key, CGSize size, BOOL prominent) { return nil; }
 void SGRShowGlass(UIView *shape, BOOL shown) {}

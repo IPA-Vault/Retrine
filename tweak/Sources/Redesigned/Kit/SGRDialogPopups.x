@@ -5,7 +5,8 @@
 static void dialogIn(UIView *view) {
     NSString *identifier = view.accessibilityIdentifier;
     if ([identifier isEqual:@"PopUp.Dialog"] || [identifier isEqual:@"PopUpConfirmationDialog"] ||
-        [identifier isEqual:@"PlaylistsProfileVisibility.MakePublicDialog"]) {
+        [identifier isEqual:@"PlaylistsProfileVisibility.MakePublicDialog"] ||
+        [identifier isEqual:@"GenAlpha.KidAccountCreation.CloseConfirmationDialog"]) {
         SGRSurfaceIn(view, 35);
         SGRSurfaceForeground(view);
         SGForEachView(view, ^(UIView *child) {

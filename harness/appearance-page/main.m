@@ -28,6 +28,46 @@
 - (NSURL *)spt_pageURI;
 @end
 
+@interface SPNavigationBar : UINavigationBar
+@property BOOL unknownContent;
+@end
+@implementation SPNavigationBar
+- (NSArray *)subviews {
+    if (!_unknownContent) return super.subviews;
+    NSMutableArray *views = super.subviews.mutableCopy;
+    for (UIView *v in super.subviews)
+        if ([v isKindOfClass:NSClassFromString(@"_UINavigationBarContentView")]) [views removeObjectIdenticalTo:v];
+    return views;
+}
+@end
+@interface SPNavigationController : UINavigationController @end
+@implementation SPNavigationController @end
+
+@interface VisibilityPage : UIViewController @end
+@implementation VisibilityPage
+- (NSURL *)URI { return [NSURL URLWithString:@"spotify:internal:playlists:edit-profile-visibility"]; }
+@end
+
+__attribute__((objc_runtime_name("Creator_ReleasesPageImpl.ReleasesViewController")))
+@interface ReleasesPage : UIViewController @end
+@implementation ReleasesPage @end
+
+__attribute__((objc_runtime_name("Campfire_ChatPageImpl.ChatPageViewController")))
+@interface ChatPage : UIViewController @end
+@implementation ChatPage @end
+@interface _TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController : UIViewController @end
+@implementation _TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController @end
+@interface _TtCOE15Campfire_ECMKitO19LegacyUI_ECMCoreKit10Components18MessageComposeView27MessageComposeViewContainer : UIView @end
+@implementation _TtCOE15Campfire_ECMKitO19LegacyUI_ECMCoreKit10Components18MessageComposeView27MessageComposeViewContainer @end
+
+static __weak UIView *barCard;
+static CGFloat barShift;
+UIView *SGRInlineGlassSource(CGFloat *shift) {
+    *shift = barShift;
+    return barShift ? barCard : nil;
+}
+CGRect SGRLegacyNowPlayingTouchRect(UIView *host) { return [barCard convertRect:barCard.bounds toView:host]; }
+
 static void findViews(UIView *root, Class kind, NSMutableArray *found) {
     if ([root isKindOfClass:kind]) [found addObject:root];
     for (UIView *sub in root.subviews) findViews(sub, kind, found);
@@ -142,6 +182,77 @@ static NSInteger hex(NSString *text) {
     self.nav = [[UINavigationController alloc] initWithRootViewController:[self appearancePage]];
     self.window.rootViewController = self.nav;
     [self.window makeKeyAndVisible];
+    if ([args containsObject:@"floating-bar"]) {
+        UIViewController *other = [UIViewController new];
+        UINavigationController *nav = [[SPNavigationController alloc] initWithNavigationBarClass:SPNavigationBar.class toolbarClass:nil];
+        [nav setViewControllers:@[other]];
+        self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
+        self.window.rootViewController = nav;
+        [nav pushViewController:[self appearancePage] animated:NO];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            [nav.view layoutIfNeeded];
+            HARNESS_CHECK(nav.navigationBar.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+            SPNavigationBar *barView = (id)nav.navigationBar;
+            UIView *background = nil;
+            for (UIView *v in barView.subviews) if ([v isKindOfClass:NSClassFromString(@"_UIBarBackground")]) background = v;
+            HARNESS_CHECK(background);
+            barView.unknownContent = YES;
+            extern void SGRLayoutPageBar(UINavigationBar *);
+            SGRLayoutPageBar(barView);
+            HARNESS_CHECK(!background.layer.mask);
+            barView.unknownContent = NO;
+            [nav popViewControllerAnimated:NO];
+            [nav.view layoutIfNeeded];
+            HARNESS_CHECK(nav.topViewController == other && nav.navigationBar.traitCollection.userInterfaceStyle == UIUserInterfaceStyleLight);
+            [nav pushViewController:[VisibilityPage new] animated:NO];
+            [nav.view layoutIfNeeded];
+            HARNESS_CHECK(nav.navigationBar.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark);
+            extern void HarnessSecondarySurfaces(UINavigationController *, UIViewController *);
+            HarnessSecondarySurfaces(nav, nav.topViewController);
+            ReleasesPage *releases = [ReleasesPage new];
+            [nav pushViewController:releases animated:NO];
+            [nav.view layoutIfNeeded];
+            CGRect original = CGRectMake(0, 140, releases.view.bounds.size.width, 400);
+            UIScrollView *list = [[UIScrollView alloc] initWithFrame:original];
+            list.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+            list.accessibilityIdentifier = @"Releases.Page.CollectionView";
+            list.contentSize = CGSizeMake(original.size.width, 1600);
+            [releases.view addSubview:list];
+            list.contentOffset = CGPointMake(0, 190);
+            [releases viewDidLayoutSubviews];
+            HARNESS_CHECK(list.frame.origin.y == 0 && list.contentOffset.y == 50 && list.contentInset.top == 140);
+            list.frame = original;
+            [releases viewDidLayoutSubviews];
+            HARNESS_CHECK(CGRectGetMaxY(list.frame) == 540 && list.contentOffset.y == 50 && list.contentInset.top == 140);
+            ChatPage *chat = [ChatPage new];
+            [nav pushViewController:chat animated:NO];
+            [nav.view layoutIfNeeded];
+            UIView *composer = [[_TtCOE15Campfire_ECMKitO19LegacyUI_ECMCoreKit10Components18MessageComposeView27MessageComposeViewContainer alloc]
+                initWithFrame:CGRectMake(0, 200, 320, 52)];
+            [chat.view addSubview:composer];
+            UITextField *field = [[UITextField alloc] initWithFrame:composer.bounds];
+            field.accessibilityIdentifier = @"Components.UI.MessageComposeView.inputField";
+            [composer addSubview:field];
+            UIViewController *bar = [_TtC18NowPlaying_BarImpl36NowPlayingBarContainerViewController new];
+            [chat.view addSubview:bar.view];
+            bar.view.frame = CGRectMake(0, 252, 320, 56);
+            barCard = bar.view;
+            [chat viewDidLayoutSubviews];
+            barShift = 48;
+            bar.view.transform = CGAffineTransformMakeTranslation(0, barShift);
+            [bar viewDidLayoutSubviews];
+            HARNESS_CHECK(CGRectGetMaxY(composer.frame) == 300);
+            [bar viewDidLayoutSubviews];
+            HARNESS_CHECK(CGRectGetMaxY(composer.frame) == 300);
+            barShift = 0;
+            bar.view.transform = CGAffineTransformIdentity;
+            [bar viewDidLayoutSubviews];
+            HARNESS_CHECK(CGRectGetMaxY(composer.frame) == 252);
+            puts("PASS settings navigation restores the next page's appearance");
+            exit(0);
+        });
+        return YES;
+    }
     if ([[store stringForKey:@"harness.scene"] isEqual:@"appearance"]) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self checkAppearance:nativeCheck]; });
         return YES;
