@@ -58,6 +58,8 @@ static const CGFloat kWidth = 402, kHeroHeight = 430;
 - (void)followCover:(UIImageView *)source;
 - (void)playMotionForArtist:(NSString *)artist album:(NSString *)album;
 - (void)showMotion:(NSURL *)file;
+- (void)sgr_dropMotion;
+- (CGRect)sgr_coverArea;
 @end
 
 #import "../harness-wait.h"
@@ -277,7 +279,35 @@ void SGRAlbumTestIdentifierCover(NSString *uri, NSString *artist, NSString *albu
     self.ready(YES, YES);
 }
 @end
-Class SGRAlbumTestClipClass(void) { return stillTest() ? CoverReadyClip.class : SGRHeaderClip.class; }
+#if !SGR_COVER_BASELINE
+static BOOL tallPageTest(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"tall-page"]; }
+@interface WindowedTallClip : CoverReadyClip @end
+@implementation WindowedTallClip
+- (CGSize)videoSize { return CGSizeMake(96, 128); }
+@end
+@interface PageClip : SGRHeaderClip
+- (void)playInFixture;
+- (void)pauseInFixture;
+- (void)leaveFixture;
+@end
+@implementation PageClip
+// The command-line page has no scene. Its viewport and foreground events come from the fixture.
+- (void)updateVisible:(BOOL)visible active:(BOOL)active mayPlay:(BOOL)mayPlay {}
+- (void)playInFixture {
+    [super updateVisible:YES active:YES mayPlay:YES];
+    HARNESS_AWAIT(((AVPlayerLayer *)[self valueForKey:@"video"]).opacity == 1 && [self valueForKey:@"video"]);
+}
+- (void)pauseInFixture { [super updateVisible:YES active:YES mayPlay:NO]; }
+- (void)leaveFixture { [super updateVisible:NO active:NO mayPlay:NO]; }
+@end
+#endif
+Class SGRAlbumTestClipClass(void) {
+#if !SGR_COVER_BASELINE
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"tall-window"]) return WindowedTallClip.class;
+    if (tallPageTest()) return PageClip.class;
+#endif
+    return stillTest() ? CoverReadyClip.class : SGRHeaderClip.class;
+}
 #endif
 
 AVPlayerLayer *SGRAlbumTestPlayerLayer(AVPlayer *player) {
@@ -619,6 +649,9 @@ static void checkMotionRow(void) {
 }
 
 void SGRAlbumTestPoster(NSURL *file, void (^done)(UIImage *)) {
+#if !SGR_COVER_BASELINE
+    if (tallPageTest()) { done(solidRedCover()); return; }
+#endif
     // Each real showMotion: asks for its clip's poster when adaptive cover is on.
     if (!stillTest()) { SGMotionPoster(file, done); return; }
     [posters addObject:[done copy]];
@@ -1095,6 +1128,10 @@ static void checkMotionAlign(void) {
 }
 #endif
 
+#if !SGR_COVER_BASELINE
+#import "tall-page-check.h"
+#endif
+
 int main(int argc, char *argv[]) {
     @autoreleasepool {
         NSString *mode = argc > 1 ? @(argv[1]) : @"";
@@ -1162,6 +1199,8 @@ int main(int argc, char *argv[]) {
         if ([mode isEqualToString:@"motion-row"]) { checkMotionRow(); return 0; }
 #if !SGR_COVER_BASELINE
         if ([mode isEqual:@"motion-align"]) { checkMotionAlign(); return 0; }
+        if ([mode isEqual:@"tall-page"]) { checkTallPage(nil, NO); return 0; }
+        if ([mode isEqual:@"tall-window"]) return UIApplicationMain(argc, argv, nil, NSStringFromClass(TallPageHost.class));
         if ([mode isEqual:@"motion-verified"]) { checkVerifiedEdition(); return 0; }
         if ([mode isEqual:@"nav-appearance"]) { checkNavigationAppearance(); return 0; }
         if ([mode isEqual:@"row-settle"]) { checkRowSettle(); return 0; }

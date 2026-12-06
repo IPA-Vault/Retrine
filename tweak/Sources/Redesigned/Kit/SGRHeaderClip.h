@@ -5,6 +5,7 @@
 - (instancetype)initWithFile:(NSURL *)file appearance:(void (^)(BOOL shown, BOOL entrance))appearance;
 @property (nonatomic, readonly) NSURL *file;
 @property (nonatomic, readonly) CALayer *layer;
+@property (nonatomic, readonly) CGSize videoSize;
 // Pin vertically overflowing clips to the top edge instead of center-cropping their top off.
 @property (nonatomic) BOOL alignTop;
 - (void)setFrame:(CGRect)frame;

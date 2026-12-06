@@ -63,12 +63,22 @@ hero() {
 
 hero "$OUT/hero"
 export SGR_COVER_ROOT="$OUT/data"
+host="$OUT/TallPage.app/Contents"
+mkdir -p "$host/MacOS"
+cp "$OUT/hero/cover-hero-check" "$host/MacOS/TallPage"
+plutil -create xml1 "$host/Info.plist"
+plutil -insert CFBundleIdentifier -string app.retrine.harness.tallpage "$host/Info.plist"
+plutil -insert CFBundleExecutable -string TallPage "$host/Info.plist"
+codesign -f -s - "$OUT/TallPage.app"
+"$host/MacOS/TallPage" tall-window -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO
 "$OUT/hero/cover-hero-check" rebuilt
 "$OUT/hero/cover-hero-check" motion-row
 "$OUT/hero/cover-hero-check" nav-appearance
 "$OUT/hero/cover-hero-check" row-settle
 "$OUT/hero/cover-hero-check" motion-identifiers -spotifyglass.redesign.album.adaptiveCover YES
 "$OUT/hero/cover-hero-check" motion-align
+"$OUT/hero/cover-hero-check" tall-page -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO
+"$OUT/hero/cover-hero-check" tall-page -spotifyglass.redesign.album.fullCover YES -spotifyglass.redesign.album.motion NO -spotifyglass.redesign.album.adaptiveCover YES
 SGR_COVER_ROOT="$OUT/verified" "$OUT/hero/cover-hero-check" motion-verified
 "$OUT/hero/cover-hero-check" on -spotifyglass.redesign.album.adaptiveCover YES
 "$OUT/hero/cover-hero-check" swap -spotifyglass.redesign.album.adaptiveCover YES

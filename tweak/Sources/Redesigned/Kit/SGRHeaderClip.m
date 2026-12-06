@@ -106,6 +106,8 @@ static CGSize videoDisplaySize(AVPlayerItem *item) {
     return self;
 }
 
+- (CGSize)videoSize { return _videoSize; }
+
 - (void)refreshVideoSize {
     CGSize size = videoDisplaySize(_replica);
     if (size.width > 0 && size.height > 0) _videoSize = size;
