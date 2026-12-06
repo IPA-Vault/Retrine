@@ -7,6 +7,12 @@ static BOOL backingVisible(UIView *child) {
     return fabs(child.alpha - 0.8) < 0.000001;
 }
 
+static UIView *asideChild(UIView *row, NSString *text) {
+    UIView *child = extrasLabel(row, text);
+    while (child && child.superview != row) child = child.superview;
+    return child;
+}
+
 static void progressiveBackingChecks(UIWindow *window) {
     extern id SGPlayerState(void);
     extern void SGHarnessPause(BOOL);
@@ -60,8 +66,9 @@ static void progressiveBackingChecks(UIWindow *window) {
     NSArray *asides = @[@"Translated", @"Reading", @"Note"];
     CGFloat asideY[3];
     for (NSUInteger i = 0; i < asides.count; ++i) {
-        UILabel *label = extrasLabel(row(0), asides[i]);
-        asideY[i] = [label convertPoint:CGPointZero toView:row(0)].y;
+        UIView *aside = asideChild(row(0), asides[i]);
+        check(aside != nil, [NSString stringWithFormat:@"%@ exists before collapse", asides[i]]);
+        asideY[i] = aside.center.y;
     }
     check(backingVisible(child(0)) && [row(0).accessibilityValue containsString:@"Echo"],
           @"unset preference shows the full backing before its cue");
@@ -90,8 +97,8 @@ static void progressiveBackingChecks(UIWindow *window) {
           [NSString stringWithFormat:@"before onset no space is reserved inside or after the lead row (height %.3f / %.3f, next %.3f / %.3f)",
            row(0).bounds.size.height, full - room, CGRectGetMinY(row(1).frame), nextTop - room]);
     for (NSUInteger i = 0; i < asides.count; ++i) {
-        UILabel *label = extrasLabel(row(0), asides[i]);
-        check(fabs([label convertPoint:CGPointZero toView:row(0)].y - (asideY[i] - room)) < 0.01,
+        UIView *aside = asideChild(row(0), asides[i]);
+        check(aside && fabs(aside.center.y - (asideY[i] - room)) < 0.01,
               [NSString stringWithFormat:@"%@ shifts into the collapsed backing space", asides[i]]);
     }
     check(backingVisible(child(1)) && row(1).bounds.size.height == invalidHeight,
@@ -141,9 +148,7 @@ static void progressiveBackingChecks(UIWindow *window) {
 
     scrub(together.start - 301);
     UIView *duet = row(2);
-    UILabel *reading = extrasLabel(duet, @"Unison");
-    UIView *word = reading;
-    while (word && word.superview != duet) word = word.superview;
+    UIView *word = asideChild(duet, @"Unison");
     CGFloat tuckedY = word.center.y;
     CFTimeInterval held = [duet.layer convertTime:CACurrentMediaTime() fromLayer:nil];
     duet.layer.speed = 0;
