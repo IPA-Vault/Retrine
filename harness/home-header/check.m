@@ -1128,18 +1128,27 @@ static void checkFridayListReplaced(void) {
 
 @interface ReenteringFeed : UIScrollView
 @property (nonatomic) NSUInteger writes;
+@property (nonatomic) NSUInteger depth;
+@property (nonatomic) BOOL reentered;
 @end
 @implementation ReenteringFeed
 - (void)setContentInset:(UIEdgeInsets)inset {
     self.writes++;
-    HARNESS_CHECK(self.writes == 1);
+    if (self.depth > 0) self.reentered = YES;
+    HARNESS_CHECK(!self.reentered);
+    self.depth++;
     insetFeed(self);
     [super setContentInset:inset];
+    self.depth--;
 }
 @end
 
 static void run(void) {
     if (SGBelowiOS26()) {
+        UIEdgeInsets saved = host().additionalSafeAreaInsets;
+        host().additionalSafeAreaInsets = UIEdgeInsetsMake(44, saved.left, saved.bottom, saved.right);
+        [host().view layoutIfNeeded];
+        for (NSNumber *behavior in @[@(UIScrollViewContentInsetAdjustmentNever), @(UIScrollViewContentInsetAdjustmentAlways)])
         for (NSNumber *reverse in @[@NO, @YES]) {
             UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
             [host().view addSubview:root];
@@ -1149,7 +1158,7 @@ static void run(void) {
             [root addSubview:feed];
             element.translatesAutoresizingMaskIntoConstraints = NO;
             feed.translatesAutoresizingMaskIntoConstraints = NO;
-            feed.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+            feed.contentInsetAdjustmentBehavior = behavior.integerValue;
             feed.contentSize = CGSizeMake(300, 1200);
             NSLayoutConstraint *join = reverse.boolValue ? [element.bottomAnchor constraintEqualToAnchor:feed.topAnchor] :
                 [feed.topAnchor constraintEqualToAnchor:element.bottomAnchor];
@@ -1161,11 +1170,25 @@ static void run(void) {
             liftFeed(root, element, feed);
             [root layoutIfNeeded];
             liftFeed(root, element, feed);
-            if (feed.frame.origin.y != 0 || feed.writes != 1 || feed.contentInset.top != 110 || feed.contentOffset.y != -110)
-                HARNESS_FAIL(@"constraint %@ frame %@ writes %lu inset %@ offset %@", reverse, NSStringFromCGRect(feed.frame),
-                    (unsigned long)feed.writes, NSStringFromUIEdgeInsets(feed.contentInset), NSStringFromCGPoint(feed.contentOffset));
+            BOOL always = behavior.integerValue == UIScrollViewContentInsetAdjustmentAlways;
+            CGFloat safe = feed.safeAreaInsets.top;
+            NSUInteger expectedWrites = always ? 2 : 1;
+            void (^checkSettled)(void) = ^{
+                if (feed.frame.origin.y != 0 || safe < 44 || (always && safe > 98) || feed.writes != expectedWrites ||
+                    feed.reentered || feed.contentInset.top != (always ? MAX(0, 98 - safe) + 12 : 110) ||
+                    feed.adjustedContentInset.top != 110 || feed.contentOffset.y != -110)
+                    HARNESS_FAIL(@"%@ reverse %@ frame %@ safeAreaInsets %@ writes %lu reentered %d contentInset %@ adjustedContentInset %@ contentOffset %@",
+                        always ? @"always" : @"never", reverse, NSStringFromCGRect(feed.frame), NSStringFromUIEdgeInsets(feed.safeAreaInsets),
+                        (unsigned long)feed.writes, feed.reentered, NSStringFromUIEdgeInsets(feed.contentInset),
+                        NSStringFromUIEdgeInsets(feed.adjustedContentInset), NSStringFromCGPoint(feed.contentOffset));
+            };
+            checkSettled();
+            liftFeed(root, element, feed);
+            checkSettled();
             [root removeFromSuperview];
         }
+        host().additionalSafeAreaInsets = saved;
+        [host().view layoutIfNeeded];
         HarnessHomePage *page = openPage(kPortrait, YES);
         UIButton *chip = [UIButton new];
         chip.accessibilityIdentifier = @"home-feed-music-chip";

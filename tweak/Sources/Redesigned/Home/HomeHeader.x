@@ -1200,10 +1200,14 @@ static void fadeRing(UIView *glass, CGFloat alpha) {
 static char kFirstTop, kWrittenInset, kExtraInset, kWritingInset, kLift;
 static const CGFloat kFeedGap = 12;
 
+static CGFloat feedAutoTopInset(UIScrollView *feed) {
+    return MAX(0, feed.adjustedContentInset.top - feed.contentInset.top);
+}
+
 static void insetFeed(UIScrollView *feed) {
     NSNumber *first = objc_getAssociatedObject(feed, &kFirstTop);
     if (!first || objc_getAssociatedObject(feed, &kWritingInset)) return;
-    CGFloat extra = MAX(0, first.doubleValue - feed.safeAreaInsets.top) + kFeedGap;
+    CGFloat extra = MAX(0, first.doubleValue - feedAutoTopInset(feed)) + kFeedGap;
     UIEdgeInsets inset = feed.contentInset;
     NSNumber *written = objc_getAssociatedObject(feed, &kWrittenInset);
     CGFloat prior = written && fabs(written.doubleValue - inset.top) < 0.5 ?
@@ -1231,7 +1235,7 @@ static void liftFeed(UIView *page, UIView *element, UIScrollView *feed) {
         if (!c.active || c.relation != NSLayoutRelationEqual || !(forward || reverse)) continue;
         if (!first) {
             if (container.frame.origin.y <= 0) return;
-            first = @(container.frame.origin.y + feed.safeAreaInsets.top);
+            first = @(container.frame.origin.y + feedAutoTopInset(feed));
             objc_setAssociatedObject(container, &kFirstTop, first, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         c.active = NO;
