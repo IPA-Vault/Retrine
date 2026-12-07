@@ -2649,9 +2649,11 @@ filled Apple Music-style heart. The list heart is 18 pt Medium, smaller than the
 Spotify's plus (SGRPlainCheck.x, SGRAddGlyphFor). With nothing stored, or an unknown value, it follows the old switch
 (`spotifyglass.redesign.plainCheck`: Plain checkmark when on, Spotify's when not; SGRSavedMarkFrom), which is read and
 never written or removed. The Player page's Add button, on any style but Off, still wins in the player. The button's action, its selected
-state, size and accessibility label stay Spotify's, and the mark follows the selected state on every set and layout, so
-a reused row or a song unsaved gets the right glyph back. Checked against harness/appearance-page/ (rows-check: the
-defaults, out of range values, the old switch carried over and left alone), harness/player-refinements/ (`dot`, `saved-heart`) and
+state, size and accessibility label stay Spotify's. On `Components.UI.AddToButton` the mark follows the selected state.
+On playlist track rows (`Components.UI.CurationButton`) it replaces only the `checkAltFill` image in the Encore icon
+view; the plus and micro-interaction stay native, and a reused icon gets its original image back. Checked against harness/appearance-page/ (rows-check: the
+defaults, out of range values, the old switch carried over and left alone), harness/player-refinements/ (playlist mark
+styles, attachment order, resize, transitions, reuse and isolation from the player's Add style) and
 harness/glass-choices/ (an iOS 26 simulator: each material and tint, touch response on and off judged from screenshots
 held against at rest, Reduce Transparency, and Dot over a list scrolled for reuse, unsaved and saved again). Hide explicit badge
 (off, `spotifyglass.hideExplicit`, Native/Appearance/ExplicitBadge.x) ends the native look's list; in the redesign it is
