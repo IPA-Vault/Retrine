@@ -31,6 +31,7 @@ SGRGlassMaterial SGRStoredGlassMaterial(void) {
 
 SGRGlassTint SGRStoredGlassTint(void) {
     NSInteger tint = SGInt(SGRKeyGlassTint, SGRGlassTintNone);
+    if (tint == SGRGlassTintAccent && SGRedesignAvailable()) return SGRGlassTintAccent;
     return tint == SGRGlassTintLight || tint == SGRGlassTintDark ? tint : SGRGlassTintNone;
 }
 
@@ -58,6 +59,7 @@ UIVisualEffect *SGRGlassEffect(void) {
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:sg_material == SGRGlassMaterialClear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
         if (sg_tint == SGRGlassTintLight) effect.tintColor = [UIColor colorWithWhite:1 alpha:kLightTintAlpha];
         if (sg_tint == SGRGlassTintDark) effect.tintColor = [UIColor colorWithWhite:0 alpha:kDarkTintAlpha];
+        if (sg_tint == SGRGlassTintAccent) effect.tintColor = [SGRAccent() colorWithAlphaComponent:0.20];
         effect.interactive = sg_interactive;
         return effect;
     }

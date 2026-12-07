@@ -360,10 +360,12 @@
 "settings.appearance.legacy_glass.unavailable" = "이 기기에서는 사용할 수 없습니다. 버튼에 어두운 흐림 효과를 사용합니다.";
 "settings.appearance.legacy_glass.restart" = "유리 설정을 적용하려면 Spotify를 재시작하세요.";
 "settings.appearance.glass_material.title" = "유리 재질";
+"settings.appearance.glass_tint.accent" = "강조 색상";
 "settings.appearance.glass_tint.dark" = "어둡게";
 "settings.appearance.glass_tint.light" = "밝게";
 "settings.appearance.glass_tint.none" = "없음";
 "settings.appearance.glass_tint.subtitle" = "시스템 또는 레거시 Liquid Glass에 밝거나 어두운 색조를 더합니다.";
+"settings.appearance.glass_tint.system_subtitle" = "유리에 밝은 색조, 어두운 색조 또는 강조 색상 20%를 더합니다.";
 "settings.appearance.glass_tint.title" = "유리 색조";
 "settings.appearance.glass_touch.subtitle" = "손가락이 닿으면 유리가 반응합니다. 버튼은 어느 쪽이든 그대로 작동합니다";
 "settings.appearance.glass_touch.title" = "유리 터치 반응";
@@ -441,6 +443,7 @@
 "settings.artist.logo.photos" = "사진에서 선택";
 "settings.artist.logo.files" = "파일에서 선택";
 "settings.artist.logo.loading" = "이미지 불러오는 중…";
+"settings.artist.logo.remove_background" = "배경 제거";
 "settings.artist.logo.trim" = "투명한 여백 자르기";
 "settings.artist.logo.scale" = "크기";
 "settings.artist.logo.offset" = "세로 위치";
@@ -454,6 +457,7 @@
 "settings.artist.logo.unavailable" = "사용자 지정 로고 저장 공간을 사용할 수 없습니다.";
 "settings.artist.logo.write_error" = "저장된 로고 설정을 변경하지 못했습니다. 저장 공간을 확인한 후 다시 시도하세요.";
 "settings.artist.logo.image_error" = "이미지를 열지 못했습니다. 다시 시도하거나 다른 이미지를 선택하세요.";
+"settings.artist.logo.no_subject" = "피사체를 분리하지 못했습니다. 원본 로고를 유지합니다.";
 "settings.artist.logo.stale" = "저장된 선택 사항이 변경되었습니다. 이 화면을 닫고 다시 선택하세요.";
 "settings.mod.storage.logos" = "사용자 지정 아티스트 로고";
 "settings.mod.storage.logos.usage" = "아티스트 %lu명 · %@";
@@ -633,6 +637,8 @@
 "settings.audioeffects.liveprog.title" = "Liveprog";
 "settings.audioeffects.maximumgain.title" = "최대 게인";
 "settings.audioeffects.optimization.title" = "최적화";
+"settings.audioeffects.output.factory" = "내장";
+"settings.audioeffects.output.yours" = "내 프리셋";
 "settings.audioeffects.outputcontrol.subtitle" = "게인 및 리미터, 항상 켬";
 "settings.audioeffects.outputcontrol.title" = "출력 제어";
 "settings.audioeffects.postgain.title" = "포스트 게인";
@@ -1033,6 +1039,8 @@
 "settings.home.look.title" = "홈 화면 모양";
 "settings.home.on_home.header" = "홈 화면 표시 항목";
 "settings.home.pill.devices" = "기기";
+"settings.home.playing_color.subtitle" = "홈 제목 뒤에 현재 곡의 커버 색상을 사용합니다";
+"settings.home.playing_color.title" = "재생 중인 곡의 색상";
 "settings.home.playlists.row.title" = "플레이리스트";
 "settings.home.preview.a11y" = "홈 미리보기";
 "settings.home.previews.subtitle" = "홈 화면을 스크롤할 때 재생되는 카드";
@@ -1261,6 +1269,8 @@
 "settings.library.menu.hint" = "라이브러리를 정렬하거나 보기를 전환하고 필터를 지웁니다";
 "settings.library.menu.list" = "목록";
 "settings.library.menu.sort" = "정렬";
+"settings.library.playing_color.subtitle" = "라이브러리 헤더 뒤에 현재 곡의 커버 색상을 사용합니다";
+"settings.library.playing_color.title" = "재생 중인 곡의 색상";
 "settings.library.preview.a11y" = "내 라이브러리 미리보기";
 "settings.library.preview.chips" = "필터 칩";
 "settings.library.preview.menu" = "정렬 및 보기 메뉴";
@@ -2864,6 +2874,7 @@
 "settings.player.song_card.menu" = "곡 카드 공유";
 "settings.player.sound_menu" = "속도, 음정 및 리버브";
 "settings.player.title" = "플레이어";
+"settings.player.transcript" = "대본";
 "settings.player.visualizer_heat.subtitle" = "iPhone이 뜨거울 때도 비주얼라이저를 계속 움직입니다. 배터리를 더 사용합니다.";
 "settings.player.visualizer_heat.title" = "열 경고 무시";
 "settings.player.visualizer_shuffle.subtitle" = "노래마다 다른 스타일";
@@ -3056,6 +3067,9 @@
 "settings.search_tab.hide.watch_feeds.subtitle" = "볼 수 있는 플레이리스트, 추천 에피소드 둘러보기";
 "settings.search_tab.hide.watch_feeds.title" = "동영상 캐러셀";
 "settings.search_tab.preview.a11y" = "검색 미리보기";
+"settings.search_tab.result_color.subtitle" = "첫 번째 결과의 아트워크로 검색 결과 페이지에 색조를 더합니다";
+"settings.search_tab.result_color.title" = "상위 결과의 색상";
+"settings.search_tab.results.header" = "검색 결과";
 "settings.search_tab.spotify_codes.subtitle" = "Spotify 코드를 스캔하는 Spotify 카메라를 프로필 사진 옆에 표시합니다";
 "settings.search_tab.spotify_codes.title" = "Spotify 코드";
 "settings.search_tab.title" = "검색";

@@ -16,7 +16,7 @@
 // stand-ins off and on while the player is open; the row's places, the hidden device name and the touch square stay.
 // Spotify has no lyrics control down here, so that one is the Kit's glyph button, and it turns the
 // lyrics in the player on and off (PlayerLyrics.x): on its disc while they are up, dimmed and dead for a
-// track that has none. With Music app icons off it draws Spotify's Encore quote pair instead
+// song that has none. For an episode it opens the transcript. With Music app icons off it draws Spotify's Encore quote pair instead
 // (SGRPlayerFooterGlyph), lit and dimmed the same way. In the iPad two column player (PlayerLyrics.x) Lyrics picks the
 // side column's lines and a queue glyph of the Kit's, where the row puts Spotify's queue button, picks its queue; each
 // is on while its side shows. The same glyph stands in a row Spotify builds without a queue button (a Free account's)
@@ -44,6 +44,7 @@
 #import "PlayerConnectVolume.h"
 #import "PlayerRouteModel.h"
 #import "Shared/Navigation/TabIcons.h"
+#import "Shared/Navigation/Links.h"
 #import "Shared/Player/PlayerState.h"
 #import <AVFoundation/AVFoundation.h>
 #import <stdatomic.h>
@@ -491,8 +492,16 @@ static void markQueueGlyphInk(BOOL animated, BOOL inkOnly) {
     markActive(queue, SGRPlayerFooterGlyph(queue, @"queue"), shown, animated, inkOnly);
 }
 
+static NSString *playingEpisode(void) {
+    NSString *uri = SGURIString(SGPlayerState().track.URI), *prefix = @"spotify:episode:";
+    return [uri hasPrefix:prefix] && uri.length > prefix.length ? [uri substringFromIndex:prefix.length] : nil;
+}
+
 static void updateLyricsButton(SGRGlyphButton *glyph) {
-    BOOL enabled = SGRPlayerLyricsAvailable() || SGRPlayerLyricsOpen(), open = SGRPlayerLyricsOpen();
+    BOOL episode = playingEpisode() != nil, open = SGRPlayerLyricsOpen();
+    glyph.accessibilityLabel = glyph.largeContentTitle = episode ? SGL(@"settings.player.transcript", @"Transcript")
+                                                                 : SGL(@"settings.main.lyrics.title", @"Lyrics");
+    BOOL enabled = episode || open || SGRPlayerLyricsAvailable();
     BOOL wasOpen = [glyph.glyph.symbol isEqualToString:kLyricsSymbolOpen];
     if (glyph.enabled == enabled && wasOpen == open) {
         // Nothing to animate, but the glyph may be another (a new reading of the backdrop does not look, markActive).
@@ -543,7 +552,12 @@ SGRGlyphButton *SGRPlayerLyricsGlyphIn(UIView *host) {
         glyph.contextMenuInteractionEnabled = YES;
         footerWeight(glyph);
         glyph.glyph.tintColor = footerRest(glyph);
-        glyph.onTap = ^{ SGRPlayerToggleLyrics(); };
+        glyph.onTap = ^{
+            NSString *episode = playingEpisode();
+            if (episode && !SGRPlayerLyricsOpen())
+                SGOpenSpotifyURI([NSURL URLWithString:[@"spotify:readalong:" stringByAppendingString:episode]]);
+            else SGRPlayerToggleLyrics();
+        };
         footerPress(glyph);
         objc_setAssociatedObject(host, &kLyricsGlyphKey, glyph, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }

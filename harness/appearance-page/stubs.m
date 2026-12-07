@@ -19,6 +19,7 @@ NSInteger SGAccentRGB(void) { NSInteger rgb = valid(SGInt(SGKeyAccent, -1)); ret
 UIColor *SGRAccentColor(void) { return valid(SGInt(SGRKeyAccent, SGRDefaultAccent)) < 0 ? nil : UIColor.redColor; }
 NSInteger SGRAccentRGB(void) { NSInteger rgb = valid(SGInt(SGRKeyAccent, SGRDefaultAccent)); return rgb < 0 ? SGSpotifyGreen : rgb; }
 NSInteger SGRPickedAccentRGB(void) { return SGRAccentRGB(); }
+UIColor *SGRAccent(void) { return SGColorRGB(SGRAccentRGB()); }
 void SGRAccentPreferencesChanged(void) {}
 void SGRefreshExplicitBadges(void) {}
 void SGRRefreshExplicitBadges(void) {}

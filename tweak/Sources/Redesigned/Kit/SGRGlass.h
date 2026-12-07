@@ -17,12 +17,13 @@ typedef NS_ENUM(NSInteger, SGRGlassMaterial) {
     SGRGlassMaterialRegular,
     SGRGlassMaterialClear,
 };
-// A shade laid in system or Legacy glass.
+// A shade laid in system or Legacy glass. Accent is system-only.
 #define SGRKeyGlassTint @"spotifyglass.redesign.glass.tint"
 typedef NS_ENUM(NSInteger, SGRGlassTint) {
     SGRGlassTintNone,
     SGRGlassTintLight,
     SGRGlassTintDark,
+    SGRGlassTintAccent,
 };
 // Touch response, on until switched off: the glass gives under a finger on the control it sits in (interactive
 // glass). The control takes the touch either way; off, the glass simply stays still.

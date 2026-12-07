@@ -315,7 +315,12 @@ Shared:
                   A community reply for a superseded target is ignored. Community translations, including cached
                   replies, pass through the keeper so offline saves and paused lock-screen notifications include
                   them. Under Any they are all kept. Generated translations and AI pronunciation stay with their own
-                  stores. File work runs on one
+                  stores. Automatic hits show immediately. Their selection signature records provider order,
+                  timing preference and whether Spicy Lyrics and Deezer credentials are set, never credential material.
+                  A changed signature prompts a refresh even for word-timed lyrics. With a matching signature,
+                  only plain and line-timed hits refresh after 30 days, measured from fetch, not from the file's
+                  last touch for eviction. A refresh keeps the cached lyrics until a replacement is saved and
+                  preserves a Pixie download's `automatic` flag. File work runs on one
                   utility queue. The store caps at 1000 tracks / 30 MiB. Sheets saved for Pixie downloads are
                   evicted first, oldest-modified first, whenever a playback write needs room; pruning playback-saved
                   entries to 90% of both caps happens at most once a minute (hits touch the date; a playback write
@@ -456,7 +461,9 @@ Shared:
                   zlib and read by NetEase.m's parser) for Chinese and other Asian songs, matched by title, singer
                   and length. A singer matches by SGLyricsSameArtist (SongMatch.m): joined credits and aliases in parentheses count,
                   and a name under four characters matches another name only at its edge or as a whole credit, never inside
-                  it; NetEase.m also takes only a song whose title is the track's. Every provider reply is decoded, and the
+                  it. NetEase, QQ Music and KuGou match Traditional and Simplified spellings of the same title.
+                  KuGou tries the original title first; if no candidate fits, it retries once with the Simplified
+                  title if different, never on failure or cancellation. Every provider reply is decoded, and the
                   QQ and KuGou ones parsed, on the transport's worker thread (SGLyricsGetJSONTransform), and only the finished
                   value goes to main, where the caches and the walk live; checked on the Mac against harness/lyrics-sources/. Also: LyricsPlus.m (word
                   and syllable timing, backing vocals, prjktla.my.id then binimum.org), Bugs.m and Genie.m (Korean catalogs, line timed;
@@ -1159,8 +1166,9 @@ Shared:
                   every AVAudioSessionRouteChangeNotification to another output (AudioEffects.x), a remembered output
                   gets its correction or None, and any other output takes off a correction that came on for one; a
                   pick made with nothing remembered and a curve of the user's own stay, and the master switch is
-                  never touched. A remembered output can also name one of the user's presets (Preset under Use for
-                  <output>, None unless picked): entering it first stores the user's values, a digest of what is
+                  never touched. Preset under Use for <output> offers None (the default), Factory and Your presets.
+                  Factory picks use stable IDs, so a user's preset with the same name stays a separate choice.
+                  Entering an output with a preset first stores the user's values, a digest of what is
                   about to be applied and the output under spotifyglass.audioOutputs.baseline, marked pending, then
                   applies the preset in one burst (the correction over its Graphic EQ); leaving restores the baseline
                   only while the values still match the digest (else the user's changes stay and the baseline goes),
@@ -1911,7 +1919,8 @@ Redesigned:
                   (PlayerFooter.x, DJPlayer.x), and draws the DJ button as a waveform over its masked disc; off, Spotify's
                   glyphs come back in the colors and state Spotify gives them (Encore's microphone on Lyrics and queue on the
                   DJ's Queue, as 9.1.90 has no lyrics glyph) and the blue disc shows again. The hidden share button and its
-                  holder take no touches in either state. The footer row sits lower than Spotify puts it, just over the
+                  holder take no touches in either state. For a podcast episode the footer's Lyrics button is labeled
+                  “Transcript” and opens `spotify:readalong:<id>` when lyrics are closed. The footer row sits lower than Spotify puts it, just over the
                   home indicator (issue #54), and where it hangs out of its bottom stack a band of the redesign's hands the
                   touches there to the row (PlayerFooter.x SGRPlayerLowerRow). Spotify 9.2.0 holds a podcast episode's player
                   and a track's in units of their own and, on each switch, puts its views back over the band, a plain view
@@ -2129,8 +2138,9 @@ Redesigned:
                   now playing bar page, never Spotify's text underneath. The player and bar refresh when either
                   switch changes, even if both were off at launch, and when a translation arrives. A landscape
                   refresh leaves controls and idle timers alone.
-                  Keep screen on (SGRKeyLyricsKeepAwake, off) holds the idle timer off while lines show and the song moves,
-                  and lets it go 5 s into a pause, when the view leaves its window or the app leaves the front.
+                  Keep screen on (SGRLyricsKeepAwakeOn, on by default) holds the idle timer off while lines show
+                  and the song moves. Active playback state changes and position reports reassert the hold;
+                  it ends 5 s into a pause, when the view leaves its window or the app leaves the front.
                   A word held 0.9 s or more glows and its letters rise in a wave as the sweep reaches
                   them. Pressing and holding a line opens the system edit menu on it (UIEditMenuInteraction, anchored
                   on the line, its Copy and Share and, first, Meaning where Genius has already explained that line):
@@ -2236,13 +2246,18 @@ Redesigned:
                   row after Home look, `spotifyglass.redesign.home.shortcutGlass`, read at launch; unset, it is what the
                   Home look is, so turning the look off before it existed still means plain shortcuts) each shortcut tile as
                   a glass pill in its cover's color, 72% opaque so the page shows through, with its name in bold on up to two lines; in FLEX builds a meter
-                  of each scroll's frames and the hooks' time (Home.h lists its files)
+                  of each scroll's frames and the hooks' time (Home.h lists its files).
+                  Music → Following keeps Spotify's sections and DJ heading; switching away restores the usual
+                  section filters. Playing song's color (HomeSettings.m, off, read at launch) uses the current
+                  cover for the Home look's page tint, falling back to the feed color without matching artwork.
     Search/       the Browse page decluttered to its category cards (an allow list of the list's cells: the watch feed
                   carousels and promos collapse (each on a switch of the Search page, on until switched off, and back when it is off), and the cards move up by the spacing they leave, the list's end with them), the header the way Home
                   has it, without the camera by default (with Spotify Codes on, Spotify's camera sits beside the avatar), and each card as Liquid Glass tinted by its own color, read off the Box's
                   shape layer, its name the redesign's own label over Spotify's transparent one, Headline semibold (17 pt,
                   capped at Large) 12 pt in from the top leading corner on up to two lines on every card, where Spotify
-                  draws 16 or 14 by the name's length (SearchCards.x placeTitle; Search.h lists its files)
+                  draws 16 or 14 by the name's length (SearchCards.x placeTitle; Search.h lists its files).
+                  Top result's color (SearchSettings.m, on, read at launch) draws a fading gradient behind search
+                  results from the first result's artwork, not on Browse or autocomplete (SearchResultColor.x).
     Library/      Your Library the way Home and Search have their headers: a large title at the leading edge, the avatar
                   at the trailing edge with the search and create buttons before it, the header's scrim gone, each row's
                   artwork at the Kit's radius with a circular one left round, a hairline between the rows, and the search
@@ -2261,7 +2276,9 @@ Redesigned:
                   is on. Each fires Spotify's control, in place while it is on screen, else once the list has been taken to
                   its top and brought it back. Where the menu cannot stand in (the chips not found, the sort or view control
                   not yet seen, a filter on with no clear chip, or a fired control that failed) the chips come back, and a
-                  folder keeps its chips
+                  folder keeps its chips. Your Library's own Playing song's color switch (LibrarySettings.m, off,
+                  read at launch) tints the header from the current cover. Home and Library share SGRPlayingColour,
+                  which drops the tint when the artwork does not belong to the current track.
     Playlist/     the playlist page (Liked Songs and one's own too, all three being the same page) the way the Music
                   app lays one out. Cover beside the title (`spotifyglass.redesign.pages.coverBeside`, on by default,
                   live; the shared row in Albums and Playlists) places a square cover on the leading side in a
@@ -2308,6 +2325,11 @@ Redesigned:
                   both still and animated covers in the leading square; motion eligibility and the page's colour
                   source stay unchanged. If Spotify replaces the header's artwork view, only the new view can
                   update the hero and page colour. Compact widths and an unfitting side column retain the stacked header.
+                  AlbumRows.x finds the subtitle in both granular and loaded rows for credits, counts and text color.
+                  On albums and playlists the playing title and indicator take a brighter tint from the page's
+                  cover; reused rows lose it. Show pages use Spotify's settings, Follow/Following and notification
+                  bell controls instead of the album actions. Their pinned episode filter (SortAndFilterHeading)
+                  has an opaque background in the page color so episodes do not show through as they scroll.
                   It shares nothing with Playlist/ but the Kit: the cover, in the Full screen layout full bleed, dissolving into the
                   field (Apple Music's animated cover over it where the album has one: the header asks with the album artist
                   first. Only a fresh page with an unidentified release uses one title search, indexed off main,
@@ -2321,7 +2343,9 @@ Redesigned:
                   there and the row carries the Kit's stand-ins, which draw their glyph and fire them; download is
                   pinned beside ⋯ in the top corner, the two one 88x44 glass capsule that download carries, laid right
                   under ⋯ and, while the page fades in, over the field's veil, so ⋯ is never its glyph alone; right to
-                  left the pair mirrors into the left corner, ⋯ outermost (Kit/SGRActionRow.m). When the shown buttons
+                  left the pair mirrors into the left corner, ⋯ outermost (Kit/SGRActionRow.m). On iPad without a
+                  navigation bar, placeInCorner uses the window's safe-area top but never places a button above
+                  the page's top edge. When the shown buttons
                   do not fit beside Play's capsule, measured once with the longer of Spotify's localized Play and Pause,
                   Play becomes a 48 pt glyph-only circle; add's saved state is a 22 pt accent disc with a dark check
                   (harness/action-row/). Where the download capsule covers
@@ -2398,7 +2422,8 @@ Redesigned:
     Artist/       Hold Play on the redesigned artist header, or use its Shuffle accessibility action, to play
                   the displayed artist shuffled. A hold released outside the button does not act. The header's
                   own Shuffle and Play controls supply the state and actions; an artist already playing is not
-                  paused. A normal tap stays Spotify's. See harness/artist/README.md for simulator coverage.
+                  paused. A normal tap stays Spotify's. A pinned About button beside ⋯ opens the displayed artist's
+                  About page when the artist URI is known. See harness/artist/README.md for simulator coverage.
                   The artist page on the same field and header (Artist.h lists its files), its Music / Video / Merch
                   strip gone so the Music list is the page, and off that list its videos (on until switched off) and,
                   off until switched on, the Artist pick, the Release Countdown and About
@@ -2489,7 +2514,8 @@ diacritics and width folded and Hangul initials taken for a word of initials. Th
 the query first, then one holding it. Picking a row opens its page scrolled to it and lit for
 a moment (`-revealRowTitled:`); custom tables are found by their own row unless they expose destinations
 through `SGSettingsSearchPages` (Audio effects' Presets and Headphones, Font's Free fonts, Updates' switches, and
-WireGuard & proxy's settings, which open its page).
+WireGuard & proxy's settings, which open its page). Opening a page from search marks its New badge seen,
+just as opening it from its settings row does.
 An empty field shows the places opened from the results before, newest first and at most six, under
 `spotifyglass.search.recents`, with a way to forget them. A place is the names of the rows the results led through, never
 their titles (translated) or the text typed: a row's `SGModRow.searchIdentifier` (`SGSearchIdentified`), else its key.
@@ -2629,8 +2655,8 @@ glass handed over comes out with UIKit's smoothness 6 lost), the now playing car
 Search's category cards keep their Clear glass in the category's color, and the full screen lyrics page's
 (Redesigned/Lyrics/LyricsPage.x) stays Core's regular glass, for the words' legibility. The choices are each read once as the redesign starts (a constructor, not the first glass made,
 so a launch under Reduce Transparency that changes them and then switches it off still waits for a restart): Glass material (`spotifyglass.redesign.glass.material`,
-Regular or Clear, UIGlassEffect's two styles), Glass tint (`spotifyglass.redesign.glass.tint`, None, Light or Dark,
-white at 30% or black at 45% as the glass's tint color) and Glass touch response
+Regular or Clear, UIGlassEffect's two styles), Glass tint (`spotifyglass.redesign.glass.tint`: None, Light
+at 30% white, Dark at 45% black or Accent at 20% of the redesign's accent color, stored as 3) and Glass touch response
 (`spotifyglass.redesign.glass.interactive`, on until switched off: interactive glass). Nothing stored is Regular, None
 and on, and a stored material or tint that is none of the choices reads as Regular or None. Under Reduce Transparency a
 shape is the solid fill whatever is chosen, and the bars keep UIKit's own opaque treatment of their glass (iOS 26.5
@@ -2708,7 +2734,9 @@ redrawn only when the glyph, bounds or font change; Kit/SGRActionRow.m, harness/
 Picture-aware photo and Monthly listeners in About (`spotifyglass.redesign.artist.listenersInAbout`, off: the line
 under the name is omitted from the first layout when enabled, since Spotify's About already shows the count.
 Turning on Hide About keeps the line under the name; ArtistSections.x,
-harness/artist/listeners-check.py). The Player page leads with a pinned miniature of the whole player showing the
+harness/artist/listeners-check.py). On iOS 17 and later, Remove background in the custom artist logo editor uses
+Vision to isolate the subject. If none is found the original stays; turning the switch off restores the original
+even after saving (ArtistLogoEditor.m, SGArtistLogoMedia.m). The Player page leads with a pinned miniature of the whole player showing the
 current or last song (480 pt, shrinking to 236 pt as the page scrolls, opaque above the rows; with Add button on any
 style but Off, its star, plus or heart before the ⋯, redrawn as soon as a style is picked), whose Without a clip
 pill previews the selected Animated fallback without sending a playback command
