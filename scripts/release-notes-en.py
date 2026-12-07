@@ -239,7 +239,7 @@ def release(tag, cache):
         sha = fetch("refs/heads/main")
         _, before, current, after = section(document(sha), version)
         current_ko, _, _, complete = existing(current)
-        if current_ko.strip() != DIVIDER.split(body)[0].strip():
+        if not complete and current_ko.strip() != DIVIDER.split(body)[0].strip():
             raise ValueError("Released Korean notes differ on main")
         notes = current if complete else bilingual(current, {**cache, **tag_cache})
         replacement = notes.rstrip("\n") + current[len(current.rstrip("\n")):]

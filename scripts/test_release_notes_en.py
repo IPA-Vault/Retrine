@@ -250,14 +250,30 @@ class ReleaseNotes(unittest.TestCase):
         self.assertEqual(self.patches, [TITLE + KO + "\n\n" + EN])
         self.assertEqual(self.remote_git("rev-parse", "main"), git("rev-parse", "HEAD"))
 
-    def test_probe_uses_main_translation_if_tag_is_korean_only(self):
+    def test_probe_uses_completed_main_after_korean_deduplication(self):
+        korean = "\n\n### Fixes\n\n* 재생 수정"
+        tagged = TITLE + korean + "\n* 재생 수정"
+        completed = TITLE + korean + "\n\n<!-- en -->\n**English**\n\n### Fixes\n\n* Fixed playback"
+        self.seed("# Changelog\n\n" + tagged + OLDER)
         self.tag()
-        self.seed(FULL)
+        self.seed("# Changelog\n\n" + completed + OLDER)
+        tip = git("rev-parse", "HEAD")
         del os.environ["GEMINI_API_KEY"]
         Path("version.txt").write_text(VERSION + "\n", encoding="utf-8")
-        notes.release(None, {})
-        self.assertEqual(self.patches, [TITLE + KO + "\n\n" + EN])
-        self.assertEqual(self.remote_git("rev-parse", "main"), git("rev-parse", "HEAD"))
+        for published, patches in ((completed, []), (tagged, [completed])):
+            with self.subTest(already_synced=published == completed):
+                self.release_body = published
+                notes.release("", {})
+                self.assertEqual(self.patches, patches)
+                self.assertEqual(self.model_inputs, [])
+                self.assertEqual(self.remote_git("rev-parse", "main"), tip)
+
+    def test_probe_rejects_untranslated_korean_drift_on_main(self):
+        self.tag()
+        self.seed(DOC + "\n* 추가" + OLDER)
+        Path("version.txt").write_text(VERSION + "\n", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Released Korean notes differ on main"):
+            notes.release("", {})
 
     def test_only_probe_may_ignore_unpublished_release(self):
         self.release_body = None
