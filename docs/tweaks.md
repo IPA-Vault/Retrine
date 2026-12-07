@@ -1690,7 +1690,8 @@ Redesigned:
                   cells (words, glyph, grayed out), and the mod's own rows in its header and footer (Sort, Mix, Edit
                   info) are fired on the hidden sheet once the menu is gone, through the row's own control (scrolled
                   to when it is below the fold); a row that pushes a page shows the sheet on that page, one that
-                  presents a sheet of its own (Sleep timer) leaves that sheet as Spotify's and the card goes unseen,
+                  presents a sheet of its own (Sleep timer) leaves that sheet as Spotify's. If the hidden card hosts
+                  the new sheet (the Library +'s playlist name), it goes unseen only after that sheet closes,
                   and a close with no pick dismisses the hidden sheet. A pending player request accepts only
                   Spotify's context sheet or its known lazy wrapper, never a mod panel, with no presenter-ancestry
                   restriction. The pending request keeps the session alive after a pick or close: a Spotify pick
