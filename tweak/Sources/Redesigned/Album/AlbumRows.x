@@ -917,6 +917,36 @@ static void setTitleGeometry(UILabel *title, SGRTitleGeometry geometry) {
 @end
 
 static char kOrdinal;
+static NSHashTable<UIView *> *ordinalCells;
+static char kOrdinalSignal;
+
+static void observeOrdinalSignal(UIView *cell, UIView *wrapper) {
+    UIView *old = objc_getAssociatedObject(cell, &kOrdinalSignal);
+    if (old == wrapper) return;
+    if (old) SGRObserveVisibilityForKey(old, &kOrdinalSignal, nil);
+    objc_setAssociatedObject(cell, &kOrdinalSignal, wrapper, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (wrapper) {
+        __weak UIView *weakCell = cell;
+        SGRObserveVisibilityForKey(wrapper, &kOrdinalSignal, ^{ [weakCell setNeedsLayout]; });
+    }
+}
+
+static void forgetOrdinalCell(UIView *cell) {
+    [ordinalCells removeObject:cell];
+    observeOrdinalSignal(cell, nil);
+}
+
+@interface SGROrdinalPlayback : NSObject <SGPlayerStateObserver>
+@end
+@implementation SGROrdinalPlayback
+- (void)playerStateDidChange:(SPTPlayerState *)state {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!SGRPlayingBarsEnabled())
+            for (UIView *cell in ordinalCells.allObjects) [cell setNeedsLayout];
+    });
+}
+@end
+
 static void restoreOrdinal(UIView *cell) {
     SGROrdinal *number = objc_getAssociatedObject(cell, &kOrdinal);
     if (!number.superview) return;
@@ -937,7 +967,7 @@ static SGROrdinal *applyOrdinal(UIView *cell, UIView *row, UIView *page, BOOL ba
     bars = bars && [uri isEqual:SGURIString(SGPlayerState().track.URI)] &&
         (indicator || ([objc_getAssociatedObject(page, &kIndexAlbum) isEqual:pageAlbumURI(page)] &&
                     [index numberForURI:uri title:nil] != nil));
-    if (!position && !bars) return nil;
+    if (!bars && (!position || indicator)) return nil;
     SGROrdinal *number = objc_getAssociatedObject(cell, &kOrdinal);
     if (!number) {
         number = [SGROrdinal new];
@@ -946,7 +976,7 @@ static SGROrdinal *applyOrdinal(UIView *cell, UIView *row, UIView *page, BOOL ba
     }
     number.text = position.stringValue;
     number.font = SGMonospacedDigitsFont(title.font);
-    number.textColor = title.textColor;
+    number.textColor = SGRSecondary();
     if (position) {
         if (SGRHasMountedBars(cell)) SGRApplyOrdinalAlpha(cell, number, title.alpha);
         else if (number.alpha != title.alpha) number.alpha = title.alpha;
@@ -964,7 +994,7 @@ static SGROrdinal *applyOrdinal(UIView *cell, UIView *row, UIView *page, BOOL ba
             reserved = MIN(width + 6, rtl ? CGRectGetMaxX(signal) - CGRectGetMaxX(inRow) : CGRectGetMinX(inRow) - CGRectGetMinX(signal));
     }
     CGFloat lead = width + 6 - reserved;
-    if (bars && frame.size.width <= lead && position) {
+    if (bars && frame.size.width <= lead && position && !indicator) {
         bars = NO;
         reserved = 0;
         width = ordinalWidth;
@@ -986,6 +1016,7 @@ static void applyRow(UIView *cell, UIView *page) {
     clearSurface(cell);
     UIView *row = SGRFindByIdentifier(cell, @"Components.UI.RetrievalRow*", &kRowKey);
     if (!row) {
+        forgetOrdinalCell(cell);
         SGRForgetBarsRow(cell, SGRBarsAlbum);
         SGRFieldForgetTrack(cell);
         restoreMore(cell);
@@ -1019,6 +1050,10 @@ static void applyRow(UIView *cell, UIView *page) {
     else if (countsPlace() == SGRAlbumPlayCountsInMenu) watchMenu(cell, row);
     BOOL mark = NO;
     UIView *wrapper = SGRFindByIdentifier(row, @"Components.UI.PlayIndicator", NULL);
+    if (sg_trackNumbers) {
+        [ordinalCells addObject:cell];
+        observeOrdinalSignal(cell, SGRPlayingBarsEnabled() ? nil : wrapper);
+    }
     SGRObserveIndicator(cell, wrapper, row, nil, nil, nil);
     UIView *indicator = SGRVisibleThroughRow(wrapper, row) ? wrapper : nil;
     SGROrdinal *number = sg_trackNumbers || bars ? applyOrdinal(cell, row, page, bars, indicator, &mark) : nil;
@@ -1080,6 +1115,22 @@ static void rowLaidOut(UIView *view) {
 
 #pragma mark - the cells
 
+%group SGROrdinalInsertion
+%hook UIView
+- (void)didMoveToWindow {
+    %orig;
+    if (!self.window || ![self.accessibilityIdentifier isEqual:@"Components.UI.PlayIndicator"]) return;
+    for (UIView *cell = self.superview; cell; cell = cell.superview) {
+        if (![ordinalCells containsObject:cell]) continue;
+        SGROrdinal *number = objc_getAssociatedObject(cell, &kOrdinal);
+        if (number.superview && !SGRHasMountedBars(cell) && [self isDescendantOfView:number.superview])
+            [cell setNeedsLayout];
+        break;
+    }
+}
+%end
+%end
+
 // As for album notes, a valid index path during a reload/batch can still name the
 // previous snapshot. Track the album list itself, including when editorial notes are off.
 static void motionBatch(UICollectionView *list, NSInteger delta) {
@@ -1124,6 +1175,7 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
     UIView *page = SGRIsTrackContent(cell.contentView.subviews.firstObject) ? SGRAlbumPageOf(cell) : nil;
     if (page) applyRow(cell, page);
     else {
+        forgetOrdinalCell(cell);
         SGRFieldForgetTrack(cell);
         SGRForgetBarsRow(cell, SGRBarsAlbum);
         restoreMore(cell);
@@ -1138,6 +1190,7 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
 }
 - (void)prepareForReuse {
     UICollectionViewCell *cell = (UICollectionViewCell *)self;
+    forgetOrdinalCell(cell);
     SGRFieldForgetTrack(cell);
     BOOL barsSlot = ((SGROrdinal *)objc_getAssociatedObject(cell, &kOrdinal)).superview && (!sg_trackNumbers || SGRHasMountedBars(cell));
     SGRForgetBarsRow(cell, SGRBarsAlbum);
@@ -1177,6 +1230,13 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
 %ctor {
     if (!SGRedesignedUI()) return;
     sg_trackNumbers = SGFlag(SGRKeyAlbumTrackNumbers, NO);
+    if (sg_trackNumbers) {
+        ordinalCells = [NSHashTable weakObjectsHashTable];
+        static SGROrdinalPlayback *playback;
+        playback = [SGROrdinalPlayback new];
+        SGAddPlayerStateObserver(playback);
+        %init(SGROrdinalInsertion);
+    }
     %init;
     if (hidesCredits()) %init(SGRLoadedCreditLayouts);
     Class list = SGFileprivateViewClass("_TtC32CreativeWorkPlatform_TemplateKitP33_5F894CA2C02A3F3767683E90D6AA015014CollectionView", UICollectionView.class);

@@ -44,7 +44,8 @@ def main():
                 cases = [()] if page != "album" else [
                     ("ordinal-layout",), ("ordinal-layout", "rtl"),
                     ("ordinal-layout", "-spotifyglass.redesign.album.trackNumbers", "YES"),
-                    ("ordinal-layout", "cold-ordinal", "-spotifyglass.redesign.album.trackNumbers", "YES"),
+                    ("ordinal-layout", "cold-ordinal", "-spotifyglass.redesign.album.trackNumbers", "YES",
+                     "-spotifyglass.redesign.album.hide.trackArtists", "NO", "-spotifyglass.redesign.album.playCounts.place", "0"),
                     ("ordinal-layout", "duplicate-uri", "-spotifyglass.redesign.album.trackNumbers", "YES"),
                     ("ordinal-layout", "two-digits", "rtl", "-spotifyglass.redesign.album.trackNumbers", "YES",
                      "ordinal-count", "-spotifyglass.redesign.album.playCounts.place", "1")]

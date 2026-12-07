@@ -32,6 +32,12 @@
 }
 @end
 
+static UILabel *ordinalIn(UIView *row) {
+    for (UIView *v in row.subviews)
+        if ([v isKindOfClass:NSClassFromString(@"SGROrdinal")]) return (UILabel *)v;
+    return nil;
+}
+
 // Download and ⋯ as one glass capsule: adjacent, level, one 88x44 shape (radius 22) under both, carried by
 // download, ⋯ drawing none, its trailing edge 16pt in from the page's.
 // The button's glass, first in its subviews; nil when it has never made one (its glyph is first then).
@@ -742,28 +748,52 @@ static NSString *trailingLabel(UIView *root) {
             [cell setNeedsLayout]; [cell layoutIfNeeded];
             CGRect baseline = title.bounds;
             CGPoint center = title.center;
-            UILabel *number = nil;
-            for (UIView *v in row.subviews)
-                if ([v isKindOfClass:UILabel.class] && [((UILabel *)v).text integerValue] > 0) number = (id)v;
-            HARNESS_CHECK(!barsIn(cell) && paint.alpha == .625 && (resolved ? number.alpha == .5625 : !number));
-            if (coldOrdinal) {
-                HARNESS_CHECK(number && ((BarsFixtureStatefulAnimationView *)paint).alphaWrites == 0);
+            HARNESS_CHECK(!ordinalIn(row) && !barsIn(cell) && paint.alpha == .625);
+            if (resolved) {
+                wrapper.hidden = YES;
+                [cell layoutIfNeeded];
+                UILabel *number = ordinalIn(row);
+                HARNESS_CHECK(number.text.length && [number.textColor isEqual:SGRSecondary()] && number.alpha == .5625);
+                CGRect drawn = [title convertRect:title.bounds toView:row];
+                CGFloat gap = row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft ?
+                    CGRectGetMinX(number.frame) - CGRectGetMaxX(drawn) : CGRectGetMinX(drawn) - CGRectGetMaxX(number.frame);
+                HARNESS_CHECK(fabs(gap - 6) < .1);
                 ColdOrdinalWitness *witness = [ColdOrdinalWitness new];
                 [number addObserver:witness forKeyPath:@"alpha" options:0 context:NULL];
                 [cell setNeedsLayout]; [cell layoutIfNeeded];
                 [number removeObserver:witness forKeyPath:@"alpha"];
                 HARNESS_CHECK(witness.writes == 0);
-                HARNESS_CHECK(number.alpha == .5625 && ((BarsFixtureStatefulAnimationView *)paint).alphaWrites == 0);
+                HARNESS_CHECK(number.alpha == .5625);
                 title.alpha = 1;
                 [cell setNeedsLayout]; [cell layoutIfNeeded];
                 HARNESS_CHECK(number.alpha == 1);
                 title.alpha = 0.9995;
                 [cell setNeedsLayout]; [cell layoutIfNeeded];
                 HARNESS_CHECK(number.alpha == title.alpha);
+                wrapper.hidden = NO;
+                [cell layoutIfNeeded];
+                [title.superview setNeedsLayout]; [title.superview layoutIfNeeded];
+                HARNESS_CHECK(!ordinalIn(row) && CGRectEqualToRect(baseline, title.bounds) && CGPointEqualToPoint(center, title.center));
             }
-            CGFloat ordinalAlpha = number.alpha;
+            if (coldOrdinal) {
+                HARNESS_CHECK(CGRectEqualToRect(title.frame, title.superview.bounds) && ((BarsFixtureStatefulAnimationView *)paint).alphaWrites == 0);
+                NSLayoutConstraint *trailing = nil;
+                for (NSLayoutConstraint *edge in title.superview.constraints)
+                    if (edge.firstItem == title && edge.firstAttribute == NSLayoutAttributeTrailing) trailing = edge;
+                HARNESS_CHECK(trailing);
+                trailing.constant = 19 - CGRectGetWidth(title.superview.bounds);
+                [title.superview layoutIfNeeded];
+                CGRect narrow = title.frame;
+                HARNESS_CHECK(CGRectGetWidth(narrow) == 19);
+                barsToggle(YES);
+                HARNESS_CHECK(!barsIn(cell) && !ordinalIn(row) && CGRectEqualToRect(title.frame, narrow));
+                HARNESS_CHECK(paint.alpha == .625 && ((BarsFixtureStatefulAnimationView *)paint).alphaWrites == 0);
+                trailing.constant = 0;
+                [title.superview layoutIfNeeded];
+            }
             barsToggle(YES);
             SGRPlayingBarsView *bars = barsIn(cell);
+            UILabel *number = ordinalIn(row);
             HARNESS_CHECK(bars && bars.backgroundColor.CGColor && CGColorGetAlpha(bars.backgroundColor.CGColor) == 0);
             HARNESS_CHECK(paint.alpha == 0 && (!resolved || number.alpha == 0));
             HARNESS_CHECK(CGColorEqualToColor(bars.layer.sublayers.firstObject.backgroundColor, SGRAccent().CGColor));
@@ -774,7 +804,7 @@ static NSString *trailingLabel(UIView *root) {
             HARNESS_CHECK(fabs(gap - 6) < .1 && CGRectGetWidth(bars.frame) >= 14);
             checkAccentDelivery(bars, YES, ^{
                 barsToggle(NO);
-                HARNESS_CHECK(!barsIn(cell) && paint.alpha == .625 && (!resolved || number.alpha == ordinalAlpha));
+                HARNESS_CHECK(!barsIn(cell) && paint.alpha == .625 && !ordinalIn(row));
                 HARNESS_CHECK(CGRectEqualToRect(baseline,title.bounds) && CGPointEqualToPoint(center,title.center));
                 barsToggle(YES);
                 wrapper.alpha = 0;
@@ -783,8 +813,39 @@ static NSString *trailingLabel(UIView *root) {
                 [cell prepareForReuse];
                 HARNESS_CHECK(!barsIn(cell) && paint.alpha == .625 && !number.superview);
                 barsToggle(NO);
-                NSLog(@"[harness] PASS album playing bars");
-                exit(0);
+                void (^finish)(void) = ^{ NSLog(@"[harness] PASS album playing bars"); exit(0); };
+                if (coldOrdinal) {
+                    UICollectionViewCell *next = trackCells[1];
+                    UIView *nextRow = byIdentifier(next, @"Components.UI.RetrievalRowElementUI");
+                    UILabel *nextTitle = (id)byIdentifier(nextRow, @"EncoreConsumerMobile.View.Granular.Title-internal");
+                    HARNESS_CHECK(ordinalIn(nextRow));
+                    UIView *inserted = barsSignal(nextRow, YES);
+                    SGRFixturePlayingTrack(@"spotify:track:000000000000000000000x");
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [next layoutIfNeeded];
+                        HARNESS_CHECK(!ordinalIn(nextRow) && CGRectEqualToRect(nextTitle.frame, nextTitle.superview.bounds));
+                        HARNESS_CHECK(((BarsFixtureStatefulAnimationView *)inserted.subviews.firstObject).alphaWrites == 0);
+                        [inserted removeFromSuperview];
+                        UIView *nested = box(nextRow, UIView.class, nextRow.bounds, nil);
+                        SGRFixturePlayingTrack(@"spotify:track:5673WA8EEUSPx1ir26lhGW");
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            [next layoutIfNeeded];
+                            for (UIView *host in @[nextRow, nested]) {
+                                HARNESS_CHECK(ordinalIn(nextRow) && !byIdentifier(nextRow, @"Components.UI.PlayIndicator"));
+                                CGRect inset = nextTitle.frame;
+                                UIView *late = barsSignal(host, YES);
+                                [next layoutIfNeeded];
+                                HARNESS_CHECK(!ordinalIn(nextRow) && CGRectEqualToRect(nextTitle.frame, nextTitle.superview.bounds));
+                                BarsFixtureStatefulAnimationView *paint = (id)late.subviews.firstObject;
+                                HARNESS_CHECK(paint.alpha == .625 && paint.alphaWrites == 0);
+                                [late removeFromSuperview];
+                                [next layoutIfNeeded];
+                                HARNESS_CHECK(ordinalIn(nextRow) && CGRectEqualToRect(nextTitle.frame, inset));
+                            }
+                            finish();
+                        });
+                    });
+                } else finish();
             });
         };
         if (numbers) {
