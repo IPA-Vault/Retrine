@@ -16,7 +16,7 @@ Values that belong to one person's phone live in `.phone.env` at the repo root (
 ## Install
 
 - `make quick` rebuilds only the tweak and installs it in seconds. It needs a full build with FLEX first:
-  `scripts/pipeline.sh ipa/Spotify-9.2.0.ipa` for the release base, then `make quick`.
+  `scripts/pipeline.sh ipa/Spotify-9.2.2.ipa` for the release base, then `make quick`.
 - The full build fails inside the sandbox at the App Intents step ("Exception during writing compiled
   data"); run it outside the sandbox.
 - `make quick` refuses when the extension, a plist or an icon changed since the full build. Run the full
@@ -27,13 +27,18 @@ Values that belong to one person's phone live in `.phone.env` at the repo root (
       for i in $(seq 1 15); do sleep 2; scripts/phone.py state >/dev/null 2>&1 && break; done
 
 - After a version change, What's New covers the screen. Close it with `scripts/phone.py tap --text Continue`.
+- If installation fails before copying, check the local provisioning profile's expiry:
+  `security cms -D -i "$profile" | plutil -extract ExpirationDate xml1 -o - -` (set `profile` to its path).
+  Do not share the decoded profile or signing credentials. A different App ID installs a separate app:
+  expect a fresh login and no downloaded Karaoke model, not loss of the original app's data.
 - A launch on a locked phone fails with `BSErrorCodeDescription = Locked`, and every driver call after it
   says the app did not answer. That is not a crash. Ask the user to unlock the phone.
 
 ## Drive
 
 `scripts/phone.py` (its header lists every command) talks to the driver in FLEX builds. Over Wi-Fi it
-needs `PHONE_HOST` and the token the app logs at launch, which it reads from the log file below.
+needs `PHONE_HOST`; the driver client uses `PHONE_TOKEN` or discovers it over USB without printing it.
+For a cable-only check, run `PHONE_HOST= scripts/phone.py state`.
 
 - Check `scripts/phone.py state` before anything else. Its `top` and `presented` say what is on screen.
 - `settings.page` finds only rows on screen. Scroll first. After two failed lookups, stop and ask the
@@ -42,6 +47,12 @@ needs `PHONE_HOST` and the token the app logs at launch, which it reads from the
   bar's minimize. Use `swipe` with a duration for that.
 - There is no previous-track command. `scripts/phone.py seek 0`, then
   `scripts/phone.py tap --id SPTNowPlayingPreviousTrackButton` with the player open.
+- Upstream on 9.2.4, `play` returned OK without starting playback. Open the player, tap
+  `SPTNowPlayingPlayButton` with `scripts/phone.py tap --id`, and check that playback advances.
+  The same ID can match hidden views when the player is closed.
+- Use `scripts/phone.py sing 1` to enable Karaoke; omitting the argument turned it off upstream.
+  For a non-private preference, check the returned `now`: `pref --value 0.2` stored 0 in an
+  upstream test of `spotifyglass.sing.level`.
 - `ls` in this shell is eza, which takes other flags (`ls -t` fails). Use `/bin/ls`.
 - `seek --by -15` moves relative to where the song plays (Spotify's `relative:` 2; 1 counts from the end and
   skips past it into the next song).
@@ -63,6 +74,19 @@ version, which would break the phone's `make quick` of another version. `SG_DRIV
 at launch, so `simctl terminate` and `launch` after a `pref`. In Xcode 27 the window is
 `Xcode.app/Contents/Applications/DeviceHub.app`. It cannot show the volume slider, haptics, the Live Activity or the
 Neural Engine; those stay checks for the phone.
+
+Upstream's 9.2.4 simulator observations are diagnostic clues, not Retrine verification:
+
+- No sound from Spotify: if the mixer connects and the output is disposed without ever starting,
+  with `dsp: Spotify's output renders 0 Hz`, the simulator lost its audio device. Shut down and
+  boot that UDID with `xcrun simctl`, then check ordinary playback before testing Karaoke.
+- Audible playback but Karaoke says “Needs its voice model”: check the **data** container
+  (`xcrun simctl get_app_container <udid> com.spotify.client data`). For a light-model test use
+  `Library/Application Support/Retrine/Sing/separator-light.mlmodelc/` with the five files and
+  hashes in `tweak/Sources/Shared/Sing/SGSingModel.m`. Set `spotifyglass.sing.model` to 1,
+  `spotifyglass.sing` to 1 and `spotifyglass.sing.level` to 0, then relaunch. Look for processed
+  windows in `sing:` logs: “Too slow” on CPU is not a missing model. Restore prior prefs and
+  remove only model files added for the test.
 
 ## Screenshots
 
@@ -92,7 +116,7 @@ not take one while the user is in another app.
 
       uvx pymobiledevice3 syslog live --tunnel "$PHONE_UDID" -m '[spotifyglass]' >> /tmp/claude-501/device.log 2>&1
 
-  `scripts/phone.py` reads the Wi-Fi token from that file. `idevicesyslog -n` often cannot find the phone
+  Keep device logs private. `idevicesyslog -n` often cannot find the phone
   over Wi-Fi.
 - Grep the file for the feature's log prefix (`lock lyrics:`, `sing:`, `redesign home:`). When a feature
   says nothing about why it did nothing, add one log line per track or per change and rebuild, rather than

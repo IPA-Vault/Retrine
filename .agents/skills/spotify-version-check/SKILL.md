@@ -24,6 +24,29 @@ call sits behind `respondsToSelector:`, so a missing one does nothing and logs n
 The second row is the reason this skill exists. Read the third as a reminder that the phone check
 (`phone-check`) still runs after a clean sweep.
 
+## 9.2.4: upstream observations to check
+
+Retrine's release base is 9.2.2. 9.2.4 is **likely working**, not supported: Retrine verified
+WireGuard foreground playback and diagnostics on a phone, not Pixie, Native UI or lock-screen
+playback. The following observations come from upstream, not that phone check:
+
+- **Gestures and blocked-artist skip:** `SPTNowPlayingPlaybackControllerImplementation` disappeared
+  when the controller became Swift-only. Check the receiver, not just the selector: upstream used
+  `SGPlayer()` when there was no Objective-C controller.
+- **Seek:** old `SPTEsperantoPlayer` seek selectors still exist and forward to
+  `seekTo:relative:options:creatorTimestampPositionMs:ingestedTimestampPositionMs:`, but
+  `seekToIngested:options:` calls that longer method directly. Compare selector lists and trace
+  the failing entry point; seeing an old hook fire for a driver seek does not cover other seeks.
+- **Playlist:** compare `FTPPlaylistCollectionView` in the new dump with the old
+  `FTPTouchCancellingCollectionView`; confirm which view hosts the visible list.
+- **Free player overlay:** upstream saw Reinvented Free draw over the redesigned player on Free
+  accounts. No flag disabled it. A Swift construction path bypassed the Objective-C `-init`
+  visible in the dump; the message that actually registered the mode was `load` on
+  `ReinventFreeNpvService`. Check registration and the visible player on a Free account.
+
+For a Karaoke regression report, distinguish lost simulator audio from a missing model using
+`phone-check` before tracing the binary.
+
 ## The sweep
 
 Class dumps of a version live in `notes/spotify-<ver>/data/` (gitignored): `di-objc-<ver>.txt` holds
@@ -91,6 +114,6 @@ selector takes an object. Build the argument the old wrapper built.
 
 ## After the sweep
 
-- Check the receiver and its superclasses on **both** supported IPAs (9.1.90 and release base 9.2.0)
-  before deleting a fallback. Keep paths either still uses; keep and report ambiguous cases.
+- Check the receiver and its superclasses on all supported IPAs (9.1.90, 9.2.0 and release base 9.2.2)
+  before deleting a fallback. Keep paths any still uses; keep and report ambiguous cases.
 - Check each fix on the phone with `phone-check`, and say which versions were run and which were not.

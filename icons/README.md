@@ -1,7 +1,8 @@
 # Alternate icons
 
-Each `NAME.png` here becomes an app icon that Appearance > App icon offers. `scripts/pipeline.sh`
-scales it for iPhone and iPad and adds it to Spotify's `Info.plist`.
+Each `NAME.png` here becomes an alternate icon in Appearance > App icon. Both the IPA and tweaked simulator
+builds run `scripts/add-icons.sh` to scale the images for iPhone and iPad and register them in Spotify's
+`Info.plist`. The default icon stays unchanged.
 
 - Square, 1024 × 1024, no transparency.
 - `NAME` is letters, digits, `_` and `-`. An `_` shows as a space in the list.
