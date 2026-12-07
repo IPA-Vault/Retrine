@@ -453,7 +453,7 @@ static void readLogo(SGArtistLogoEdit *edit, BOOL foreground, void (^done)(UIIma
         CGRect ink = edit.originalInk;
         if (foreground && image && !edit.superseded) image = SGArtistLogoForeground(image, &ink);
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (edit.superseded) done(nil, CGRectZero, problem(NSUserCancelledError));
+            if ((foreground || !admitted) && edit.superseded) done(nil, CGRectZero, problem(NSUserCancelledError));
             else done(image, ink, error);
         });
     });

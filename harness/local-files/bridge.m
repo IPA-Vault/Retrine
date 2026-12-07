@@ -7,6 +7,7 @@
 #import "Core/SGCore.h"
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Shared/Player/PlayerEvents.h"
+#import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRBridges.h"
 #import "Redesigned/Kit/SGRField.h"
 #import "Redesigned/Kit/SGRPalette.h"
@@ -67,6 +68,11 @@ NSString *const SGPlayerTransitionNotification = @"bridge.transition";
 NSString *const SGPlayerTransitionEndedNotification = @"bridge.transitionEnded";
 CFTimeInterval SGPlayerTransitionEnds(void) { return 0; }
 const NSTimeInterval SGRCrossfade = 0;
+UIColor *SGRAccentColor(void) { return nil; }
+UIColor *SGRAccent(void) {
+    return [UIColor colorWithRed:(SGSpotifyGreen >> 16) / 255.0 green:((SGSpotifyGreen >> 8) & 255) / 255.0
+                            blue:(SGSpotifyGreen & 255) / 255.0 alpha:1];
+}
 UIColor *SGRNeutralField(void) { return UIColor.blackColor; }
 BOOL SGRReduceMotion(void) { return YES; }
 void SGRAnimate(SGRMotion motion, void (^animations)(void), void (^completion)(BOOL)) {

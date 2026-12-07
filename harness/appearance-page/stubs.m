@@ -4,6 +4,7 @@
 #import "Native/Appearance/Appearance.h"
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRTokens.h"
+#import "Settings/SGModPage.h"
 #import "Shared/Fonts/Fonts.h"
 
 BOOL harnessSolidGlass;
