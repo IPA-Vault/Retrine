@@ -46,7 +46,7 @@ static const CGFloat kGlyphsHalf = 14;
 // Kept, the slider turns itself off: its filled part and thumb go and the bar reads empty at full opacity, as the Music
 // app's player shows it, on the same bar rather than one swapped in.
 - (void)_setShowsVolumeSlider:(BOOL)shows {
-    [super _setShowsVolumeSlider:YES];
+    if ([MPVolumeView instancesRespondToSelector:_cmd]) [super _setShowsVolumeSlider:YES];
 }
 
 - (void)layoutSubviews {
@@ -180,11 +180,14 @@ static UIImageView *glyph(NSString *symbol) {
     else if (remote && !_remote.tracking) _remote.value = value;
     SGRPlayerHeldVolumeBarMoved(_remote);
     // The other slider now shows, or this one locked: the drag ends without touching it.
-    if (_panSlider && (locked || _panSlider != [self shownSlider])) [self cancelDrag];
+    if (_panSlider && ![self canDrag:_panSlider]) [self cancelDrag];
 }
 
-// The recognizer goes to cancelled and says so to panned:, which ends the drag's look on its slider.
 - (void)cancelDrag {
+    UISlider *slider = _panSlider;
+    _panSlider = nil;
+    _panOwn = nil;
+    [slider sendActionsForControlEvents:UIControlEventTouchCancel];
     _pan.enabled = NO;
     _pan.enabled = YES;
 }
@@ -196,6 +199,11 @@ static UIImageView *glyph(NSString *symbol) {
         if ([slider isKindOfClass:UISlider.class]) return slider;
     }
     return nil;
+}
+
+- (BOOL)canDrag:(UISlider *)slider {
+    return slider && slider == [self shownSlider] && !slider.hidden && slider.alpha > 0.01 &&
+        !(slider == _remote ? _remote.hidden : _volume.hidden) && slider.enabled;
 }
 
 // A touch that starts across the slider's width. The drag counts from where it went down, not from where the pan
@@ -214,7 +222,7 @@ static UIImageView *glyph(NSString *symbol) {
     if (recognizer != _pan) return [super gestureRecognizerShouldBegin:recognizer];
     UISlider *slider = [self shownSlider];
     CGPoint velocity = [_pan velocityInView:self];
-    return slider.enabled && !slider.tracking && fabs(velocity.x) > fabs(velocity.y);
+    return [self canDrag:slider] && !slider.tracking && fabs(velocity.x) > fabs(velocity.y);
 }
 
 // The slider has gestures of its own from iOS 26 on, which see every drag across it and move it only from its thumb;
@@ -235,6 +243,7 @@ static UIImageView *glyph(NSString *symbol) {
     UIGestureRecognizerState state = pan.state;
     if (state == UIGestureRecognizerStateBegan) {
         _panSlider = [self shownSlider];
+        if (![self canDrag:_panSlider]) { _panSlider = nil; return; }
         _panStart = _panSlider.value;
         _panAt = _panFrom;
         _panOwn = [NSMutableSet setWithObject:@(_panStart)];
@@ -242,12 +251,9 @@ static UIImageView *glyph(NSString *symbol) {
     }
     UISlider *slider = _panSlider;
     BOOL moving = state == UIGestureRecognizerStateBegan || state == UIGestureRecognizerStateChanged;
-    BOOL stays = slider == [self shownSlider];
-    if (moving && !stays) {
-        [self cancelDrag];
-        return;
-    }
-    if (stays && (moving || state == UIGestureRecognizerStateEnded)) {
+    if (!slider) return;
+    if (moving || state == UIGestureRecognizerStateEnded) {
+        if (![self canDrag:slider]) { [self cancelDrag]; return; }
         float now = slider.value;
         if (![_panOwn containsObject:@(now)]) {
             _panStart = now;
@@ -258,6 +264,7 @@ static UIImageView *glyph(NSString *symbol) {
         _panAt = x;
         [_panOwn addObject:@(slider.value)];
         if (slider.value != now) [slider sendActionsForControlEvents:UIControlEventValueChanged];
+        if (_panSlider != slider) return;
     }
     if (moving) return;
     [slider sendActionsForControlEvents:state == UIGestureRecognizerStateEnded ? UIControlEventTouchUpInside : UIControlEventTouchCancel];
