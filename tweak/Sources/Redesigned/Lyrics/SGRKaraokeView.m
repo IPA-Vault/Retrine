@@ -2757,6 +2757,7 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
 
 // Play, pause, a new track: the clock is about to move, or the page to change.
 - (void)playerStateDidChange:(SPTPlayerState *)state {
+    [self renewAwakeForPlayback:state];
     [self stir];
 }
 
@@ -2784,9 +2785,15 @@ static NSInteger plainRestPosition(SPTPlayerState *state) {
     return NSNotFound;
 }
 
+- (void)renewAwakeForPlayback:(SPTPlayerState *)state {
+    if (_holdingAwake && plainRestPosition(state) == NSNotFound)
+        SGRLyricsHoldAwake(self, YES);
+}
+
 // A seek while paused, from Spotify's own scrubber: a report that moves the position. A report that
 // leaves it where it was lets the link stay calm.
 - (void)playerStateDidReport:(SPTPlayerState *)state {
+    [self renewAwakeForPlayback:state];
     if (_plain) {
         if (_sample || !_link) return;
         NSInteger rest = plainRestPosition(state);

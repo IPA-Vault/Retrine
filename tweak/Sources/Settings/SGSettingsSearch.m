@@ -243,6 +243,7 @@ static char kSearchKey;
         return;
     }
     if (!hit.opens && [page isKindOfClass:SGModPage.class]) [(SGModPage *)page revealRowTitled:hit.title];
+    SGMarkVisitedPageSeen(page);
     SGShowPage(owner, page);
 }
 

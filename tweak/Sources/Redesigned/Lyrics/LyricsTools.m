@@ -585,9 +585,9 @@ void SGRLyricsHoldAwake(id holder, BOOL hold) {
     else [sgr_holders removeObject:holder];
     // Only what this set is undone: an idle timer someone else had off when the lyrics took it stays off.
     BOOL awake = sgr_holders.allObjects.count > 0;
-    if (awake == sgr_holding) return;
-    sgr_holding = awake;
     UIApplication *app = UIApplication.sharedApplication;
+    if (awake == sgr_holding && (!awake || app.idleTimerDisabled)) return;
+    sgr_holding = awake;
     if (awake) {
         sgr_wasOff = app.idleTimerDisabled;
         app.idleTimerDisabled = YES;
