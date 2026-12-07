@@ -77,6 +77,7 @@ static void verifyLoadedCredit(UICollectionViewCell *cell) {
     HARNESS_CHECK(settle().image && centered());
     artist.text = @"The Weeknd, Justice";
     HARNESS_CHECK(!layout() && wrapper.alpha == 1 && CGRectEqualToRect(title.frame, original));
+    HARNESS_CHECK([artist.textColor isEqual:[UIColor colorWithWhite:1 alpha:.65]]);
     artist.text = @"The Weeknd";
     [badges addSubview:age];
     e.layer.mask = [CALayer layer];

@@ -91,6 +91,7 @@ static char kHeaderKey, kCoverKey, kTitleKey, kParentKey, kMetaKey, kAddKey, kDo
 static char kHeroKey, kHeroHeightKey, kHeaderHeightKey, kInfoKey, kHeaderWatchedKey, kRetryKey;
 static char kMeasurementWidthKey, kMeasuredNativelyKey;
 static char kExploreKey, kRowWatchedKey, kMoreKey, kPinnedMoreKey, kPinnedDownloadKey;
+static char kBellKey, kSettingsKey, kFollowKey;
 
 #pragma mark - moving Spotify's views
 
@@ -1389,6 +1390,18 @@ static void followArtistPicture(UIView *header) {
     [headers addObject:header];
 }
 
+static BOOL isShowPage(UIView *page) {
+    for (UIResponder *r = page.nextResponder; r; r = r.nextResponder) {
+        if (![r isKindOfClass:UIViewController.class]) continue;
+        id uri = [r respondsToSelector:@selector(spt_pageURI)] ? [r performSelector:@selector(spt_pageURI)] : nil;
+        if (!uri && [r respondsToSelector:@selector(URI)]) uri = [r performSelector:@selector(URI)];
+        if (!uri) continue;
+        NSArray *parts = [uri isKindOfClass:NSURL.class] ? [[uri absoluteString] componentsSeparatedByString:@":"] : nil;
+        return parts.count == 3 && [parts[0] isEqual:@"spotify"] && [parts[1] isEqual:@"show"] && [parts[2] length] > 0;
+    }
+    return NO;
+}
+
 // The Kit's view over the whole header, its content on the header's bottom edge; Spotify's own column goes.
 static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, NSString **artist, NSString **album) {
     SGRHeaderInfo *info = objc_getAssociatedObject(header, &kInfoKey);
@@ -1445,14 +1458,20 @@ static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, NSString **artist,
     followArtistPicture(header);
 
     // More, pinned over the page rather than left in the header, which is blanked and scrolls away.
-    SGRPinnedMore(page, &kPinnedMoreKey, SGRFindByIdentifier(header, @"Components.UI.ContextMenuButton*", &kMoreKey));
+    UIView *more = SGRFindByIdentifier(header, @"Components.UI.ContextMenuButton*", &kMoreKey);
+    SGRPinnedMore(page, &kPinnedMoreKey, more);
 
     UIView *play = floatingIn(page, @"header-play-button", &kPlayKey);
     UIView *shuffle = floatingIn(page, @"Components.UI.ShuffleButton", &kShuffleKey);
     UIView *add = SGRFindByIdentifier(header, @"Components.UI.AddToButton", &kAddKey);
     UIView *download = SGRFindByIdentifier(header, @"DownloadButton.Granular*", &kDownloadKey);
-    // Shuffle, Play and add, Play on the middle of the page; download beside the pinned ⋯.
-    [info showShuffle:shuffle play:play trailing:add trailingFallback:[UIImage systemImageNamed:@"plus"]
+    BOOL show = isShowPage(page);
+    UIView *bell = show ? SGRFindByIdentifier(header, @"Components.UI.NotificationButton", &kBellKey) : nil;
+    UIView *gear = show ? SGRFindByIdentifier(header, @"SettingsButton", &kSettingsKey) : nil;
+    UIView *follow = show ? SGRFindByIdentifier(header, @"Curation.FollowButtonElementKit.FollowButton", &kFollowKey) : nil;
+    info.showActions = show;
+    [info showShuffle:show ? gear : shuffle play:show ? follow : play trailing:show ? (bell.hidden ? nil : bell) : add
+     trailingFallback:[UIImage systemImageNamed:@"plus"]
             playColor:SGRAlbumFieldColor(header)];
     SGRPinnedDownload(page, &kPinnedDownloadKey, download);
     // Only what the two floating buttons draw goes: a concealed layer still sends the actions the row fires.
@@ -1464,7 +1483,7 @@ static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, NSString **artist,
     // row drew download on Play's right, or nothing, until the page was opened again (issue #19). So the row's
     // own pass is watched, a plain UIStackView, as the artist page's is, found from whichever of Spotify's
     // buttons is in it already.
-    UIView *inRow = add ?: download ?: SGRFindByIdentifier(header, @"Components.UI.WatchFeedEntityExplorerButton", &kExploreKey);
+    UIView *inRow = gear ?: bell ?: follow ?: add ?: download ?: SGRFindByIdentifier(header, @"Components.UI.WatchFeedEntityExplorerButton", &kExploreKey) ?: more;
     __weak UIView *weakHeader = header, *weakPage = page;
     watch(rowOf(inRow, header), &kRowWatchedKey, ^(UIView *view) {
         if (weakHeader && weakPage) applyHeader(weakHeader, weakPage);

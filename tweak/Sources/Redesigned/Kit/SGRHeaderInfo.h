@@ -73,6 +73,7 @@ typedef struct { CGFloat titleTop, playTop; } SGRHeaderPlacement;
 @property (nonatomic, copy) NSString *trailingOffSymbol;
 @property (nonatomic, copy) NSString *trailingOnSymbol;
 - (void)trailingStateChanged;
+@property (nonatomic) BOOL showActions; // A podcast show's settings, word-only Follow and bell.
 // Spotify's controls, each drawn from and fired; nil hides that button. Play stays in the middle of the
 // page whether the other two are there or not. Stacked, where the buttons shown would not fit either side of the capsule
 // at its width (SGRPlayCapsule's sgr_width) with the usual gap, Play is a circle the row's height, its glyph alone.

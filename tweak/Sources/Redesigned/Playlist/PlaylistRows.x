@@ -174,17 +174,27 @@ static BOOL applyRow(UIView *cell) {
 }
 
 static void updateBars(UIView *cell, UIView *row) {
+    static char titleKey, labelKey, barsKey;
+    UIView *title = SGRFindByIdentifier(row, @"Track.Row.Content.Title", &titleKey);
+    if (!title) row = nil;
     if ([SGRExtraCovers() watch:cell]) {
         UIView *art = SGRFindByIdentifier(row, @"Encore.ImageView", &kArtKey) ?: artHolderIn(row);
         [SGRExtraCovers() trackRow:cell artwork:art track:nil valid:nil];
     }
-    if (!row) { SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
+    if (!row) { SGRFieldForgetTrack(cell); SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
     SGRWatchBarsRow(cell, SGRBarsPlaylist);
-    if (!SGRPlayingBarsEnabled()) { SGRWithdrawBars(cell); return; }
-    UIView *art = SGRFindByIdentifier(row, @"Encore.ImageView", &kArtKey) ?: artHolderIn(row);
     UIView *wrapper = SGRFindByIdentifier(row, @"Components.UI.PlayIndicator", NULL);
-    SGRObserveIndicator(cell, wrapper, row, nil, nil, nil);
-    SGRArtworkBars(cell, row, art, wrapper);
+    UIView *bars = nil;
+    if (SGRPlayingBarsEnabled()) {
+        UIView *art = SGRFindByIdentifier(row, @"Encore.ImageView", &kArtKey) ?: artHolderIn(row);
+        SGRObserveIndicator(cell, wrapper, row, nil, nil, nil);
+        SGRArtworkBars(cell, row, art, wrapper);
+        if (SGRHasMountedBars(cell)) bars = SGFindRemembered(row, &barsKey, ^BOOL(UIView *v) {
+            return [v isKindOfClass:SGRPlayingBarsView.class];
+        });
+    } else SGRWithdrawBars(cell);
+    UILabel *label = (id)SGFindRemembered(title, &labelKey, ^BOOL(UIView *v) { return [v isKindOfClass:UILabel.class]; });
+    SGRFieldStyleTrack(cell, label, wrapper, bars, row, SGRPlaylistResolvedColor(cell));
 }
 
 %hook _TtC35ListUXPlatform_FreeTierPlaylistImpl25ElementCollectionViewCell
@@ -197,10 +207,10 @@ static void updateBars(UIView *cell, UIView *row) {
     } else if (objc_getAssociatedObject(cell, &kRecommendationStateKey)) {
         restoreRecommendation(cell);
     }
-    if (!SGRPlaylistHeaderOf(cell)) { SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
+    if (!SGRPlaylistHeaderOf(cell)) { SGRFieldForgetTrack(cell); SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
     UIView *track = [cell.accessibilityIdentifier isEqual:@"Playlist.ItemCell"] ?
         SGRFindByIdentifier(cell, @"Encore.ListRow", &kRowKey) : nil;
-    updateBars(cell, SGRFindByIdentifier(track, @"Track.Row.Content.Title", NULL) ? track : nil);
+    updateBars(cell, track);
     SGRClearCellPaint(cell);
     // A track row is not the curation row, so only the other cells are searched for its toolbar.
     if (!applyRow(cell)) SGRPlaylistTakeCuration(cell);
@@ -229,6 +239,7 @@ static void updateBars(UIView *cell, UIView *row) {
     SGRBarsRowMoved((UIView *)self);
 }
 - (void)prepareForReuse {
+    SGRFieldForgetTrack((UIView *)self);
     [SGRExtraCovers() forget:(UIView *)self];
     SGRForgetBarsRow((UIView *)self, SGRBarsPlaylist);
     restoreRecommendation((UICollectionViewCell *)self);
@@ -303,7 +314,7 @@ static void followChipRow(UIScrollView *list) {
 - (void)layoutSubviews {
     %orig;
     UIView *cell = (UIView *)self;
-    if (!sgr_playlistRoot || !SGIsInside(cell, sgr_playlistRoot)) { SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
+    if (!sgr_playlistRoot || !SGIsInside(cell, sgr_playlistRoot)) { SGRFieldForgetTrack(cell); SGRForgetBarsRow(cell, SGRBarsPlaylist); return; }
     updateBars(cell, SGRFindByIdentifier(cell, @"Track.Row", &kTrackRowKey));
     SGRClearCellPaint(cell);
     applyRow(cell);
@@ -313,6 +324,7 @@ static void followChipRow(UIScrollView *list) {
     SGRBarsRowMoved((UIView *)self);
 }
 - (void)prepareForReuse {
+    SGRFieldForgetTrack((UIView *)self);
     [SGRExtraCovers() forget:(UIView *)self];
     SGRForgetBarsRow((UIView *)self, SGRBarsPlaylist);
     %orig;

@@ -59,6 +59,7 @@ UIView *SGRPlaylistPageOf(UIView *view);
 // The color the page's field is showing, SGRNeutralField() before one has been read: what the header's
 // cover has to dissolve into for there to be no seam.
 UIColor *SGRPlaylistFieldColor(UIView *view);
+UIColor *SGRPlaylistResolvedColor(UIView *view);
 // The cover of the page `view` is on, for its field to take its color from. The same image again is a no-op.
 void SGRPlaylistSetArtwork(UIView *view, UIImage *image);
 // The page `view` is on has no cover to wait for (Liked Songs): shown now rather than after the field's limit.

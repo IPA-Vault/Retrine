@@ -148,15 +148,16 @@ static UILabel *onlyLabel(UIView *view) {
     return count == 1 ? found : nil;
 }
 
-static char kLoadedTitleKey, kLoadedSubtitleKey, kSubtitleLabelKey;
+static char kSubtitleLabelKey;
 
 // A loading row names its title Granular.Title; a loaded 9.1.90 row has no such identifier and draws it in
 // RetrievalRowKit's TitleView instead (AlbumNotes.m reads both the same way).
 static UILabel *titleOf(UIView *row) {
     static Class loaded;
     if (!loaded) loaded = NSClassFromString(@"_TtCC36CreativeWorkPlatform_RetrievalRowKit21RetrievalRowElementUI9TitleView");
-    UIView *title = SGRFindByIdentifier(row, @"EncoreConsumerMobile.View.Granular.Title", &kTitleKey)
-        ?: SGFindRemembered(row, &kLoadedTitleKey, ^BOOL(UIView *v) { return loaded && [v isKindOfClass:loaded]; });
+    UIView *title = SGFindRemembered(row, &kTitleKey, ^BOOL(UIView *v) {
+        return [v.accessibilityIdentifier isEqual:@"EncoreConsumerMobile.View.Granular.Title"] || [v isKindOfClass:loaded];
+    });
     return onlyLabel(title);
 }
 
@@ -164,8 +165,9 @@ static UILabel *titleOf(UIView *row) {
 static UIView *subtitleOf(UIView *row) {
     static Class loaded;
     if (!loaded) loaded = NSClassFromString(@"_TtCC36CreativeWorkPlatform_RetrievalRowKit21RetrievalRowElementUI12SubtitleView");
-    return SGRFindByIdentifier(row, @"EncoreConsumerMobile.View.Granular.Subtitle", &kSubtitleKey)
-        ?: SGFindRemembered(row, &kLoadedSubtitleKey, ^BOOL(UIView *v) { return loaded && [v isKindOfClass:loaded]; });
+    return SGFindRemembered(row, &kSubtitleKey, ^BOOL(UIView *v) {
+        return [v.accessibilityIdentifier isEqual:@"EncoreConsumerMobile.View.Granular.Subtitle"] || [v isKindOfClass:loaded];
+    });
 }
 
 // The badge as it draws, rendered the moment before it goes: an unplayable row's is grayed, so it is not cached.
@@ -399,13 +401,9 @@ static BOOL occupiedCreditLine(UIView *row, UIView *container, UIView *subtitle,
     return NO;
 }
 
-static void applyCredit(UIView *cell, UIView *row, UIView *page) {
+static void applyCredit(UIView *cell, UIView *row, UIView *page, UIView *container, UIView *subtitle, UILabel *title) {
     NSString *album = objc_getAssociatedObject(page, &kArtistKey);
     if (!album) return;
-    UIView *container = subtitleOf(row);
-    UIView *subtitle = SGRFindByIdentifier(container, @"RetrievalRowElementUI.Subtitle.Label", &kSubtitleLabelKey)
-        ?: SGRFindByIdentifier(row, @"EncoreConsumerMobile.View.Granular.Subtitle", &kSubtitleKey);
-    UILabel *title = titleOf(row);
     UILabel *artist = onlyLabel(subtitle);
     if (!title || !artist || !SGRCreditRepeatsAlbum(album, artist.text, title.text)) return;
     if (container == subtitle) container = nil;
@@ -671,11 +669,10 @@ static CGRect trailingFrameOf(UIView *menu, UIView *row) {
     return frame;
 }
 
-static void applyCount(UIView *cell, UIView *row, UIView *page) {
+static void applyCount(UIView *cell, UIView *row, UIView *page, UIView *container, UILabel *title) {
     NSString *album = objc_getAssociatedObject(page, &kAlbumKey);
     BOOL spotify = SGRAlbumUsesSpotifyCounts();
     if (!album && !spotify) return;
-    UILabel *title = titleOf(row);
     if (!title) return;
     UIView *menu = SGRFindByIdentifier(row, @"Components.UI.ContextMenuButton*", &kMenuKey);
     if (!menu || menu.alpha < 0.01 || CGRectIsEmpty(menu.bounds)) return;
@@ -713,7 +710,7 @@ static void applyCount(UIView *cell, UIView *row, UIView *page) {
     // The title and every label of the artist line kept clear of the count; a row with no room for the title
     // goes without it.
     NSMutableArray<UILabel *> *labels = [NSMutableArray arrayWithObject:title];
-    SGForEachView(subtitleOf(row), ^(UIView *v) {
+    SGForEachView(container, ^(UIView *v) {
         if ([v isKindOfClass:UILabel.class] && ((UILabel *)v).text.length) [labels addObject:(UILabel *)v];
     });
     NSMapTable<UILabel *, NSArray<NSValue *> *> *frames = [NSMapTable weakToStrongObjectsMapTable];
@@ -990,6 +987,7 @@ static void applyRow(UIView *cell, UIView *page) {
     UIView *row = SGRFindByIdentifier(cell, @"Components.UI.RetrievalRow*", &kRowKey);
     if (!row) {
         SGRForgetBarsRow(cell, SGRBarsAlbum);
+        SGRFieldForgetTrack(cell);
         restoreMore(cell);
         return;
     }
@@ -999,30 +997,32 @@ static void applyRow(UIView *cell, UIView *page) {
         if (v == cell) break;
     }
 
-    UIView *subtitle = SGRFindByIdentifier(row, @"EncoreConsumerMobile.View.Granular.Subtitle", &kSubtitleKey);
-    SGForEachView(subtitle, ^(UIView *v) {
-        if (![v isKindOfClass:UILabel.class]) return;
-        UILabel *label = (UILabel *)v;
-        if (![label.textColor isEqual:SGRSecondary()]) label.textColor = SGRSecondary();
-    });
-
     offerMotionRow((UICollectionViewCell *)cell, row, page);
     // Settle Spotify's text constraints once, before any decorator measures or insets the title.
     SGRWatchBarsRow(cell, SGRBarsAlbum);
     BOOL bars = SGRPlayingBarsEnabled() && cell.window && [row.accessibilityIdentifier isEqual:@"Components.UI.RetrievalRowElementUI_Loaded"];
     if (sg_trackNumbers || bars || hidesCredits() || countsPlace() == SGRAlbumPlayCountsInRow)
         [((UICollectionViewCell *)cell).contentView layoutIfNeeded];
+    UIView *container = subtitleOf(row);
+    UIView *subtitle = [container.accessibilityIdentifier isEqual:@"EncoreConsumerMobile.View.Granular.Subtitle"] ? container
+        : SGRFindByIdentifier(container ?: row, @"RetrievalRowElementUI.Subtitle.Label", &kSubtitleLabelKey);
+    SGForEachView(subtitle, ^(UIView *v) {
+        if (![v isKindOfClass:UILabel.class]) return;
+        UILabel *label = (UILabel *)v;
+        if (![label.textColor isEqual:SGRSecondary()]) label.textColor = SGRSecondary();
+    });
     // Measured once the content has settled, which can resize the row, and kept as the size it was drawn for.
     applyHairline(row);
     objc_setAssociatedObject(row, &kRowSizeKey, [NSValue valueWithCGSize:row.bounds.size], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (countsPlace() == SGRAlbumPlayCountsInRow) applyCount(cell, row, page);
+    UILabel *title = titleOf(row);
+    if (countsPlace() == SGRAlbumPlayCountsInRow) applyCount(cell, row, page, container, title);
     else if (countsPlace() == SGRAlbumPlayCountsInMenu) watchMenu(cell, row);
     BOOL mark = NO;
-    UIView *wrapper = bars ? SGRFindByIdentifier(row, @"Components.UI.PlayIndicator", NULL) : nil;
+    UIView *wrapper = SGRFindByIdentifier(row, @"Components.UI.PlayIndicator", NULL);
     SGRObserveIndicator(cell, wrapper, row, nil, nil, nil);
     UIView *indicator = SGRVisibleThroughRow(wrapper, row) ? wrapper : nil;
     SGROrdinal *number = sg_trackNumbers || bars ? applyOrdinal(cell, row, page, bars, indicator, &mark) : nil;
-    if (hidesCredits()) applyCredit(cell, row, page);
+    if (hidesCredits()) applyCredit(cell, row, page, container, subtitle, title);
     if (number) {
         UILabel *title = number.titleLabel;
         number.center = CGPointMake(number.center.x, CGRectGetMidY([title convertRect:title.bounds toView:row]));
@@ -1047,6 +1047,7 @@ static void applyRow(UIView *cell, UIView *page) {
     }
     if (mark) SGRMountBars(cell, row, number.frame, 0, kCACornerCurveContinuous, YES, indicator, number.text.length ? number : nil);
     else SGRWithdrawBars(cell);
+    SGRFieldStyleTrack(cell, title, wrapper, mark ? row.subviews.lastObject : nil, row, SGRAlbumResolvedColor(cell));
     applyMore(cell, row, page);
 }
 
@@ -1123,6 +1124,7 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
     UIView *page = SGRIsTrackContent(cell.contentView.subviews.firstObject) ? SGRAlbumPageOf(cell) : nil;
     if (page) applyRow(cell, page);
     else {
+        SGRFieldForgetTrack(cell);
         SGRForgetBarsRow(cell, SGRBarsAlbum);
         restoreMore(cell);
     }
@@ -1136,6 +1138,7 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
 }
 - (void)prepareForReuse {
     UICollectionViewCell *cell = (UICollectionViewCell *)self;
+    SGRFieldForgetTrack(cell);
     BOOL barsSlot = ((SGROrdinal *)objc_getAssociatedObject(cell, &kOrdinal)).superview && (!sg_trackNumbers || SGRHasMountedBars(cell));
     SGRForgetBarsRow(cell, SGRBarsAlbum);
     if (!barsSlot) %orig;

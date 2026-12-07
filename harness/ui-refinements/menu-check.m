@@ -86,6 +86,9 @@ UIFont *SGCategoryCappedFont(UIFontTextStyle style, UIFontWeight weight, UIConte
 UIFont *SGMonospacedDigitsFont(UIFont *font) { return font; }
 // AlbumRows.x's ⋯ in the page's colour: the mock page has no field, and nothing watches its glyphs.
 UIColor *SGRAlbumFieldColor(UIView *view) { return nil; }
+UIColor *SGRAlbumResolvedColor(UIView *view) { return nil; }
+void SGRFieldStyleTrack(UIView *cell, UILabel *title, UIView *indicator, UIView *bars, UIView *row, UIColor *color) {}
+void SGRFieldForgetTrack(UIView *cell) {}
 NSNotificationName const SGRFieldColorDidChangeNotification = @"SGRFieldColorDidChange";
 BOOL SGRIncreaseContrast(void) { return NO; }
 SGRLab SGRLabFromRGB(CGFloat red, CGFloat green, CGFloat blue) { return (SGRLab){0, 0, 0}; }

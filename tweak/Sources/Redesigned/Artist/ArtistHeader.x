@@ -34,6 +34,7 @@
 #import "Redesigned/Kit/SGRCoverRead.h"
 #import "Redesigned/Kit/SGRHeroVeil.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/Navigation/Links.h"
 #import "Redesigned/Album/Album.h"
 #import "Artist.h"
 #import "ArtistArtwork.h"
@@ -461,7 +462,29 @@ static void applyContent(UIView *header, UIView *container, SGRHeaderInfo *info,
     // and the page keeps it however far down the list one is (issue #57).
     UIView *more = SGRFindByIdentifier(header, @"Components.UI.ContextMenuButton*", &kMoreKey);
     artistBindHold(info, header, play, shuffle, more.accessibilityIdentifier);
-    SGRPinnedMore(SGRArtistPageOf(container), &kMoreButtonKey, more);
+    UIView *page = SGRArtistPageOf(container);
+    SGRMirrorButton *pinned = SGRPinnedMore(page, &kMoreButtonKey, more);
+    static char aboutKey, glassKey;
+    UIButton *about = objc_getAssociatedObject(page, &aboutKey);
+    if (!about) {
+        __weak UIView *weakPage = page;
+        about = [UIButton buttonWithType:UIButtonTypeSystem primaryAction:[UIAction actionWithHandler:^(UIAction *action) {
+            UIView *live = ((SGRArtistHeaderReference *)objc_getAssociatedObject(weakPage, &kPageHeaderKey)).header;
+            if (!live || SGRArtistPageOf(live) != weakPage) return;
+            UIView *source = SGRFindByIdentifier(live, @"Components.UI.ContextMenuButton*", &kMoreKey);
+            NSString *uri = SGRArtistURI(weakPage, source.accessibilityIdentifier);
+            if (uri) SGOpenSpotifyURI([NSURL URLWithString:[uri stringByAppendingString:@":about"]]);
+        }]];
+        about.accessibilityLabel = SGL(@"settings.artist.hide.about.title", @"About");
+        [about setImage:[UIImage systemImageNamed:@"info.circle"] forState:UIControlStateNormal];
+        about.tintColor = SGRPrimary();
+        [page insertSubview:about belowSubview:pinned];
+        objc_setAssociatedObject(page, &aboutKey, about, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    about.hidden = !SGRArtistURI(page, more.accessibilityIdentifier);
+    BOOL rtl = page.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    about.frame = CGRectOffset(pinned.frame, (rtl ? 1 : -1) * (pinned.bounds.size.width + SGRGrid), 0);
+    if (!about.hidden) SGRGlassInside(about, &glassKey, pinned.bounds.size.width);
 
     // The buttons arrive after the header has laid out, in a row that keeps its size and so lays nothing out
     // again (Native/Artist/Artist.x): the row's own pass is watched, a plain UIStackView.

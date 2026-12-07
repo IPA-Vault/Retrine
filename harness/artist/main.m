@@ -293,6 +293,14 @@ static BOOL sameColor(UIColor *a, UIColor *b) {
 // too: the glyph unpainted, cut out of the circle by its mask, which is white, or with -spotifyglass.redesign.accentPlay
 // YES the accent.
 static void verifyPlay(UIView *root) {
+    extern NSURL *artistHarnessRoute;
+    UIView *artistPage = veilFind(root, @"_TtC32CreativeWorkPlatform_TemplateKit12TemplateView");
+    UIButton *about = nil;
+    for (UIView *view in artistPage.subviews)
+        if ([view isKindOfClass:UIButton.class] && [view.accessibilityLabel isEqual:@"About"]) about = (id)view;
+    HARNESS_CHECK(about && !about.hidden && CGRectContainsRect(artistPage.bounds, about.frame));
+    [about sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+    HARNESS_CHECK([artistHarnessRoute.absoluteString isEqual:@"spotify:artist:7n2wHs1TKAczGzO7Dd2rGr:about"]);
     // A pass of the header after the photo's color has landed, as the phone has once the page lays out again.
     UIView *header = veilFind(root, @"_TtC35CreativeWorkPlatform_ImageHeaderKit15ImageHeaderView");
     [header setNeedsLayout];

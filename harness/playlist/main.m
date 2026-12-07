@@ -10,6 +10,7 @@
 #import "Redesigned/Kit/SGRField.h"
 #import "../album/hero-veil-check.h"
 #import "../album/beside-check.h"
+#import "../album/playing-ink-check.h"
 
 // A button's glass is first in its subviews; its glyph is first when it has never made one.
 static UIView *glassOf(UIView *button) {
@@ -692,7 +693,9 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
             [barsCells addObject:cell];
             if (!i) { barsArt = art; barsHost = picture; }
         }
-        label(row, CGRectMake(76, 12, W - 130, 20), tracks[i][0], 16, UIColor.whiteColor, @"Track.Row.Content.Title");
+        UILabel *title = label(row, CGRectMake(76, 12, W - 130, 20), tracks[i][0], 16, UIColor.whiteColor, @"Track.Row.Content.Title");
+        if (!i && [NSProcessInfo.processInfo.arguments containsObject:@"verify-ink"])
+            verifyPageInk((id)cell, row, title);
         label(row, CGRectMake(76, 32, W - 130, 18), tracks[i][1], 14, [UIColor colorWithWhite:1 alpha:0.7], @"Track.Row.Content.Subtitle");
     }
 

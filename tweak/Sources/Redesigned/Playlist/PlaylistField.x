@@ -30,6 +30,10 @@ UIColor *SGRPlaylistFieldColor(UIView *view) {
     return field.fieldColor ?: SGRNeutralField();
 }
 
+UIColor *SGRPlaylistResolvedColor(UIView *view) {
+    return SGRPageFieldOn(view, &kFieldKey).resolvedColor;
+}
+
 void SGRPlaylistSetArtwork(UIView *view, UIImage *image) {
     if (image) [SGRPageFieldOn(view, &kFieldKey) setArtwork:image identity:nil animated:YES];
 }
