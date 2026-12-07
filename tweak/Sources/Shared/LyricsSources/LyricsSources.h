@@ -93,7 +93,15 @@ void SGLrcLibGetIDIn(SGLyricsRequestContext *context, NSNumber *recordID, void (
 @end
 
 // What a source answers with, and what the chain merges several of into one.
+@class SGLyricsDiskRecord, SGLyricsLease;
 @interface SGLyricsResult : NSObject
+@property (nonatomic, copy) NSArray *selection;
+@property (nonatomic, copy) NSDate *fetchedAt;
+@property (nonatomic, copy) NSString *sourceChoice;
+@property (nonatomic, copy) NSNumber *recordID;
+@property (nonatomic, strong) SGLyricsDiskRecord *destination;
+@property (nonatomic) BOOL offlineCopy;
+@property (nonatomic, strong) SGLyricsLease *walkLease;
 // What the credit names: the source's name, unless it gave a fuller credit of its own.
 @property (nonatomic, copy) NSString *provider;
 // Who made the lines, linked from the credit; and whether the source's terms ask for the credit to
@@ -168,7 +176,7 @@ static const NSTimeInterval SGLyricsWalkBudgetSeconds = 8;
 static const NSTimeInterval SGLyricsCredentialPauseSeconds = 600;
 static const NSTimeInterval SGLyricsRetryPause = 10, SGLyricsRetryPauseMost = 60;
 static const NSUInteger SGLyricsRecoveryTries = 4;
-// Retirement and the store's final publication decision share only an in-memory flag.
+// Invalidation synchronizes on the lease, as does the store's final rename.
 @interface SGLyricsLease : NSObject
 - (BOOL)isCurrent;
 - (void)invalidate;
@@ -182,7 +190,8 @@ BOOL SGLyricsSameSheet(SGLyricsResult *a, SGLyricsResult *b);
 BOOL SGLyricsUseSpotify(NSArray<SGKaraokeLine *> *source, NSArray<SGKaraokeLine *> *spotify, BOOL protected);
 BOOL SGKaraokeKeepSourceLines(NSString *track, NSArray<SGKaraokeLine *> *lines, SGLyricsResult *answer);
 void SGKaraokeKeepSpotifyLines(NSString *track, NSArray<SGKaraokeLine *> *lines);
-SGLyricsResult *SGLyricsAcceptSpotify(NSString *track, NSArray<SGKaraokeLine *> *lines, id previousAuthority);
+NSArray *SGLyricsWalkSelection(NSString *track);
+SGLyricsResult *SGLyricsAcceptSpotify(NSString *track, NSArray<SGKaraokeLine *> *lines, id previousAuthority, NSArray *selection);
 NSArray<SGKaraokeLine *> *SGKaraokeSpotifyLines(NSString *track);
 void SGKaraokeDeferPersistence(NSString *track);
 BOOL SGLyricsRecovering(NSString *track);
@@ -205,6 +214,14 @@ BOOL SGLyricsEnabled(void);   // any source at all is on
 
 // Asks the sources in order and merges what they give, on the main queue. nil when none had lyrics.
 void SGLyricsFetch(NSString *trackID, void (^done)(SGLyricsResult *result));
+NSArray *SGLyricsSelection(void);
+BOOL SGKaraokeReadBeforeWalk(NSString *track, dispatch_block_t miss);
+BOOL SGKaraokeReadingOffline(NSString *track);
+void SGLyricsRevokeChangedRefreshes(void);
+#define SGLyricsCredentialDidChange @"spotifyglass.lyrics.credentialDidChange"
+BOOL SGKaraokeCancelOfflineRead(NSString *track, BOOL advanceOnly);
+void SGLyricsUseOfflineAnswer(NSString *track, SGLyricsResult *answer);
+void SGLyricsCheckOfflineFreshness(NSString *track, SGLyricsResult *answer, NSDate *now);
 // A Spotify page may join ongoing work, respecting the keeper’s backoff before starting more.
 void SGLyricsFetchForSpotify(NSString *trackID, void (^done)(SGLyricsResult *result));
 // Main queue. A failed lookup is not a catalog miss; good kept lines always take precedence.
@@ -460,6 +477,9 @@ NSArray<SGKaraokeLine *> *SGLyricsPieceLines(NSString *body, BOOL krc);
 // featured ("A feat. B" is A). Whether a credited name and the track's artist name the same one: the
 // key of either holds the other's, the featured artists left out.
 NSString *SGLyricsMatchKey(NSString *text);
+NSString *SGLyricsHansTitle(NSString *title);
+NSString *SGLyricsChineseTitleKey(NSString *title);
+BOOL SGLyricsOtherScriptCredit(NSString *credit, NSString *lead);
 NSString *SGLyricsLeadArtist(NSString *artist);
 BOOL SGLyricsSameArtist(NSString *credited, NSString *artist);
 // What the two catalogs are asked as: a browser.
@@ -507,6 +527,7 @@ UIViewController *SGLyricsSourcesPage(void);   // the ordered list on the Lyrics
 // than the one that answered (issue #67). The pick is a track's id against a source's key, kept until Spotify
 // quits; a track's walk asks its picked source first, the rest of the order after it. Main queue.
 NSString *SGLyricsChosenSource(NSString *trackID);
+void SGLyricsRestoreSourceChoice(NSString *trackID, NSString *key);
 // Every source in the order is asked for the track at once, with no answer awaited, and the answers are
 // kept for the last few tracks; SGLyricsOffersDidChangeNotification is posted as each one answers.
 void SGLyricsAskOffers(NSString *trackID);

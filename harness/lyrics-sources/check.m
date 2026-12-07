@@ -30,7 +30,8 @@ static OSStatus deleteTestARL(CFDictionaryRef query) { sg_testARL = nil; return 
 #undef SecItemDelete
 #undef SecItemCopyMatching
 
-#define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAILED line %d: %s\n", __LINE__, #cond); exit(1); } } while (0)
+#import "../harness-fail.h"
+#define CHECK HARNESS_CHECK
 
 // What the sources reach outside themselves for: the requests, answered by sg_answer.
 @implementation SGLyricsResult
@@ -463,6 +464,72 @@ static NSString *const kKRC = @"﻿[id:$00000000]\r\n[ar:Someone]\r\n"
     "[7000,100]<0,300,0>late\r\n";
 
 // Every line's words read back as its text, the spaces aside, and start in order inside it.
+static void checkKuGouSpelling(NSString *title, NSString *catalogTitle, NSArray *keywords, NSNumber *duration, BOOL fits) {
+    SGLyricsQuery *query = [SGLyricsQuery new];
+    query.artist = @"JJ Lin"; query.title = title; query.seconds = 200;
+    query.requestContext = [SGLyricsRequestContext new];
+    NSMutableArray *asked = [NSMutableArray array];
+    typeof(sg_answer) saved = sg_answer;
+    sg_answer = ^id(NSURL *url, id body) {
+        if ([url.host isEqual:@"krcs.kugou.com"]) {
+            NSString *key = param(url, @"keyword");
+            [asked addObject:key];
+            if (![key isEqual:keywords.lastObject]) return @{@"candidates": @[]};
+            return @{@"candidates": @[@{@"id": @"9", @"accesskey": @"k", @"song": catalogTitle,
+                @"singer": @"林俊杰", @"duration": duration}]};
+        }
+        return @{@"status": @200, @"content": packed(kKRC, @"krc1")};
+    };
+    CHECK(sourceAnswer(SGKuGouAsk, query).wordTimed == fits);
+    CHECK([asked isEqual:keywords]);
+    sg_answer = saved;
+}
+
+static void checkQQMixedCredit(NSString *suggestedSinger, NSArray *resolved, NSNumber *interval, BOOL fits) {
+    SGLyricsQuery *query = [SGLyricsQuery new];
+    query.artist = @"JJ Lin"; query.title = @"修煉愛情"; query.seconds = 200;
+    typeof(sg_answer) saved = sg_answer;
+    sg_answer = ^id(NSURL *url, NSDictionary *body) {
+        if (!body) {
+            if ([param(url, @"key") isEqual:@"JJ Lin"]) return qqList(@"singer", resolved);
+            return qqList(@"song", @[@{@"id": @"9", @"name": @"修炼爱情", @"singer": suggestedSinger}]);
+        }
+        if (body[@"req"]) return qqReply(@"req", @{@"tracks": @[@{@"id": @9, @"name": @"修炼爱情",
+            @"interval": interval, @"singer": @[@{@"name": @"林俊杰", @"id": @12}]}]});
+        return qqReply(@"music.musichallSong.PlayLyricInfo.GetPlayLyricInfo", @{@"lyric": qqPayload(@"[00:01]Song", NO)});
+    };
+    CHECK(sourceAnswer(SGQQMusicAsk, query).synced == fits);
+    sg_answer = saved;
+}
+
+static void checkCloserCover(void) {
+    SGLyricsQuery *query = [SGLyricsQuery new];
+    query.title = @"Song"; query.artist = @"JJ Lin"; query.seconds = 200;
+    typeof(sg_answer) saved = sg_answer;
+    sg_answer = ^id(NSURL *url, NSDictionary *body) {
+        if ([url.host isEqual:@"krcs.kugou.com"]) return @{@"candidates": @[
+            @{@"id": @"1", @"accesskey": @"k", @"song": @"Song", @"singer": @"別人", @"duration": @200000},
+            @{@"id": @"2", @"accesskey": @"k", @"song": @"Song", @"singer": @"JJ Lin", @"duration": @202000}]};
+        if ([url.host isEqual:@"lyrics.kugou.com"]) {
+            CHECK([param(url, @"id") isEqual:@"2"]);
+            return @{@"status": @200, @"content": packed(kKRC, @"krc1")};
+        }
+        if (!body) {
+            if ([param(url, @"key") isEqual:@"JJ Lin"]) return qqList(@"singer", @[]);
+            return qqList(@"song", @[@{@"id": @"1", @"name": @"Song", @"singer": @"別人"},
+                                     @{@"id": @"2", @"name": @"Song", @"singer": @"JJ Lin"}]);
+        }
+        if (body[@"req"]) return qqReply(@"req", @{@"tracks": @[
+            @{@"id": @1, @"name": @"Song", @"interval": @200, @"singer": @[@{@"name": @"別人"}]},
+            @{@"id": @2, @"name": @"Song", @"interval": @202, @"singer": @[@{@"name": @"JJ Lin"}]}]});
+        CHECK([body[@"music.musichallSong.PlayLyricInfo.GetPlayLyricInfo"][@"param"][@"songID"] isEqual:@2]);
+        return qqReply(@"music.musichallSong.PlayLyricInfo.GetPlayLyricInfo", @{@"lyric": qqPayload(@"[00:01]Original", NO)});
+    };
+    CHECK(sourceAnswer(SGKuGouAsk, query).wordTimed);
+    CHECK([sourceAnswer(SGQQMusicAsk, query).texts.firstObject isEqual:@"Original"]);
+    sg_answer = saved;
+}
+
 static void checkWordLines(NSArray<SGKaraokeLine *> *lines) {
     for (SGKaraokeLine *line in lines) {
         CHECK(line.timing != SGKaraokeTimingWords || line.words.count);
@@ -1032,6 +1099,15 @@ int main(int argc, char **argv) {
         checkMalformedTiming();
         checkVoiceScaling();
         checkQQWordsAndArtists();
+        checkCloserCover();
+        checkQQMixedCredit(@"林俊杰", @[], @206, YES);
+        checkQQMixedCredit(@"林俊杰", @[@{@"name": @"別人", @"id": @99}], @200, NO);
+        checkQQMixedCredit(@"JJ Lin", @[@{@"name": @"別人", @"id": @99}], @200, NO);
+        checkQQMixedCredit(@"林俊杰", @[], @206.1, NO);
+        checkQQMixedCredit(@"林俊杰", @[], @0, NO);
+        checkKuGouSpelling(@"擱淺", @"搁浅", @[@"JJ Lin - 擱淺", @"JJ Lin - 搁浅"], @208000, YES);
+        checkKuGouSpelling(@"愛の歌", @"愛の歌", @[@"JJ Lin - 愛の歌"], @200000, YES);
+        checkKuGouSpelling(@"搁浅", @"搁浅", @[@"JJ Lin - 搁浅"], @208001, NO);
         // Thai, Lao, Khmer and Burmese, long lines with no space, and Thai among Latin and brackets.
         checkSplit(@"ฉันรักเธอมากกว่าสิ่งใดในโลกนี้และจะอยู่เคียงข้างเธอตลอดไป", YES);
         checkSplit(@"วันนี้อากาศดีมากเราไปเดินเล่นที่สวนสาธารณะด้วยกันไหมนะที่รัก", YES);

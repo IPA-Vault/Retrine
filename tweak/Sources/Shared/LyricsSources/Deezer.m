@@ -54,8 +54,12 @@ BOOL SGDeezerForgetKey(void) {
     sg_arlLoaded = NO;
     sg_authRefusedUntil = 0;
     sg_generation++;
-    if (status != errSecSuccess && status != errSecItemNotFound) SGLog(@"deezer: the ARL could not be cleared (%d)", (int)status);
-    return status == errSecSuccess || status == errSecItemNotFound;
+    if (status != errSecSuccess && status != errSecItemNotFound) {
+        SGLog(@"deezer: the ARL could not be cleared (%d)", (int)status);
+        return NO;
+    }
+    [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsCredentialDidChange object:nil];
+    return YES;
 }
 
 static BOOL safeARL(NSString *arl) {
@@ -84,6 +88,7 @@ static BOOL storeARL(NSString *arl) {
     sg_arlLoaded = NO;
     sg_authRefusedUntil = 0;
     sg_generation++;
+    [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsCredentialDidChange object:nil];
     NSMutableArray *order = [SGLyricsOrder() mutableCopy];
     [order removeObject:@"deezer"];
     if (arl.length) [order addObject:@"deezer"];

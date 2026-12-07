@@ -363,13 +363,39 @@ void SGLyricsStoreSave(NSString *track, NSArray<SGKaraokeLine *> *lines, NSStrin
     SGLyricsStoreSaveWithLease(track, lines, credit, [SGLyricsLease new]);
 }
 
+// Only the store queue reads or advances this identity. Reads may touch mtime.
+@interface SGLyricsDiskRecord : NSObject
+@property (nonatomic) struct stat identity;
+@property (nonatomic) BOOL bound;
+@end
+@implementation SGLyricsDiskRecord
+@end
+
+SGLyricsDiskRecord *SGLyricsStoreNewDestination(void) { return [SGLyricsDiskRecord new]; }
+
+static BOOL sameRecord(SGLyricsDiskRecord *record, NSURL *url) {
+    struct stat current, old = record.identity;
+    return stat(url.fileSystemRepresentation, &current) == 0 && old.st_ino == current.st_ino
+        && old.st_dev == current.st_dev && old.st_birthtimespec.tv_sec == current.st_birthtimespec.tv_sec
+        && old.st_birthtimespec.tv_nsec == current.st_birthtimespec.tv_nsec;
+}
+
 static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *credit, NSArray *creditLinks,
-                 BOOL required, SGLyricsLease *lease, void (^done)(SGBulkWrite)) {
+                 BOOL required, SGLyricsResult *origin, SGLyricsLease *lease, BOOL pixie, BOOL (^currentSelection)(void), void (^done)(SGBulkWrite)) {
     // The keeper calls on main, where the provider credit registry lives. Snapshot before
     // generated translations/pronunciation can be attached; serialization and I/O stay off main.
     NSMutableDictionary *record = [SGLyricsStoreEncode(lines, credit) mutableCopy];
     if (!track.length || !record) { if (done) done(SGBulkFailed); return; }
-    if (done) record[@"automatic"] = @YES;
+    if (pixie) record[@"automatic"] = @YES;
+    if (origin.selection && origin.fetchedAt) {
+        record[@"selection"] = origin.selection;
+        record[@"fetchedAt"] = origin.fetchedAt;
+    }
+    if (origin.sourceChoice) record[@"sourceChoice"] = origin.sourceChoice;
+    if (origin.recordID) record[@"recordID"] = origin.recordID;
+    if (origin && !origin.destination) origin.destination = SGLyricsStoreNewDestination();
+    SGLyricsDiskRecord *destination = origin.destination;
+    SGLyricsLease *parent = origin.walkLease == lease ? nil : origin.walkLease;
     NSArray *links = encodeLinks(creditLinks);
     if (links) record[@"creditLinks"] = links;
     if (required) record[@"creditRequired"] = @YES;
@@ -391,11 +417,11 @@ static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *cre
             if (!inventory()) return NO;
             NSDictionary *old = sg_files[url.lastPathComponent];
             replacing = old != nil;
-            if (replacing && done) { outcome = SGBulkAlreadyPresent; return NO; }
+            if (replacing && pixie) { outcome = SGBulkAlreadyPresent; return NO; }
             bytes = sg_bytes - [old[@"size"] unsignedLongLongValue] + data.length;
             victims = nil;
             if (sg_files.count + !replacing > sg_countCap || bytes > sg_byteCap) {
-                if (!done) {
+                if (!pixie) {
                     NSMutableArray *files = [sg_files.allValues mutableCopy];
                     if (old) [files removeObject:old];
                     victims = evictionOrder(files, bytes, &prunePlayback);
@@ -405,8 +431,6 @@ static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *cre
             return YES;
         };
         if (!admit()) return;
-        // Only this queue reads or writes the store. Stage the bytes first; the last
-        // lease check orders publication against cancellation, without locking over I/O.
         NSURL *staged = [directory() URLByAppendingPathComponent:@".pending"];
         if (![NSFileManager.defaultManager createDirectoryAtURL:directory() withIntermediateDirectories:YES attributes:nil error:&error]
             || ![directory() setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:&error]) {
@@ -421,13 +445,37 @@ static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *cre
         }
         publishedMutation(1);
         checkMutationStart();
-        if ((!sg_files && !admit()) || !lease.isCurrent) { [NSFileManager.defaultManager removeItemAtURL:staged error:nil]; return; }
-        if (rename(staged.fileSystemRepresentation,url.fileSystemRepresentation) != 0) {
-            SGLog(@"lyrics store: publish failed (errno %d)",errno);
+        if (!sg_files && !admit()) { [NSFileManager.defaultManager removeItemAtURL:staged error:nil]; return; }
+        struct stat next;
+#ifdef SG_LYRICS_PUBLICATION_TEST
+        extern void SGLyricsBeforeRename(void);
+        SGLyricsBeforeRename();
+#endif
+        BOOL eligible = !destination || ((!destination.bound || sameRecord(destination, url)) && stat(staged.fileSystemRepresentation, &next) == 0);
+        // Provider preferences and Keychain caches belong to main. Never wait for main holding a lease.
+        if (currentSelection) dispatch_sync(dispatch_get_main_queue(), ^{
+            if (!currentSelection()) [lease invalidate];
+        });
+#ifdef SG_LYRICS_DELIVERY_TEST
+        if (currentSelection) {
+            extern void SGLyricsAfterRefreshValidation(void);
+            SGLyricsAfterRefreshValidation();
+        }
+#endif
+        @synchronized (parent) {
+            @synchronized (lease) {
+                if (eligible && (!parent || parent.isCurrent) && lease.isCurrent) {
+                    if (rename(staged.fileSystemRepresentation,url.fileSystemRepresentation) == 0) {
+                        outcome = SGBulkWritten;
+                        if (destination) { destination.identity = next; destination.bound = YES; }
+                    } else SGLog(@"lyrics store: publish failed (errno %d)",errno);
+                }
+            }
+        }
+        if (outcome != SGBulkWritten) {
             [NSFileManager.defaultManager removeItemAtURL:staged error:nil];
             return;
         }
-        outcome = SGBulkWritten;
         sg_bytes = bytes;
         sg_files[url.lastPathComponent] = @{@"url":url, @"size":@(data.length), @"date":NSDate.date};
         publishedMutation(replacing ? -1 : 0);
@@ -451,11 +499,19 @@ static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *cre
 }
 
 void SGLyricsStoreSaveWithLease(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *credit, SGLyricsLease *lease) {
-    save(track, lines, credit, SGLyricsCreditLinks(credit), SGLyricsCreditRequired(credit), lease, nil);
+    SGLyricsStoreSaveAnswer(track, lines, credit, nil, lease, nil, nil);
+}
+
+void SGLyricsStoreSaveAnswer(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *credit,
+                             SGLyricsResult *origin, SGLyricsLease *lease, BOOL (^currentSelection)(void), void (^published)(BOOL)) {
+    void (^done)(SGBulkWrite) = nil;
+    if (published) done = ^(SGBulkWrite result) { published(result == SGBulkWritten); };
+    save(track, lines, credit, origin ? origin.creditLinks : SGLyricsCreditLinks(credit),
+         origin ? origin.creditRequired : SGLyricsCreditRequired(credit), origin, lease, NO, currentSelection, done);
 }
 
 void SGLyricsStoreAddAutomatic(NSString *track, SGLyricsResult *result, SGLyricsLease *lease, void (^done)(SGBulkWrite)) {
-    save(track, result.karaokeLines, result.provider, result.creditLinks, result.creditRequired, lease, done);
+    save(track, result.karaokeLines, result.provider, result.creditLinks, result.creditRequired, nil, lease, YES, nil, done);
 }
 
 static NSUInteger minimumAutomaticSheetBytes(void) {
@@ -535,11 +591,32 @@ void SGLyricsStoreLoad(NSString *track, void (^done)(NSArray<SGKaraokeLine *> *,
         NSString *credit;
         NSArray *lines = SGLyricsStoreDecode(record, &credit);
         SGLyricsResult *metadata;
-        if (lines && credit.length) {
+        if (lines) {
             metadata = [SGLyricsResult new];
             metadata.provider = credit;
             metadata.creditLinks = decodeLinks(record[@"creditLinks"]);
             metadata.creditRequired = integer(record[@"creditRequired"], 0, 1) && [record[@"creditRequired"] boolValue];
+            metadata.sourceChoice = optionalText(record[@"sourceChoice"]);
+            metadata.recordID = [record[@"recordID"] isKindOfClass:NSNumber.class] ? record[@"recordID"] : nil;
+            struct stat identity;
+            metadata.destination = [SGLyricsDiskRecord new];
+            metadata.destination.bound = YES;
+            metadata.offlineCopy = YES;
+            BOOL identified = stat(url.fileSystemRepresentation, &identity) == 0;
+            if (identified) metadata.destination.identity = identity;
+            NSArray *tuple = record[@"selection"];
+            if (identified && !record[@"automatic"] && !metadata.sourceChoice && !metadata.recordID &&
+                [tuple isKindOfClass:NSArray.class] && tuple.count == 4 && [tuple[0] isKindOfClass:NSArray.class] &&
+                [record[@"fetchedAt"] isKindOfClass:NSDate.class]) {
+                BOOL valid = YES;
+                for (id key in tuple[0]) if (!optionalText(key)) valid = NO;
+                for (NSUInteger i = 1; i < tuple.count; i++)
+                    if (CFGetTypeID((__bridge CFTypeRef)tuple[i]) != CFBooleanGetTypeID()) valid = NO;
+                if (valid) {
+                    metadata.selection = tuple;
+                    metadata.fetchedAt = record[@"fetchedAt"];
+                }
+            }
         }
         NSDate *now = NSDate.date;
         if (lines && [NSFileManager.defaultManager setAttributes:@{NSFileModificationDate: now} ofItemAtPath:url.path error:nil]) {
@@ -590,3 +667,7 @@ void SGLyricsStoreConfigureForTests(NSURL *url, NSUInteger countCap, unsigned lo
         sg_lastPrune = 0;
     });
 }
+
+#ifdef SG_LYRICS_DELIVERY_TEST
+void SGLyricsStoreDrainForTests(void) { dispatch_sync(storeQueue(), ^{}); }
+#endif

@@ -4,7 +4,8 @@
 #import "Shared/LyricsSources/LyricsHosts.h"
 #import <stdatomic.h>
 #import <objc/runtime.h>
-#define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAILED line %d: %s\n", __LINE__, #c); exit(1); } } while (0)
+#import "../harness-fail.h"
+#define CHECK HARNESS_CHECK
 static NSData *(^reply)(NSURLRequest *);
 static NSInteger replyStatus = 200;
 static NSError *replyError;
@@ -529,6 +530,37 @@ int main(void) {
             finished = YES;
         });
         waitFor(&finished);
+        {
+            typeof(reply) saved = reply;
+            SGLyricsQuery *han = [SGLyricsQuery new];
+            han.artist = @"JJ Lin"; han.title = @"修煉愛情"; han.seconds = 200;
+            reply = ^NSData *(NSURLRequest *request) {
+                if ([request.URL.path isEqual:@"/api/cloudsearch/pc"]) return json(@{@"code": @200, @"result": @{@"songs": @[
+                    @{@"id": @10, @"name": @"修炼爱情", @"dt": @200000, @"ar": @[@{@"name": @"林俊杰", @"alias": @[@"Other"]}]},
+                    @{@"id": @12, @"name": @"修炼爱情", @"dt": @203000, @"ar": @[@{@"name": @"林俊杰"}]}]}});
+                CHECK([request.URL.query containsString:@"id=12"]);
+                return json(@{@"code": @200, @"yrc": @{@"lyric": @"[1000,1000](1000,1000,0)Original"}});
+            };
+            __block BOOL received = NO;
+            SGNetEaseAsk(han, ^(SGLyricsResult *result) { CHECK(result.wordTimed); received = YES; });
+            waitFor(&received);
+            han.seconds = 199;
+            received = NO;
+            SGNetEaseAsk(han, ^(SGLyricsResult *result) { CHECK(!result); received = YES; });
+            waitFor(&received);
+            han.seconds = 200;
+            reply = ^NSData *(NSURLRequest *request) {
+                if ([request.URL.path isEqual:@"/api/cloudsearch/pc"]) return json(@{@"result": @{@"songs": @[
+                    @{@"id": @20, @"name": @"修炼爱情", @"dt": @200000, @"ar": @[@{@"name": @"別人"}]},
+                    @{@"id": @21, @"name": @"修炼爱情", @"dt": @202000, @"ar": @[@{@"name": @"林俊杰", @"alias": @[@"JJ Lin"]}]}]}});
+                if ([request.URL.query containsString:@"id=21"]) return json(@{@"lrc": @{@"lyric": @"[00:01]Original"}});
+                return json(@{@"yrc": @{@"lyric": @"[1000,1000](1000,1000,0)Cover"}});
+            };
+            received = NO;
+            SGNetEaseAsk(han, ^(SGLyricsResult *result) { CHECK([result.texts.firstObject isEqual:@"Original"]); received = YES; });
+            waitFor(&received);
+            reply = saved;
+        }
         watchModels = YES;
         // Each real adapter sees the same captured query even if the source walk learns new names.
         for (NSUInteger provider = 0; provider < 6; provider++) {

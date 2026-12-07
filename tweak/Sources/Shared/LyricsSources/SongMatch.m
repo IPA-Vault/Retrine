@@ -17,6 +17,23 @@ NSString *SGLyricsMatchKey(NSString *text) {
     return [[text.lowercaseString componentsSeparatedByCharactersInSet:dropped] componentsJoinedByString:@""];
 }
 
+NSString *SGLyricsHansTitle(NSString *title) {
+    if (![title isKindOfClass:NSString.class]) return @"";
+    return [title canBeConvertedToEncoding:NSASCIIStringEncoding] ? title : [title stringByApplyingTransform:@"Hant-Hans" reverse:NO];
+}
+
+NSString *SGLyricsChineseTitleKey(NSString *title) {
+    return SGLyricsMatchKey(SGLyricsHansTitle(title));
+}
+
+BOOL SGLyricsOtherScriptCredit(NSString *credit, NSString *lead) {
+    NSString *artist = SGLyricsMatchKey(lead), *name = SGLyricsMatchKey(credit);
+    return [artist canBeConvertedToEncoding:NSASCIIStringEncoding] &&
+        [artist rangeOfCharacterFromSet:NSCharacterSet.letterCharacterSet].location != NSNotFound &&
+        [name rangeOfCharacterFromSet:NSCharacterSet.letterCharacterSet].location != NSNotFound &&
+        [name rangeOfString:@"\\p{Latin}" options:NSRegularExpressionSearch].location == NSNotFound;
+}
+
 NSString *SGLyricsLeadArtist(NSString *artist) {
     NSRange featuring = [artist rangeOfString:@" feat" options:NSCaseInsensitiveSearch];
     return featuring.location == NSNotFound ? artist : [artist substringToIndex:featuring.location];

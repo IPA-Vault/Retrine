@@ -77,13 +77,13 @@ NSArray<SGKaraokeLine *> *SGLyricsPieceLines(NSString *body, BOOL krc) {
     return lines.count ? lines : nil;
 }
 
-static void tryLyrics(SGLyricsRequestContext *context, NSArray<NSString *> *songs, NSUInteger index,
+static void tryLyrics(SGLyricsRequestContext *context, NSArray<NSDictionary *> *songs, NSUInteger index,
                       SGLyricsResult *fallback, void (^done)(SGLyricsResult *)) {
-    if (index >= songs.count) {
+    if (index >= songs.count || (fallback && [songs[index][@"fallback"] boolValue] && ![songs[index - 1][@"fallback"] boolValue])) {
         done(fallback);
         return;
     }
-    get(context, @"song/lyric/v1", @{@"id": songs[index], @"lv": @"1", @"yv": @"1", @"tv": @"-1"}, ^(NSDictionary *root, NSURLResponse *response, NSError *error) {
+    get(context, @"song/lyric/v1", @{@"id": songs[index][@"id"], @"lv": @"1", @"yv": @"1", @"tv": @"-1"}, ^(NSDictionary *root, NSURLResponse *response, NSError *error) {
         if ([(NSHTTPURLResponse *)response statusCode] == 429) {
             SGLyricsRequestContext *attempt = fallback ? [SGLyricsRequestContext new] : context;
             [attempt noteResponse:response error:error];
@@ -112,12 +112,13 @@ static void tryLyrics(SGLyricsRequestContext *context, NSArray<NSString *> *song
     });
 }
 
-static BOOL creditedArtist(id artist, NSString *lead) {
+static BOOL creditedArtist(id artist, NSString *lead, NSMutableArray *names) {
     for (NSString *key in @[@"name", @"alias", @"alia", @"tns", @"trans"]) {
         id value = SGLyricsField(artist, key);
-        if ([value isKindOfClass:NSArray.class]) {
-            for (id name in value) if (SGLyricsSameArtist(name, lead)) return YES;
-        } else if (SGLyricsSameArtist(value, lead)) return YES;
+        for (id name in [value isKindOfClass:NSArray.class] ? value : value ? @[value] : @[]) {
+            if (SGLyricsSameArtist(name, lead)) return YES;
+            if ([name isKindOfClass:NSString.class]) [names addObject:name];
+        }
     }
     return NO;
 }
@@ -126,7 +127,8 @@ SGLyricsAsk SGNetEaseAsk = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *
     NSString *lead = [query.artist componentsSeparatedByString:@" feat"].firstObject.lowercaseString;
     NSString *title = query.title;
     NSInteger seconds = query.seconds;
-    if (!title.length || !lead.length || seconds <= 0) {
+    NSString *titleKey = SGLyricsChineseTitleKey(title);
+    if (!titleKey.length || !lead.length || seconds <= 0) {
         done(nil);
         return;
     }
@@ -143,25 +145,29 @@ SGLyricsAsk SGNetEaseAsk = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *
         NSMutableArray<NSDictionary *> *fitting = [NSMutableArray array];
         for (NSDictionary *song in [songs isKindOfClass:NSArray.class] ? songs : @[]) {
             if (![song isKindOfClass:NSDictionary.class]) continue;
-            if (![SGLyricsMatchKey(song[@"name"]) isEqualToString:SGLyricsMatchKey(title)]) continue;
+            if (![SGLyricsChineseTitleKey(song[@"name"]) isEqualToString:titleKey]) continue;
             NSString *identifier = SGLyricsDecimalID(song[@"id"]);
             double duration;
             if (!identifier || !SGLyricsNumber(song[@"dt"] ?: song[@"duration"], &duration)) continue;
             double distanceMs = fabs(duration - seconds * 1000.0);
             if (distanceMs > kLengthSlack * 1000) continue;
             id artists = song[@"ar"] ?: song[@"artists"];
+            NSMutableArray *names = [NSMutableArray array];
+            BOOL matched = NO;
             for (NSDictionary *credited in [artists isKindOfClass:NSArray.class] ? artists : @[]) {
-                if (creditedArtist(credited, lead)) {
-                    [fitting addObject:@{@"id": identifier, @"distanceMs": @(distanceMs)}];
+                if (creditedArtist(credited, lead, names)) {
+                    matched = YES;
                     break;
                 }
             }
+            if (matched || (duration > 0 && SGLyricsOtherScriptCredit([names componentsJoinedByString:@"/"], lead)))
+                [fitting addObject:@{@"id": identifier, @"fallback": @(!matched), @"distanceMs": @(distanceMs)}];
         }
         [fitting sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
-            return [a[@"distanceMs"] compare:b[@"distanceMs"]];
+            NSComparisonResult tier = [a[@"fallback"] compare:b[@"fallback"]];
+            return tier == NSOrderedSame ? [a[@"distanceMs"] compare:b[@"distanceMs"]] : tier;
         }];
-        NSArray *ids = [[fitting valueForKey:@"id"] subarrayWithRange:NSMakeRange(0, MIN(fitting.count, kTriedSongs))];
-        if (!ids.count) SGLog(@"netease: no matching recording");
-        tryLyrics(query.requestContext, ids, 0, nil, done);
+        if (!fitting.count) SGLog(@"netease: no matching recording");
+        tryLyrics(query.requestContext, [fitting subarrayWithRange:NSMakeRange(0, MIN(fitting.count, kTriedSongs))], 0, nil, done);
     });
 };

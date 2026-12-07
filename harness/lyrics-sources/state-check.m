@@ -9,6 +9,11 @@
 #import "Core/SGOptionalWork.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "../harness-fail.h"
+#define SG_DRIVER 1
+#import "Core/SGLog.h"
+#undef SG_DRIVER
+static NSMutableArray<NSString *> *selectionLogs;
+void SGLogRemember(NSString *line) { [selectionLogs addObject:line]; }
 #define CHECK(cond) do { if (!(cond)) { fprintf(stderr, "FAILED line %d: %s\n", __LINE__, #cond); exit(1); } } while (0)
 
 static void (^sg_pinnedReply)(SGLyricsResult *);
@@ -227,7 +232,10 @@ NSNotificationName const SGLocalFileEditsDidChangeNotification = @"harness.local
 static BOOL sg_testLocalFile;
 BOOL SGLocalFileIs(NSString *track) { return sg_testLocalFile; }
 NSString *SGLocalFileLyricsKey(NSString *track) { return [track hasPrefix:@"spotify:local:"] ? track : nil; }
-NSDictionary *SGLocalFileInfo(NSString *track) { return @{@"title": @"Song", @"artist": @"Singer", @"seconds": @200}; }
+static NSString *needsPlayerMetadata;
+NSDictionary *SGLocalFileInfo(NSString *track) {
+    return [track isEqual:needsPlayerMetadata] ? nil : @{@"title": @"Song", @"artist": @"Singer", @"seconds": @200};
+}
 static NSMutableDictionary<NSString *, void (^)(SGLyricsResult *)> *sg_importedReplies;
 static NSString *sg_linkedSong;
 static NSString *sg_testReportedPath;
@@ -666,6 +674,7 @@ static void checkSongImport(void) {
     sg_providerReply = nil;
     sg_importedReplies = [NSMutableDictionary dictionary];
     SGKaraokeRequestLyrics(song);
+    pumpUntil(^BOOL { return sg_importedReplies[song] != nil; });
     void (^deliver)(SGLyricsResult *) = sg_importedReplies[song];
     HARNESS_CHECK(deliver && !SGKaraokeLinesForTrack(song));
     deliver(SGLyricsPlainTextResult(@"My words", @"Imported LRC"));
@@ -849,7 +858,7 @@ static void checkWalkTypes(void) {
     SGLyricsQuery *unnamed = [SGLyricsQuery new]; unnamed.trackID = NSUUID.UUID.UUIDString;
     answer = nil;
     sg_waiting[unnamed.trackID] = [NSMutableArray arrayWithObject:[^(SGLyricsResult *result) { answer = result; } copy]];
-    startWalk(unnamed.trackID, unnamed);
+    launchWalk(reserveWalk(unnamed.trackID, unnamed, SGLyricsSelection(), nil), unnamed);
     CHECK([asked isEqual:(@[keys[0], keys[1]])] && [answer.provider isEqual:keys[0]]);
     SGLyricsResult *settled = SGLyricsKeptAnswer(unnamed.trackID);
     CHECK([settled.provider isEqual:keys[1]] && [settled.pageProvider isEqual:keys[1]]);
@@ -1858,7 +1867,7 @@ static void checkRecoveryNamesDeferredSources(void) {
         sg_waiting[track] = [NSMutableArray arrayWithObject:[^(SGLyricsResult *answer) {
             CHECK(SGKaraokeKeepSourceLines(track, answer.karaokeLines, answer));
         } copy]];
-        startWalk(track, query);
+        launchWalk(reserveWalk(track, query, SGLyricsSelection(), nil), query);
         [fixture reply:SGSpicyLyricsKey track:track result:madeUpLyrics(@"Nameless fallback", SGKaraokeTimingLine) failed:NO];
         [fixture reply:@"musixmatch" track:track result:nil failed:YES];
         [fixture advance];
@@ -2119,7 +2128,7 @@ static void checkConcurrentWalk(void) {
     SGLyricsQuery *query = [SGLyricsQuery new]; query.trackID = NSUUID.UUID.UUIDString;
     track = query.trackID; answer = nil;
     sg_waiting[track] = [NSMutableArray arrayWithObject:[^(SGLyricsResult *result) { answer = result; } copy]];
-    startWalk(track, query);
+    launchWalk(reserveWalk(track, query, SGLyricsSelection(), nil), query);
     CHECK([asked isEqual:(@[keys[0]])]);
     SGLyricsResult *filtered = madeUpLyrics(@"Rejected naming reply", SGKaraokeTimingLine);
     filtered.title = @"Song"; filtered.artist = @"Singer";
@@ -2138,7 +2147,7 @@ static void checkConcurrentWalk(void) {
         sg_waiting[track] = [NSMutableArray arrayWithObject:[^(SGLyricsResult *result) {
             CHECK(!result); deliveries++;
         } copy]];
-        startWalk(track, query);
+        launchWalk(reserveWalk(track, query, SGLyricsSelection(), nil), query);
         if (failure.boolValue) {
             [contexts[keys[0]] noteFailure:YES];
             reply(keys[1], nil); reply(keys[2], nil);
@@ -2462,7 +2471,7 @@ static void checkReload(void) {
         CHECK(!requested(track) && ![sg_asking containsObject:track] && !sg_losses[track] && !sg_requests[track]);
         CHECK(SGLyricsMayHave(track)); notes++;
     }];
-    [sg_missing addObject:track]; sg_losses[track] = @3;
+    sg_missing[track] = NSNull.null; sg_losses[track] = @3;
     sg_pinnedReply = nil;
     SGLyricsReload(track);
     CHECK(notes == 1 && [SGLyricsPinnedID(track) isEqual:@456] && ![SGLyricsPinGeneration(track) isEqual:generation]);
@@ -3411,7 +3420,7 @@ static void checkBackgroundTimedDelivery(void) {
         sg_backgroundConsumer = YES;
         // The concurrent walk learns the name only after it has moved to the background.
         sg_testApplication.applicationState = choice.integerValue == 2 ? UIApplicationStateActive : UIApplicationStateBackground;
-        startWalk(track, query);
+        launchWalk(reserveWalk(track, query, SGLyricsSelection(), nil), query);
         CHECK(plainReply && !timedReply);
         sg_testApplication.applicationState = UIApplicationStateBackground;
         SGLyricsResult *plain = madeUpLyrics(@"Plain only", SGKaraokeTimingNone);
@@ -3619,6 +3628,8 @@ static void checkUpNext(void) {
 
 #import "Core/SGFileHash.h"
 #import "pixie-check.inc"
+#include "freshness-check.inc"
+
 int main(void) {
     @autoreleasepool {
         NSString *line = @"<p begin=\"0\" end=\"1\"><span begin=\"0\">verse</span></p>";
@@ -3674,6 +3685,8 @@ int main(void) {
         sg_requestMarks = [NSMutableDictionary dictionary]; sg_asking = [NSMutableSet set]; sg_looking = [NSMutableSet set];
         sg_losses = [NSMutableDictionary dictionary]; sg_ownSources = YES;
         sg_lastSeenID = @"song";
+        checkOfflineFreshness();
+        if (getenv("RETRINE_FRESHNESS_ONLY")) return 0;
         if (getenv("RETRINE_RESILIENCE_ONLY")) {
             checkHedgedWalk();
             checkWalkBudget();

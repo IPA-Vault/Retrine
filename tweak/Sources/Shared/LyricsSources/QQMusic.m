@@ -42,35 +42,58 @@ static void smartbox(SGLyricsRequestContext *context, NSString *key, NSString *s
     }, done);
 }
 
-static void verifyTracks(SGLyricsRequestContext *context, NSArray *ids, NSDictionary *artists, NSString *title,
-                         NSString *artist, NSInteger seconds, void (^done)(NSNumber *)) {
+static NSNumber *bestTrack(NSArray *tracks, NSDictionary *artists, BOOL *needsIdentity) {
+    NSNumber *fallback = nil;
+    NSSet *verified = artists.count ? [NSSet setWithArray:artists.allKeys] : nil;
+    for (NSDictionary *track in tracks) {
+        if ([track[@"nameMatch"] boolValue] || (verified
+            ? [track[@"ids"] intersectsSet:verified]
+            : [track[@"namedID"] boolValue])) return track[@"id"];
+        if (!fallback && !artists.count && [track[@"mixed"] boolValue]) fallback = track[@"id"];
+    }
+    if (needsIdentity) *needsIdentity = fallback && !artists;
+    return fallback;
+}
+
+static void verifyTracks(SGLyricsRequestContext *context, NSArray *ids, NSString *title,
+                         NSString *artist, NSInteger seconds, void (^done)(NSArray *)) {
     NSMutableArray *types = [NSMutableArray array];
     for (NSUInteger i = 0; i < ids.count; i++) [types addObject:@0];
     ask(context, @"req", @{@"module": @"music.trackInfo.UniformRuleCtrl", @"method": @"CgiGetTrackInfo",
         @"param": @{@"ids": ids, @"types": types}}, ^id(id data) {
         id tracks = data[@"tracks"];
         if (![tracks isKindOfClass:NSArray.class]) { [context noteFailure:YES]; return nil; }
-        NSNumber *best = nil;
-        NSInteger closest = NSIntegerMax;
+        NSMutableArray *fitting = [NSMutableArray array];
         for (NSDictionary *track in tracks) {
             if (![ids containsObject:SGLyricsField(track, @"id")]) continue;
-            if (![SGLyricsMatchKey(track[@"name"]) isEqual:title] && ![SGLyricsMatchKey(track[@"title"]) isEqual:title]) continue;
+            if (![SGLyricsChineseTitleKey(track[@"name"]) isEqual:title] && ![SGLyricsChineseTitleKey(track[@"title"]) isEqual:title]) continue;
             double interval = 0;
             SGLyricsNumber(track[@"interval"], &interval);
-            NSInteger distance = seconds > 0 && interval > 0 ? labs((NSInteger)interval - seconds) : NSIntegerMax;
-            if ((distance != NSIntegerMax && distance > kLengthSlack) || (best && distance >= closest)) continue;
+            BOOL timed = seconds > 0 && interval > 0;
+            double distance = timed ? fabs(interval - seconds) : INFINITY;
+            if (timed && distance > kLengthSlack) continue;
             id singers = track[@"singer"];
+            NSMutableArray *names = [NSMutableArray array];
+            NSMutableSet *singerIDs = [NSMutableSet set];
+            BOOL nameMatch = NO, namedID = NO;
             for (id singer in [singers isKindOfClass:NSArray.class] ? singers : @[]) {
                 NSString *identifier = SGLyricsDecimalID(SGLyricsField(singer, @"id"));
-                if (SGLyricsSameArtist(SGLyricsField(singer, @"name"), artist) ||
-                    (identifier && artists[identifier])) {
-                    best = track[@"id"];
-                    closest = distance;
-                    break;
+                NSString *name = SGLyricsField(singer, @"name");
+                if (identifier) [singerIDs addObject:identifier];
+                if (SGLyricsSameArtist(name, artist)) {
+                    if (identifier) namedID = YES;
+                    else nameMatch = YES;
                 }
+                if ([name isKindOfClass:NSString.class]) [names addObject:name];
             }
+            [fitting addObject:@{@"id": track[@"id"], @"distance": @(distance), @"ids": singerIDs,
+                @"nameMatch": @(nameMatch), @"namedID": @(namedID),
+                @"mixed": @(timed && SGLyricsOtherScriptCredit([names componentsJoinedByString:@"/"], artist))}];
         }
-        return best;
+        [fitting sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+            return [a[@"distance"] compare:b[@"distance"]];
+        }];
+        return fitting;
     }, done);
 }
 
@@ -78,13 +101,13 @@ static void search(SGLyricsRequestContext *context, NSString *title, NSString *l
                    NSArray *verified, NSDictionary *resolved, void (^done)(NSNumber *)) {
     NSString *canonical = resolved.count == 1 ? resolved.allValues.firstObject : nil;
     NSString *key = verified ? [NSString stringWithFormat:@"%@ %@", title, canonical.length ? canonical : lead] : title;
-    NSString *titleKey = SGLyricsMatchKey(title);
+    NSString *titleKey = SGLyricsChineseTitleKey(title);
     smartbox(context, key, @"song", ^(NSArray *items) {
         if (!items) { done(nil); return; }
         NSMutableArray *ids = [NSMutableArray array];
         BOOL resolveArtist = NO;
         for (id item in items) {
-            if (![SGLyricsMatchKey(SGLyricsField(item, @"name")) isEqual:titleKey]) continue;
+            if (![SGLyricsChineseTitleKey(SGLyricsField(item, @"name")) isEqual:titleKey]) continue;
             NSString *identifier = SGLyricsDecimalID(item[@"id"]);
             if (!identifier) continue;
             NSNumber *songID = @(identifier.longLongValue);
@@ -99,13 +122,15 @@ static void search(SGLyricsRequestContext *context, NSString *title, NSString *l
             done(nil);
             return;
         }
-        void (^verify)(NSDictionary *) = ^(NSDictionary *artists) {
-            verifyTracks(context, ids, artists, titleKey, lead, seconds, ^(NSNumber *song) {
+        verifyTracks(context, ids, titleKey, lead, seconds, ^(NSArray *tracks) {
+            if (!tracks) { done(nil); return; }
+            void (^finish)(NSNumber *, NSDictionary *) = ^(NSNumber *song, NSDictionary *artists) {
                 if (!song && !verified && !context.failed) search(context, title, lead, seconds, ids, artists, done);
                 else done(song);
-            });
-        };
-        if (resolveArtist && !resolved) {
+            };
+            BOOL needsIdentity = NO;
+            NSNumber *song = bestTrack(tracks, resolved, &needsIdentity);
+            if (resolved || (!resolveArtist && !needsIdentity)) { finish(song, resolved); return; }
             smartbox(context, lead, @"singer", ^(NSArray *artists) {
                 if (!artists) { done(nil); return; }
                 NSMutableDictionary *names = [NSMutableDictionary dictionary];
@@ -115,9 +140,9 @@ static void search(SGLyricsRequestContext *context, NSString *title, NSString *l
                     NSString *identifier = SGLyricsDecimalID(SGLyricsField(item, @"id"));
                     if (identifier) names[identifier] = [name isKindOfClass:NSString.class] ? name : @"";
                 }
-                verify(names);
+                finish(bestTrack(tracks, names, NULL), names);
             });
-        } else verify(resolved);
+        });
     });
 }
 
