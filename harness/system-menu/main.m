@@ -1404,7 +1404,7 @@ static BOOL noIcons(UIMenuElement *item) {
                     return;
                 }
                 [pick sendActionsForControlEvents:UIControlEventTouchUpInside];
-                waitFor(^BOOL { return !self.createSheet.viewIfLoaded.window; }, 3, ^{
+                waitFor(^BOOL { return !self.createSheet.viewIfLoaded.window && HarnessFocus != nil; }, 3, ^{
                     check(sg_creates == 1 && [sg_created isEqual:@"블렌드"] && sg_groupOpened == sg_groupClosed, @"dropdown fires Spotify's original Create row and closes its group");
                     check(HarnessFocus == plus && plus.isAccessibilityElement && !plus.accessibilityElementsHidden && !plus.hidden,
                           [NSString stringWithFormat:@"Library focus %@, expected %@", HarnessFocus, plus]);

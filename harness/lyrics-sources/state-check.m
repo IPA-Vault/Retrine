@@ -3957,6 +3957,7 @@ static void checkKeeperFollowOns(void) {
                     BOOL none;
                     timedLinesForCard(a, SGKaraokeLinesForTrack(a), &none);
                 }
+                pumpUntil(^BOOL { return [firstText(a) isEqual:@"Spotify timing"]; });
                 drainReplies();
                 CHECK(sg_spotifyAsks == before + 1 && [firstText(a) isEqual:@"Spotify timing"]);
             }
