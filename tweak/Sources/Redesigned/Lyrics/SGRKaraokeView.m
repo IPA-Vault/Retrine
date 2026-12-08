@@ -3523,6 +3523,7 @@ static char kTranslationCoverContext;
     }
     UIAlertController *alert = _translationAlert;
     _translationAlert = nil;
+    SGPresentDark(alert);
     [SGTopController() presentViewController:alert animated:YES completion:nil];
 }
 
@@ -3591,8 +3592,6 @@ static char kTranslationCoverContext;
             NSString *title = needsDownload ? SGL(@"settings.translation.download.title", @"Language not downloaded") : (translations ? SGL(@"settings.translation.partial.title", @"Partly translated") : SGL(@"settings.translation.none.title", @"No translation"));
             UIAlertController *alert = [UIAlertController alertControllerWithTitle:title
                                                                            message:message preferredStyle:UIAlertControllerStyleAlert];
-            // Over the player, which is dark whatever the system's appearance.
-            alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
             if (needsDownload) {
                 [alert addAction:[UIAlertAction actionWithTitle:SGL(@"common.cancel", @"Cancel") style:UIAlertActionStyleCancel handler:nil]];
                 UIAlertAction *open = [UIAlertAction actionWithTitle:SGL(@"settings.translation.download.open", @"Open Settings") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
@@ -3779,7 +3778,7 @@ static char kTranslationCoverContext;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:notes ? SGL(@"settings.lyricstools.notes.failed", @"No Notes")
                                                                                      : SGL(@"settings.lyricstools.pronounce.failed", @"No Pronunciation")
                                                                        message:error preferredStyle:UIAlertControllerStyleAlert];
-        alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        SGPresentDark(alert);
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"common.ok", @"OK") style:UIAlertActionStyleCancel handler:nil]];
         [SGTopController() presentViewController:alert animated:YES completion:nil];
     };

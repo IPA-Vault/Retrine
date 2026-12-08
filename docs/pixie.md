@@ -6,13 +6,13 @@ Retrine IPA builds include Pixie's native download manager by default and requir
 ## Building
 
 ```sh
-make release                                # primary Spotify 9.2.0
+make release                                # primary Spotify 9.2.2
 make release IPA=ipa/Spotify-9.1.90.ipa     # compatibility lane
-make release IPA=ipa/Spotify-9.2.2.ipa      # compatibility lane
+make release IPA=ipa/Spotify-9.2.0.ipa      # compatibility lane
 ```
 
 These produce `out/retrine-<version>-pixie.ipa`,
-`out/retrine-<version>-pixie-spotify-9.1.90.ipa` and `-pixie-spotify-9.2.2.ipa`, separately from the input and ordinary
+`out/retrine-<version>-pixie-spotify-9.1.90.ipa` and `out/retrine-<version>-pixie-spotify-9.2.0.ipa`, separately from the input and ordinary
 Retrine output. An explicit `IPA=` overrides the Pixie primary target.
 `make build` and `make install` use the same overlay (the latter also signs and installs).
 The direct pipeline includes Pixie unless given `--no-pixie` or `PIXIE=0`.

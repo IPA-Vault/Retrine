@@ -528,7 +528,7 @@ static NSString *lengthText(NSInteger seconds) {
     if (!pinned) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"settings.lyricstools.search.unusable.title", @"No lines to show")
             message:SGL(@"settings.lyricstools.search.unusable.message", @"These lyrics are empty. Pick another result.") preferredStyle:UIAlertControllerStyleAlert];
-        alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        SGPresentDark(alert);
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"common.ok", @"OK") style:UIAlertActionStyleCancel handler:nil]];
         [me presentViewController:alert animated:YES completion:nil];
         return;

@@ -181,8 +181,11 @@ enum { kSaveRow, kImportRow, kActionRows };
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)table trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)path {
     if (path.section != 1 || !_mine.count) return nil;
     NSString *name = _mine[(NSUInteger)path.row];
+    __weak typeof(self) weak = self;
     UIContextualAction *delete = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:SGL(@"common.delete", @"Delete")
         handler:^(UIContextualAction *action, UIView *view, void (^done)(BOOL)) {
+            SGDSPPresetList *self = weak;
+            if (!self) { done(NO); return; }
             SGDSPDeleteUserPreset(name);
             self->_mine = userPresetNames();
             NSIndexPath *picked = self->_picked;
@@ -196,7 +199,7 @@ enum { kSaveRow, kImportRow, kActionRows };
     delete.image = [UIImage systemImageNamed:@"trash"];
     UIContextualAction *share = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:SGL(@"settings.audioeffects.presets.action.share", @"Share")
         handler:^(UIContextualAction *action, UIView *view, void (^done)(BOOL)) {
-            [self share:name from:[self.tableView cellForRowAtIndexPath:path] ?: view];
+            [weak share:name from:[weak.tableView cellForRowAtIndexPath:path] ?: view];
             done(YES);
         }];
     share.image = [UIImage systemImageNamed:@"square.and.arrow.up"];

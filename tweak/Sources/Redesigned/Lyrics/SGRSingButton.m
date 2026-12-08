@@ -230,8 +230,7 @@ static char kButtonGlassKey, kPanelGlassKey;
 
 static void tell(NSString *message, NSString *action, void (^then)(void)) {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"settings.karaoke.title", @"Karaoke") message:message preferredStyle:UIAlertControllerStyleAlert];
-    // Over the player, which is dark whatever the system's appearance.
-    alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    SGPresentDark(alert);
     if (action) [alert addAction:[UIAlertAction actionWithTitle:action style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) { then(); }]];
     [alert addAction:[UIAlertAction actionWithTitle:action ? SGL(@"common.cancel", @"Cancel") : SGL(@"common.ok", @"OK") style:UIAlertActionStyleCancel handler:nil]];
     [SGTopController() presentViewController:alert animated:YES completion:nil];

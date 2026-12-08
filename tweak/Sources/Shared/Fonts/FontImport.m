@@ -738,10 +738,11 @@ typedef NS_ENUM(NSInteger, SGFontSection) { SGFontBuiltIn, SGFontMore, SGFontFre
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)table trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)path {
     NSDictionary *target = _displayedImport;
     if (path.section != SGFontYours || path.row != 0 || !target) return nil;
+    __weak typeof(self) weak = self;
     UIContextualAction *delete = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:SGL(@"common.delete", @"Delete")
         handler:^(UIContextualAction *action, UIView *view, void (^done)(BOOL)) {
             removeImported(target, ^{
-                [self refresh];
+                [weak refresh];
                 done(YES);
             });
         }];

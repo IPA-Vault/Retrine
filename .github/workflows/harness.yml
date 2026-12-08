@@ -3,9 +3,8 @@ name: Mac harnesses
 on:
   push:
     branches: [main, ci/harness]
-    paths: ['tweak/**', 'extension/OpenInRetrineSafari/**', 'harness/**', 'vendor/**', 'scripts/harness-plan.py', 'scripts/test_harness_plan.py', 'scripts/release-notes-en.py', 'scripts/test_release_notes_en.py', '.github/**']
+    paths: ['tweak/**', 'extension/OpenInRetrineSafari/**', 'harness/**', 'vendor/**', 'scripts/**', '.github/**', 'Makefile', 'version.txt', '.release-please-manifest.json', 'NativeDownloads/**']
   pull_request:
-    paths: ['tweak/**', 'extension/OpenInRetrineSafari/**', 'harness/**', 'vendor/**', 'scripts/harness-plan.py', 'scripts/test_harness_plan.py', 'scripts/release-notes-en.py', 'scripts/test_release_notes_en.py', '.github/**']
 
 permissions:
   contents: read
@@ -17,6 +16,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  rules:
+    name: Repository rules
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: scripts/check-layers.sh
+      - run: python3 scripts/check-strings.py
+      - run: python3 scripts/check-repo-rules.py
+      - run: python3 -m unittest scripts/test_repo_rules.py
+
   plan:
     name: Plan harnesses
     runs-on: ubuntu-latest
