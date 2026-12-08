@@ -216,7 +216,7 @@ static BOOL publishLocalCover(void) {
 }
 
 // Brings the playing track's picture up to date with the player's state, and fetches a picture newly
-// wanted. Called on every state report and before any view read is believed, whichever comes first.
+// wanted. Called on active state reports and before any view read is believed, whichever comes first.
 static void followPlayer(BOOL force) {
     SPTPlayerTrack *track = SGPlayerState().track;
     NSString *uri = SGURIString(track.URI);
@@ -275,10 +275,10 @@ UIImage *SGRNowPlayingArtwork(NSString **trackURI, NSString **identity) {
 
 @implementation SGRArtworkFollower
 - (void)playerStateDidReport:(SPTPlayerState *)state {
-    followPlayer(NO);
+    if (artworkIsActive()) followPlayer(NO);
 }
 - (void)playerStateDidChange:(SPTPlayerState *)state {
-    followPlayer(NO);
+    if (artworkIsActive()) followPlayer(NO);
 }
 @end
 

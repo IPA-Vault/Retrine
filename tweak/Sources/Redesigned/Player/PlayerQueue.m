@@ -1099,7 +1099,7 @@ static NSUInteger lastIndexOf(NSArray<SPTPlayerTrack *> *tracks, SPTPlayerTrack 
         _snapshot = nil;
         [self releaseSubmission];
     }
-    [self noteHistory:statePast(state) current:state.track];
+    [self noteHistory:_carry ? statePast(state) : nil current:state.track];
     if (![self queueIsVisible]) {
         [self suspendQueue];
         return;

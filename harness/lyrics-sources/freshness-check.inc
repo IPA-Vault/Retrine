@@ -304,15 +304,26 @@ static void checkOfflineFreshness(void) {
         SGKaraokeForgetLyrics(track);
     }
     puts("freshness 6: manual replacement and delete/Pixie fill beat the held refresh");
+    SPTPlayerState *previousState = sg_fixtureState;
+    HarnessLyricsState *playback = [HarnessLyricsState new];
+    void (^prefetchCurrent)(NSString *) = ^(NSString *track) {
+        playback.track = (id)admissionTrack(track);
+        sg_fixtureState = (id)playback;
+        SGLyricsPrefetch(track);
+    };
     NSString *shared = fixtureTrackID();
     [replies removeAllObjects];
-    SGLyricsPrefetch(shared);
+    prefetchCurrent(shared);
     dispatch_async(dispatch_get_main_queue(), ^{ SGKaraokeRequestLyrics(shared); });
     pumpUntil(^BOOL { return replies.count != 0; });
     reply(0, linkedReply(@"SharedMiss"), NO);
     drainReplies();
     HARNESS_CHECK(replies.count == 1 && [SGKaraokeLineText(SGKaraokeLinesForTrack(shared).firstObject) isEqual:@"SharedMiss"]);
     SGKaraokeForgetLyrics(shared);
+    playback.track = (id)admissionTrack(@"other-playing-track");
+    BOOL loadAhead = SGEnabled(SGKeyLoadAhead);
+    SGSetEnabled(SGKeyLoadAhead, YES);
+    SGKaraokeTrackWatcher *watcher = [SGKaraokeTrackWatcher new];
     for (NSString *edit in @[@"order ABA", @"before validation", @"clear Spicy", @"clear Deezer"]) {
         NSString *ahead = fixtureTrackID();
         sg_keyLoaded = sg_arlLoaded = YES;
@@ -322,7 +333,8 @@ static void checkOfflineFreshness(void) {
         NSData *before = [NSData dataWithContentsOfURL:offlineURL(ahead)];
         SGLyricsPlaybackChanged(@"other-playing-track");
         [replies removeAllObjects];
-        SGLyricsPrefetch(ahead);
+        playback.future = @[admissionTrack(ahead)];
+        [watcher playerUpNextDidChange:(id)playback];
         pumpUntil(^BOOL { return replies.count == 1; });
         __block BOOL staged = NO;
         dispatch_block_t mutate = ^{
@@ -346,6 +358,11 @@ static void checkOfflineFreshness(void) {
         sg_key = sg_arl = nil;
         SGKaraokeForgetLyrics(ahead);
     }
+    playback.future = @[];
+    [watcher playerUpNextDidChange:(id)playback];
+    [NSNotificationCenter.defaultCenter removeObserver:watcher];
+    SGSetEnabled(SGKeyLoadAhead, loadAhead);
+    sg_fixtureState = previousState;
     SGLyricsPlaybackChanged(nil);
     puts("review 1: staged prefetch loses to order ABA, changed presence and both post-validation Keychain clears");
 
@@ -422,7 +439,7 @@ static void checkOfflineFreshness(void) {
     NSString *ready = fixtureTrackID();
     seedOffline(ready, 0, standard, now);
     [replies removeAllObjects];
-    SGLyricsPrefetch(ready);
+    prefetchCurrent(ready);
     __block BOOL resumed = NO;
     dispatch_async(dispatch_get_main_queue(), ^{
         SGLyricsStoreDrainForTests();
@@ -433,6 +450,7 @@ static void checkOfflineFreshness(void) {
     HARNESS_CHECK(!replies.count);
     checkOfflineShown(ready);
     SGKaraokeForgetLyrics(ready);
+    sg_fixtureState = previousState;
     puts("review 4: activation during queued disk delivery starts no walk");
 
     NSString *unnamed = needsPlayerMetadata = fixtureTrackID();
@@ -466,7 +484,7 @@ static void checkOfflineFreshness(void) {
     IMP originalTask = method_setImplementation(task, (IMP)spotifyMiss);
     sg_holdSpotifyTrack = spotify; sg_heldSpotifyReply = nil;
     [replies removeAllObjects];
-    SGLyricsPrefetch(spotify);
+    prefetchCurrent(spotify);
     pumpUntil(^BOOL { return replies.count == 1; });
     reply(0, nil, NO);
     HARNESS_CHECK(!SGLyricsMayHave(spotify));
@@ -494,6 +512,7 @@ static void checkOfflineFreshness(void) {
     reply(0, linkedReply(@"Reselected"), NO);
     HARNESS_CHECK([publishedRecord(spotify)[@"credit"] isEqual:@"Reselected"]);
     SGKaraokeForgetLyrics(spotify);
+    sg_fixtureState = previousState;
     SGLyricsSetOrder(@[@"musixmatch"]);
     puts("review 6: native Spotify delivery preserves fallback selection and fetch time; changed order reselects");
     mm.ask = savedMM; ne.ask = savedNE;

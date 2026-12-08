@@ -3,6 +3,7 @@
 #import <objc/runtime.h>
 #import "../harness-fail.h"
 #import "title-notification-stubs.h"
+#import "landscape-lifecycle.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Player/Player.h"
 #import "Shared/Lyrics/Lyrics.h"
@@ -187,14 +188,21 @@ static void coldPlayerTitle(void) {
         fputs("FAIL landscape title checks timed out\n", stderr);
         exit(1);
     });
-    dispatch_async(dispatch_get_main_queue(), ^{ coldPlayerTitle(); });
+    if (!getenv("LANDSCAPE_DEVICE")) dispatch_async(dispatch_get_main_queue(), ^{ coldPlayerTitle(); });
     return YES;
 }
 @end
 @interface SGTitleCheckScene : UIResponder <UIWindowSceneDelegate>
 @end
 @implementation SGTitleCheckScene
+- (void)sceneDidBecomeActive:(UIScene *)scene {
+    if (getenv("LANDSCAPE_DEVICE")) dispatch_async(dispatch_get_main_queue(), ^{ checkLandscapeLifecycle((UIWindowScene *)scene); });
+}
 @end
 int main(int argc, char **argv) {
+    if (getenv("LANDSCAPE_DEVICE")) {
+        [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGRKeyLyricsLandscape:@NO, SGRKeyPlayerLandscape:@NO}
+                                                      forName:NSArgumentDomain];
+    }
     @autoreleasepool { return UIApplicationMain(argc, argv, nil, NSStringFromClass(SGTitleCheckApp.class)); }
 }

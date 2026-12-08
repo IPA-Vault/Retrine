@@ -25,7 +25,10 @@ NSNotificationName const SGNowPlayingInfoDidChangeNotification = @"spotifyglass.
 @property(nonatomic, copy) NSDictionary *metadata;
 @property(nonatomic, copy) NSString *trackTitle, *artistName;
 @end
-@implementation BridgeTrack @end
+static NSUInteger metadataReads;
+@implementation BridgeTrack
+- (NSDictionary *)metadata { metadataReads++; return _metadata; }
+@end
 @interface BridgeState : NSObject
 @property(nonatomic, strong) BridgeTrack *track;
 @end
@@ -125,7 +128,10 @@ static BOOL fieldIs(SGRArtworkField *field, CGFloat red, CGFloat blue) {
 }
 
 static void reportTrack(void) {
-    for (id<SGPlayerStateObserver> observer in observers.copy) [observer playerStateDidChange:SGPlayerState()];
+    for (id<SGPlayerStateObserver> observer in observers.copy) {
+        if ([observer respondsToSelector:@selector(playerStateDidReport:)]) [observer playerStateDidReport:SGPlayerState()];
+        [observer playerStateDidChange:SGPlayerState()];
+    }
 }
 
 static void checkArtworkResume(UIImage *red, UIImage *blue) {
@@ -224,14 +230,20 @@ static void checkBarArtworkResume(void) {
     SGRSetNowPlayingArtwork(previous, a.URI.absoluteString, SGRArtworkQualityLow);
     [bar viewDidLayoutSubviews];
     CHECK(SGRNowPlayingArtwork(NULL, NULL) == previous);
+    __block NSUInteger bindings = 0;
+    SGAlbumCoverObserveOverlay(imageView, ^(UIImage *image) { bindings++; });
     reportTrack();
+    CHECK(bindings > 0);
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
     state.track = b;
+    bindings = metadataReads = 0;
     reportTrack();
+    CHECK(!bindings && !metadataReads);
     barReads = 0;
     [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
     CHECK(SGRNowPlayingArtwork(NULL, NULL) == previous);
+    CHECK(bindings && barReads);
     imageView.image = current;
     NSString *uri = nil;
     CHECK(SGRNowPlayingArtwork(&uri, NULL) == previous && [uri isEqual:a.URI.absoluteString]);
@@ -346,7 +358,8 @@ int main(void) { @autoreleasepool {
     [card addSubview:holder];
     UIImageView *screenCover = [UIImageView new];
     [holder addSubview:screenCover];
-    for (id albumEvent in @[SGFixtureAlbum, @"replace", NSNull.null]) {
+    for (id albumEvent in @[SGFixtureAlbum, @"replace", NSNull.null, @"locked-replace", @"locked-nil"]) {
+        BOOL locked = [albumEvent isEqual:@"locked-replace"] || [albumEvent isEqual:@"locked-nil"];
         SGFixtureStill = [NSURL fileURLWithPath:path];
         state.track.URI = [NSURL URLWithString:@"spotify:track:chosen"];
         state.track.metadata = @{@"album_uri":SGFixtureAlbum};
@@ -356,21 +369,24 @@ int main(void) { @autoreleasepool {
         __block NSString *chosenURI = nil;
         HARNESS_AWAIT(SGRNowPlayingArtwork(&chosenURI, NULL) && [chosenURI isEqual:state.track.URI.absoluteString]);
         UIImage *choice = SGRNowPlayingArtwork(NULL, NULL);
+        if (locked) [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:nil];
         state.track.URI = [NSURL URLWithString:@"spotify:track:awaiting"];
         state.track.metadata = @{};
-        if (albumEvent == NSNull.null) state.track = nil;
+        if (albumEvent == NSNull.null || [albumEvent isEqual:@"locked-nil"]) state.track = nil;
         reportTrack();
-        [bar viewDidLayoutSubviews];
+        if (!locked) [bar viewDidLayoutSubviews];
         CHECK(SGRNowPlayingArtwork(NULL, NULL) == choice);
-        SGFixtureStill = [albumEvent isEqual:@"replace"] ? [NSURL fileURLWithPath:[path stringByAppendingString:@".replacement"]] : nil;
+        SGFixtureStill = ([albumEvent isEqual:@"replace"] || [albumEvent isEqual:@"locked-replace"])
+            ? [NSURL fileURLWithPath:[path stringByAppendingString:@".replacement"]] : nil;
         clearedNotice = NO;
-        [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:albumEvent == NSNull.null ? nil : SGFixtureAlbum
+        if (locked) [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        else [NSNotificationCenter.defaultCenter postNotificationName:SGAlbumCoverChanged object:albumEvent == NSNull.null ? nil : SGFixtureAlbum
             userInfo:@{SGAlbumCoverChangedURIsKey:@[SGFixtureAlbum]}];
         __block BOOL delivered = NO;
         dispatch_async(dispatch_get_main_queue(), ^{ delivered = YES; });
         HARNESS_AWAIT(delivered);
         CHECK(clearedNotice && !SGRNowPlayingArtwork(NULL, NULL));
-        if (!state.track) break;
+        if (!state.track) { state.track = [BridgeTrack new]; continue; }
         screenCover.image = square(UIColor.greenColor);
         [bar viewDidLayoutSubviews];
         SGRSetNowPlayingArtwork(screenCover.image, state.track.URI.absoluteString, SGRArtworkQualityLow);
