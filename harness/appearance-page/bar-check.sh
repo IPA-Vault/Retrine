@@ -11,3 +11,4 @@ xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device"
 xcrun simctl install "$device" "$out/app/AppearancePageHarness.app"
 python3 -B "$here/../sim-launch.py" "$device" com.vojta.appearancepageharness floating-bar -harness.below26 YES -spotifyglass.redesign YES -spotifyglass.redesign.untested YES
+python3 -B "$here/../sim-launch.py" "$device" com.vojta.appearancepageharness header-back -harness.below26 YES -spotifyglass.redesign YES -spotifyglass.redesign.untested YES -spotifyglass.redesign.legacyglass YES

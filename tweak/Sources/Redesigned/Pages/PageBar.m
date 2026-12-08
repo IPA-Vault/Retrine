@@ -29,7 +29,8 @@ static void place(SGRPageBarPlates *state, NSUInteger index, UIView *content, UI
         [state.plates addObject:holder];
     }
     UIView *holder = state.plates[index];
-    if (holder.superview != content) [content insertSubview:holder atIndex:0];
+    if (holder.superview != content || content.subviews[index] != holder)
+        [content insertSubview:holder atIndex:index];
     CGRect control = [source convertRect:source.bounds toView:content];
     CGRect frame = CGRectMake(round(CGRectGetMidX(control) - size.width/2),
                               round(CGRectGetMidY(control) - size.height/2), size.width, size.height);

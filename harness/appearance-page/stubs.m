@@ -8,9 +8,15 @@
 #import "Shared/Fonts/Fonts.h"
 
 BOOL harnessSolidGlass;
-BOOL SGRReduceTransparency(void) { return harnessSolidGlass || UIAccessibilityIsReduceTransparencyEnabled(); }
-BOOL SGRReduceMotion(void) { return UIAccessibilityIsReduceMotionEnabled(); }
-UIColor *SGRSolidGlassFill(void) { return [UIColor colorWithWhite:1 alpha:0.16]; }
+#define SGRReduceTransparency systemReduceTransparency
+#define SGRAccent tokenAccent
+#import "Redesigned/Kit/SGRTokens.m"
+#undef SGRAccent
+#undef SGRReduceTransparency
+BOOL SGRReduceTransparency(void) { return harnessSolidGlass || systemReduceTransparency(); }
+UIView *SGRAlbumPageOf(UIView *view) { return nil; }
+UIView *SGRArtistPageOf(UIView *view) { return nil; }
+UIView *SGRPlaylistPageOf(UIView *view) { return nil; }
 
 static NSInteger valid(NSInteger rgb) {
     return rgb >= 0 && rgb <= 0xFFFFFF ? rgb : -1;

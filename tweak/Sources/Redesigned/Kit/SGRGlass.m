@@ -176,7 +176,7 @@ static void keepFilm(UIView *shape, BOOL prominent, SGRGlassMode mode) {
     }
 }
 
-UIView *SGRGlassCapsuleInside(UIView *control, const void *key, CGSize size, BOOL prominent) {
+static UIView *glassInsideAt(UIView *control, const void *key, CGSize size, BOOL prominent, CGPoint center) {
     if (!control || !key) return nil;
     SGRGlassMode mode = glassMode();
     UIView *shape = objc_getAssociatedObject(control, key);
@@ -209,9 +209,16 @@ UIView *SGRGlassCapsuleInside(UIView *control, const void *key, CGSize size, BOO
     }
     keepFilm(shape, prominent, mode);
     if (mode == SGRGlassModeLegacy) SGGlassInteractive(control, shape);
-    CGPoint middle = CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds));
-    if (!CGPointEqualToPoint(shape.center, middle)) shape.center = middle;
+    if (!CGPointEqualToPoint(shape.center, center)) shape.center = center;
     return shape;
+}
+
+UIView *SGRGlassCapsuleInside(UIView *control, const void *key, CGSize size, BOOL prominent) {
+    return glassInsideAt(control, key, size, prominent, CGPointMake(CGRectGetMidX(control.bounds), CGRectGetMidY(control.bounds)));
+}
+
+UIView *SGRGlassInsideAt(UIView *control, const void *key, CGFloat side, CGPoint center) {
+    return glassInsideAt(control, key, CGSizeMake(side, side), NO, center);
 }
 
 UIView *SGRGlassInside(UIView *control, const void *key, CGFloat side) {

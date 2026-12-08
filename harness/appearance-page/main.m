@@ -13,6 +13,7 @@
 // checkmark), close (the sheet dismissed without it), import=<path,path> (those files handed to the font import as
 // Files would), dismiss (whatever is presented goes), dump (the stored keys and every row with what it reads).
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 #import "../harness-fail.h"
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "Core/SGCore.h"
@@ -20,6 +21,7 @@
 #import "Native/Appearance/Appearance.h"
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRGlass.h"
+#import "Redesigned/Pages/Pages.h"
 #import "Redesigned/ContextMenu/MenuLayout.h"
 #import "Shared/Fonts/Fonts.h"
 
@@ -71,6 +73,15 @@ CGRect SGRLegacyNowPlayingTouchRect(UIView *host) { return [barCard convertRect:
 static void findViews(UIView *root, Class kind, NSMutableArray *found) {
     if ([root isKindOfClass:kind]) [found addObject:root];
     for (UIView *sub in root.subviews) findViews(sub, kind, found);
+}
+
+static UIView *legacyBarFixture(NSString *name, CGRect frame) {
+    Class cls = NSClassFromString(name);
+    if (!cls) {
+        cls = objc_allocateClassPair(UIView.class, name.UTF8String, 0);
+        objc_registerClassPair(cls);
+    }
+    return [[cls alloc] initWithFrame:frame];
 }
 
 static NSInteger hex(NSString *text) {
@@ -182,6 +193,12 @@ static NSInteger hex(NSString *text) {
     self.nav = [[UINavigationController alloc] initWithRootViewController:[self appearancePage]];
     self.window.rootViewController = self.nav;
     [self.window makeKeyAndVisible];
+    if ([args containsObject:@"header-back"]) {
+        extern void HarnessCheckBackButton(UIView *);
+        HarnessCheckBackButton(self.nav.view);
+        puts("PASS legacy header back button");
+        exit(0);
+    }
     if ([args containsObject:@"floating-bar"]) {
         UIViewController *other = [UIViewController new];
         UINavigationController *nav = [[SPNavigationController alloc] initWithNavigationBarClass:SPNavigationBar.class toolbarClass:nil];
@@ -196,8 +213,24 @@ static NSInteger hex(NSString *text) {
             UIView *background = nil;
             for (UIView *v in barView.subviews) if ([v isKindOfClass:NSClassFromString(@"_UIBarBackground")]) background = v;
             HARNESS_CHECK(background);
+            UIView *content = legacyBarFixture(@"_UINavigationBarContentView", barView.bounds);
+            UIView *title = legacyBarFixture(@"_UINavigationBarTitleControl", CGRectMake(80, 0, 120, 44));
+            UIView *stack = legacyBarFixture(@"_UIButtonBarStackView", CGRectMake(0, 0, 44, 44));
+            [stack addSubview:[[UIButton alloc] initWithFrame:stack.bounds]];
+            [content addSubview:stack];
+            [content addSubview:title];
+            [barView addSubview:content];
+            SGRLayoutPageBar(barView);
+            NSMutableArray *holders = [NSMutableArray array];
+            for (UIView *v in content.subviews)
+                if (SGRIsGlassShape(v.subviews.firstObject)) [holders addObject:v];
+            HARNESS_CHECK(holders.count >= 2 && background.layer.mask);
+            [content insertSubview:title atIndex:0];
+            SGRLayoutPageBar(barView);
+            for (UIView *holder in holders)
+                HARNESS_CHECK([content.subviews indexOfObject:holder] < holders.count);
+            [content removeFromSuperview];
             barView.unknownContent = YES;
-            extern void SGRLayoutPageBar(UINavigationBar *);
             SGRLayoutPageBar(barView);
             HARNESS_CHECK(!background.layer.mask);
             barView.unknownContent = NO;
