@@ -48,6 +48,7 @@ run() {
 }
 
 VEIL="-spotifyglass.redesign.hero.scrollVeil YES"
+run com.vojta.playlistharness "PASS coverless playlist clips" liked check-clip $VEIL
 run com.vojta.artistharness "PASS artist veil edges" veil-edges $VEIL -spotifyglass.redesign.artist.motion NO
 run com.vojta.playlistharness "PASS playlist veil edges: full cover" veil-edges $VEIL -spotifyglass.redesign.playlist.fullCover YES
 run com.vojta.playlistharness "PASS playlist veil edges: Mix" veil-edges mix $VEIL -spotifyglass.redesign.playlist.fullCover NO

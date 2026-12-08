@@ -92,6 +92,19 @@ static CGFloat veilMidDistance(UIView *root, void (^place)(CGFloat d)) {
     return round(top - veilBarLine(info) + title.bounds.size.height / 2);
 }
 
+static void veilCheckBarClip(UIView *info) {
+    UILabel *title = veilTitle(info);
+    HARNESS_CHECK(title);
+    if ([title convertPoint:CGPointZero toView:nil].y < veilBarLine(info) - 0.5) {
+        CALayer *mask = info.layer.mask;
+        CGFloat line = [info convertPoint:CGPointMake(0, veilBarLine(info)) fromView:nil].y;
+        if (![mask isKindOfClass:CAGradientLayer.class] || !veilNear(CGRectGetMinY(mask.frame), line))
+            HARNESS_FAIL(@"expected the header clip at %.2f, got %@", line, mask);
+    } else {
+        HARNESS_CHECK(!info.layer.mask);
+    }
+}
+
 static UIImage *veilRedStill(void) {
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(32, 32)];
     return [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
@@ -203,28 +216,19 @@ static void veilRun(UIView *root, NSString *page, NSString *mode, BOOL zooms, BO
             NSLog(@"[harness] PASS %@ pull/release geometry: top anchored, bottom fixed, exact rest after repeated pulls", page);
         }
         if (!on) {
-            // The album clips its text at the pinned bar independently of the artwork veil.
-            BOOL album = [page isEqualToString:@"album"];
-            UILabel *title = album ? veilTitle(info) : nil;
-            if (album) HARNESS_CHECK(title);
+            BOOL clips = [page isEqualToString:@"album"] || [page isEqualToString:@"playlist"];
             for (NSNumber *d in @[@0, @190, @400, @-40]) {
                 place(d.doubleValue);
                 HARNESS_CHECK(!hero.layer.filters.count && !veilDim(hero));
                 HARNESS_CHECK(!drawnOn.layer.filters.count && !veilDim(drawnOn));
                 HARNESS_CHECK(CGAffineTransformIsIdentity(art.affineTransform));
-                if (album && [title convertPoint:CGPointZero toView:nil].y < veilBarLine(info)) {
-                    CALayer *mask = info.layer.mask;
-                    CGFloat line = [info convertPoint:CGPointMake(0, veilBarLine(info)) fromView:nil].y;
-                    if (![mask isKindOfClass:CAGradientLayer.class] || !veilNear(CGRectGetMinY(mask.frame), line))
-                        HARNESS_FAIL(@"at d=%@ expected the album header clip at %.2f, got %@", d, line, mask);
-                } else {
-                    HARNESS_CHECK(!info.layer.mask);
-                }
+                if (clips) veilCheckBarClip(info);
+                else HARNESS_CHECK(!info.layer.mask);
             }
             place(0);
-            if (album) HARNESS_CHECK(!info.layer.mask);
+            HARNESS_CHECK(!info.layer.mask);
             NSLog(@"[harness] PASS %@ veil off: no blur, no dim, the picture unmoved and the header %@",
-                  page, album ? @"clipped only under the bar" : @"unclipped");
+                  page, clips ? @"clipped only under the bar" : @"unclipped");
             exit(0);
         }
         // The blur's radius and the dim's alpha at the spec's distances, on the surface.
