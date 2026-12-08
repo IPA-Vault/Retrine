@@ -117,6 +117,8 @@ static NSString *pickerPreviewFamily(UITableViewController *page, NSString *name
 }
 
 int main(void) { @autoreleasepool {
+    extern void harnessPickerSequence(void);
+    harnessPickerSequence();
     [NSFileManager.defaultManager removeItemAtURL:libraryFolder() error:nil];
     install(@"nanumgothic");
     install(@"lato");
