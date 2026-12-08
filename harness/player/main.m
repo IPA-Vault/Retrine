@@ -7216,7 +7216,26 @@ static NSUInteger metalLayersIn(CALayer *layer) {
 }
 
 static __weak CAMetalLayer *captureLayer;
-static char failUpright, preparationCountKey;
+static char failUpright, preparationCountKey, blurCountKey;
+static void (^frameProbe)(CAMetalLayer *, id<CAMetalDrawable>, id<MTLCommandBuffer>);
+static BOOL (^destinationProbe)(CAMetalLayer *, void (^)(BOOL));
+static BOOL (^publishProbe)(UIImage *, dispatch_block_t);
+static BOOL (^noCommandBuffer)(CAMetalLayer *);
+BOOL SGRProbeNoCommandBuffer(CAMetalLayer *layer) {
+    return noCommandBuffer && noCommandBuffer(layer);
+}
+BOOL SGRProbeDestination(CAMetalLayer *layer, void (^present)(BOOL)) {
+    return destinationProbe && destinationProbe(layer, present);
+}
+BOOL SGRProbeHoldPreparation(UIImage *image, dispatch_block_t publish) {
+    return publishProbe && publishProbe(image, publish);
+}
+void SGRProbeLightBlur(UIImage *image) {
+    @synchronized (image) {
+        NSUInteger count = [objc_getAssociatedObject(image, &blurCountKey) unsignedIntegerValue];
+        objc_setAssociatedObject(image, &blurCountKey, @(count + 1), OBJC_ASSOCIATION_RETAIN);
+    }
+}
 static NSUInteger fluidPreparations(CALayer *fluid) {
     return [objc_getAssociatedObject(fluid, &preparationCountKey) unsignedIntegerValue];
 }
@@ -7239,6 +7258,7 @@ static void captureNextFrame(CAMetalLayer *layer) {
 }
 
 void SGRProbeFluidFrame(CAMetalLayer *layer, id<CAMetalDrawable> drawable, id<MTLCommandBuffer> command) {
+    if (frameProbe) frameProbe(layer, drawable, command);
     if (layer != captureLayer) return;
     captureLayer = nil;
     capturedWidth = drawable.texture.width;
@@ -7314,6 +7334,94 @@ static double bandDiff(NSData *a, NSData *b) {
     return total / (a.length / 4 * 3);
 }
 
+- (void)appendGrainChecks:(NSMutableArray<NSArray *> *)script {
+    UIView *host = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 256, 256)];
+    __block SGRFluidLayer *fluid;
+    __block SGRFluidGPULayer *gpu;
+    [script addObject:@[@0, ^{
+        SGRSetFluidRenderer(SGRFluidRendererSmooth);
+        SGRSetFluidValue(SGRFluidGrain, 100);
+        SGRSetFluidValue(SGRFluidWarp, 0);
+        SGRSetFluidValue(SGRFluidBlur, 2);
+        SGRSetFluidValue(SGRFluidSaturation, 0);
+        SGRSetFluidValue(SGRFluidBrightness, 50);
+        [self.window addSubview:host];
+        fluid = [SGRFluidLayer layer];
+        fluid.frame = host.bounds;
+        [host.layer addSublayer:fluid];
+        gpu = (id)fluid.sublayers.firstObject;
+        HARNESS_CHECK([gpu isKindOfClass:SGRFluidGPULayer.class]);
+        gpu.framebufferOnly = NO;
+        // One desaturated copy rounds to 7/32 in the half-float picture. After
+        // the white mix this samples a neutral LUT texel center (9.5/32),
+        // not a trilinear mix of the grade's differently colored neighbors.
+        [fluid setArtwork:solid([UIColor colorWithRed:110./255 green:112./255 blue:112./255 alpha:1]) animated:NO];
+    }]];
+    NSMutableArray<NSData *> *frames = [NSMutableArray array];
+    for (NSNumber *grain in @[@0, @100, @200, @100]) {
+        __block NSUInteger before;
+        [script addObject:@[PLAYER_GATE(gpu.hasPresentedCover && !gpu.rendering), ^{
+            before = frames.count;
+            frameProbe = ^(CAMetalLayer *layer, id<CAMetalDrawable> drawable, id<MTLCommandBuffer> command) {
+                if (layer != gpu) return;
+                id<MTLTexture> texture = drawable.texture;
+                HARNESS_CHECK(texture.pixelFormat == MTLPixelFormatBGRA8Unorm && texture.width == 256 && texture.height == 256);
+                // Only the shaded dark ramp, not the flat unshaded top.
+                NSUInteger pitch = texture.width * 4, rows = 192;
+                id<MTLBuffer> pixels = [gpu.device newBufferWithLength:pitch * rows options:MTLResourceStorageModeShared];
+                id<MTLBlitCommandEncoder> blit = [command blitCommandEncoder];
+                [blit copyFromTexture:texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 64, 0)
+                           sourceSize:MTLSizeMake(texture.width, rows, 1) toBuffer:pixels destinationOffset:0
+                  destinationBytesPerRow:pitch destinationBytesPerImage:pitch * rows];
+                [blit endEncoding];
+                [command addCompletedHandler:^(id<MTLCommandBuffer> done) {
+                    HARNESS_CHECK(done.status == MTLCommandBufferStatusCompleted);
+                    dispatch_async(dispatch_get_main_queue(), ^{
+                        [frames addObject:[NSData dataWithBytes:pixels.contents length:pixels.length]];
+                    });
+                }];
+            };
+            SGRSetFluidValue(SGRFluidGrain, grain.integerValue);
+        }]];
+        [script addObject:@[PLAYER_GATE(frames.count > before && !gpu.rendering), ^{
+            frameProbe = nil;
+            HARNESS_CHECK(gpu.hasPresentedCover && frames.count == before + 1);
+        }]];
+    }
+    [script addObject:@[@0, ^{
+        const uint8_t *base = frames[0].bytes, *standard = frames[1].bytes;
+        NSInteger sum = 0;
+        NSUInteger plus = 0, minus = 0, count = frames[0].length / 4;
+        for (NSUInteger i = 0; i < count; i++) {
+            NSUInteger p = 4 * i;
+            int delta = standard[p] - base[p];
+            HARNESS_CHECK(base[p] > 1 && base[p] < 64 && abs(delta) <= 1 && base[p] == base[4 * (i / 256 * 256)]);
+            if (standard[p+1] - base[p+1] != delta || standard[p+2] - base[p+2] != delta)
+                HARNESS_FAIL(@"ramp pixel %lu: %u/%u/%u to %u/%u/%u", (unsigned long)i,
+                             base[p], base[p+1], base[p+2], standard[p], standard[p+1], standard[p+2]);
+            plus += delta > 0;
+            minus += delta < 0;
+            sum += delta;
+        }
+        HARNESS_CHECK(base[0] > base[4*(count-1)] && plus > count/20 && minus > count/20);
+        HARNESS_CHECK(fabs((double)sum/count) < 0.05 && [frames[1] isEqual:frames[3]]);
+        HARNESS_CHECK(grainIn(frames[2], 256) > grainIn(frames[1], 256) + 0.5);
+        NSLog(@"[harness] Grain 100 dark ramp: %lu positive, %lu negative, mean %+.4f code; static paused redraw",
+              (unsigned long)plus, (unsigned long)minus, (double)sum/count);
+        SGRSetFluidRenderer(SGRFluidRendererLight);
+    }]];
+    [script addObject:@[PLAYER_GATE(!gpu.superlayer), ^{
+        NSData *light = fieldBand(host);
+        HARNESS_CHECK(((const uint8_t *)light.bytes)[4*(28*256+128)+1] > 0);
+        for (NSNumber *grain in @[@0, @200]) {
+            SGRSetFluidValue(SGRFluidGrain, grain.integerValue);
+            HARNESS_CHECK([fieldBand(host) isEqual:light]);
+        }
+        [host removeFromSuperview];
+        SGRResetFluidSettings();
+    }]];
+}
+
 // The switch from Smooth to Light with the song paused, five times: the field read about 0.2, 0.5, 1 and 2 s after it (each
 // read's own time logged), each compared with the band it settles on, read about 4 s after. Only Kit API the committed
 // renderer has too, so the same scenario runs against HEAD's SGRFluid.m and SGRFluidGPU.m.
@@ -7383,6 +7491,43 @@ static double bandDiff(NSData *a, NSData *b) {
     });
     when(PLAYER_GATE(capturedPixel), ^{
         [self expect:captureLayer == nil && [gpu valueForKey:@"link"] != nil step:@"playing submits moving frames" detail:state()];
+    });
+    __block NSTimeInterval inkStart, inkDuration, lastTick;
+    __block NSUInteger intermediate;
+    __block BOOL watchFade;
+    UIImage *fadeB = solid(UIColor.blueColor), *fadeC = solid(UIColor.greenColor);
+    for (UIImage *image in @[fadeB, fadeC]) {
+        step(0, ^{
+            intermediate = 0;
+            watchFade = YES;
+            inkDuration = -1;
+            probe.backdropChanged = ^(NSTimeInterval duration) {
+                if (duration > 0) {
+                    inkDuration = duration;
+                    inkStart = CACurrentMediaTime();
+                    HARNESS_CHECK([[gpu valueForKey:@"progress"] floatValue] == 0);
+                }
+            };
+            frameProbe = ^(CAMetalLayer *layer, id<CAMetalDrawable> drawable, id<MTLCommandBuffer> command) {
+                if (layer != gpu || !watchFade || inkDuration < 0) return;
+                double tick = [[gpu valueForKey:@"last"] doubleValue];
+                HARNESS_CHECK(tick - lastTick >= 1.0 / 30 - 1e-6 && drawable.texture.width == gpu.bounds.size.width);
+                lastTick = tick;
+                double elapsed = tick - inkStart;
+                if (elapsed < 0.1 || elapsed > 0.7) return;
+                HARNESS_CHECK(fabs([[gpu valueForKey:@"progress"] doubleValue] - elapsed / 0.8) < 0.01);
+                intermediate++;
+            };
+            [(SGRFluidLayer *)gpu.superlayer setArtwork:image animated:YES];
+        });
+        when(PLAYER_GATE(intermediate), ^{
+            HARNESS_CHECK(inkDuration == 0.8 && !objc_getAssociatedObject(image, &blurCountKey));
+            watchFade = NO;
+        });
+    }
+    when(PLAYER_GATE(gpu.hasPresentedCover), ^{
+        frameProbe = nil;
+        probe.backdropChanged = nil;
         probe.motionHeld = YES;
     });
     when(PLAYER_GATE(![gpu valueForKey:@"link"]), ^{
@@ -7444,48 +7589,179 @@ static double bandDiff(NSData *a, NSData *b) {
     when(PLAYER_GATE(capturedPixel && [[gpu.superlayer valueForKey:@"canvas"] isHidden]), ^{
         [self expect:presentedPixel[0] > MAX(presentedPixel[1], presentedPixel[2]) && [[gpu.superlayer valueForKey:@"canvas"] isHidden]
                 step:@"presented replacement takes over without stale pixels" detail:state()];
-        // Hold the presenter (not the field) so blue finishes preparing while visible
-        // but cannot have presented when we cover and uncover it.
-        [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+    });
+    __block void (^pendingPresent)(BOOL), (^obsoletePresent)(BOOL);
+    __block BOOL blueStarted;
+    step(0, ^{
+        destinationProbe = ^BOOL(CAMetalLayer *layer, void (^present)(BOOL)) {
+            if (layer != gpu) return NO;
+            pendingPresent = present;
+            return YES;
+        };
+        probe.backdropChanged = ^(NSTimeInterval duration) {
+            if (duration == 0.8 && [[gpu valueForKey:@"progress"] floatValue] == 0) blueStarted = YES;
+        };
         [probe setArtwork:solid(UIColor.blueColor) identity:@"replace-before-cover" animated:YES];
     });
-    step(1, ^{
+    when(PLAYER_GATE(pendingPresent && blueStarted), ^{
+        obsoletePresent = pendingPresent;
+        pendingPresent = nil;
+        probe.backdropChanged = nil;
         probe.covered = YES;
+        captureNextFrame(gpu);
         probe.covered = NO;
+    });
+    when(PLAYER_GATE(!gpu.superlayer.hidden), ^{
+        obsoletePresent(YES);
+        obsoletePresent = nil;
         NSData *surface = fieldBand(probe);
         const uint8_t *pixel = (const uint8_t *)surface.bytes + 4 * (40 + 28 * 80);
         [self expect:pixel[2] > MAX(pixel[0], pixel[1]) step:@"replace then cover: blue fallback before first present"
               detail:[NSString stringWithFormat:@"surface RGB %u,%u,%u", pixel[0], pixel[1], pixel[2]]];
-        captureNextFrame(gpu);
-        [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    });
+    when(PLAYER_GATE(pendingPresent), ^{
+        HARNESS_CHECK(![[gpu.superlayer valueForKey:@"canvas"] isHidden] && !gpu.hasPresentedCover);
+        destinationProbe = nil;
+        pendingPresent(YES);
+        pendingPresent = nil;
     });
     __block NSUInteger otherReaders;
     when(PLAYER_GATE(capturedPixel && [[gpu.superlayer valueForKey:@"canvas"] isHidden]), ^{
         [self expect:presentedPixel[2] > MAX(presentedPixel[0], presentedPixel[1]) && [[gpu.superlayer valueForKey:@"canvas"] isHidden]
                 step:@"replace then cover: presented blue takes over" detail:state()];
+    });
+    UIImage *lateB = solid(UIColor.redColor), *switchC = solid(UIColor.greenColor);
+    __block dispatch_block_t latePublish;
+    NSMutableArray<dispatch_block_t> *switchPublishes = [NSMutableArray array];
+    step(0, ^{
+        publishProbe = ^BOOL(UIImage *image, dispatch_block_t publish) {
+            if (image == lateB) latePublish = publish;
+            else if (image == switchC && SGRFluidRendererChosen() == SGRFluidRendererLight) [switchPublishes addObject:publish];
+            else return NO;
+            return YES;
+        };
+        [probe setArtwork:lateB identity:@"held-warm" animated:YES];
+    });
+    when(PLAYER_GATE(latePublish), ^{
+        [probe setArtwork:switchC identity:@"switch-destination" animated:YES];
+        SGRSetFluidRenderer(SGRFluidRendererLight);
+    });
+    when(PLAYER_GATE(switchPublishes.count), ^{
+        NSData *band = fieldBand(probe);
+        const uint8_t *pixel = (const uint8_t *)band.bytes + 4 * (40 + 28 * 80);
+        HARNESS_CHECK(pixel[2] > MAX(pixel[0], pixel[1]) && !gpu.rendering);
+        publishProbe = nil;
+        for (dispatch_block_t publish in switchPublishes) publish();
+        [switchPublishes removeAllObjects];
+    });
+    when(PLAYER_GATE(!gpu.superlayer), ^{
+        NSData *band = fieldBand(probe);
+        const uint8_t *pixel = (const uint8_t *)band.bytes + 4 * (40 + 28 * 80);
+        HARNESS_CHECK(pixel[1] > MAX(pixel[0], pixel[2]));
+        SGRSetFluidRenderer(SGRFluidRendererSmooth);
+        gpu = (id)fluidLayerIn(probe.layer).sublayers.firstObject;
+        captureNextFrame(gpu);
+    });
+    when(PLAYER_GATE(capturedPixel && gpu.hasPresentedCover), ^{
+        latePublish();
+        latePublish = nil;
+        HARNESS_CHECK(gpu.hasPresentedCover && presentedPixel[1] > MAX(presentedPixel[0], presentedPixel[2]));
         otherReaders = SGRHarnessSpectrumReaders();
         probe.motionHeld = NO;
     });
     when(PLAYER_GATE(SGRHarnessSpectrumReaders() == otherReaders + 1), ^{
+        destinationProbe = ^BOOL(CAMetalLayer *layer, void (^present)(BOOL)) {
+            if (layer != gpu) return NO;
+            present(NO);
+            return YES;
+        };
+        inkDuration = -1;
+        probe.backdropChanged = ^(NSTimeInterval duration) { inkDuration = duration; };
+        UIImage *cut = solid(UIColor.blueColor);
+        publishProbe = ^BOOL(UIImage *image, dispatch_block_t publish) {
+            if (image != cut) return NO;
+            inkDuration = -1;
+            publish();
+            HARNESS_CHECK(inkDuration == 0);
+            return YES;
+        };
+        [probe setArtwork:cut identity:@"failed-presentation" animated:NO];
+    });
+    when(PLAYER_GATE(![[gpu.superlayer valueForKey:@"canvas"] isHidden]), ^{
+        destinationProbe = nil;
+        publishProbe = nil;
+        NSData *band = fieldBand(probe);
+        const uint8_t *pixel = (const uint8_t *)band.bytes + 4 * (40 + 28 * 80);
+        HARNESS_CHECK(pixel[2] > MAX(pixel[0], pixel[1]) && !gpu.rendering && SGRHarnessSpectrumReaders() == otherReaders);
+        probe.backdropChanged = nil;
+        [probe setArtwork:solid(UIColor.greenColor) identity:@"recover-presentation" animated:NO];
+        gpu = (id)fluidLayerIn(probe.layer).sublayers.firstObject;
+    });
+    when(PLAYER_GATE(SGRHarnessSpectrumReaders() == otherReaders + 1 && gpu.hasPresentedCover), ^{
         [self expect:SGRHarnessSpectrumReaders() == otherReaders + 1 step:@"moving probe requests spectrum" detail:state()];
+        [probe setArtwork:solid(UIColor.blueColor) identity:@"post-present" animated:NO];
+    });
+    when(PLAYER_GATE(gpu.hasPresentedCover && ![[gpu.superlayer valueForKey:@"preparing"] boolValue]), ^{
+        __block NSUInteger misses = 0;
+        noCommandBuffer = ^BOOL(CAMetalLayer *layer) {
+            if (layer != gpu) return NO;
+            if (++misses > 30) HARNESS_FAIL(@"presented moving cover kept requesting frames after 30 unavailable buffers");
+            return YES;
+        };
+    });
+    when(PLAYER_GATE(!gpu.superlayer), ^{
+        noCommandBuffer = nil;
+        NSData *surface = fieldBand(probe);
+        const uint8_t *pixel = (const uint8_t *)surface.bytes + 4 * (40 + 28 * 80);
+        [self expect:pixel[2] > MAX(pixel[0], pixel[1]) && !gpu.rendering && SGRHarnessSpectrumReaders() == otherReaders
+                step:@"post-presentation misses stop drawing and spectrum on current blue Light" detail:state()];
+        [probe setArtwork:solid(UIColor.greenColor) identity:@"recovered-acquisition" animated:NO];
+        gpu = (id)fluidLayerIn(probe.layer).sublayers.firstObject;
+    });
+    when(PLAYER_GATE(gpu.hasPresentedCover && SGRHarnessSpectrumReaders() == otherReaders + 1), ^{
         UIImage *red = solid(UIColor.redColor);
         objc_setAssociatedObject(red, &failUpright, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [probe setArtwork:red identity:@"failed-upright" animated:NO];
     });
-    when(PLAYER_GATE(SGRHarnessSpectrumReaders() == otherReaders), ^{
+    when(PLAYER_GATE(SGRHarnessSpectrumReaders() == otherReaders && ![[gpu.superlayer valueForKey:@"canvas"] isHidden]), ^{
         NSData *surface = fieldBand(probe);
         const uint8_t *pixel = (const uint8_t *)surface.bytes + 4 * (40 + 28 * 80);
         [self expect:pixel[0] > MAX(pixel[1], pixel[2]) && SGRHarnessSpectrumReaders() == otherReaders
                 step:@"failed upright shows the red fallback without spectrum demand" detail:state()];
         captureNextFrame(gpu);
     });
+    __block BOOL missedDestination;
     step(0.3, ^{
         [self expect:captureLayer == gpu step:@"failed upright does not submit the previous cover underneath" detail:state()];
         probe.motionHeld = YES;
+        UIImage *green = solid(UIColor.greenColor);
+        probe.backdropChanged = ^(NSTimeInterval duration) { inkDuration = duration; };
+        publishProbe = ^BOOL(UIImage *image, dispatch_block_t publish) {
+            if (image != green) return NO;
+            inkDuration = -1;
+            publish();
+            HARNESS_CHECK(gpu.ready && inkDuration == 0);
+            CALayer *canvas = [gpu.superlayer valueForKey:@"canvas"];
+            CALayer *copy = canvas.sublayers.firstObject.sublayers.firstObject;
+            HARNESS_CHECK(!canvas.hidden && copy.contents);
+            for (NSString *key in copy.animationKeys)
+                HARNESS_CHECK(![[copy animationForKey:key] isKindOfClass:CATransition.class]);
+            return YES;
+        };
+        [probe setArtwork:green identity:@"recovered-upright" animated:YES];
+        gpu = (id)fluidLayerIn(probe.layer).sublayers.firstObject;
+        noCommandBuffer = ^BOOL(CAMetalLayer *layer) {
+            if (layer != gpu || missedDestination) return NO;
+            missedDestination = YES;
+            return YES;
+        };
         captureNextFrame(gpu);
-        [probe setArtwork:solid(UIColor.greenColor) identity:@"recovered-upright" animated:NO];
     });
     when(PLAYER_GATE(capturedPixel && [[gpu.superlayer valueForKey:@"canvas"] isHidden]), ^{
+        noCommandBuffer = nil;
+        publishProbe = nil;
+        probe.backdropChanged = nil;
+        HARNESS_CHECK(missedDestination && gpu.hasPresentedCover);
         [self expect:presentedPixel[1] > MAX(presentedPixel[0], presentedPixel[2]) && [[gpu.superlayer valueForKey:@"canvas"] isHidden]
                 step:@"successful cover after failed upright takes over from Light" detail:state()];
         // Resize during this probe's acquisition, then suppress ticks. Only an immediate
@@ -7515,7 +7791,64 @@ static double bandDiff(NSData *a, NSData *b) {
     when(PLAYER_GATE(capturedPixel), ^{
         [self expect:capturedWidth == 112 && captureLayer == nil
                 step:@"resized frame submitted without another tick" detail:state()];
+        UIImage *redCI = [UIImage imageWithCIImage:[[CIImage imageWithColor:[CIColor colorWithRed:1 green:0 blue:0]]
+                                                        imageByCroppingToRect:CGRectMake(0, 0, 24, 24)]];
+        HARNESS_CHECK(!redCI.CGImage && redCI.CIImage);
+        [(SGRFluidLayer *)gpu.superlayer setArtwork:redCI animated:NO];
+        SGRSetFluidRenderer(SGRFluidRendererLight);
+    });
+    when(PLAYER_GATE(!gpu.superlayer), ^{
+        NSData *surface = fieldBand(probe);
+        const uint8_t *pixel = (const uint8_t *)surface.bytes + 4 * (40 + 28 * 80);
+        [self expect:!metalLayersIn(probe.layer) && pixel[0] > 64 && pixel[0] > MAX(pixel[1], pixel[2]) + 32
+                step:@"CI-backed red destination is visible on Light after leaving green Smooth"
+              detail:[NSString stringWithFormat:@"Light RGB %u,%u,%u", pixel[0], pixel[1], pixel[2]]];
+        probe.covered = YES;
+        SGRSetFluidRenderer(SGRFluidRendererSmooth);
+        gpu = (id)fluidLayerIn(probe.layer).sublayers.firstObject;
+    });
+    when(PLAYER_GATE(gpu.ready), ^{
+        [gpu setValue:@NO forKey:@"ready"];
+        probe.covered = NO;
+    });
+    when(PLAYER_GATE(![[gpu.superlayer valueForKey:@"preparing"] boolValue]), ^{
+        HARNESS_CHECK(!gpu.ready && !gpu.hasPresentedCover && ![[gpu.superlayer valueForKey:@"canvas"] isHidden]);
+        inkDuration = -1;
+        UIImage *blue = solid(UIColor.blueColor);
+        publishProbe = ^BOOL(UIImage *image, dispatch_block_t publish) {
+            if (image != blue) return NO;
+            probe.backdropChanged = ^(NSTimeInterval duration) { inkDuration = duration; };
+            publish();
+            probe.backdropChanged = nil;
+            return YES;
+        };
+        [(SGRFluidLayer *)gpu.superlayer setArtwork:blue animated:YES];
+    });
+    when(PLAYER_GATE(inkDuration >= 0), ^{
+        HARNESS_CHECK(inkDuration == 0.8 && !gpu.ready && !gpu.rendering);
+        publishProbe = nil;
+    });
+    when(PLAYER_GATE(({
+        NSData *surface = fieldBand(probe);
+        const uint8_t *pixel = (const uint8_t *)surface.bytes + 4 * (40 + 28 * 80);
+        pixel[2] > 64 && pixel[2] > MAX(pixel[0], pixel[1]) + 32;
+    })), ^{
+        [self expect:!gpu.hasPresentedCover && ![[gpu.superlayer valueForKey:@"canvas"] isHidden]
+                step:@"unavailable Smooth pipeline leaves the red-to-blue fade and its ink on Light" detail:state()];
+        [gpu setValue:@YES forKey:@"ready"];
+        gpu.warp += .01;
+    });
+    when(PLAYER_GATE(gpu.hasPresentedCover), ^{
+        [(SGRFluidLayer *)gpu.superlayer setArtwork:[UIImage new] animated:NO];
+        SGRSetFluidRenderer(SGRFluidRendererLight);
+    });
+    when(PLAYER_GATE(!gpu.superlayer), ^{
+        NSData *surface = fieldBand(probe);
+        const uint8_t *pixel = (const uint8_t *)surface.bytes + 4 * (40 + 28 * 80);
+        [self expect:!metalLayersIn(probe.layer) && pixel[2] <= MAX(pixel[0], pixel[1])
+                step:@"empty Light destination retires the old GPU and blue copies" detail:state()];
         [probe removeFromSuperview];
+        SGRSetFluidRenderer(SGRFluidRendererSmooth);
         SGSetInt(SGRKeyPlayerArtworkBackground, SGRPlayerBackgroundFluid);
         SGSetInt(SGRKeyPlayerBackground, SGRPlayerBackgroundPhoto);
         card = [[NSClassFromString(@"SGRPlayerPreview") alloc] initWithFrame:CGRectMake(0, 0, 300, 300)];
@@ -7590,6 +7923,7 @@ static double bandDiff(NSData *a, NSData *b) {
             [background.view removeFromSuperview];
         }
     });
+    [self appendGrainChecks:script];
     step(0, ^{
         NSLog(@"[harness] renderer checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks,
               self->_failures ? @"FAIL" : @"PASS");
@@ -7887,42 +8221,8 @@ static double bandDiff(NSData *a, NSData *b) {
         icons(YES);
     });
 
-    // Each Grain set as the slider sets it, then the field read a second later. Light at 100 is the read a second after the
-    // switch from Smooth, compared with the two read after it (the switch on its own: the `renderer` scenario).
-    NSMutableDictionary<NSString *, NSNumber *> *grains = [NSMutableDictionary dictionary];
-    NSMutableDictionary<NSString *, NSData *> *bands = [NSMutableDictionary dictionary];
-    __block CFTimeInterval setAt = 0;
-    NSArray<NSArray *> *grainSteps = @[@[@"Smooth", @0], @[@"Smooth", @100], @[@"Smooth", @200], @[@"Light", @100], @[@"Light", @0], @[@"Light", @200]];
-    [grainSteps enumerateObjectsUsingBlock:^(NSArray *values, NSUInteger i, BOOL *stop) {
-        NSString *renderer = values[0], *name = [NSString stringWithFormat:@"%@ %@", values[0], values[1]];
-        step(i ? 2 : 1, ^{
-            setAt = CACurrentMediaTime();
-            SGRSetFluidRenderer([renderer isEqualToString:@"Smooth"] ? SGRFluidRendererSmooth : SGRFluidRendererLight);
-            SGRSetFluidValue(SGRFluidGrain, [values[1] integerValue]);
-        });
-        step(1, ^{
-            UIView *field = (UIView *)SGRPlayerField();
-            CALayer *fluid = fluidLayerIn(field.layer);
-            BOOL gpu = [[fluid valueForKey:@"_gpuShown"] boolValue];
-            NSData *band = fieldBand(field);
-            bands[name] = band;
-            grains[name] = @(grainIn(band, round(field.bounds.size.width)));
-            NSLog(@"[harness] options: %@ grain %.2f s after it was set, the Smooth renderer %@ (%lu Metal layers in the field) -- %.3f steps; screenshot %@ now",
-                  name, CACurrentMediaTime() - setAt, gpu ? @"showing" : @"not showing", (unsigned long)metalLayersIn(field.layer), grains[name].doubleValue, name);
-            if ([renderer isEqualToString:@"Smooth"] != gpu) {
-                [self expect:NO step:[name stringByAppendingString:@" drawn by its renderer"] detail:gpu ? @"Smooth showing" : @"Smooth not showing"];
-            }
-        });
-    }];
-    step(1, ^{
-        double s0 = grains[@"Smooth 0"].doubleValue, s100 = grains[@"Smooth 100"].doubleValue, s200 = grains[@"Smooth 200"].doubleValue;
-        [self expect:[bands[@"Smooth 0"] isEqualToData:bands[@"Smooth 100"]] && s100 + 0.5 < s200
-                step:@"Smooth: no grain through the standard, visible grain at 200"
-              detail:[NSString stringWithFormat:@"%.3f, %.3f, %.3f steps", s0, s100, s200]];
-        [self expect:[bands[@"Light 0"] isEqualToData:bands[@"Light 200"]] step:@"Light: the same at 0 and 200"
-              detail:[NSString stringWithFormat:@"%.3f and %.3f steps", grains[@"Light 0"].doubleValue, grains[@"Light 200"].doubleValue]];
-        [self expect:[bands[@"Light 100"] isEqualToData:bands[@"Light 0"]] step:@"Light a second after the switch from Smooth, as it settles"
-              detail:[NSString stringWithFormat:@"%.3f steps from the settled band", bandDiff(bands[@"Light 100"], bands[@"Light 0"])]];
+    [self appendGrainChecks:script];
+    step(0, ^{
         NSLog(@"[harness] options checks: %lu of %lu right -- %@", (unsigned long)(self->_checks - self->_failures), (unsigned long)self->_checks,
               self->_failures ? @"FAIL" : @"PASS");
         if (self->_failures) HARNESS_FAIL(@"%lu options checks failed", (unsigned long)self->_failures);
@@ -8117,7 +8417,8 @@ __attribute__((constructor(101))) static void sgr_harnessDefaults(void) {
         NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
         [store setInteger:SGRPlayerBackgroundFluid forKey:@"spotifyglass.redesign.player.background"];
         [store setInteger:SGRFluidRendererSmooth forKey:@"spotifyglass.redesign.fluid.renderer"];
-        for (NSString *key in @[SGRKeyPlayerHeaderGlass, SGRKeyPlayerMusicIcons, @"spotifyglass.redesign.fluid.grain"]) [store removeObjectForKey:key];
+        SGRResetFluidSettings();
+        for (NSString *key in @[SGRKeyPlayerHeaderGlass, SGRKeyPlayerMusicIcons]) [store removeObjectForKey:key];
     }
     // controls: shuffle and repeat both hidden, read at launch (runSpreadChecks), and taken off again before it exits.
     if ([scenario() isEqualToString:@"controls"]) {

@@ -13,6 +13,11 @@ HARNESS=$(cd "$(dirname "$0")/.." && pwd)
 mkdir -p "$OUT"
 for page in album playlist artist; do
     HARNESS_BUILD_DIR="$OUT/build-$page" sh "$HARNESS/$page/build.sh" > /dev/null
+    if [ "$page" = album ]; then
+        ffmpeg -nostdin -loglevel error -f lavfi -i color=lime:size=320x500:rate=24 -t 2 \
+            -vf "drawbox=x=10:y=10:w=40:h=40:color=yellow:t=fill:enable='lt(t,1)'" \
+            -pix_fmt yuv420p "$OUT/build-album/AlbumHarness.app/veil.mp4"
+    fi
     xcrun simctl install "$UDID" "$OUT/build-$page"/*.app
 done
 
@@ -24,6 +29,10 @@ run() {
     log="$OUT/$(echo "$id $*" | tr -c 'A-Za-z0-9.\n-' '_').log"
     xcrun simctl launch --console-pty --terminate-running-process "$UDID" "$id" "$@" capture-veil 2>&1 | tr -ud '\r' | while IFS= read -r line; do
         echo "$line"
+        case "$line" in *"[harness] VEIL-PIXELS "*)
+            path=${line##*VEIL-PIXELS }
+            xcrun simctl io "$UDID" screenshot "$OUT/edge.png" >/dev/null && mv "$OUT/edge.png" "$path" ;;
+        esac
         case "$line" in *"[harness] SHOT "*) xcrun simctl io "$UDID" screenshot "$OUT/${line##*SHOT }.png" > /dev/null 2>&1 ;; esac
         case "$line" in *"[harness] VEIL-ACK "*) touch "${line##*VEIL-ACK }" ;; esac
     done > "$log"
@@ -37,6 +46,9 @@ run() {
 }
 
 VEIL="-spotifyglass.redesign.hero.scrollVeil YES"
+for full in YES NO; do
+    run com.vojta.albumharness "PASS album veil edges" veil-edges $VEIL -spotifyglass.redesign.album.fullCover "$full"
+done
 for page in album playlist artist; do
     full=""
     if [ "$page" = album ]; then full="-spotifyglass.redesign.album.fullCover YES"; fi

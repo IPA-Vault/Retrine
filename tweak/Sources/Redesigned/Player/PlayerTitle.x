@@ -648,6 +648,7 @@ void SGRShownTitleWatch(UIView *unit) {
     if (!unit) return;
     sg_titleView = SGRFindByIdentifier(unit, @"now-playing-title-label", NULL);
     sg_artistView = SGRFindByIdentifier(unit, @"now-playing-subtitle-label", NULL);
+    SGRPlayerNoteRhythmLeaf(unit, SGRRhythmArtist, sg_artistView);
     UILabel *title = drawingLabel(sg_titleView);
     UILabel *artist = drawingLabel(sg_artistView);
     if ([title isKindOfClass:UILabel.class] && sg_titleLabel != title) {

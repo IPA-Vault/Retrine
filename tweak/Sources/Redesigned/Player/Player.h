@@ -37,6 +37,7 @@
 // Every hook installs only while Redesigned UI is on (SGRedesignedUI); the native look's do not then.
 // Threading: main thread only.
 #import <UIKit/UIKit.h>
+#import <objc/runtime.h>
 
 @class SGRArtworkField;
 
@@ -110,6 +111,18 @@ static const CGFloat SGRPlayerSideMargin = 32;
 // constraints (each one's own constant kept), so it never compounds, the content inside lays out for the new width, and
 // a view Spotify already insets as far is left alone.
 void SGRPlayerHoldMargin(UIView *view, CGFloat contentX);
+typedef NS_ENUM(NSUInteger, SGRRhythmLeaf) { SGRRhythmArtist, SGRRhythmSlider, SGRRhythmPlay };
+@protocol SGRRhythmReporter
+- (void)sgr_noteRhythmLeaf:(UIView *)leaf role:(SGRRhythmLeaf)role inStack:(UIStackView *)stack;
+@end
+static inline void SGRPlayerNoteRhythmLeaf(UIView *unit, SGRRhythmLeaf role, UIView *leaf) {
+    for (UIView *view = unit; view; view = view.superview) {
+        id<SGRRhythmReporter> pending = objc_getAssociatedObject(view, @selector(sgr_noteRhythmLeaf:role:inStack:));
+        if (!pending) continue;
+        [pending sgr_noteRhythmLeaf:leaf role:role inStack:(UIStackView *)view];
+        return;
+    }
+}
 // The Music app's gap from the volume row's middle to the footer row's middle: the footer's rhythm makes the room for it
 // (PlayerFooter.x) and the volume row stands this far over the footer where the room allows (PlayerVolume.m).
 static const CGFloat SGRPlayerVolumeToRow = 50;

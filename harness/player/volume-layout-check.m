@@ -15,7 +15,8 @@ static NSArray<CALayer *> *SGRPlayerPreviewLayers(UIView *column, BOOL *showing)
     *showing = sg_previewShown;
     return @[];
 }
-static void SGRPlayerPaintCover(UIView *stack) {}
+static NSUInteger coverPlacements;
+static void SGRPlayerPaintCover(UIView *stack) { coverPlacements++; }
 static BOOL SGRPlayerTwoColumns(void) { return NO; }
 #define SGLog(...) ((void)0)
 void SGRPlayerLowerRow(UIView *row);
@@ -25,7 +26,9 @@ void SGRPlayerLowerRow(UIView *row);
 @end
 @implementation SGRVolumeRow
 @end
+static NSUInteger identifierVisits;
 static UIView *SGRFindByIdentifier(UIView *view, NSString *identifier, const void *key) {
+    identifierVisits++;
     if ([view.accessibilityIdentifier isEqual:identifier]) return view;
     for (UIView *child in view.subviews) {
         UIView *found = SGRFindByIdentifier(child, identifier, key);
@@ -53,7 +56,23 @@ static BOOL SGRPlayerLyricsFadeView(UIView *view, BOOL fits) {
 #include "volume-margins-production.inc"
 #include "volume-placement-production.inc"
 #include "volume-cover-production.inc"
+@interface UIView (HarnessLayoutWindow)
+- (UIWindow *)layoutWindow;
+@end
+@implementation UIView (HarnessLayoutWindow)
+- (UIWindow *)layoutWindow { return self.window; }
+@end
+
+static NSMutableArray<dispatch_block_t> *layoutQueue;
+static void scheduleLayout(dispatch_queue_t queue, dispatch_block_t block) {
+    if (layoutQueue) [layoutQueue addObject:block];
+    else dispatch_async(queue, block);
+}
+#define dispatch_async scheduleLayout
+#define window layoutWindow
 #include "volume-layout-production.inc"
+#undef window
+#undef dispatch_async
 
 #pragma mark - the cover over the rhythm (issue #71)
 
@@ -79,6 +98,11 @@ static BOOL sg_onScreen;
 - (UIWindow *)window { return sg_onScreen ? (UIWindow *)sg_screen : [super window]; }
 - (UITraitCollection *)traitCollection { return sg_onScreen ? phoneTraits() : [super traitCollection]; }
 @end
+@interface HarnessPlayer : UIView
+@end
+@implementation HarnessPlayer
+- (UIWindow *)layoutWindow { return sg_onScreen ? (UIWindow *)sg_screen : nil; }
+@end
 
 typedef struct { CGFloat cover, title, underRow, withPreview; } CoverPlace;
 
@@ -91,10 +115,11 @@ static UIView *arrangedRow(UIStackView *stack, UIView *row, CGFloat height) {
 
 // Spotify's bottom stack pinned 61 pt over the screen's bottom, laid out as the footer and the run loop's settling pass
 // lay it out, and the cover where it is drawn over Spotify's tilt view (its top 140 pt down, under the Music app's).
-static CoverPlace measureCover(void) {
+typedef void (^ColdLayout)(UIView *player, UIStackView *stack, UIView *artist, UIView *slider, UIView *play, UIView *footer);
+static CoverPlace measureCover(ColdLayout cold) {
     CGSize size = CGSizeMake(390, 844);
     sg_screen = [[HarnessWindow alloc] initWithFrame:(CGRect){CGPointZero, size}];
-    UIView *player = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, size}];
+    UIView *player = [[HarnessPlayer alloc] initWithFrame:(CGRect){CGPointZero, size}];
     UIView *cell = [[HarnessScreen alloc] initWithFrame:player.bounds];
     [player addSubview:cell];
     UIView *tilt = [[UIView alloc] initWithFrame:CGRectMake(24, 140, 342, 342)];
@@ -121,7 +146,14 @@ static CoverPlace measureCover(void) {
     UIControl *play = [[UIControl alloc] initWithFrame:CGRectMake((size.width - 64) / 2, 12, 64, 64)];
     play.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
     [controls.view addSubview:play];
-    UIView *footer = arrangedRow(stack, [HarnessScreen new], 44);
+    UIView *footer = arrangedRow(stack, cold ? [HarnessPlayer new] : [HarnessScreen new], 44);
+    if (cold) {
+        [player layoutIfNeeded];
+        sg_onScreen = YES;
+        @try { cold(player, stack, artist, slider, play, footer); }
+        @finally { sg_onScreen = NO; }
+        return (CoverPlace){0};
+    }
     for (int pass = 0; pass < 3; pass++) {
         [player layoutIfNeeded];
         sg_onScreen = YES;
@@ -152,7 +184,7 @@ static CoverPlace measureCover(void) {
 // With Volume on, the Music app's cover top (33 pt under the safe area) and under the DJ's row; with it off, the room
 // the volume row leaves above the title splits evenly over and under the cover, except beside Spotify's lyric preview.
 static int checkCover(int argc, char **argv) {
-    CoverPlace now = measureCover();
+    CoverPlace now = measureCover(nil);
     const CGFloat side = 342;
     if (argc < 5) {
         if (now.cover != 47 + 33 || now.withPreview != now.cover || now.underRow != 98) {
@@ -304,10 +336,125 @@ static BOOL checkReusedTitle(void) {
     return ok;
 }
 
+static void nextLayoutTurn(void) {
+    NSArray *turn = layoutQueue.copy;
+    [layoutQueue removeAllObjects];
+    for (dispatch_block_t block in turn) block();
+}
+
+static BOOL checkColdRhythm(NSString *scenario) {
+    __block BOOL ok = NO;
+    layoutQueue = [NSMutableArray new];
+    measureCover(^(UIView *player, UIStackView *stack, UIView *artist, UIView *slider, UIView *play, UIView *footer) {
+        UIView *late = [scenario isEqual:@"slider last"] ? slider : [scenario isEqual:@"play last"] ? play : artist;
+        SGRRhythmLeaf role = late == artist ? SGRRhythmArtist : late == slider ? SGRRhythmSlider : SGRRhythmPlay;
+        UIView *upper = late.superview;
+        CGRect ready = late.frame;
+        BOOL hidden = [scenario isEqual:@"hidden ancestor"];
+        BOOL early = [scenario isEqual:@"report before footer"];
+        BOOL retained = [scenario isEqual:@"removed retained artist"];
+        UIView *container = nil;
+        if (hidden) {
+            container = [[UIView alloc] initWithFrame:upper.bounds];
+            [upper addSubview:container];
+            [container addSubview:late];
+            container.hidden = YES;
+        } else {
+            if (!early && !retained) [late removeFromSuperview];
+            late.frame = CGRectZero;
+            if (early) SGRPlayerNoteRhythmLeaf(upper, role, late);
+        }
+        SGRPlayerLowerRow(footer);
+        if (early) late.frame = ready;
+        else nextLayoutTurn();
+        if (retained) {
+            [artist removeFromSuperview];
+            SGRPlayerNoteRhythmLeaf(slider.superview, SGRRhythmSlider, slider);
+            SGRPlayerNoteRhythmLeaf(play.superview, SGRRhythmPlay, play);
+            if (layoutQueue.count) return;
+            [upper addSubview:artist];
+            SGRPlayerNoteRhythmLeaf(upper, role, artist);
+            if (layoutQueue.count != 1) return;
+            [artist removeFromSuperview];
+            nextLayoutTurn();
+            [upper addSubview:artist];
+            SGRPlayerNoteRhythmLeaf(slider.superview, SGRRhythmSlider, slider);
+            ok = !layoutQueue.count;
+            return;
+        }
+        BOOL missing = [scenario isEqual:@"missing"];
+        if (hidden || missing) {
+            NSUInteger visits = identifierVisits, placements = coverPlacements;
+            for (int turn = 0; turn < 3; turn++) {
+                SGRPlayerNoteRhythmLeaf(slider.superview, SGRRhythmSlider, slider);
+                SGRPlayerNoteRhythmLeaf(play.superview, SGRRhythmPlay, play);
+                if (layoutQueue.count > (hidden ? 1 : 0)) return;
+                nextLayoutTurn();
+                if (layoutQueue.count || identifierVisits != visits || coverPlacements != placements) return;
+            }
+            if ([stack customSpacingAfterView:upper] != UIStackViewSpacingUseDefault) return;
+            if (missing) { ok = YES; return; }
+            container.hidden = NO;
+        } else if (!early) [upper addSubview:late];
+        if ([scenario isEqual:@"landscape"]) {
+            player.bounds = CGRectMake(0, 0, 844, 390);
+            SGRPlayerLowerRow(footer);
+            player.bounds = CGRectMake(0, 0, 390, 844);
+        }
+        if ([scenario isEqual:@"insert artist before frame"]) {
+            SGRPlayerNoteRhythmLeaf(upper, role, late);
+            late.frame = ready;
+        } else if (!early) {
+            if (late == play) {
+                NSUInteger placements = coverPlacements;
+                SGRPlayerNoteRhythmLeaf(upper, role, play);
+                if (layoutQueue.count != 1) return;
+                nextLayoutTurn();
+                if (layoutQueue.count || coverPlacements != placements) return;
+            }
+            late.frame = ready;
+            SGRPlayerNoteRhythmLeaf(upper, role, late);
+            SGRPlayerNoteRhythmLeaf(upper, role, late);
+        }
+        if ([scenario isEqual:@"landscape"]) {
+            ok = !layoutQueue.count && [stack customSpacingAfterView:upper] == UIStackViewSpacingUseDefault;
+            return;
+        }
+        if (layoutQueue.count > 1) return;
+        if ([scenario isEqual:@"moved"] || [scenario isEqual:@"detached"]) {
+            if (!layoutQueue.count) return;
+            if ([scenario isEqual:@"moved"]) [player addSubview:footer];
+            else sg_onScreen = NO;
+            nextLayoutTurn();
+            if (footer.superview != stack) [stack addArrangedSubview:footer];
+            sg_onScreen = YES;
+            SGRPlayerNoteRhythmLeaf(upper, role, late);
+            ok = !layoutQueue.count && [stack customSpacingAfterView:upper] == UIStackViewSpacingUseDefault;
+            return;
+        }
+        nextLayoutTurn();
+        nextLayoutTurn();
+        CGFloat bottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
+        CGFloat bar = CGRectGetMidY([slider convertRect:slider.bounds toView:player]);
+        CGFloat button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        CGFloat row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        ok = !layoutQueue.count && bar - bottom == 37 && button - bar == 90 && row - button == 142;
+        if (!ok) NSLog(@"observed rhythm gaps: %g %g %g", bar-bottom, button-bar, row-button);
+    });
+    layoutQueue = nil;
+    NSLog(@"%@ cold rhythm: %@", ok ? @"PASS" : @"FAIL", scenario);
+    return ok;
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
       if (argc > 1 && strcmp(argv[1], "cover") == 0) return checkCover(argc, argv);
       @try {
+        for (NSString *scenario in @[@"report before footer", @"insert artist before frame", @"slider last", @"play last",
+                                      @"removed retained artist", @"missing", @"hidden ancestor",
+                                      @"landscape", @"moved", @"detached"]) {
+            if (!checkColdRhythm(scenario)) return 1;
+        }
         if (!checkReusedTitle()) return 1;
         if (!checkPhone(CGSizeMake(402, 874), 572, YES)) return 1;
         // The SE has no bottom safe-area inset; the same Spotify units end at its 667 pt screen edge.

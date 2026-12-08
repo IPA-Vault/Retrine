@@ -91,12 +91,18 @@ static SGRArtworkField *fieldOf(Page p) {
     return (SGRArtworkField *)p.page.subviews.firstObject;
 }
 
-static CALayer *renderOf(UIView *hero) {
-    UIView *content = [hero valueForKey:@"content"];
-    for (CALayer *layer in content.layer.sublayers) {
-        if ([layer.name isEqualToString:@"SGRAlbumHero.render"]) return layer;
+static CALayer *albumRenderIn(CALayer *layer) {
+    if ([layer.name isEqualToString:@"SGRAlbumHero.render"]) return layer;
+    for (CALayer *child in layer.sublayers) {
+        CALayer *render = albumRenderIn(child);
+        if (render) return render;
     }
     return nil;
+}
+
+static CALayer *renderOf(UIView *hero) {
+    UIView *content = [hero valueForKey:@"content"];
+    return albumRenderIn(content.layer);
 }
 
 static CGColorSpaceRef sRGB(void) {

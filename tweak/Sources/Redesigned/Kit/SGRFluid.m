@@ -16,10 +16,6 @@ static const struct { CGFloat side, x, y; CFTimeInterval turn, orbit; } kCopy[] 
     {0.7, 0.7, 0.7, 90, 120},
 };
 enum { kCopies = sizeof(kCopy) / sizeof(kCopy[0]) };
-// A new cover crossfades in over this, the Music app's backdrop crossfade (0.8 s, as
-// its player shows it). It was the Kit's 0.35, so a dark cover gave way to a light one, and the player's ink with it, in a
-// quick jump.
-static const CFTimeInterval kBackdropCrossfade = 0.8;
 // Held still (paused), the Music app shows its backdrop flat and this much larger, going there and back over kSettle.
 static const CGFloat kHeldZoom = 1.25;
 static const CGFloat kGPUHeightStepPoints = 256;
@@ -164,9 +160,26 @@ NSArray<NSString *> *SGRFluidRendererNames(void) {
 // `saturation` is the Saturation setting as a factor (1.1 its standard), `gain` the Brightness setting's on linear light.
 static UIImage *blurred(UIImage *image, BOOL contrast, CGFloat relativeSigma, CGFloat saturation, CGFloat gain,
                         CGFloat *lowerLight, CGFloat *expansion) {
+#ifdef SGR_FLUID_FRAME_PROBE
+    extern void SGRProbeLightBlur(UIImage *);
+    SGRProbeLightBlur(image);
+#endif
     CGImageRef source = image.CGImage;
-    if (!source) return nil;
-    CIImage *input = [CIImage imageWithCGImage:source];
+    CIImage *input = source ? [CIImage imageWithCGImage:source] : image.CIImage;
+    if (!input || CGRectIsEmpty(input.extent) || CGRectIsInfinite(input.extent)) return nil;
+    if (!source && image.imageOrientation != UIImageOrientationUp) {
+        static const CGImagePropertyOrientation orientation[] = {
+            [UIImageOrientationUp] = kCGImagePropertyOrientationUp,
+            [UIImageOrientationDown] = kCGImagePropertyOrientationDown,
+            [UIImageOrientationLeft] = kCGImagePropertyOrientationLeft,
+            [UIImageOrientationRight] = kCGImagePropertyOrientationRight,
+            [UIImageOrientationUpMirrored] = kCGImagePropertyOrientationUpMirrored,
+            [UIImageOrientationDownMirrored] = kCGImagePropertyOrientationDownMirrored,
+            [UIImageOrientationLeftMirrored] = kCGImagePropertyOrientationLeftMirrored,
+            [UIImageOrientationRightMirrored] = kCGImagePropertyOrientationRightMirrored,
+        };
+        input = [input imageByApplyingCGOrientation:orientation[image.imageOrientation]];
+    }
     // Leave three standard deviations of transparent halo on each side. Reduce the
     // cover resolution rather than clipping the halo for a small copy or a strong blur.
     CGFloat side = MAX(1, MIN(kBlurSide, floor(510 / (1 + 6 * relativeSigma))));
@@ -303,15 +316,15 @@ NSData *SGRFluidGradeTable(int side) {
     CAGradientLayer *_shade;
     CGFloat _lowerLight;   // how light the shown cover's lower part is, 0 to 1 (blurred())
     UIImage *_source;
-    UIImage *_cover;       // the cover as the GPU renderer takes it (upright, 256 px)
     NSUInteger _generation;
     BOOL _moving;
     BOOL _turning;   // the copies' turns are running (moving, and Smooth is not showing)
     CFTimeInterval _since, _elapsed;   // _elapsed in turns at the standard speed
     CGFloat _rate, _warp;              // Speed and Warp as factors, read when the copies are laid out or started
     CGRect _laidOutFor;
-    SGRFluidGPULayer *_gpu;   // Smooth, under the copies; nil while Light is chosen
+    SGRFluidGPULayer *_gpu;   // Smooth, under the copies until the handoff
     BOOL _gpuShown;           // its first frame is on screen and the copies are hidden
+    BOOL _gpuFailed;
     BOOL _requestedHidden, _preparing, _awaitingCoveredBlur, _deferredPrepare, _reblurPending;
     id _activeObserver;
 }
@@ -391,11 +404,18 @@ NSData *SGRFluidGradeTable(int side) {
     if (_backdropChanged && !self.hidden) _backdropChanged(0);
     SGRFluidSetting setting = [note.object integerValue];
     if (note.object && (setting == SGRFluidSpeed || setting == SGRFluidWarp || setting == SGRFluidGrain)) return;
-    if (_preparing && !_requestedHidden && SGRArtworkAppIsActive()) _reblurPending = YES;
+    if (note.object && _preparing && !_requestedHidden && SGRArtworkAppIsActive()) _reblurPending = YES;
     else [self reblur];
 }
 
 #pragma mark - the renderer
+
+- (void)retireGPU {
+    [_gpu setCover:NULL animated:NO];
+    [_gpu removeFromSuperlayer];
+    _gpu = nil;
+    _gpuShown = NO;
+}
 
 // Smooth stays beneath the prepared Light copies until its current cover is presented.
 - (void)applyRenderer {
@@ -406,6 +426,7 @@ NSData *SGRFluidGradeTable(int side) {
         __weak SGRFluidLayer *weakSelf = self;
         __weak SGRFluidGPULayer *weakGPU = _gpu;
         _gpu.drawn = ^{ [weakSelf gpuDrew:weakGPU]; };
+        _gpu.presentationFailed = ^{ [weakSelf gpuFailed:weakGPU]; };
         _gpu.renderingChanged = ^{
             SGRFluidLayer *layer = weakSelf;
             if (layer && layer->_gpu == weakGPU && layer->_gpuShown && layer.backdropChanged) layer.backdropChanged(0);
@@ -413,13 +434,10 @@ NSData *SGRFluidGradeTable(int side) {
         _gpu.held = self.hidden || _awaitingCoveredBlur;
         _gpu.moving = _moving;
         [self setNeedsLayout];
-        if (_cover) [_gpu setCover:_cover.CGImage animated:NO];
+        _gpuFailed = NO;
     } else if (!smooth && _gpu) {
         _gpu.held = YES;
-        [_gpu removeFromSuperlayer];
-        _gpu = nil;
-        _gpuShown = NO;
-        [self showCopies];
+        if (!_gpuShown) [self retireGPU];
     }
     _gpu.rate = (float)(SGRFluidValue(SGRFluidSpeed) / 100.0);
     _gpu.warp = (float)_warp;
@@ -431,12 +449,19 @@ NSData *SGRFluidGradeTable(int side) {
 }
 
 - (void)gpuDrew:(SGRFluidGPULayer *)gpu {
-    if (!gpu || gpu != _gpu) return;
+    if (!gpu || gpu != _gpu || _preparing || _awaitingCoveredBlur || gpu.held || !gpu.hasPresentedCover) return;
     if (!_gpuShown) {
         _gpuShown = YES;
         [self showCopies];
     }
     if (_backdropChanged) _backdropChanged(0);
+}
+
+- (void)gpuFailed:(SGRFluidGPULayer *)gpu {
+    if (!gpu || gpu != _gpu || _preparing) return;
+    _gpuFailed = YES;
+    [gpu setCover:NULL animated:NO];
+    [self reblur];
 }
 
 // The copies shown and turning while Smooth is not on screen, hidden and still while it is.
@@ -458,21 +483,20 @@ NSData *SGRFluidGradeTable(int side) {
 
 - (void)setHidden:(BOOL)hidden {
     _requestedHidden = hidden;
-    if (hidden && _preparing) _awaitingCoveredBlur = YES;
-    if (hidden && _gpu && !_gpu.hasPresentedCover) {
-        // Preparation may already have finished while the old drawable is still showing.
-        // On uncover show the prepared destination, not a fading copy or an old surface.
+    BOOL active = SGRArtworkAppIsActive();
+    if ((hidden || !active) && (_preparing || (_gpuShown && !_gpu.hasPresentedCover))) {
+        ++_generation;
+        _preparing = NO;
+        _deferredPrepare = _awaitingCoveredBlur = YES;
+    }
+    if (hidden && !_gpuShown) {
         for (int i = 0; i < kCopies; i++) [_copies[i] removeAnimationForKey:@"contents"];
-        if (_gpuShown) {
-            _gpuShown = NO;
-            [self showCopies];
-        }
     }
     // While inactive keep an already visible frame for the app switcher. On return,
     // keep the GPU held and the old artwork concealed until the new copies are ready.
-    BOOL keepSnapshot = _deferredPrepare && !self.hidden && !SGRArtworkAppIsActive();
+    BOOL keepSnapshot = _deferredPrepare && !self.hidden && !active;
     [super setHidden:hidden || (_awaitingCoveredBlur && !keepSnapshot)];
-    _gpu.held = self.hidden || _awaitingCoveredBlur;
+    _gpu.held = self.hidden || _awaitingCoveredBlur || SGRFluidRendererChosen() != SGRFluidRendererSmooth;
     if (!hidden) [self resumePreparation];
 }
 
@@ -557,6 +581,7 @@ NSData *SGRFluidGradeTable(int side) {
 - (void)setArtwork:(UIImage *)image animated:(BOOL)animated {
     if (!image || image == _source) return;
     _source = image;
+    _gpuFailed = NO;
     [self prepareArtworkAnimated:animated];
 }
 
@@ -573,7 +598,10 @@ NSData *SGRFluidGradeTable(int side) {
     UIImage *image = _source;
     _preparing = YES;
     if (_awaitingCoveredBlur) [super setHidden:YES];
-    BOOL needsCover = _gpu != nil;
+    BOOL smooth = SGRFluidRendererChosen() == SGRFluidRendererSmooth;
+    if (smooth && !_gpu && !_gpuFailed) [self applyRenderer];
+    BOOL needsCover = smooth && _gpu && !_gpuFailed;
+    BOOL gpuOnly = needsCover && _gpuShown && !_awaitingCoveredBlur && !self.hidden;
     BOOL contrast = SGRIncreaseContrast();
     // The blur in points on screen, as the Music app's (kBackdropSigma at the standard Blur), as a radius on the large
     // copy's cover: it is kCopy[0].side units across, a unit half the visible rect's longer side.
@@ -590,35 +618,56 @@ NSData *SGRFluidGradeTable(int side) {
 #endif
     dispatch_block_t prepare = ^{
         CGFloat lowerLight = 0, largeScale = 0, smallScale = 0;
-        UIImage *blur = blurred(image, contrast, points / (kCopy[0].side * longer), saturation, gain, &lowerLight, &largeScale);
-        // The smaller copies are half the large one's size, so their cover is blurred twice as far for the same blur
-        // on screen, as the Music app blurs the whole square at once.
-        UIImage *small = blurred(image, contrast, points / (kCopy[1].side * longer), saturation, gain, NULL, &smallScale);
+        UIImage *blur = nil, *small = nil;
+        if (!gpuOnly) {
+            blur = blurred(image, contrast, points / (kCopy[0].side * longer), saturation, gain, &lowerLight, &largeScale);
+            small = blurred(image, contrast, points / (kCopy[1].side * longer), saturation, gain, NULL, &smallScale);
+        }
         UIImage *cover = needsCover ? upright(image) : nil;
-        dispatch_async(dispatch_get_main_queue(), ^{
+        dispatch_block_t publish = ^{
             SGRFluidLayer *layer = weakSelf;
             if (!layer || generation != layer->_generation) return;
             layer->_preparing = NO;
-            if (layer->_reblurPending) {
+            if (layer->_requestedHidden || !SGRArtworkAppIsActive() || layer->_reblurPending ||
+                smooth != (SGRFluidRendererChosen() == SGRFluidRendererSmooth) ||
+                (gpuOnly && (!layer->_gpuShown || layer->_awaitingCoveredBlur || layer.hidden))) {
                 [layer reblur];
                 return;
             }
-            BOOL fade = animated && !layer->_awaitingCoveredBlur && !layer->_gpu.held;
-            if (layer->_awaitingCoveredBlur || !cover) {
-                layer->_gpuShown = NO;
-                [layer showCopies];
+            if (gpuOnly && !cover) {
+                [layer gpuFailed:layer->_gpu];
+                return;
             }
-            layer->_cover = cover;
-            [layer->_gpu setCover:cover.CGImage animated:fade];
-            // A picture the blur cannot read (no CGImage) keeps the copies showing the last cover, not black.
-            if (blur) {
+            BOOL fade = animated && !layer->_awaitingCoveredBlur && !layer->_gpu.held;
+            BOOL lightFade = fade && blur && !layer->_gpuShown && layer->_copies[0].contents;
+            BOOL handoff = layer->_awaitingCoveredBlur || !cover;
+            if (!cover || (handoff && !blur)) {
+                [layer retireGPU];
+                if (cover) [layer applyRenderer];
+            }
+            CFTimeInterval coverDuration = cover ? [layer->_gpu setCover:cover.CGImage animated:fade] : 0;
+            CFTimeInterval duration = cover && layer->_gpu.ready ? coverDuration : (lightFade ? SGRFluidCoverFadeDuration : 0);
+            if (!gpuOnly) {
                 layer->_expansion[0] = largeScale;
                 layer->_expansion[1] = small ? smallScale : largeScale;
-                [layer show:blur small:small ?: blur lowerLight:lowerLight animated:fade];
+                [layer show:blur small:small ?: blur lowerLight:lowerLight animated:(lightFade && duration > 0)];
+                if (handoff) {
+                    layer->_gpuShown = NO;
+                    [layer showCopies];
+                }
             }
             layer->_awaitingCoveredBlur = NO;
             [layer setHidden:layer->_requestedHidden];
+            if (layer->_backdropChanged) layer->_backdropChanged(duration);
+        };
+#ifdef SGR_FLUID_FRAME_PROBE
+        dispatch_async(dispatch_get_main_queue(), ^{
+            extern BOOL SGRProbeHoldPreparation(UIImage *, dispatch_block_t);
+            if (!SGRProbeHoldPreparation(image, publish)) publish();
         });
+#else
+        dispatch_async(dispatch_get_main_queue(), publish);
+#endif
     };
 #ifdef SGR_ARTWORK_PREPARE_PROBE
     extern void SGRProbeScheduleFluid(UIImage *, dispatch_block_t);
@@ -630,13 +679,11 @@ NSData *SGRFluidGradeTable(int side) {
 
 - (void)show:(UIImage *)blur small:(UIImage *)small lowerLight:(CGFloat)lowerLight animated:(BOOL)animated {
     _lowerLight = lowerLight;
-    // The player's ink follows the backdrop through the change: the crossfade, or Smooth's longer run-in while playing
-    // (SGRFluidGPU.m's 1.4 s).
-    if (_backdropChanged) _backdropChanged(animated ? (_gpu ? 1.4 : kBackdropCrossfade) : 0);
     // The shade's peak follows the new cover's lower part, crossfading with the cover.
     [CATransaction begin];
     [CATransaction setDisableActions:!animated];
-    [CATransaction setAnimationDuration:kBackdropCrossfade];
+    [CATransaction setAnimationDuration:SGRFluidCoverFadeDuration];
+    [CATransaction setAnimationTimingFunction:[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear]];
     [self updateShadeColors];
     [CATransaction commit];
     [CATransaction begin];
@@ -646,7 +693,8 @@ NSData *SGRFluidGradeTable(int side) {
         if (animated) {
             CATransition *fade = [CATransition animation];
             fade.type = kCATransitionFade;
-            fade.duration = kBackdropCrossfade;
+            fade.duration = SGRFluidCoverFadeDuration;
+            fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
             [_copies[i] addAnimation:fade forKey:@"contents"];
         }
         else [_copies[i] removeAnimationForKey:@"contents"];

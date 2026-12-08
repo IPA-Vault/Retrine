@@ -334,6 +334,7 @@ void SGRPlayerPlayGlyphIn(UIView *host) {
     // A state that lands after the layout asks this unit to lay out again (the watcher below).
     sg_controlsHost = host;
     UIView *play = SGRFindByIdentifier(host, @"SPTNowPlayingPlayButton", &kPlayKey);
+    SGRPlayerNoteRhythmLeaf(host, SGRRhythmPlay, play);
     if (!play) {
         SGLogOnce(&sg_loggedMessages, @"SPTNowPlayingPlayButton", kLogFormat);
         return;
@@ -917,8 +918,11 @@ static BOOL mountedRail(UISlider *slider, SGRBarRail *rail) {
 
 static void bindSliderModel(UISlider *slider, SGRBarRail *rail) {
     NSBundle *app = NSBundle.mainBundle;
-    if (![[app objectForInfoDictionaryKey:@"CFBundleVersion"] isEqual:@"920002054"] ||
-        ![[app objectForInfoDictionaryKey:@"CFBundleShortVersionString"] isEqual:@"9.2.0"]) return;
+    NSString *version = [app objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
+    NSString *build = [app objectForInfoDictionaryKey:@"CFBundleVersion"];
+    NSDictionary *verified = @{@"9.1.90": @"919002269", @"9.2.0": @"920002054",
+                               @"9.2.2": @"920202587", @"9.2.4": @"920402656"};
+    if (!version || ![verified[version] isEqual:build]) return;
     Class cls = NSClassFromString(@"_TtCO17NowPlaying_ECMKit11ProgressBar6Slider");
     if (![slider isKindOfClass:cls]) return;
     Ivar field = class_getInstanceVariable(cls, "model"), next = class_getInstanceVariable(cls, "seekHandler");
@@ -1646,6 +1650,7 @@ static void durationLaidOut(UIViewController *unit) {
     UIView *owner = bar.superview;
     while (owner && !objc_getAssociatedObject(owner, &kDurationHostKey)) owner = owner.superview;
     if (owner != host) bar = nil;
+    SGRPlayerNoteRhythmLeaf(host, SGRRhythmSlider, bar);
     // The bar the player shows (the mini player's has the same identifier and no times), drawn translucent.
     if ([bar isKindOfClass:UISlider.class] && !objc_getAssociatedObject(bar, &kBarKey)) {
         UISlider *slider = (UISlider *)bar;

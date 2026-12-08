@@ -15,6 +15,7 @@
 #import "Core/SGPrefs.h"
 #import "motion-visibility.h"
 #import "hero-veil-check.h"
+#import "Redesigned/Kit/SGRHeroVeil.h"
 #import "cover-fixtures.h"
 #import "faces-check.h"
 #import "more-check.h"
@@ -498,6 +499,104 @@ static NSString *trailingLabel(UIView *root) {
 @property (nonatomic, strong) SGRMetaSource *meta;
 @end
 
+@interface UIView (AlbumVeilFixture)
+- (void)sgr_dropMotion;
+@end
+
+static void checkFadePixels(UIView *hero, NSInteger distance, BOOL motion) {
+    [CATransaction flush];
+    NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingString:@".png"]];
+    NSLog(@"[harness] VEIL-PIXELS %@", path);
+    HARNESS_AWAIT([NSFileManager.defaultManager fileExistsAtPath:path]);
+    CIImage *screen = [CIImage imageWithContentsOfURL:[NSURL fileURLWithPath:path]];
+    HARNESS_CHECK(screen);
+    CGPoint edge = [hero convertPoint:CGPointMake(CGRectGetMidX(hero.bounds), CGRectGetMaxY(hero.bounds)) toView:nil];
+    CGFloat scale = hero.window.screen.scale;
+    NSInteger y = screen.extent.size.height - lround(edge.y * scale);
+    CIContext *reader = [CIContext contextWithOptions:nil];
+    CGColorSpaceRef rgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
+    // The blue backing must show progressively through the last 80 points of artwork,
+    // with no jump between the last row of art and the unobstructed backing below it.
+    NSInteger rows = lround(80 * scale) + 2;
+    NSMutableData *pixels = [NSMutableData dataWithLength:4 * rows];
+    [reader render:screen toBitmap:pixels.mutableBytes rowBytes:4 bounds:CGRectMake(floor(edge.x * scale), y - 1, 1, rows)
+            format:kCIFormatRGBA8 colorSpace:rgb];
+    CGColorSpaceRelease(rgb);
+    HARNESS_CHECK([NSFileManager.defaultManager removeItemAtPath:path error:nil]);
+    const uint8_t *p = pixels.bytes;
+    if ((motion ? p[1] - p[0] : p[0] - p[1]) <= 10)
+        HARNESS_FAIL(@"expected %@ at d=%ld, got RGB %d/%d/%d", motion ? @"green video" : @"red still",
+                     (long)distance, p[0], p[1], p[2]);
+    const uint8_t *back = p + 4 * (rows - 1);
+    if (back[2] <= 220 || back[0] >= 10 || back[2] - p[2] <= 20)
+        HARNESS_FAIL(@"fade at d=%ld: backing R/B %d/%d, 80pt inside %d/%d", (long)distance,
+                     back[0], back[2], p[0], p[2]);
+    for (NSInteger row = 1; row < rows; row++) {
+        int delta = p[4*row+2] - p[4*(row-1)+2];
+        if (delta < -3 || delta > 5)
+            HARNESS_FAIL(@"bottom seam at d=%ld row=%ld: blue changes by %d", (long)distance, (long)row, delta);
+    }
+}
+
+static void albumVeilEdges(UIWindow *window, BOOL square) {
+    UIViewController *owner = [UIViewController new];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+    window.rootViewController = nav;
+    [window makeKeyAndVisible];
+    UIScrollView *list = [[UIScrollView alloc] initWithFrame:CGRectMake(12, 120, 320, 500)];
+    list.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    list.backgroundColor = UIColor.blueColor;
+    list.contentSize = CGSizeMake(320, 1000);
+    [owner.view addSubview:list];
+    UIView *hero = [[NSClassFromString(@"SGRAlbumHero") alloc] initWithFrame:list.bounds];
+    [list addSubview:hero];
+    [hero setValue:[NSValue valueWithCGRect:CGRectMake(20, 40, 280, 280)] forKey:@"square"];
+    [hero setValue:UIColor.blackColor forKey:@"fieldColor"];
+    UIView *content = [hero valueForKey:@"content"], *inner = content.subviews.firstObject;
+    UIImageView *picture = [hero valueForKey:@"picture"];
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(32, 32)];
+    picture.image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [UIColor.redColor setFill]; UIRectFill(CGRectMake(0, 0, 32, 32));
+    }];
+    HarnessWhen(@"album veil fixture active", ^BOOL{ return UIApplication.sharedApplication.applicationState == UIApplicationStateActive; }, ^{
+        [nav pushViewController:owner animated:YES];
+        untilMotion(@"veil page entrance complete", ^BOOL{ return !nav.transitionCoordinator; });
+        [hero layoutIfNeeded];
+        SGRHeroVeil *veil = [hero valueForKey:@"veil"];
+        [veil followScroll:list];
+        [veil update];
+        NSURL *clip = [NSBundle.mainBundle URLForResource:@"veil" withExtension:@"mp4"];
+        HARNESS_CHECK(clip);
+        for (NSNumber *offset in @[@320, @90, @0]) {
+            NSInteger d = offset.integerValue;
+            list.contentOffset = CGPointMake(0, d);
+            [hero layoutIfNeeded];
+            if (!square && d) checkFadePixels(hero, d, NO);
+            if (square) HARNESS_CHECK(!content.layer.mask && veilDim(picture) && !veilDim(inner));
+            [hero showMotion:clip];
+            awaitPlaying(hero);
+            untilMotion(@"playing video fully revealed", ^BOOL{
+                [CATransaction flush];
+                CALayer *clipLayer = surface(hero);
+                AVPlayerLayer *video = [hero valueForKeyPath:@"clip.video"];
+                return video.readyForDisplay && !animationActive(clipLayer, @"fade") && !animationActive(video, @"opacity") &&
+                       clipLayer.presentationLayer.opacity >= 0.999 && video.presentationLayer.opacity >= 0.999 &&
+                       CMTimeGetSeconds(graph(hero).currentTime) >= 1;
+            });
+            [hero layoutIfNeeded];
+            if (d) checkFadePixels(hero, d, YES);
+            HARNESS_CHECK(content.layer.mask && veilDim(inner) && !veilDim(picture) && !picture.layer.filters.count);
+            HARNESS_CHECK(veilNear(surface(hero).affineTransform.ty, d / 4.0) && (veilRadius(inner) > 0) == (d > 0));
+            [hero sgr_dropMotion];
+            [hero layoutIfNeeded];
+            if (square) HARNESS_CHECK(!content.layer.mask && !inner.layer.filters.count && !veilDim(inner) &&
+                                      veilDim(picture) && (veilRadius(picture) > 0) == (d > 0));
+        }
+        NSLog(@"[harness] PASS album veil edges %@", square ? @"square handoff" : @"full cover");
+        exit(0);
+    });
+}
+
 @implementation SGRHarnessDelegate {
     UIView *_titleBlock, *_titleStack, *_actionRow, *_metaCells;
     NSMutableArray<UIView *> *_actionItems;
@@ -509,6 +608,11 @@ static NSString *trailingLabel(UIView *root) {
 }
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"veil-edges"]) {
+        self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+        albumVeilEdges(self.window, ![NSUserDefaults.standardUserDefaults boolForKey:SGRKeyAlbumFullCover]);
+        return YES;
+    }
     if ([NSProcessInfo.processInfo.arguments containsObject:@"motion-visibility"]) {
         self.window = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
         motionVisibilityCheck(self.window, NO);
@@ -1432,7 +1536,10 @@ static NSString *trailingLabel(UIView *root) {
     BOOL square = [veil isEqualToString:@"veil-card"];
     if (veil)
         veilRun(root.view, @"album", veil, NO, !square, 2.5,
-                square ? ^UIView *(UIView *hero) { return veilFind(hero.subviews.firstObject, @"UIImageView"); } : nil,
+                ^UIView *(UIView *hero) {
+                    UIView *content = [hero valueForKey:@"content"];
+                    return square ? [hero valueForKey:@"picture"] : content.subviews.firstObject;
+                },
                 ^(CGFloat d) { scroll.contentOffset = CGPointMake(0, d); });
     return YES;
 }

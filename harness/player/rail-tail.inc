@@ -1,6 +1,6 @@
 typedef _TtCO17NowPlaying_ECMKit11ProgressBar6Slider TailSlider;
 
-// The field names and offsets in the 9.2.0 receiver's 64-byte Optional<Model> and Float?.
+// The verified receivers share this 64-byte Optional<Model> and Float? layout.
 static void incoming(TailSlider *slider, double position, double duration, float speed, BOOL buffering) {
     uintptr_t segments = 1;
     memset(slider->model, 0, sizeof(slider->model));
@@ -25,6 +25,12 @@ static UIView *restingRail(UISlider *slider) {
     return nil;
 }
 
+- (void)finishRailTailChecks {
+    NSLog(@"[harness] rail-tail checks: %lu of %lu right -- %@", (unsigned long)(_checks-_failures),
+          (unsigned long)_checks,_failures ? @"FAIL" : @"PASS");
+    exit(_failures ? 1 : 0);
+}
+
 - (void)runRailTailChecks {
     extern void SGRHarnessSetMediaTime(CFTimeInterval time);
     __block CFTimeInterval now = 100;
@@ -33,6 +39,7 @@ static UIView *restingRail(UISlider *slider) {
     UIViewController *unit = _units[2];
     __block TailSlider *slider;
     __block UIView *rail, *retired;
+    __block __weak UIView *releasedRail;
     __block UIScrollView *viewport;
     __block UIViewController *newHost;
     __block NSUInteger writes, events, layouts, maxima, paints;
@@ -61,6 +68,37 @@ static UIView *restingRail(UISlider *slider) {
         double expected = position*300/306, actual = rail.layer.sublayers.firstObject.bounds.size.width;
         [self expect:fabs(expected-actual) < .001 step:why detail:[NSString stringWithFormat:@"%.6f pt vs %.6f",actual,expected]];
     };
+    NSString *expectation = NSProcessInfo.processInfo.environment[@"HARNESS_RAIL_EXPECT"];
+    if (expectation) {
+        BOOL admit = [expectation isEqual:@"advance"];
+        HARNESS_CHECK(admit || [expectation isEqual:@"native"]);
+        NSBundle *app = NSBundle.mainBundle;
+        NSString *step = [NSString stringWithFormat:@"%@/%@ %@",
+            [app objectForInfoDictionaryKey:@"CFBundleShortVersionString"],
+            [app objectForInfoDictionaryKey:@"CFBundleVersion"], expectation];
+        mount(NO,0);
+        cut(303.9,@"native cut before mounted sample");
+        incoming(slider,304.3,306,1,NO);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            SGRHarnessSetMediaTime(now += .5);
+            [tailLinks.lastObject fire];
+            cut(admit ? 304.8 : 303.9,step);
+            HARNESS_CHECK(admit ? tailLinks.count == 1 && !tailLinks.lastObject.invalid : tailLinks.count == 0);
+            if (!admit) {
+                for (NSString *name in @[@"playerStateDidReport:", @"tailVisibility:"]) {
+                    Method m = class_getInstanceMethod(rail.class, NSSelectorFromString(name));
+                    method_setImplementation(m, imp_implementationWithBlock(^(id target, id event) {
+                        HARNESS_FAIL(@"rejected rail received %@", name);
+                    }));
+                }
+                extern void SGRHarnessReport(SPTPlayerState *);
+                SGRHarnessReport([TailItem new]);
+                [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+            }
+            [self finishRailTailChecks];
+        });
+        return;
+    }
     NSMutableArray *turns = [NSMutableArray array];
     for (NSNumber *rev in @[@NO,@YES]) {
         BOOL rtl = rev.boolValue;
@@ -286,6 +324,7 @@ static UIView *restingRail(UISlider *slider) {
             SGRHarnessSetMediaTime(now+=.25); [link fire];
             cut(305,@"receiver rate applied once");
             incoming(slider,304.7,306,2,YES);
+            HARNESS_CHECK(link.invalid);
         },
         ^{
             SGRHarnessSetMediaTime(now+=2); [tailLinks.lastObject fire];
@@ -367,18 +406,28 @@ static UIView *restingRail(UISlider *slider) {
             HarnessTailLink *link = tailLinks.lastObject;
             HARNESS_CHECK(!link.invalid);
             retired=rail;
-            incoming(slider,306,306,1,NO);
-            if (!link.invalid) HARNESS_FAIL(@"old link survived a receiver model reset");
+            slider.hidden = YES;
+            HARNESS_CHECK(link.invalid);
+            SGRHarnessReport(replacement);
             [slider removeFromSuperview];mount(NO,304.2);
             newHost=[unit.class new];newHost.view.frame=unit.view.bounds;
             [unit.view addSubview:newHost.view];[newHost.view addSubview:slider];
             [newHost viewDidLayoutSubviews];
+            SGRHarnessSetMediaTime(now+=2); [link fire];
+            cut(303.9,@"retired tick cannot repaint replacement before its first mounted sample");
+            releasedRail = retired;
+            retired = nil;
             incoming(slider,305,306,1,NO);
             [unit viewDidLayoutSubviews];
         },
         ^{
             cut(305,@"stale nested host cannot steal pending paint");
-            HARNESS_CHECK(fabs(retired.layer.sublayers.firstObject.bounds.size.width-305.7*300/306)<.001);
+            HARNESS_CHECK(!releasedRail);
+            HarnessTailLink *fresh = tailLinks.lastObject;
+            HARNESS_CHECK(fresh && !fresh.invalid);
+            SGRHarnessSetMediaTime(now+=2); [fresh fire];
+            cut(306,@"replacement clock clamps an overshooting tick to the endpoint");
+            HARNESS_CHECK(fresh.invalid);
             slider.value = 305;
             [slider beginTrackingWithTouch:nil withEvent:nil];
             [slider setValue:305.04 animated:YES];
@@ -400,9 +449,7 @@ static UIView *restingRail(UISlider *slider) {
                 slider.maximumValue = 306;
                 dispatch_async(dispatch_get_main_queue(), ^{
                     cut(slider.value,@"release supersedes old near-end sample");
-                    NSLog(@"[harness] rail-tail checks: %lu of %lu right -- %@", (unsigned long)(_checks-_failures),
-                          (unsigned long)_checks,_failures ? @"FAIL" : @"PASS");
-                    exit(_failures ? 1 : 0);
+                    [self finishRailTailChecks];
                 });
             });
         }

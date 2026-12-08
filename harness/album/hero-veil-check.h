@@ -138,7 +138,8 @@ static void veilRun(UIView *root, NSString *page, NSString *mode, BOOL zooms, BO
         HARNESS_CHECK(drawnOn && drawnOn.window);
         BOOL stretches = [hero respondsToSelector:NSSelectorFromString(@"restHeight")];
         UIView *content = stretches ? [hero valueForKey:@"content"] : hero;
-        CALayer *art = content.subviews.firstObject.layer;
+        UIView *artParent = [page isEqualToString:@"album"] ? content.subviews.firstObject : content;
+        CALayer *art = artParent.subviews.firstObject.layer;
         HARNESS_CHECK(art);
         if (stretches) {
             place(0);
@@ -165,6 +166,7 @@ static void veilRun(UIView *root, NSString *page, NSString *mode, BOOL zooms, BO
             for (NSNumber *d in @[@0, @190, @400, @-40]) {
                 place(d.doubleValue);
                 HARNESS_CHECK(!hero.layer.filters.count && !veilDim(hero));
+                HARNESS_CHECK(!drawnOn.layer.filters.count && !veilDim(drawnOn));
                 HARNESS_CHECK(CGAffineTransformIsIdentity(art.affineTransform));
                 if (album && [title convertPoint:CGPointZero toView:nil].y < veilBarLine(info)) {
                     CALayer *mask = info.layer.mask;

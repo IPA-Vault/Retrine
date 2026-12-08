@@ -1543,9 +1543,9 @@ void SGRPlayerHoldMargin(UIView *view, CGFloat contentX) {
 // elsewhere, or when one is missing, Spotify's own spacing comes back.
 static char kArtistKey, kSliderKey, kPlayKey, kRhythmKey;
 
-// The arranged view of `stack` that holds `view`.
-static UIView *arrangedIn(UIStackView *stack, UIView *view) {
+static UIView *arrangedIn(UIStackView *stack, UIView *view, BOOL visibleOnly) {
     for (UIView *v = view; v; v = v.superview) {
+        if (visibleOnly && v.hidden) return nil;
         if (v.superview == stack) return [stack.arrangedSubviews containsObject:v] ? v : nil;
     }
     return nil;
@@ -1593,28 +1593,35 @@ static void dropRhythm(UIStackView *stack) {
     [spaced removeAllObjects];
 }
 
+typedef struct {
+    __unsafe_unretained UIView *artist, *slider, *play, *info, *duration, *controls;
+} SGRRhythmUnits;
+
+static BOOL rhythmReady(UIStackView *stack, SGRRhythmUnits *u) {
+    if (stack.hidden || u->artist.bounds.size.height < 1 || u->slider.bounds.size.height < 1 || u->play.bounds.size.height < 1) return NO;
+    u->info = arrangedIn(stack, u->artist, YES);
+    u->duration = arrangedIn(stack, u->slider, YES);
+    u->controls = arrangedIn(stack, u->play, YES);
+    NSArray<UIView *> *arranged = stack.arrangedSubviews;
+    return u->info && u->duration && u->controls && [arranged indexOfObject:u->info] < [arranged indexOfObject:u->duration]
+        && [arranged indexOfObject:u->duration] < [arranged indexOfObject:u->controls];
+}
+
 // YES while the rhythm holds the stack: `rowMiddle` is where the footer row's middle ends up in `player`. `respaced`
 // says whether a spacing changed, which moves the stack's views only once the player lays the stack out again.
-static BOOL keepRhythm(UIStackView *stack, UIView *player, CGFloat rowMiddle, BOOL wanted, BOOL *respaced) {
+static BOOL keepRhythm(UIStackView *stack, UIView *player, CGFloat rowMiddle, BOOL wanted, SGRRhythmUnits u, BOOL *respaced) {
     *respaced = NO;
-    UIView *artist = SGRFindByIdentifier(stack, @"now-playing-subtitle-label", &kArtistKey);
-    UIView *slider = SGRFindByIdentifier(stack, @"SPTNowPlayingSliderV2", &kSliderKey);
-    UIView *play = SGRFindByIdentifier(stack, @"SPTNowPlayingPlayButton", &kPlayKey);
-    UIView *info = arrangedIn(stack, artist), *duration = arrangedIn(stack, slider), *controls = arrangedIn(stack, play);
-    NSArray<UIView *> *arranged = stack.arrangedSubviews;
-    BOOL ordered = info && duration && controls && [arranged indexOfObject:info] < [arranged indexOfObject:duration]
-        && [arranged indexOfObject:duration] < [arranged indexOfObject:controls];
-    if (!wanted || !ordered || artist.bounds.size.height < 1 || slider.bounds.size.height < 1) {
+    if (!wanted || !rhythmReady(stack, &u)) {
         dropRhythm(stack);
         return NO;
     }
-    CGFloat artistBottom = untransformedY(stack, info, artist, CGRectGetMaxY(artist.bounds), player);
-    CGFloat bar = untransformedY(stack, duration, slider, CGRectGetMidY(slider.bounds), player);
-    CGFloat playMiddle = untransformedY(stack, controls, play, CGRectGetMidY(play.bounds), player);
+    CGFloat artistBottom = untransformedY(stack, u.info, u.artist, CGRectGetMaxY(u.artist.bounds), player);
+    CGFloat bar = untransformedY(stack, u.duration, u.slider, CGRectGetMidY(u.slider.bounds), player);
+    CGFloat playMiddle = untransformedY(stack, u.controls, u.play, CGRectGetMidY(u.play.bounds), player);
     CGFloat toRow = kPlayToVolume + (SGRPlayerVolumeOn() ? SGRPlayerVolumeToRow : 0);
-    BOOL afterInfo = closeGap(stack, info, bar - artistBottom, kArtistToBar);
-    BOOL afterBar = closeGap(stack, duration, playMiddle - bar, kBarToPlay);
-    BOOL afterControls = closeGap(stack, controls, rowMiddle - playMiddle, toRow);
+    BOOL afterInfo = closeGap(stack, u.info, bar - artistBottom, kArtistToBar);
+    BOOL afterBar = closeGap(stack, u.duration, playMiddle - bar, kBarToPlay);
+    BOOL afterControls = closeGap(stack, u.controls, rowMiddle - playMiddle, toRow);
     *respaced = afterInfo || afterBar || afterControls;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -1649,6 +1656,60 @@ static void settleRhythm(UIView *player, UIView *row) {
     });
 }
 
+@interface SGRPendingRhythm : NSObject <SGRRhythmReporter>
+@property(nonatomic, weak) UIView *row;
+@property(nonatomic, weak) UIView *artist, *slider, *play;
+@property(nonatomic) BOOL checkQueued;
+- (void)queueCheckIn:(UIStackView *)stack;
+@end
+
+static BOOL wantsRhythm(UIView *player, BOOL columns) {
+    return !columns && player.bounds.size.height > player.bounds.size.width;
+}
+
+@implementation SGRPendingRhythm
+- (UIView *)mountedRowIn:(UIStackView *)stack {
+    UIView *row = self.row;
+    if (row.window && row.superview == stack && stack.superview && wantsRhythm(stack.superview, SGRPlayerTwoColumns())) return row;
+    objc_setAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return nil;
+}
+
+- (void)sgr_noteRhythmLeaf:(UIView *)leaf role:(SGRRhythmLeaf)role inStack:(UIStackView *)stack {
+    if (![self mountedRowIn:stack]) return;
+    switch (role) {
+        case SGRRhythmArtist: self.artist = leaf; break;
+        case SGRRhythmSlider: self.slider = leaf; break;
+        case SGRRhythmPlay: self.play = leaf; break;
+    }
+    [self queueCheckIn:stack];
+}
+
+- (BOOL)hasMountedLeavesIn:(UIStackView *)stack {
+    if (!arrangedIn(stack, self.artist, NO)) self.artist = nil;
+    if (!arrangedIn(stack, self.slider, NO)) self.slider = nil;
+    if (!arrangedIn(stack, self.play, NO)) self.play = nil;
+    return self.artist && self.slider && self.play;
+}
+
+- (void)queueCheckIn:(UIStackView *)stack {
+    if (![self hasMountedLeavesIn:stack] || self.checkQueued) return;
+    self.checkQueued = YES;
+    __weak UIStackView *weakStack = stack;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        self.checkQueued = NO;
+        UIStackView *live = weakStack;
+        if (objc_getAssociatedObject(live, @selector(sgr_noteRhythmLeaf:role:inStack:)) != self) return;
+        UIView *row = [self mountedRowIn:live];
+        if (!row || ![self hasMountedLeavesIn:live]) return;
+        SGRRhythmUnits u = {self.artist, self.slider, self.play};
+        if (!rhythmReady(live, &u)) return;
+        objc_setAssociatedObject(live, @selector(sgr_noteRhythmLeaf:role:inStack:), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        SGRPlayerLowerRow(row);
+    });
+}
+@end
+
 void SGRPlayerLowerRow(UIView *row) {
     UIView *stack = row.superview, *player = stack.superview;
     UIWindow *window = row.window;
@@ -1664,7 +1725,28 @@ void SGRPlayerLowerRow(UIView *row) {
     CGAffineTransform down = CGAffineTransformMakeTranslation(0, move);
     if (!CGAffineTransformEqualToTransform(row.transform, down)) row.transform = down;
     BOOL respaced;
-    BOOL rhythm = keepRhythm((UIStackView *)stack, player, middle + move, !columns && height > player.bounds.size.width, &respaced);
+    BOOL wanted = wantsRhythm(player, columns);
+    SGRPendingRhythm *pending = objc_getAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:));
+    SGRRhythmUnits u = {};
+    if (wanted) {
+        u.artist = SGRFindByIdentifier(stack, @"now-playing-subtitle-label", &kArtistKey);
+        u.slider = SGRFindByIdentifier(stack, @"SPTNowPlayingSliderV2", &kSliderKey);
+        u.play = SGRFindByIdentifier(stack, @"SPTNowPlayingPlayButton", &kPlayKey);
+    }
+    BOOL rhythm = keepRhythm((UIStackView *)stack, player, middle + move, wanted, u, &respaced);
+    if (wanted && !rhythm) {
+        if (pending.row != row) {
+            pending = [SGRPendingRhythm new];
+            pending.row = row;
+            objc_setAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:), pending, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (u.artist) pending.artist = u.artist;
+        if (u.slider) pending.slider = u.slider;
+        if (u.play) pending.play = u.play;
+        [pending queueCheckIn:(UIStackView *)stack];
+    } else if (pending) {
+        objc_setAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
     if (respaced) settleRhythm(player, row);
     SGRPlayerStackWithoutVolume(player, rhythm && !SGRPlayerVolumeOn());
 

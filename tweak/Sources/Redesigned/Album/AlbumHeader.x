@@ -451,6 +451,7 @@ static SGRCoverRender *renderCover(UIImage *cover, SGRCoverDrawing d) {
     UIImage *_overlayImage, *_shownPicture;
     NSString *_pictureAlbum;
     __weak UIView *_awaited;   // the cover element whose image views wait for the artwork (-followCoverIn:)
+    UIView *_artwork;
     UIView *_extension;   // iOS 26's UIBackgroundExtensionView around the picture, nil before it
     NSString *_motionAlbum;
     __weak UIView *_motionPage;
@@ -492,6 +493,8 @@ static char kScrollContext;
     hold.delegate = self;
     [self addGestureRecognizer:hold];
 
+    _artwork = [[UIView alloc] initWithFrame:self.restBounds];
+    [self.content addSubview:_artwork];
     _picture = [[UIImageView alloc] initWithFrame:self.bounds];
     SGAlbumCoverMarkOwnedImageView(_picture);
     _picture.contentMode = UIViewContentModeScaleAspectFill;
@@ -504,10 +507,10 @@ static char kScrollContext;
         _extension = [[extension alloc] initWithFrame:self.bounds];
         [_extension setValue:@NO forKey:@"automaticallyPlacesContentView"];
         [_extension setValue:_picture forKey:@"contentView"];
-        [self.content addSubview:_extension];
+        [_artwork addSubview:_extension];
     } else {
         _picture.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        [self.content addSubview:_picture];
+        [_artwork addSubview:_picture];
     }
 
     // At the bottom, under the picture's layer.
@@ -569,7 +572,7 @@ static char kScrollContext;
     NSArray<CALayer *> *art = _motion ? @[picture, _motion] : @[picture];
     if (_render) art = [art arrayByAddingObject:_render];
     _veil.art = square ? @[] : art;
-    _veil.surface = square ? _picture : nil;
+    _veil.surface = square ? _picture : _artwork;
 }
 
 // Where the cover is laid out full screen: on iOS 26 the top square of the hero, the system carrying its bottom edge
@@ -695,6 +698,7 @@ static char kScrollContext;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     [_veil artWillLayOut];
+    _artwork.frame = bounds;
     if (beside || SGRPageFullCover(SGRKeyAlbumFullCover)) {
         if (beside) {
             self.content.transform = CGAffineTransformIdentity;
@@ -931,7 +935,7 @@ static char kScrollContext;
         _render.name = @"SGRAlbumHero.render";
         _render.zPosition = kRenderZ;
         _render.contentsGravity = kCAGravityResize;
-        [self.content.layer addSublayer:_render];
+        [_artwork.layer addSublayer:_render];
     }
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -1079,7 +1083,7 @@ NSString *SGRAlbumCoverURI(UIView *hero) {
     _motion = _clip.layer;
     _motion.zPosition = 0.5;
     [_clip setFrame:self.restBounds];
-    [self.content.layer addSublayer:_motion];
+    [_artwork.layer addSublayer:_motion];
     [self sgr_fitVeil];
     _motionScrolls = [NSHashTable weakObjectsHashTable];
     SGRObserveVisibility(self, ^{ [weakSelf sgr_motionHierarchyChanged]; });
