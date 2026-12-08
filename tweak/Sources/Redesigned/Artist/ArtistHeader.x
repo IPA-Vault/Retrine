@@ -117,6 +117,7 @@ extern UIColor *SGRArtistPaletteColor(UIView *view);
 #ifndef SG_ARTIST_HEADER_ARTWORK_TEST
 {
     __weak UIImageView *_artwork;
+    UIView *_stage;
     UIImage *_applePhoto;
     NSString *_artistIdentity;
     SGRArtistArtworkRequest *_request;
@@ -133,18 +134,19 @@ extern UIColor *SGRArtistPaletteColor(UIView *view);
     self.accessibilityElementsHidden = YES;
     self.clipsToBounds = YES;
 
-    _picture = [[UIImageView alloc] initWithFrame:self.bounds];
+    _stage = [[UIView alloc] initWithFrame:self.restBounds];
+    [self.content addSubview:_stage];
+    _picture = [[UIImageView alloc] initWithFrame:_stage.bounds];
     _picture.contentMode = UIViewContentModeScaleAspectFill;
     _picture.clipsToBounds = YES;
-    _picture.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self.content addSubview:_picture];
+    [_stage addSubview:_picture];
     _request = [SGRArtistArtworkRequest new];
-    _motion = [[SGRArtistMotionView alloc] initWithFrame:self.bounds];
-    _motion.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self.content addSubview:_motion];
+    _motion = [[SGRArtistMotionView alloc] initWithFrame:_stage.bounds];
+    [_stage addSubview:_motion];
     if (SGRHeroScrollVeilOn()) {
         _veil = [[SGRHeroVeil alloc] initWithHero:self];
         _veil.stretchesItself = YES;
+        _veil.surface = _stage;
         _veil.art = @[_picture.layer, _motion.layer];
     }
     _adaptive = adaptivePhotoOn();
@@ -178,11 +180,10 @@ extern UIColor *SGRArtistPaletteColor(UIView *view);
     CGRect bounds = self.restBounds;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    // The photo and the clip are resized with the hero, which happened with the veil's placement on them: laid out
-    // again without.
     [_veil artWillLayOut];
-    _picture.frame = bounds;
-    _motion.frame = bounds;
+    _stage.frame = bounds;
+    _picture.frame = _stage.bounds;
+    _motion.frame = _stage.bounds;
     [_veil artDidLayOut];
     [CATransaction commit];
 }

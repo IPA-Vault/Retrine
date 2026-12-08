@@ -101,11 +101,11 @@ static void applyHairline(UIView *row) {
 
 // What a row's credit change touched, and what each was before, to be put back.
 @interface SGRCreditChange : NSObject
-@property (nonatomic, weak) UIView *subtitle, *container, *badge, *otherBadge;
+@property (nonatomic, weak) UIView *subtitle, *container, *badge, *otherBadge, *indicator;
 @property (nonatomic, weak) UILabel *title;
 @property (nonatomic) CGFloat subtitleAlpha, badgeAlpha, otherBadgeAlpha;
 @property (nonatomic) CGRect titleFrame, narrowFrame;
-@property (nonatomic) CGAffineTransform shift;
+@property (nonatomic) CGAffineTransform shift, indicatorShift;
 @property (nonatomic, strong) UIImageView *drawnBadge;
 @end
 
@@ -229,6 +229,8 @@ static BOOL restoreCredit(UIView *cell) {
     // a pass of Spotify's since may have put its own there.
     UILabel *title = change.title;
     if (title && CGAffineTransformEqualToTransform(title.transform, change.shift)) title.transform = CGAffineTransformIdentity;
+    if (change.indicator && CGAffineTransformEqualToTransform(change.indicator.transform, change.indicatorShift))
+        change.indicator.transform = CGAffineTransformIdentity;
     if (title && !CGRectIsNull(change.narrowFrame) && CGRectEqualToRect(title.frame, change.narrowFrame)) title.frame = change.titleFrame;
     if (change.subtitle.alpha == 0) change.subtitle.alpha = change.subtitleAlpha;
     if (change.badge.alpha == 0) change.badge.alpha = change.badgeAlpha;
@@ -401,7 +403,7 @@ static BOOL occupiedCreditLine(UIView *row, UIView *container, UIView *subtitle,
     return NO;
 }
 
-static void applyCredit(UIView *cell, UIView *row, UIView *page, UIView *container, UIView *subtitle, UILabel *title) {
+static void applyCredit(UIView *cell, UIView *row, UIView *page, UIView *container, UIView *subtitle, UILabel *title, UIView *indicator) {
     NSString *album = objc_getAssociatedObject(page, &kArtistKey);
     if (!album) return;
     UILabel *artist = onlyLabel(subtitle);
@@ -443,6 +445,15 @@ static void applyCredit(UIView *cell, UIView *row, UIView *page, UIView *contain
     CGFloat dy = round((CGRectGetMidY(row.bounds) - centre.y) * scale) / scale;
     change.shift = CGAffineTransformMakeTranslation(0, dy);
     title.transform = change.shift;
+    if (indicator && !CGRectIsEmpty(indicator.bounds) && CGAffineTransformIsIdentity(indicator.transform)) {
+        CGFloat offset = CGRectGetMidY([title convertRect:title.bounds toView:row])
+                       - CGRectGetMidY([indicator convertRect:indicator.bounds toView:row]);
+        offset = round(offset * scale) / scale;
+        if (offset != 0) {
+            change.indicator = indicator;
+            indicator.transform = change.indicatorShift = CGAffineTransformMakeTranslation(0, offset);
+        }
+    }
 
     if (badge) {
         UIImageView *drawn = drawnBadgeFor(cell, badge, style);
@@ -1057,7 +1068,7 @@ static void applyRow(UIView *cell, UIView *page) {
     SGRObserveIndicator(cell, wrapper, row, nil, nil, nil);
     UIView *indicator = SGRVisibleThroughRow(wrapper, row) ? wrapper : nil;
     SGROrdinal *number = sg_trackNumbers || bars ? applyOrdinal(cell, row, page, bars, indicator, &mark) : nil;
-    if (hidesCredits()) applyCredit(cell, row, page, container, subtitle, title);
+    if (hidesCredits()) applyCredit(cell, row, page, container, subtitle, title, wrapper);
     if (number) {
         UILabel *title = number.titleLabel;
         number.center = CGPointMake(number.center.x, CGRectGetMidY([title convertRect:title.bounds toView:row]));
@@ -1115,15 +1126,16 @@ static void rowLaidOut(UIView *view) {
 
 #pragma mark - the cells
 
-%group SGROrdinalInsertion
+%group SGRAlbumIndicatorInsertion
 %hook UIView
 - (void)didMoveToWindow {
     %orig;
     if (!self.window || ![self.accessibilityIdentifier isEqual:@"Components.UI.PlayIndicator"]) return;
     for (UIView *cell = self.superview; cell; cell = cell.superview) {
-        if (![ordinalCells containsObject:cell]) continue;
+        SGRCreditChange *credit = objc_getAssociatedObject(cell, &kChangeKey);
+        if (!credit.title && ![ordinalCells containsObject:cell]) continue;
         SGROrdinal *number = objc_getAssociatedObject(cell, &kOrdinal);
-        if (number.superview && !SGRHasMountedBars(cell) && [self isDescendantOfView:number.superview])
+        if (credit.title || (number.superview && !SGRHasMountedBars(cell) && [self isDescendantOfView:number.superview]))
             [cell setNeedsLayout];
         break;
     }
@@ -1235,8 +1247,8 @@ static void motionBatch(UICollectionView *list, NSInteger delta) {
         static SGROrdinalPlayback *playback;
         playback = [SGROrdinalPlayback new];
         SGAddPlayerStateObserver(playback);
-        %init(SGROrdinalInsertion);
     }
+    if (sg_trackNumbers || hidesCredits()) %init(SGRAlbumIndicatorInsertion);
     %init;
     if (hidesCredits()) %init(SGRLoadedCreditLayouts);
     Class list = SGFileprivateViewClass("_TtC32CreativeWorkPlatform_TemplateKitP33_5F894CA2C02A3F3767683E90D6AA015014CollectionView", UICollectionView.class);

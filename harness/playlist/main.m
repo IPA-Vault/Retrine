@@ -871,6 +871,7 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
     // Spotify's own big title. It is the layout's first child and as wide as the page, which is what the
     // block used to be taken for.
     BOOL mix = [NSProcessInfo.processInfo.arguments containsObject:@"mix"];
+    BOOL edges = [NSProcessInfo.processInfo.arguments containsObject:@"veil-edges"];
     UIView *cover = nil, *fullbleed = nil;
     if (mix) {
         fullbleed = box(layout, _TtC28EncoreConsumerMobile_BaseKit26HeaderFullbleedCentralView.class,
@@ -879,7 +880,7 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
         UIView *slot = box(fullbleed, UIView.class, CGRectMake(-10, 0, W + 20, W + 20), nil);
         UIView *slotImage = box(slot, UIView.class, slot.bounds, @"Encore.ImageView");
         UIImageView *slotPicture = [[UIImageView alloc] initWithFrame:slotImage.bounds];
-        slotPicture.image = artwork();
+        slotPicture.image = edges ? veilRedStill() : artwork();
         slotPicture.contentMode = UIViewContentModeScaleAspectFill;
         [slotImage addSubview:slotPicture];
         UIView *fade = box(fullbleed, _TtC19LegacyUI_ECMCoreKit13GradientView.class, CGRectMake(0, 225, W, 86), nil);
@@ -891,7 +892,7 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
         cover = box(layout, UIView.class, CGRectMake(round((W - 182) / 2), 68, 182, 182), @"Components.Header.UI.ArtworkImage");
         UIView *coverImage = box(cover, UIView.class, cover.bounds, @"Encore.ImageView");
         UIImageView *coverPicture = [[UIImageView alloc] initWithFrame:coverImage.bounds];
-        coverPicture.image = artwork();
+        coverPicture.image = edges ? veilRedStill() : artwork();
         coverPicture.contentMode = UIViewContentModeScaleAspectFill;
         [coverImage addSubview:coverPicture];
     }
@@ -1104,12 +1105,16 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
                 }
                 if (entry) {
                     UIImageView *picture = [hero valueForKey:@"picture"];
+                    CALayer *scrim = [hero valueForKey:@"scrim"];
+                    [hero layoutIfNeeded];
+                    HARNESS_CHECK(!hero.layer.mask && scrim.hidden);
                     HARNESS_CHECK(cover.layer.hidden && !picture.hidden);
                     SGSetEnabled(SGRKeyCoverBeside, NO);
                     [layout setNeedsLayout];
                     [layout layoutIfNeeded];
+                    [hero layoutIfNeeded];
                     HARNESS_CHECK(!info.sgr_coverBeside && !cover.layer.hidden && !cover.layer.mask);
-                    HARNESS_CHECK(picture.hidden);
+                    HARNESS_CHECK(picture.hidden && hero.layer.mask && scrim.hidden);
                     SGSetEnabled(SGRKeyCoverBeside, YES);
                 }
             }
@@ -1166,7 +1171,7 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
         [layout setNeedsLayout];
         [layout layoutIfNeeded];
         UIView *hero = wash.subviews.firstObject;
-        UIImageView *picture = (UIImageView *)hero.subviews.firstObject;
+        UIImageView *picture = [hero valueForKey:@"picture"];
         NSLog(@"[harness] state %@: hero %@ in the plane, %@ in the window, picture %@", state,
               NSStringFromCGRect(hero.frame), NSStringFromCGRect([wash convertRect:hero.frame toView:nil]),
               [picture isKindOfClass:UIImageView.class] && picture.image ? @"drawn" : @"EMPTY");
@@ -1204,10 +1209,34 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
     // goes up with it, as at the start of a scroll on the phone; at rest the list is at its adjusted top inset.
     // `veil-card`: the veil is drawn on the picture in Spotify's own square, which only Spotify moves.
     NSString *veil = veilMode();
-    if (veil) {
+    if (veil || edges) {
+        if (edges) {
+            header.frame = CGRectOffset(header.frame, 0, 220);
+            wash.backgroundColor = UIColor.blueColor;
+        }
         CGRect rest = header.frame;
         BOOL card = [veil isEqualToString:@"veil-card"];
         UIView *root = page.view;
+        void (^place)(CGFloat) = ^(CGFloat d) {
+            header.frame = CGRectOffset(rest, 0, -MAX(0, d));
+            list.contentOffset = CGPointMake(0, d - list.adjustedContentInset.top);
+        };
+        if (edges) {
+            HarnessWhen(@"playlist page visible", ^BOOL {
+                return sg_holdChecked && veilFind(root, @"SGRPlaylistHero").window && !veilFind(root, @"SGRFieldVeil") &&
+                       UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+            }, ^{
+                UIView *hero = veilFind(root, @"SGRPlaylistHero");
+                for (NSNumber *d in @[@0, @90, @320]) {
+                    place(d.doubleValue);
+                    [hero layoutIfNeeded];
+                    veilCheckEdge(hero, d.integerValue, NO);
+                }
+                NSLog(@"[harness] PASS playlist veil edges: %@ at 0/90/320", mix ? @"Mix" : @"full cover");
+                exit(0);
+            });
+            return YES;
+        }
         veilRun(root, @"playlist", veil, NO, !card, 2.5, card ? ^UIView *(UIView *hero) {
             NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:root];
             while (queue.count) {
@@ -1217,10 +1246,7 @@ static void buildLikedSongs(UIViewController *page, CGFloat W) {
                 [queue addObjectsFromArray:v.subviews];
             }
             return nil;
-        } : nil, ^(CGFloat d) {
-            header.frame = CGRectOffset(rest, 0, -MAX(0, d));
-            list.contentOffset = CGPointMake(0, d - list.adjustedContentInset.top);
-        });
+        } : ^UIView *(UIView *hero) { return veilPictureSurface(hero); }, place);
         return YES;
     }
     for (NSUInteger i = 0; i < 3; i++) {

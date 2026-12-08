@@ -13,9 +13,54 @@ NSNotificationName const SGRFieldColorDidChangeNotification = @"spotifyglass.red
 NSNotificationName const SGRFieldPaletteDidChangeNotification = @"spotifyglass.redesign.fieldPaletteDidChange";
 
 static const UIEdgeInsets kPageBleed = {600, 0, 600, 0};
+static char kTrackTitleInk;
 
-// Filter the rendered ink, not Spotify's textColor: the latter remains a playback signal and
-// can go back to white on track change without restoring an obsolete color into a reused label.
+static void installTrackTitleDraw(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        SEL draw = @selector(drawTextInRect:);
+        Method method = class_getInstanceMethod(UILabel.class, draw);
+        void (*previous)(UILabel *, SEL, CGRect) = (void *)method_getImplementation(method);
+        method_setImplementation(method, imp_implementationWithBlock(^(UILabel *label, CGRect rect) {
+            UIColor *bright = objc_getAssociatedObject(label, &kTrackTitleInk);
+            if (!bright) { previous(label, draw, rect); return; }
+            NSAttributedString *source = label.attributedText;
+            if (!(source ? source.length : label.text.length)) return;
+            [label.traitCollection performAsCurrentTraitCollection:^{
+                UILabel *renderer = [[UILabel alloc] initWithFrame:label.bounds];
+                renderer.bounds = label.bounds;
+                renderer.semanticContentAttribute = label.semanticContentAttribute;
+                if (renderer.effectiveUserInterfaceLayoutDirection != label.effectiveUserInterfaceLayoutDirection)
+                    renderer.semanticContentAttribute = label.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft
+                        ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+                renderer.font = label.font;
+                renderer.textAlignment = label.textAlignment;
+                renderer.lineBreakMode = label.lineBreakMode;
+                renderer.lineBreakStrategy = label.lineBreakStrategy;
+                renderer.numberOfLines = label.numberOfLines;
+                renderer.adjustsFontSizeToFitWidth = label.adjustsFontSizeToFitWidth;
+                renderer.minimumScaleFactor = label.minimumScaleFactor;
+                renderer.baselineAdjustment = label.baselineAdjustment;
+                renderer.allowsDefaultTighteningForTruncation = label.allowsDefaultTighteningForTruncation;
+                renderer.shadowColor = [label.shadowColor resolvedColorWithTraitCollection:label.traitCollection];
+                renderer.shadowOffset = label.shadowOffset;
+                renderer.enabled = label.enabled;
+                renderer.highlightedTextColor = bright;
+                renderer.highlighted = label.highlighted;
+                if (source) {
+                    NSMutableAttributedString *text = [source mutableCopy];
+                    [text addAttribute:NSForegroundColorAttributeName value:bright range:NSMakeRange(0,text.length)];
+                    renderer.attributedText = text;
+                } else {
+                    renderer.text = label.text;
+                    renderer.textColor = bright;
+                }
+                [renderer drawTextInRect:rect];
+            }];
+        }));
+    });
+}
+
 @interface SGRTrackInk : NSObject
 @property (nonatomic, weak) UIView *cell, *bars;
 @property (nonatomic, weak) UILabel *title;
@@ -27,7 +72,14 @@ static const UIEdgeInsets kPageBleed = {600, 0, 600, 0};
 
 static char kTrackInk;
 @implementation SGRTrackInk
-- (void)clear {
+- (void)setTitleInk:(UIColor *)bright {
+    UILabel *title = _title;
+    UIColor *old = objc_getAssociatedObject(title, &kTrackTitleInk);
+    if (old == bright || [old isEqual:bright]) return;
+    objc_setAssociatedObject(title, &kTrackTitleInk, bright, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [title setNeedsDisplay];
+}
+- (void)clearLayers {
     for (CALayer *layer in _painted) {
         NSMutableArray *filters = [layer.filters mutableCopy];
         [filters removeObject:_filter];
@@ -36,11 +88,21 @@ static char kTrackInk;
     _painted = nil;
     _applied = nil;
 }
-- (void)dealloc {
+- (void)clear {
+    [self setTitleInk:nil];
+    [self clearLayers];
+}
+- (void)detach {
     [self clear];
-    [_title removeObserver:self forKeyPath:@"textColor"];
+    for (NSString *key in @[@"textColor", @"attributedText", @"text"])
+        [_title removeObserver:self forKeyPath:key];
     for (CALayer *layer in _signal)
         for (NSString *key in @[@"hidden", @"opacity", @"bounds"]) [layer removeObserver:self forKeyPath:key];
+    _title = nil;
+    _signal = nil;
+}
+- (void)dealloc {
+    [self detach];
 }
 - (void)paint {
     if (!_title) { [self clear]; return; }
@@ -51,22 +113,25 @@ static char kTrackInk;
         UIColor *token = SGRAccentColor();
         CGFloat r, g, b, a, ar, ag, ab;
         // Picked white must not make every ordinary white title a playing title.
-        playing = token ? _title.textColor == token :
-            [_title.textColor getRed:&r green:&g blue:&b alpha:&a] && [SGRAccent() getRed:&ar green:&ag blue:&ab alpha:&a]
+        UIColor *source = _title.textColor;
+        playing = token ? source == token :
+            [source getRed:&r green:&g blue:&b alpha:&a] && [SGRAccent() getRed:&ar green:&ag blue:&ab alpha:&a]
             && fabs(r - ar) <= .02 && fabs(g - ag) <= .02 && fabs(b - ab) <= .02;
     }
     playing |= _bars != nil;
     CGFloat h, s, v, a;
     if (!playing || ![_color getHue:&h saturation:&s brightness:&v alpha:&a]) {
-        if (_painted) [self clear];
+        [self clear];
         return;
     }
-    NSMutableArray *layers = [NSMutableArray arrayWithObject:_title.layer];
+    UIColor *bright = [UIColor colorWithHue:h saturation:s > 0 ? MIN(.85, MAX(.45, s)) : 0 brightness:MAX(.9, v) alpha:1];
+    [self setTitleInk:bright];
+    NSMutableArray *layers = [NSMutableArray array];
     if (_signal.firstObject) [layers addObject:_signal.firstObject];
     if (_bars) [layers addObjectsFromArray:_bars.layer.sublayers];
     if ([_applied isEqual:_color] && [_painted isEqual:layers]) return;
-    [self clear];
-    UIColor *bright = [UIColor colorWithHue:h saturation:s > 0 ? MIN(.85, MAX(.45, s)) : 0 brightness:MAX(.9, v) alpha:1];
+    [self clearLayers];
+    if (!layers.count) return;
     CGFloat r, g, b;
     [bright getRed:&r green:&g blue:&b alpha:&a];
     const float matrix[] = {0,0,0,r,0, 0,0,0,g,0, 0,0,0,b,0, 0,0,0,1,0};
@@ -88,16 +153,23 @@ static char kTrackInk;
     }
 }
 - (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+    if (object == _title) {
+        if (!_signal.count) [_cell setNeedsLayout];
+        return;
+    }
     if (![change[NSKeyValueChangeNewKey] isEqual:change[NSKeyValueChangeOldKey]]) [_cell setNeedsLayout];
 }
 @end
 
 void SGRFieldForgetTrack(UIView *cell) {
-    if (objc_getAssociatedObject(cell, &kTrackInk)) objc_setAssociatedObject(cell, &kTrackInk, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    SGRTrackInk *ink = objc_getAssociatedObject(cell, &kTrackInk);
+    [ink detach];
+    if (ink) objc_setAssociatedObject(cell, &kTrackInk, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 void SGRFieldStyleTrack(UIView *cell, UILabel *title, UIView *indicator, UIView *bars, UIView *row, UIColor *fieldColor) {
     if (!title) { SGRFieldForgetTrack(cell); return; }
+    installTrackTitleDraw();
     SGRTrackInk *ink = objc_getAssociatedObject(cell, &kTrackInk);
     NSMutableArray *signal = nil;
     if (indicator) {
@@ -113,7 +185,8 @@ void SGRFieldStyleTrack(UIView *cell, UILabel *title, UIView *indicator, UIView 
         ink.cell = cell;
         ink.title = title;
         ink.signal = signal;
-        [title addObserver:ink forKeyPath:@"textColor" options:NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld context:NULL];
+        for (NSString *key in @[@"textColor", @"attributedText", @"text"])
+            [title addObserver:ink forKeyPath:key options:0 context:NULL];
         for (CALayer *layer in signal)
             for (NSString *key in @[@"hidden", @"opacity", @"bounds"])
                 [layer addObserver:ink forKeyPath:key options:NSKeyValueObservingOptionNew | NSKeyValueObservingOptionOld context:NULL];

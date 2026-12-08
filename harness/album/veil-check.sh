@@ -17,6 +17,8 @@ for page in album playlist artist; do
         ffmpeg -nostdin -loglevel error -f lavfi -i color=lime:size=320x500:rate=24 -t 2 \
             -vf "drawbox=x=10:y=10:w=40:h=40:color=yellow:t=fill:enable='lt(t,1)'" \
             -pix_fmt yuv420p "$OUT/build-album/AlbumHarness.app/veil.mp4"
+    elif [ "$page" = artist ]; then
+        cp "$OUT/build-album/AlbumHarness.app/veil.mp4" "$OUT/build-artist/ArtistHarness.app/veil.mp4"
     fi
     xcrun simctl install "$UDID" "$OUT/build-$page"/*.app
 done
@@ -46,6 +48,9 @@ run() {
 }
 
 VEIL="-spotifyglass.redesign.hero.scrollVeil YES"
+run com.vojta.artistharness "PASS artist veil edges" veil-edges $VEIL -spotifyglass.redesign.artist.motion NO
+run com.vojta.playlistharness "PASS playlist veil edges: full cover" veil-edges $VEIL -spotifyglass.redesign.playlist.fullCover YES
+run com.vojta.playlistharness "PASS playlist veil edges: Mix" veil-edges mix $VEIL -spotifyglass.redesign.playlist.fullCover NO
 for full in YES NO; do
     run com.vojta.albumharness "PASS album veil edges" veil-edges $VEIL -spotifyglass.redesign.album.fullCover "$full"
 done

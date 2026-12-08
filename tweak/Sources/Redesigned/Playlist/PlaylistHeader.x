@@ -113,6 +113,7 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
 @implementation SGRPlaylistHero {
     CAGradientLayer *_scrim, *_dissolve;   // the dissolve is the layer's mask
     __weak UIImageView *_cover;
+    UIView *_surface;
     UITapGestureRecognizer *_tap;
 }
 
@@ -124,11 +125,12 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     self.accessibilityLabel = SGL(@"settings.playlist.cover_viewer.cover", @"Playlist cover");
     self.clipsToBounds = YES;
 
-    _picture = [[UIImageView alloc] initWithFrame:self.bounds];
+    _surface = [[UIView alloc] initWithFrame:self.bounds];
+    [self addSubview:_surface];
+    _picture = [[UIImageView alloc] initWithFrame:_surface.bounds];
     _picture.contentMode = UIViewContentModeScaleAspectFill;
     _picture.clipsToBounds = YES;
-    _picture.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self addSubview:_picture];
+    [_surface addSubview:_picture];
 
     // Above the picture's own layer whatever else is added to the view later.
     _scrim = [CAGradientLayer layer];
@@ -184,7 +186,7 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     _picture.hidden = squareOnly;
     _scrim.hidden = squareOnly;
     _veil.art = squareOnly ? @[] : @[_picture.layer];
-    _veil.surface = squareOnly ? _cover : nil;
+    _veil.surface = squareOnly ? _cover : _surface;
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldReceiveTouch:(UITouch *)touch {
@@ -219,9 +221,9 @@ static UIView *firstOfClass(UIView *root, Class wanted) {
     CGRect bounds = self.bounds;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    // The picture is resized with the hero, which happened with the veil's placement on it: laid out again without.
     [_veil artWillLayOut];
-    if (_veil) _picture.frame = bounds;
+    _surface.frame = bounds;
+    _picture.frame = _surface.bounds;
     _scrim.frame = CGRectMake(0, 0, bounds.size.width, MIN(kTopScrim, bounds.size.height));
     CGFloat height = MAX(1, bounds.size.height), fade = round(height * kDissolve);
     _dissolve.frame = bounds;
