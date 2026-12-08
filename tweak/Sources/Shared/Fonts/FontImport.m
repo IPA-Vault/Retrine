@@ -5,6 +5,8 @@
 #import <CoreText/CoreText.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import <fcntl.h>
+#import <limits.h>
+#import <stdlib.h>
 #import <sys/stat.h>
 #import <unistd.h>
 #import "Core/SGCore.h"
@@ -273,6 +275,39 @@ static BOOL preflight(NSArray<NSURL *> *picked, NSMutableArray<NSURL *> *scoped)
     return YES;
 }
 
+static void removePickerCopies(NSArray<NSURL *> *picked) {
+    NSString *bundleID = NSBundle.mainBundle.bundleIdentifier;
+    if (!picked.count || !SGImportSafeFilename(bundleID)) return;
+    NSString *tmpPath = NSTemporaryDirectory();
+    char resolvedTmp[PATH_MAX];
+    if (!realpath(tmpPath.fileSystemRepresentation, resolvedTmp)) return;
+    NSString *inboxName = [bundleID stringByAppendingString:@"-Inbox"];
+    NSString *inboxPath = [tmpPath stringByAppendingPathComponent:inboxName];
+    NSString *resolvedInboxPath = [[NSFileManager.defaultManager stringWithFileSystemRepresentation:resolvedTmp length:strlen(resolvedTmp)]
+                                   stringByAppendingPathComponent:inboxName];
+    const int flags = O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC;
+    int tmp = open(resolvedTmp, flags);
+    if (tmp < 0) return;
+    int inbox = openat(tmp, inboxName.fileSystemRepresentation, flags);
+    close(tmp);
+    if (inbox < 0) return;
+    struct stat owned;
+    if (fstat(inbox, &owned) == 0) {
+        for (NSURL *url in picked) @autoreleasepool {
+            NSString *leaf = url.lastPathComponent;
+            if (!url.isFileURL || !SGImportSafeFilename(leaf)) continue;
+            NSString *parentPath = url.URLByDeletingLastPathComponent.path;
+            if (![parentPath isEqualToString:inboxPath] && ![parentPath isEqualToString:resolvedInboxPath]) continue;
+            struct stat parent, entry;
+            if (lstat(parentPath.fileSystemRepresentation, &parent) == 0 &&
+                parent.st_dev == owned.st_dev && parent.st_ino == owned.st_ino &&
+                fstatat(inbox, leaf.fileSystemRepresentation, &entry, AT_SYMLINK_NOFOLLOW) == 0 && S_ISREG(entry.st_mode))
+                unlinkat(inbox, leaf.fileSystemRepresentation, 0);
+        }
+    }
+    close(inbox);
+}
+
 static void import(NSArray<NSURL *> *picked, void (^done)(UIAlertController *)) {
     NSArray *selection = SGFontSelectionSnapshot();
     NSUInteger generation = ++sg_importGeneration;
@@ -306,6 +341,7 @@ static void import(NSArray<NSURL *> *picked, void (^done)(UIAlertController *)) 
         [copied addObject:name];
     }
     for (NSURL *url in scoped) [url stopAccessingSecurityScopedResource];
+    removePickerCopies(picked);
     NSString *family = fonts ? SGFontSingleFamily(families) : nil;
     NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
     BOOL replacing = family && copied.count == picked.count;
@@ -445,7 +481,7 @@ static BOOL pickerAttached(UIViewController *owner, UIDocumentPickerViewControll
     if (pending) return;
     UIViewController *owner = SGTopController();
     if (!owner.viewIfLoaded.window || owner.presentedViewController || owner.isBeingDismissed) return;
-    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFont] asCopy:NO];
+    UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFont] asCopy:YES];
     SGFontPicker *delegate = pending = [SGFontPicker new];
     delegate.presenter = owner;
     delegate.picker = picker;

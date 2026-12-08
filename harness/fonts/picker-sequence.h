@@ -58,7 +58,7 @@ void harnessPickerSequence(void) {
     __block BOOL finished = NO;
     [SGFontPicker pick:^{ finished = YES; }];
     UIDocumentPickerViewController *sheet = owner.sheet;
-    HARNESS_CHECK(sheet);
+    HARNESS_CHECK(sheet && sheet.documentPickerMode == UIDocumentPickerModeImport);
     view.attached = NO;
     [sheet.delegate documentPicker:sheet didPickDocumentsAtURLs:@[[NSURL URLWithString:@"invalid:font"]]];
     __block BOOL read = NO;
