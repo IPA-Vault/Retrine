@@ -290,12 +290,25 @@ UIColor *SGCardBackground(void) { return [UIColor colorWithRed:0x1C / 255.0 gree
 const CGFloat SGTileRowInset = 16 + 29 + 13;
 
 UIImage *SGTileImageTinted(NSString *symbol, UIColor *color) {
+    if (!symbol || !color) return nil;
+    static NSCache<NSArray *, UIImage *> *tiles;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        tiles = [NSCache new];
+        tiles.countLimit = 64;
+    });
+    // A system color is drawn in its dark appearance, the one the pages wear, whatever the phone's.
+    color = [color resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
+    UIGraphicsImageRendererFormat *format = UIGraphicsImageRendererFormat.defaultFormat;
+    CGFloat red, green, blue, alpha;
+    NSArray *key = [color getRed:&red green:&green blue:&blue alpha:&alpha]
+        ? @[[symbol copy], @(red), @(green), @(blue), @(alpha), @(format.scale)] : nil;
+    UIImage *cached = key ? [tiles objectForKey:key] : nil;
+    if (cached) return cached;
     UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:16 weight:UIImageSymbolWeightMedium];
     UIImage *glyph = [[UIImage systemImageNamed:symbol withConfiguration:config] imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
     CGRect box = CGRectMake(0, 0, 29, 29);
-    // A system color is drawn in its dark appearance, the one the pages wear, whatever the phone's.
-    color = [color resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
-    UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:box.size] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+    UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:box.size format:format] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         [color setFill];
         [[UIBezierPath bezierPathWithRoundedRect:box cornerRadius:7] fill];
         // A wide glyph is fitted inside the square's padding rather than over its edge.
@@ -304,7 +317,9 @@ UIImage *SGTileImageTinted(NSString *symbol, UIColor *color) {
         size = CGSizeMake(size.width * fit, size.height * fit);
         [glyph drawInRect:CGRectMake((box.size.width - size.width) / 2, (box.size.height - size.height) / 2, size.width, size.height)];
     }];
-    return [tile imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+    tile = [tile imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+    if (key) [tiles setObject:tile forKey:key];
+    return tile;
 }
 
 UIImage *SGTileImage(NSString *symbol) {

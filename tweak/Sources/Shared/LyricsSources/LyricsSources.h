@@ -296,7 +296,7 @@ void SGLyricsGetTextIn(SGLyricsRequestContext *context, NSURL *url, void (^done)
 void SGLyricsGetTextTransformIn(SGLyricsRequestContext *context, NSURL *url, id (^transform)(NSString *), void (^done)(id));
 void SGLyricsPostJSONTransformIn(SGLyricsRequestContext *context, NSURL *url, NSDictionary *headers, id body, id (^transform)(id), void (^done)(id));
 void SGLyricsSourceRequestIn(SGLyricsRequestContext *context, NSURL *url, NSDictionary *headers, NSData *body, void (^done)(NSData *, NSInteger));
-// QQ's crypt=0 lyric field: base64 UTF-8 or zlib-compressed QRC, then ordinary LRC.
+// QQ's crypt=0 lyric field: hex-encrypted zlib or base64 UTF-8/zlib, carrying QRC or LRC.
 SGLyricsResult *SGQQMusicResult(id payload);
 // Aggregate diagnostic count only; transports also record the outcome on their invocation context.
 void SGLyricsNoteReply(NSURLResponse *response, NSError *error);
@@ -479,6 +479,7 @@ NSArray<SGKaraokeLine *> *SGLyricsPieceLines(NSString *body, BOOL krc);
 NSString *SGLyricsMatchKey(NSString *text);
 NSString *SGLyricsHansTitle(NSString *title);
 NSString *SGLyricsChineseTitleKey(NSString *title);
+NSString *SGLyricsChineseTitleKeyWithoutGuest(NSString *title);
 BOOL SGLyricsOtherScriptCredit(NSString *credit, NSString *lead);
 NSString *SGLyricsLeadArtist(NSString *artist);
 BOOL SGLyricsSameArtist(NSString *credited, NSString *artist);

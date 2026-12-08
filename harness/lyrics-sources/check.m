@@ -294,8 +294,13 @@ static void checkQQWordsAndArtists(void) {
     NSString *qrc = @"<QrcInfos><LyricInfo><Lyric_1 LyricContent=\"[ar:Fixture]\n"
         "[1234,2000]Sun(1234,111)rise (1345,222)&amp; (1700,50)go(2000,333)\n"
         "[5000,700]你(5000,123)好(5500,200)\"/></LyricInfo></QrcInfos>";
-    for (NSNumber *zipped in @[@NO, @YES]) {
-        SGLyricsResult *result = SGQQMusicResult(qqPayload(qrc, zipped.boolValue));
+    // Same XML, zlib level 1, zero-filled last block, encrypted independently with wangqr/QQMusicDES.
+    NSString *hex = @"374E6EC424FD19E5d42dcdf2e21f0d5d977de00c85449a7cf913c9f565dbc5124059904901c6fe0e"
+        "17ac69827619adaa8f60bdb388dc43b0dc685f413fd21ed9ffaa75424c1949c15765eef32f4ac645"
+        "7da668ec4a5ee2e60d53c53f7028094f7cd69aebb6c225689beb7dcaa24e05748886cad98f416cef"
+        "8ac0507c1ead0c7365444aa81f25cdb6663f901aac998dafe4c63ad44d78e616";
+    for (NSString *wire in @[hex, qqPayload(qrc, NO), qqPayload(qrc, YES)]) {
+        SGLyricsResult *result = SGQQMusicResult(wire);
         CHECK(result.wordTimed && result.synced && result.karaokeLines.count == 2);
         SGKaraokeLine *line = result.karaokeLines[0];
         CHECK(line.start == 1234 && line.end == 3234 && line.timing == SGKaraokeTimingWords);
@@ -308,7 +313,13 @@ static void checkQQWordsAndArtists(void) {
         CHECK(line.words[0].start == 5000 && line.words[0].end == 5123);
         CHECK(line.words[1].start == 5500 && line.words[1].end == 5700);
     }
-    for (NSString *bad in @[@"", @"not base64!", @"eJw=", @"////"]) CHECK(!SGQQMusicResult(bad));
+    NSString *extraBlock = [hex stringByAppendingString:@"0000000000000000"];
+    CHECK(!SGQQMusicResult(extraBlock));
+    for (NSString *bad in @[@"", @"not base64!", @"eJw=", @"////", @"abc", @"01234567",
+        @"9BCD223398A0FF7E", @"8b3a9874a3e22cec", // decrypts to raw "[00:01]X" without zlib
+        [hex substringToIndex:hex.length - 16],
+        [hex stringByPaddingToLength:2 * (1 << 20) + 16 withString:@"0" startingAtIndex:0]])
+        CHECK(!SGQQMusicResult(bad));
     CHECK(!SGQQMusicResult(@42));
     for (NSString *bad in @[
         @"<q LyricContent=\"[100,20]word(100,999999999999999999999999999999999999)\"/>",
@@ -342,29 +353,43 @@ static void checkQQWordsAndArtists(void) {
     CHECK(!SGLyricsSameArtist(@"xIUx", @"IU"));
 
     SGLyricsQuery *query = [SGLyricsQuery new];
-    query.title = @"Fixture";
+    for (NSString *catalog in @[@"Royal Blue (ft. Rapeter)", @"Royal Blue（FEAT. X）", @"Royal Blue [ft X]",
+                                 @"Royal Blue【featuring X】", @"Royal Blue (feat X)"])
+        CHECK([SGLyricsChineseTitleKeyWithoutGuest(catalog) isEqual:@"royalblue"]);
+    CHECK([SGLyricsChineseTitleKeyWithoutGuest(@"Come (With Me)") isEqual:@"comewithme"]);
+    CHECK([SGLyricsChineseTitleKeyWithoutGuest(@"Title (Live) (ft. X)") isEqual:@"titlelive"]);
+    CHECK([SGLyricsChineseTitleKeyWithoutGuest(@"Title (feat. X]") isEqual:@"titlefeatx"]);
+    CHECK([SGLyricsChineseTitleKeyWithoutGuest(@"Title [feat.   ]") isEqual:@"titlefeat"]);
+    CHECK([SGLyricsChineseTitleKeyWithoutGuest(@"(ft. X) Title") isEqual:@"ftxtitle"]);
+    query.title = @"(feat. X)";
     query.artist = @"IU";
     query.seconds = 200;
-    __block NSUInteger lyricRequests = 0;
+    sg_answer = ^id(NSURL *url, id body) { CHECK(NO); return nil; };
+    CHECK(!sourceAnswer(SGQQMusicAsk, query));
+    query.title = @"Royal Blue";
+    NSMutableArray *qrcRequests = [NSMutableArray array];
     __block BOOL fallback = NO;
-    __block NSString *fallbackPayload = @"9BCD223398A0FF7E";
+    __block NSString *fallbackPayload = extraBlock;
     sg_answer = ^id(NSURL *url, NSDictionary *body) {
         CHECK(NSThread.isMainThread);
-        if (!body) return qqList(@"song", @[@{@"id": @"2", @"name": @"Fixture", @"singer": @"IU"}]);
+        if (!body) {
+            if ([url.query containsString:@"key=IU"]) return qqList(@"singer", @[@{@"name": @"IU", @"id": @"9"}]);
+            return qqList(@"song", @[@{@"id": @"2", @"name": @"Royal Blue (ft. Rapeter)", @"singer": @""}]);
+        }
         if (body[@"req"]) return qqReply(@"req", @{@"tracks": @[
-            @{@"id": @2, @"title": @"Fixture", @"interval": @200, @"singer": @[@{@"name": @"IU"}]}]});
+            @{@"id": @2, @"title": @"Royal Blue (ft. Rapeter)", @"interval": @200, @"singer": @[@{@"name": @"IU", @"id": @0}]}]});
         NSDictionary *params = body[@"music.musichallSong.PlayLyricInfo.GetPlayLyricInfo"][@"param"];
         CHECK([params[@"songID"] isEqual:@2] && [params[@"crypt"] isEqual:@0]);
-        lyricRequests++;
+        [qrcRequests addObject:params[@"qrc"]];
         NSString *payload = fallback ? ([params[@"qrc"] boolValue] ? fallbackPayload :
-            qqPayload(@"[00:01.234]fallback", NO)) : qqPayload(qrc, YES);
+            qqPayload(@"[00:01.234]fallback", NO)) : hex;
         return qqReply(@"music.musichallSong.PlayLyricInfo.GetPlayLyricInfo", @{@"lyric": payload});
     };
-    CHECK(sourceAnswer(SGQQMusicAsk, query).wordTimed && lyricRequests == 1);
+    CHECK(sourceAnswer(SGQQMusicAsk, query).wordTimed && [qrcRequests isEqual:@[@1]]);
     fallback = YES;
-    lyricRequests = 0;
+    [qrcRequests removeAllObjects];
     SGLyricsResult *answer = sourceAnswer(SGQQMusicAsk, query);
-    CHECK(answer.synced && !answer.wordTimed && lyricRequests == 2);
+    CHECK((answer.synced && !answer.wordTimed && [qrcRequests isEqual:@[@1, @0]]));
     CHECK(answer.karaokeLines[0].start == 1234 && [SGKaraokeLineText(answer.karaokeLines[0]) isEqual:@"fallback"]);
     // A bad clock beside a good one must reject the QRC, not become part of a genuinely timed word.
     for (NSString *row in @[
@@ -381,6 +406,7 @@ static void checkQQWordsAndArtists(void) {
         CHECK(mixed.synced && !mixed.wordTimed);
         CHECK(mixed.karaokeLines[0].start == 1234 && [SGKaraokeLineText(mixed.karaokeLines[0]) isEqual:@"fallback"]);
     }
+    query.title = @"Fixture";
     sg_answer = ^id(NSURL *url, id body) {
         if ([url.host isEqual:@"krcs.kugou.com"]) return @{@"candidates": @[
             @{@"id": @"wrong", @"accesskey": @"k", @"song": @"Fixture", @"singer": @"MIURA", @"duration": @200000},

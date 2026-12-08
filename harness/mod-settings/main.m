@@ -479,6 +479,15 @@ static NSString *styleName(UIUserInterfaceStyle style) {
 @end
 
 static void pageStyleChecks(void) {
+    UIColor *dynamic = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return traits.userInterfaceStyle == UIUserInterfaceStyleDark ? UIColor.redColor : UIColor.blueColor;
+    }];
+    UIImage *tile = SGTileImageTinted(@"star", dynamic);
+    HARNESS_CHECK(tile && tile == SGTileImageTinted(@"star", UIColor.redColor));
+    HARNESS_CHECK(tile != SGTileImageTinted(@"heart", dynamic));
+    HARNESS_CHECK(tile != SGTileImageTinted(@"star", UIColor.blueColor));
+    HARNESS_CHECK(tile.renderingMode == UIImageRenderingModeAlwaysOriginal && CGSizeEqualToSize(tile.size, CGSizeMake(29, 29)));
+    HARNESS_CHECK(!SGTileImageTinted(nil, dynamic) && !SGTileImageTinted(@"star", nil));
     SGInformationPresenter *presenter = [SGInformationPresenter new];
     SGPresentInformation(presenter, @"Information", @"Details");
     UIAlertController *alert = presenter.information;
