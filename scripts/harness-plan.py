@@ -290,7 +290,7 @@ SKIP_PARTS = {"build", ".build"}
 # use their process name even when CFFIXED_USER_HOME points somewhere else.
 SHARED_PREFERENCE_DOMAINS = {
     "check": {
-        "appearance-page", "driver", "fonts", "genius-lyrics", "gesture-hold", "home-tiles", "local-files", "lyrics-sources",
+        "appearance-page", "driver", "genius-lyrics", "gesture-hold", "home-tiles", "local-files", "lyrics-sources",
         "lyrics-translation", "native-declutter", "player",
         "prefs", "radio-modes", "spicy-lyrics", "ui-refinements", "update",
     },

@@ -124,6 +124,7 @@ static void checkInboxCopies(NSURL *font, NSURL *picks, NSURL *installedFolder) 
     HARNESS_CHECK(bundleID.length);
     NSString *name = [bundleID stringByAppendingString:@"-Inbox"];
     NSURL *inbox = [[NSURL fileURLWithPath:NSTemporaryDirectory()] URLByAppendingPathComponent:name isDirectory:YES];
+    if ([fm fileExistsAtPath:inbox.path]) HARNESS_CHECK([fm removeItemAtURL:inbox error:nil]);
     HARNESS_CHECK([fm createDirectoryAtURL:inbox withIntermediateDirectories:NO attributes:nil error:nil]);
     NSURL *selected = [inbox URLByAppendingPathComponent:@"Picked.otf"];
     HARNESS_CHECK([fm copyItemAtURL:font toURL:selected error:nil]);
@@ -188,6 +189,7 @@ static void checkInboxCopies(NSURL *font, NSURL *picks, NSURL *installedFolder) 
 
 int main(void) { @autoreleasepool {
     extern void harnessPickerSequence(void);
+    [NSUserDefaults.standardUserDefaults removePersistentDomainForName:NSBundle.mainBundle.bundleIdentifier];
     harnessPickerSequence();
     [NSFileManager.defaultManager removeItemAtURL:libraryFolder() error:nil];
     install(@"nanumgothic");
