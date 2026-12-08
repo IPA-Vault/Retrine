@@ -379,5 +379,101 @@ class RepoRulesTests(unittest.TestCase):
         self.assertRegex("\n".join(rules.check(self.root)), r"Makefile:2: .*missing .*pixie_target\.py")
 
 
+class CheckStringsPlistFallbackTests(unittest.TestCase):
+    VALID = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" '
+        '"http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n'
+        '<plist version="1.0">\n'
+        '<dict>\n'
+        '\t<key>CFBundleIdentifier</key>\n'
+        '\t<string>com.retrine.tweak.resources</string>\n'
+        '</dict>\n'
+        '</plist>\n'
+    )
+
+    def _lint(self, content):
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "Info.plist"
+            path.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))
+            rules.STRINGS["lint_plist_fallback"](str(path))
+
+    def test_accepts_valid_info_plist(self):
+        self._lint(self.VALID)
+        with_scalars = self.VALID.replace(
+            "</dict>",
+            "\t<key>N</key><integer>42</integer>\n"
+            "\t<key>Padded</key><integer>0042</integer>\n"
+            "\t<key>Hex</key><integer>0x2a</integer>\n"
+            "\t<key>MaxU64</key><integer>18446744073709551615</integer>\n"
+            "\t<key>MinI64</key><integer>-9223372036854775808</integer>\n"
+            "\t<key>F</key><real>1.5</real>\n"
+            "\t<key>NaN</key><real>nan</real>\n"
+            "\t<key>Inf</key><real>+infinity</real>\n"
+            "\t<key>D</key><date>2025-01-01T00:00:00Z</date>\n"
+            "\t<key>B</key><data>YWJj</data>\n"
+            "\t<key>T</key><true/>\n"
+            "</dict>",
+        )
+        self._lint(with_scalars)
+
+    def test_rejects_invalid_plist_structure_without_plutil(self):
+        bad_cases = {
+            "unknown-root-tag": self.VALID.replace("<plist ", "<plst ").replace("</plist>", "</plst>"),
+            "unknown-inner-tag": self.VALID.replace("<string>", "<strng>").replace("</string>", "</strng>"),
+            "odd-dict-children": self.VALID.replace("\t<string>com.retrine.tweak.resources</string>\n", ""),
+            "non-key-in-dict": self.VALID.replace("<key>CFBundleIdentifier</key>", "<string>CFBundleIdentifier</string>"),
+            "non-dict-root": self.VALID.replace("<dict>\n\t<key>CFBundleIdentifier</key>\n\t<string>com.retrine.tweak.resources</string>\n</dict>", "<array/>"),
+            "underscore-integer": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<integer>1_000</integer>"),
+            "trailing-space-integer": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<integer>42 </integer>"),
+            "trailing-newline-integer": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<integer>42\n</integer>"),
+            "overflow-integer": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<integer>18446744073709551616</integer>"),
+            "underflow-integer": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<integer>-9223372036854775809</integer>"),
+            "underscore-real": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<real>1_000.5</real>"),
+            "trailing-space-real": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<real>1.5 </real>"),
+            "signed-nan-real": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<real>+nan</real>"),
+            "trailing-garbage-date": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<date>2025-01-01T00:00:00Zoops</date>"),
+            "trailing-space-date": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<date>2025-01-01T00:00:00Z </date>"),
+            "leading-space-date": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<date> 2025-01-01T00:00:00Z</date>"),
+            "invalid-base64-data": self.VALID.replace("<string>com.retrine.tweak.resources</string>", "<data>not!base64</data>"),
+            "malformed-xml": "<plist><broken>",
+            "non-plist-text": "not a plist",
+        }
+        expected = (
+            ValueError,
+            rules.STRINGS["ET"].ParseError,
+            rules.STRINGS["plistlib"].InvalidFileException,
+            rules.STRINGS["ExpatError"],
+        )
+        for name, payload in bad_cases.items():
+            with self.subTest(case=name):
+                with self.assertRaises(expected):
+                    self._lint(payload)
+
+    def test_main_exits_nonzero_on_invalid_root_tag_when_plutil_missing(self):
+        import io, runpy, shutil
+        from contextlib import redirect_stderr, redirect_stdout
+        with tempfile.TemporaryDirectory() as td:
+            bundle = Path(td) / "Retrine.bundle"
+            shutil.copytree(Path(__file__).resolve().parent.parent / "tweak/layout/Library/Application Support/Retrine.bundle", bundle)
+            info = bundle / "Info.plist"
+            info.write_text(info.read_text(encoding="utf-8").replace("<plist ", "<plst ").replace("</plist>", "</plst>"), encoding="utf-8")
+            mod = runpy.run_path(str(Path(__file__).with_name("check-strings.py")))
+            g = mod["main"].__globals__
+            g["BUNDLE"] = str(bundle)
+            g["problems"].clear()
+            orig_which = g["shutil"].which
+            g["shutil"].which = lambda _name: None
+            err = io.StringIO()
+            try:
+                with redirect_stdout(io.StringIO()), redirect_stderr(err):
+                    with self.assertRaises(SystemExit) as ctx:
+                        mod["main"]()
+            finally:
+                g["shutil"].which = orig_which
+            self.assertEqual(ctx.exception.code, 1)
+            self.assertIn("invalid plist", err.getvalue())
+
+
 if __name__ == "__main__":
     unittest.main()

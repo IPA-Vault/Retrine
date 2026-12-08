@@ -9,7 +9,9 @@ those keys and texts; every other .lproj has the same keys, and each translation
 (kind and number, in argument order; %2$@ may reorder them); the bundle's Info.plist and tables lint; and the
 source files pass no new untranslated text to a row, section, alert, label or title list (scripts/strings-allow.txt
 lists the deliberate exceptions, such as brand names)."""
-import os, re, subprocess, sys, shutil
+import base64, datetime, os, plistlib, re, subprocess, sys, shutil
+import xml.etree.ElementTree as ET
+from xml.parsers.expat import ExpatError
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 SOURCES = os.path.join(ROOT, 'tweak', 'Sources')
@@ -221,6 +223,84 @@ def scan_sources():
                     ui.append((rel, text.count('\n', 0, s) + 1, text_))
     return used, ui
 
+PLIST_VALUE_TAGS = frozenset({'dict', 'array', 'string', 'integer', 'real', 'true', 'false', 'date', 'data'})
+PLIST_INT_RE = re.compile(r'^[+-]?(?:0[xX][0-9A-Fa-f]+|[0-9]+)\Z')
+PLIST_REAL_RE = re.compile(
+    r'^(?:[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?|[+-]?(?:inf|infinity)|nan)\Z',
+    re.IGNORECASE,
+)
+PLIST_DATE_RE = re.compile(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\Z')
+PLIST_INT_MIN = -(1 << 63)
+PLIST_INT_MAX = (1 << 64) - 1
+
+def _validate_plist_element(elem):
+    tag = elem.tag
+    if tag not in PLIST_VALUE_TAGS:
+        raise ValueError(f'unknown plist tag <{tag}>')
+    if tag == 'dict':
+        if (elem.text or '').strip():
+            raise ValueError('unexpected text inside <dict>')
+        children = list(elem)
+        if len(children) % 2 != 0:
+            raise ValueError('<dict> has odd number of children')
+        for i in range(0, len(children), 2):
+            key_elem, val_elem = children[i], children[i + 1]
+            if key_elem.tag != 'key' or len(key_elem) != 0:
+                raise ValueError(f'expected leaf <key> in <dict>, found <{key_elem.tag}>')
+            if (key_elem.tail or '').strip() or (val_elem.tail or '').strip():
+                raise ValueError('unexpected text inside <dict>')
+            _validate_plist_element(val_elem)
+    elif tag == 'array':
+        if (elem.text or '').strip():
+            raise ValueError('unexpected text inside <array>')
+        for child in elem:
+            if (child.tail or '').strip():
+                raise ValueError('unexpected text inside <array>')
+            _validate_plist_element(child)
+    elif tag in ('true', 'false'):
+        if len(elem) != 0 or (elem.text or '').strip():
+            raise ValueError(f'<{tag}> must be empty')
+    else:
+        if len(elem) != 0:
+            raise ValueError(f'<{tag}> cannot have child elements')
+        raw_text = elem.text or ''
+        if tag == 'integer':
+            text = raw_text.lstrip()
+            if not PLIST_INT_RE.match(text):
+                raise ValueError(f'invalid <integer> value {raw_text!r}')
+            base = 16 if text.lstrip('+-').startswith(('0x', '0X')) else 10
+            value = int(text, base)
+            if not (PLIST_INT_MIN <= value <= PLIST_INT_MAX):
+                raise ValueError(f'<integer> out of 64-bit range: {raw_text!r}')
+        elif tag == 'real':
+            text = raw_text.lstrip()
+            if not PLIST_REAL_RE.match(text):
+                raise ValueError(f'invalid <real> value {raw_text!r}')
+        elif tag == 'date':
+            if not PLIST_DATE_RE.match(raw_text):
+                raise ValueError(f'invalid <date> value {raw_text!r}')
+            datetime.datetime.strptime(raw_text, '%Y-%m-%dT%H:%M:%SZ')
+        elif tag == 'data':
+            compact = re.sub(r'\s+', '', raw_text)
+            base64.b64decode(compact, validate=True)
+
+def lint_plist_fallback(path):
+    """Strict plist check used when macOS plutil is unavailable."""
+    with open(path, 'rb') as f:
+        raw = f.read()
+    if raw.startswith(b'bplist00'):
+        data = plistlib.loads(raw, fmt=plistlib.FMT_BINARY)
+    else:
+        root = ET.fromstring(raw)
+        if root.tag != 'plist':
+            raise ValueError(f'unexpected root tag <{root.tag}>')
+        if (root.text or '').strip() or len(root) != 1 or (root[0].tail or '').strip():
+            raise ValueError('<plist> must contain a single root value')
+        _validate_plist_element(root[0])
+        data = plistlib.loads(raw, fmt=plistlib.FMT_XML)
+    if not isinstance(data, dict):
+        raise ValueError('Info.plist root is not a dictionary')
+
 def main():
     sync = '--sync' in sys.argv
     used, ui = scan_sources()
@@ -253,13 +333,17 @@ def main():
     for rel, line, text in ui:
         if ('*', text) in allowed or (rel, text) in allowed: continue
         problem(f'{rel}:{line}: untranslated text {text!r}: wrap it in SGL(@"key", ...) or list it in scripts/strings-allow.txt')
+    info_plist = os.path.join(BUNDLE, 'Info.plist')
     if shutil.which('plutil'):
-        targets = [os.path.join(BUNDLE, 'Info.plist')] + [os.path.join(BUNDLE, d, 'Localizable.strings') for d in ['en.lproj'] + langs]
+        targets = [info_plist] + [os.path.join(BUNDLE, d, 'Localizable.strings') for d in ['en.lproj'] + langs]
         for t in targets:
             r = subprocess.run(['plutil', '-lint', t], capture_output=True, text=True)
             if r.returncode: problem(f'plutil: {r.stdout.strip() or r.stderr.strip()}')
     else:
-        print('check-strings: plutil not found, the plist lint is skipped')
+        try:
+            lint_plist_fallback(info_plist)
+        except (OSError, plistlib.InvalidFileException, ET.ParseError, ExpatError, ValueError) as exc:
+            problem(f'{os.path.relpath(info_plist, ROOT)}: invalid plist: {exc}')
     for p in problems: print('check-strings:', p, file=sys.stderr)
     print(f'check-strings: {len(english)} keys, {len(langs)} translation(s), {len(problems)} problem(s)')
     sys.exit(1 if problems else 0)
