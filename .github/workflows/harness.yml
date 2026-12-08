@@ -43,6 +43,11 @@ jobs:
           fetch-depth: 0
       - name: Check harness selection
         run: python3 -B -m unittest discover -s scripts -p test_harness_plan.py
+      - name: Check runner starvation recovery
+        run: |
+          python3.12 -m venv "$RUNNER_TEMP/runner-starvation"
+          "$RUNNER_TEMP/runner-starvation/bin/python" -m pip install --only-binary=:all: PyYAML==6.0.2
+          "$RUNNER_TEMP/runner-starvation/bin/python" -B .github/tests/test_runner_starvation.py
       - name: Check Safari link mapping
         run: node --test harness/open-in-retrine-safari.test.js
       - name: Check bilingual release notes
@@ -69,9 +74,10 @@ jobs:
     name: Runner watchdog
     needs: plan
     if: >-
-      always() && needs.plan.result == 'success' &&
+      needs.plan.result == 'success' &&
       github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository &&
-      github.actor != 'dependabot[bot]' && fromJSON(github.run_attempt) < 2 && needs.plan.outputs.any == 'true'
+      github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]' &&
+      fromJSON(github.run_attempt) < 3 && needs.plan.outputs.any == 'true'
     permissions:
       actions: write
     uses: ./.github/workflows/runner-queue-watchdog.yml
