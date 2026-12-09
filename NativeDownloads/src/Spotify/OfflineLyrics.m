@@ -43,7 +43,6 @@ static uint64_t sg_nextEpoch;
 static uint64_t sg_allRemovedEpoch;
 static uint64_t sg_lastRemovalEpoch;
 static NSMutableDictionary<NSString *, NSNumber *> *sg_entityRemovedEpoch;
-static NSMutableDictionary<NSString *, NSNumber *> *sg_entityRequestedEpoch;
 static NSMutableDictionary<NSString *, NSNumber *> *sg_trackRemovedEpoch;
 static NSMutableDictionary<NSString *, NSNumber *> *sg_trackRequestedEpoch;
 static NSMutableDictionary<NSString *, NSNumber *> *sg_readingAdd;
@@ -51,7 +50,6 @@ static NSMutableDictionary<NSString *, NSNumber *> *sg_readingAdd;
 static void ensureState(void) {
     if (sg_readingAdd) return;
     sg_entityRemovedEpoch = [NSMutableDictionary dictionary];
-    sg_entityRequestedEpoch = [NSMutableDictionary dictionary];
     sg_trackRemovedEpoch = [NSMutableDictionary dictionary];
     sg_trackRequestedEpoch = [NSMutableDictionary dictionary];
     sg_readingAdd = [NSMutableDictionary dictionary];
@@ -59,12 +57,6 @@ static void ensureState(void) {
 
 static void recordRemovalEpoch(NSMutableDictionary<NSString *, NSNumber *> *table, NSString *key, uint64_t epoch) {
     if ([table[key] unsignedLongLongValue] < epoch) table[key] = @(epoch);
-}
-
-static BOOL removalSuperseded(uint64_t removeStartEpoch, NSString *entity) {
-    if (sg_allRemovedEpoch > removeStartEpoch) return YES;
-    if (entity && [sg_entityRequestedEpoch[entity] unsignedLongLongValue] > removeStartEpoch) return YES;
-    return NO;
 }
 
 static id strictScalar(NSArray *fields, unsigned number, unsigned wire, id fallback) {
@@ -125,7 +117,7 @@ static void verifyRemovedBatch(NSArray<NSString *> *tracks, NSUInteger offset, u
 static void verifyRemovedTracks(NSArray<NSString *> *tracks, uint64_t removeStartEpoch, NSString *entity,
                                 NSUInteger attempt, BOOL anyConfirmed) {
     ensureState();
-    if (removalSuperseded(removeStartEpoch, entity)) return;
+    if (sg_allRemovedEpoch > removeStartEpoch) return;
     NSMutableArray<NSString *> *active = [NSMutableArray array];
     for (NSString *track in tracks) {
         if ([sg_trackRequestedEpoch[track] unsignedLongLongValue] <= removeStartEpoch) [active addObject:track];
@@ -138,7 +130,7 @@ static void verifyRemovedTracks(NSArray<NSString *> *tracks, uint64_t removeStar
 static void verifyRemovedBatch(NSArray<NSString *> *tracks, NSUInteger offset, uint64_t removeStartEpoch,
                                NSString *entity, NSUInteger attempt, BOOL anyConfirmed,
                                NSMutableArray<NSString *> *confirmed, NSMutableArray<NSString *> *remaining) {
-    if (removalSuperseded(removeStartEpoch, entity)) return;
+    if (sg_allRemovedEpoch > removeStartEpoch) return;
     if (offset >= tracks.count) {
         // Re-check request epochs at publish time: a track confirmed in an earlier batch may have
         // been re-downloaded while a later batch was in flight. Record removeStartEpoch (not a
@@ -159,11 +151,7 @@ static void verifyRemovedBatch(NSArray<NSString *> *tracks, NSUInteger offset, u
             if ([sg_trackRequestedEpoch[track] unsignedLongLongValue] <= removeStartEpoch) [stillRemaining addObject:track];
         }
         if (!stillRemaining.count) {
-            if (entity && anyConfirmed) {
-                recordRemovalEpoch(sg_entityRemovedEpoch, entity, removeStartEpoch);
-                if (sg_readingAdd[entity] && [sg_readingAdd[entity] unsignedLongLongValue] < removeStartEpoch)
-                    [sg_readingAdd removeObjectForKey:entity];
-            }
+            if (entity && anyConfirmed) recordRemovalEpoch(sg_entityRemovedEpoch, entity, removeStartEpoch);
             return;
         }
         if (attempt + 1 >= kVerifyMaxAttempts) return;
@@ -179,7 +167,7 @@ static void verifyRemovedBatch(NSArray<NSString *> *tracks, NSUInteger offset, u
     for (NSString *track in batch) [request appendData:SAPProtoBytes(1, [track dataUsingEncoding:NSUTF8StringEncoding])];
     SAPCallReadOnlyServiceCancellable(SAPOfflineService, @"GetItems", request, ^(NSData *data, NSString *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (removalSuperseded(removeStartEpoch, entity)) return;
+            if (sg_allRemovedEpoch > removeStartEpoch) return;
             NSDictionary<NSString *, NSNumber *> *states = error ? nil : parseOfflineItems(data, batch);
             for (NSString *track in batch) {
                 if ([sg_trackRequestedEpoch[track] unsignedLongLongValue] > removeStartEpoch) continue;
@@ -199,7 +187,6 @@ void SAPRequestOfflineLyrics(NSString *uri, NSArray *trackURLs) {
         ensureState();
         uint64_t epoch = ++sg_nextEpoch;
         if (trackURLs.count) {
-            if (entityURI(uri, @"album") || entityURI(uri, @"playlist")) sg_entityRequestedEpoch[uri] = @(epoch);
             NSArray<NSString *> *tracks = tracksIn(trackURLs);
             for (NSString *track in tracks) sg_trackRequestedEpoch[track] = @(epoch);
             post(SAPOfflineLyricsRequestedNotification, tracks);
@@ -207,7 +194,6 @@ void SAPRequestOfflineLyrics(NSString *uri, NSArray *trackURLs) {
             sg_trackRequestedEpoch[uri] = @(epoch);
             post(SAPOfflineLyricsRequestedNotification, @[uri]);
         } else if (entityURI(uri, @"album") || entityURI(uri, @"playlist")) {
-            sg_entityRequestedEpoch[uri] = @(epoch);
             // The native UI and the transport both report one album download: read its tracks once
             // unless a removal occurred after that read began.
             if (sg_readingAdd[uri] && [sg_readingAdd[uri] unsignedLongLongValue] > sg_lastRemovalEpoch) return;

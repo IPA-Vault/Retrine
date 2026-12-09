@@ -285,8 +285,9 @@ int main(void) {
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.08]];
         NSCAssert(removed == removedBefore, @"A fresh download supersedes an older in-flight removal readback");
 
-        // R1: Turning a playlist off then back on while the removal's GetItems is outstanding must
-        // neither publish the stale removal nor discard the newer playlist membership read.
+        // R1: Turning a playlist off then back on while the removal's GetItems is outstanding: if
+        // the old removal confirms before the new membership read returns, it stamps its request
+        // epoch so the newer playlist membership read still survives.
         holdGetItems = YES;
         holdPlaylist = YES;
         [heldGetItems removeAllObjects];
@@ -307,12 +308,45 @@ int main(void) {
         dispatch_block_t heldRemoveGetItems = heldGetItems[0];
         [heldGetItems removeObjectAtIndex:0];
         heldRemoveGetItems();
-        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
-        NSCAssert(removed == removedBefore, @"Re-downloading a playlist supersedes its pending removal readback");
+        runUntil(^BOOL { return removed == removedBefore + 1; });
+        NSCAssert(removed == removedBefore + 1 && [lastRemoved isEqual:@[track]],
+                  @"Confirmed removal finishes before the new membership read returns");
         redownloadListReply(@{@"items": @[track]}, nil);
         runUntil(^BOOL { return received == receivedBefore + 1; });
         NSCAssert(received == receivedBefore + 1 && [lastRequested isEqual:@[track]],
                   @"Pending removal completion must not discard a newer playlist re-download");
+
+        // R3: Turning a playlist off (A, B), removing A from the playlist, and turning downloads
+        // back on (B only) where the new membership read finishes before the old GetItems reply
+        // must protect B while still finishing verified cleanup for former member A.
+        [heldGetItems removeAllObjects];
+        playlistReply = nil;
+        offlineStates[track] = @0;
+        offlineStates[track2] = @0;
+        removedBefore = removed;
+        receivedBefore = received;
+        SAPRemoveOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^r3RemoveListReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        r3RemoveListReply(@{@"items": @[track, track2]}, nil);
+        runUntil(^BOOL { return heldGetItems.count == 1; });
+        SAPRequestOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^r3RedownloadListReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        r3RedownloadListReply(@{@"items": @[track2]}, nil);
+        runUntil(^BOOL { return received == receivedBefore + 1; });
+        NSCAssert(received == receivedBefore + 1 && [lastRequested isEqual:@[track2]],
+                  @"New playlist download requested only remaining member B");
+        callsBefore = getItemsCalls;
+        dispatch_block_t r3GetItems = heldGetItems[0];
+        [heldGetItems removeObjectAtIndex:0];
+        r3GetItems();
+        runUntil(^BOOL { return removed == removedBefore + 1; });
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.04]];
+        NSCAssert(removed == removedBefore + 1 && [lastRemoved isEqual:@[track]] && getItemsCalls == callsBefore,
+                  @"Changed-membership re-download must protect B and still remove former member A");
 
         // R1 (independent track removal): confirming an older track removal while a newer playlist
         // membership read is pending stamps the removal's start epoch, not completion time. Even if
