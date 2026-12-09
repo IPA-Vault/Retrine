@@ -1,6 +1,7 @@
 // Player redesign: the cover sits on the field with continuous corners and a soft shadow, and shrinks
-// back while playback is paused, the way the Music app's does. Spotify's lyric preview under it, and the cover's size
-// beside it, are Spotify's, as its own lyrics setting has them.
+// back while playback is paused, the way the Music app's does. Where Spotify's lyric preview under it is hidden
+// (PlayerLyricLine.x, SGRPlayerHidesPreview), the cover keeps its whole square over the preview's room
+// (SGRPlayerReserveCover); where it shows, the cover's size beside it is Spotify's.
 //
 // Tree (trees/clean/player/01.txt:36-43): CoverArtCellImpl > ... > CoverArtTiltView 354x354 > an
 // ElementView the same size > ImageViewProxy > Encore.ImageView (clips) > UIImageView, with

@@ -834,6 +834,7 @@ static CGFloat visibleChipTop(UIView *host, CGRect area) {
 }
 
 static void refreshEmptyStrip(UIView *host);
+static void keepRoomUnderCover(UIView *host);
 
 // With the lyric clock off, follow the inputs to the same chip measurement.
 // Watch only the floating unit (including its masks); sublayers changes catch
@@ -1191,6 +1192,7 @@ static void refreshEmptyStrip(UIView *host) {
     // With the line on, placement already watches this same unit for chip movement.
     if (!SGRPlayerLyricLineOn()) watchLineChip(root);
     SGRPlayerEmptyStripIn(empty ? host : nil);
+    if (!SGRPlayerLyricLineOn()) keepRoomUnderCover(host);
 }
 
 // Spotify's own lyric preview under the cover, beside the tilt view, shown when Spotify's lyrics setting has it:
@@ -1281,11 +1283,30 @@ static void settlePreview(UIView *host, UIView *tilt, BOOL takes) {
     // A hand-over found by an update rather than a pass (the switch set where no notification says so, lines kept)
     // measures the room again on the player's next pass.
     if (takes != sg_takesPreview) {
-        SGLog(@"redesign player: the line under the cover %@ Spotify's lyric preview",
-              takes ? @"takes the place of" : @"gives the place back to");
+        SGLog(@"redesign player: Spotify's lyric preview under the cover %@", takes ? @"hidden" : @"given back");
         sg_takesPreview = takes;
         [host setNeedsLayout];
     }
+}
+
+// With the line off, the room under the cover stays empty (SGRPlayerHidesPreview) and the cover keeps its whole square
+// over the room Spotify left the preview and any empty floating strip; a clip playing in its place is left as it is.
+static void keepRoomUnderCover(UIView *host) {
+    UIView *tilt = SGRPlayerShowingCover().superview;
+    if (!host || ![tilt isDescendantOfView:host]) return;
+    BOOL hides = SGRPlayerHidesPreview(NO, host.bounds.size.height > host.bounds.size.width, NO);
+    settlePreview(host, tilt, hides);
+    CGRect normal = hides && !SGRPlayerMotionShowing()
+        ? SGRPlayerNormalCover(host, tilt, CGRectGetWidth(CGRectInset(host.bounds, 3 * SGRGrid, 0))) : CGRectNull;
+    SGRPlayerReserveCover(CGRectIsNull(normal) ? nil : tilt, CGRectIsNull(normal) ? 0 : normal.size.width);
+}
+
+// A cover or a preview in the player laid out: the line follows the cover, or the cover keeps its room.
+static void coverLaidOut(UIView *view) {
+    UIView *host = sg_host;
+    if (!host || !lineActive() || ![view isDescendantOfView:host]) return;
+    if (SGRPlayerLyricLineOn()) placeLine();
+    else keepRoomUnderCover(host);
 }
 
 static void placeLine(void) {
@@ -1320,7 +1341,7 @@ static void placeLine(void) {
     line.chipArea = CGRectNull;
     line.normalSide = 0;
     line.ownedTilt = nil;
-    BOOL wants = title && SGRPlayerLineTakesPreview(YES, host.bounds.size.height > host.bounds.size.width, playingTrackSynced());
+    BOOL wants = title && SGRPlayerHidesPreview(YES, host.bounds.size.height > host.bounds.size.width, playingTrackSynced());
     CGRect stackFrame = stack ? [host convertRect:stack.bounds fromView:stack] : CGRectNull;
     CGRect anchor = title ? [host convertRect:title.bounds fromView:title] : stackFrame;
     if (clear && stack && host.bounds.size.height > host.bounds.size.width) {
@@ -1416,33 +1437,30 @@ static void holdPreviewMargin(UIView *preview, UIView *host) {
     SGRPlayerHoldMargin(preview, across ? (rtl ? right : left) : SGRPlayerSideMargin);
 }
 
-// The cover's own layout (PlayerArtwork.x sizes it there): the line follows where the cover now is. Only the
-// player's covers, not the now playing bar's.
+// The cover's own layout (PlayerArtwork.x sizes it there): the line follows where the cover now is, or the cover keeps
+// its room. Only the player's covers, not the now playing bar's.
 %group SGRLyricPreviewLayout
 %hook _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView
 - (void)layoutSubviews {
     %orig;
-    UIView *host = sg_host;
-    if (host && lineActive() && [(UIView *)self isDescendantOfView:host]) placeLine();
+    coverLaidOut((UIView *)self);
 }
 %end
 
 // Spotify's own lyric preview (9.1.90) gets its height when its lyrics arrive, after the cover's last pass: the line
-// stands down there and then rather than on the player's next layout. While the line takes its place, its passes
-// (and the older LyricsContainerView's) are where Spotify sets its alpha back, and where it is hidden again.
+// stands down there and then rather than on the player's next layout. While it is hidden, its passes (and the older
+// LyricsContainerView's) are where Spotify sets its alpha back, and where it is hidden again.
 %hook _TtC25Lyrics_NPVElementsKitImpl24LyricsElementWrapperView
 - (void)layoutSubviews {
     %orig;
-    UIView *host = sg_host;
-    if (host && lineActive() && [(UIView *)self isDescendantOfView:host]) placeLine();
+    coverLaidOut((UIView *)self);
 }
 %end
 
 %hook _TtC22Lyrics_NPVContainerKit19LyricsContainerView
 - (void)layoutSubviews {
     %orig;
-    UIView *host = sg_host;
-    if (host && lineActive() && [(UIView *)self isDescendantOfView:host]) placeLine();
+    coverLaidOut((UIView *)self);
 }
 %end
 %end
@@ -1603,8 +1621,8 @@ static void watchPreviewTaps(UIView *preview) {
             if (SGRPlayerLyricLineOn()) placeLine();
             else refreshEmptyStrip(sg_host);
         }];
+    %init(SGRLyricPreviewLayout);
     if (SGRPlayerLyricLineOn()) {
-        %init(SGRLyricPreviewLayout);
 #if SG_DRIVER
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil
             usingBlock:^(NSNotification *note) { flushChip(YES); }];
