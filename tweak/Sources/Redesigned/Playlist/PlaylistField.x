@@ -20,6 +20,7 @@
 #import "Playlist.h"
 
 NSString *const SGRPlaylistListIdentifier = @"SPTFreeTierPlaylistTableView";
+NSString *const SGRCollectionArtistListIdentifier = @"CollectionArtistView.tableView";
 
 static char kFieldKey;
 
@@ -108,7 +109,7 @@ static SGRArtworkField *putFieldUnder(UIView *page) {
 - (void)layoutSubviews {
     %orig;
     UIView *list = (UIView *)self;
-    if (![list.accessibilityIdentifier isEqualToString:@"CollectionArtistView.tableView"]) return;
+    if (![list.accessibilityIdentifier isEqualToString:SGRCollectionArtistListIdentifier]) return;
     if (list.backgroundColor && SGIsBaseSurface(list.backgroundColor.CGColor)) list.backgroundColor = UIColor.clearColor;
 }
 %end

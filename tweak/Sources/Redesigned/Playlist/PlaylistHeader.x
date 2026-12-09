@@ -765,8 +765,11 @@ static void applyHeader(UIView *layout) {
     CGRect stacked;
     SGRHeaderInfo *info = applyInfo(block, headerRoot, headerVC, &stacked);
     UIView *page = SGRPlaylistPageOf(layout);
-    UIView *list = SGRFindByIdentifier(page, SGRPlaylistListIdentifier, &kListKey);
-    UIScrollView *scroll = [list isKindOfClass:UIScrollView.class] ? (UIScrollView *)list : nil;
+    UIScrollView *scroll = (UIScrollView *)SGFindRemembered(page, &kListKey, ^BOOL(UIView *v) {
+        return [v isKindOfClass:UIScrollView.class] &&
+            ([v.accessibilityIdentifier isEqualToString:SGRPlaylistListIdentifier] ||
+             [v.accessibilityIdentifier isEqualToString:SGRCollectionArtistListIdentifier]);
+    });
     BOOL tabletCover = cover && plane && layout.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad;
 
     // How far the page is pulled down past the top: the plane grows by that much and the block moves with it,

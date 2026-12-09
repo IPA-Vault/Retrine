@@ -37,6 +37,7 @@ UIViewController *SGRPlaylistSettingsPage(void);
 
 // The page's list (trees/clean/playlist/02.txt:23).
 extern NSString *const SGRPlaylistListIdentifier;
+extern NSString *const SGRCollectionArtistListIdentifier;
 // PlaylistMenu.x. The row of curation pills over the first track (own-playlist/01.txt:33).
 extern NSString *const SGRPlaylistCurationIdentifier;
 // The page keeps the curation row the cell `cell` is laying out, so the ⋯ sheet has Spotify's own Sort and

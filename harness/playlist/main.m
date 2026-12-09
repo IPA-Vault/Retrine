@@ -205,6 +205,9 @@ static void verifyMixActions(UIView *root, BOOL independent) {
 
 #pragma mark - Spotify's classes, by name
 
+@interface _TtC27CollectionArtist_ArtistImpl30CollectionArtistViewController : UIViewController @end
+@implementation _TtC27CollectionArtist_ArtistImpl30CollectionArtistViewController @end
+
 @interface _TtC35ListUXPlatform_FreeTierPlaylistImpl17FTPViewController : UIViewController
 - (void)sgr_creatorFired;
 - (void)sgr_pillFired:(UIView *)pill;
@@ -569,9 +572,17 @@ static void buildLikedSongs(UIViewController *page, UIScrollView *list, CGFloat 
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         BOOL checkClip = [NSProcessInfo.processInfo.arguments containsObject:@"check-clip"];
         if (checkClip) {
+            if (!list.superview) {
+                [layout layoutIfNeeded];
+                UIView *info = veilFind(layout, @"SGRHeaderInfo");
+                HARNESS_CHECK(info.window && !info.layer.mask);
+                [page.view insertSubview:list belowSubview:header];
+                [layout setNeedsLayout];
+            }
             list.contentOffset = CGPointMake(0, -list.adjustedContentInset.top);
             [layout layoutIfNeeded];
-            HARNESS_CHECK(veilFind(layout, @"SGRHeaderInfo").layer.mask);
+            if ([page isKindOfClass:_TtC35ListUXPlatform_FreeTierPlaylistImpl17FTPViewController.class])
+                HARNESS_CHECK(veilFind(layout, @"SGRHeaderInfo").layer.mask);
         }
         block.frame = CGRectMake(0, 129.33, 386, 108.67);
         [layout setNeedsLayout];
@@ -600,7 +611,16 @@ static void buildLikedSongs(UIViewController *page, UIScrollView *list, CGFloat 
             veilCheckBarClip(info);
             place(0);
             HARNESS_CHECK(!info.layer.mask);
-            NSLog(@"[harness] PASS coverless playlist clips under the bar and clears at rest");
+            if ([page isKindOfClass:_TtC35ListUXPlatform_FreeTierPlaylistImpl17FTPViewController.class]) {
+                UIWindow *window = page.view.window;
+                UIViewController *artist = [_TtC27CollectionArtist_ArtistImpl30CollectionArtistViewController new];
+                window.rootViewController = artist;
+                UITableView *table = [[UITableView alloc] initWithFrame:window.bounds];
+                table.accessibilityIdentifier = @"CollectionArtistView.tableView";
+                buildLikedSongs(artist, table, W);
+                return;
+            }
+            NSLog(@"[harness] PASS coverless playlist clips under the bar and clears at rest on FTP and CollectionArtist");
             exit(0);
         }
     });
