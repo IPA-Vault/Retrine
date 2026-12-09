@@ -4,9 +4,9 @@
 // up beside it, and fades the Apple Music style lines (Redesigned/Lyrics/SGRKaraokeView.h) into the
 // room that frees between the title and the progress bar. Tapping it again puts the cover back.
 //
-// Nothing of Spotify's is taken apart for it. The cover is the Kit's now playing artwork drawn again
-// in a view of the redesign's own, flown from where Spotify's cover is drawn to where the thumbnail
-// belongs, while Spotify's list of covers goes to alpha 0 underneath: one view to move instead of a
+// Nothing of Spotify's is taken apart for it. The cover is the Kit's now playing artwork, or the picture Spotify's own
+// cover draws while the Kit's has not been read (thumbPicture), drawn again in a view of the redesign's own, flown
+// from where Spotify's cover is drawn to where the thumbnail belongs, while Spotify's list of covers goes to alpha 0 underneath: one view to move instead of a
 // paging list of them, and the two pictures are the same one, so the swap is not seen. The title row
 // is Spotify's own unit translated, the way PlayerFooter.x moves the footer's controls -- a transform
 // survives the stack view laying its arranged views out again -- and narrowed by PlayerTitle.x by as much
@@ -44,6 +44,7 @@
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Player.h"
+#import "PlayerCoverSlot.h"
 #import "PlayerLyricLine.h"
 #import "PlayerQueue.h"
 
@@ -128,6 +129,16 @@ static BOOL sg_orderedForVoiceOver;         // the player's accessibilityElement
 static __weak UIView *sg_replacedCoverList;
 static void setOpen(BOOL open, BOOL animated);
 static void forgetPreview(void);
+
+// The cover's picture for the thumbnail: the Kit's while it is the playing track's, else the one Spotify's cover draws
+// from its own store (the Kit's fetch can fail offline, keeping the last track's, where Spotify still shows the cover),
+// so the lyrics never wait on a fetch.
+static UIImage *thumbPicture(void) {
+    NSString *owner = nil;
+    UIImage *kit = SGRNowPlayingArtwork(&owner, NULL);
+    if (kit && [owner isEqualToString:SGURIString(SGPlayerState().track.URI)]) return kit;
+    return SGRPlayerSlotBitmap(SGRPlayerShowingCover()).image;
+}
 
 // Issue #33: the pixels alone can't distinguish a narrower native tilt from
 // a smaller image inside it. Capture the still-open page on app resign, not
@@ -1346,13 +1357,6 @@ static void setOpen(BOOL open, BOOL animated) {
         SGLog(@"redesign player: the lyrics have nowhere to go (stage %.0fx%.0f, lift %.0f)", l.stage.size.width, l.stage.size.height, l.lift);
         return;
     }
-    // The thumbnail is the Kit's picture drawn again, and Spotify's cover goes as it appears: without a
-    // picture there would be a hole where the cover was, so the cover stays and the lyrics wait.
-    UIImage *picture = SGRNowPlayingArtwork(NULL, NULL);
-    if (open && !picture) {
-        SGLog(@"redesign player: no artwork read yet, the lyrics stay down");
-        return;
-    }
     NSUInteger generation = ++sg_openGeneration;
     abandonStageTurn();
     if (!open) setAlone(NO, NO);
@@ -1377,7 +1381,8 @@ static void setOpen(BOOL open, BOOL animated) {
     // Under Reduce Motion the lines only fade, without growing.
     CGAffineTransform entering = SGRReduceMotion() ? CGAffineTransformIdentity : CGAffineTransformMakeScale(kLyricsEnterScale, kLyricsEnterScale);
     if (open) {
-        overlay.cover.image = SGRNowPlayingArtwork(NULL, NULL);
+        // Spotify's cover goes as the thumbnail appears: the same picture, whether the Kit's has been read or not.
+        overlay.cover.image = thumbPicture();
         overlay.stage.alpha = 0;
         overlay.stage.transform = entering;
         fillStage(overlay, sg_queuePage, l, (SGRStageTurn){.animated = NO});
@@ -2078,7 +2083,7 @@ BOOL SGRPlayerLyricsNone(void) {
             return;
         }
         SGRPlayerLyricsOverlay *overlay = objc_getAssociatedObject(sg_host, &kOverlayKey);
-        overlay.cover.image = SGRNowPlayingArtwork(NULL, NULL);
+        overlay.cover.image = thumbPicture();
     }];
     SGRequireClasses(@[
         @"_TtC19NowPlaying_ViewImpl24NowPlayingViewController",

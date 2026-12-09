@@ -1380,7 +1380,7 @@ static void loadLyrics(void) {
     if (!mix) cover.image = picture;
     _cover = cover;
     cover.contentMode = UIViewContentModeScaleAspectFill;
-    if (stripCheck || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"artwork", @"still", @"motion", @"cd"] containsObject:scenario()]) {
+    if (stripCheck || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"artwork", @"still", @"motion", @"cd", @"lyrics-open-offline"] containsObject:scenario()]) {
         UIView *proxy = box(coverElement, NSClassFromString(@"_TtC22NowPlaying_ElementsKitP33_1D6A1393FEB35D7207F503DA17E7748E14ImageViewProxy"), coverElement.bounds, nil);
         UIView *image = box(proxy, NSClassFromString(@"_TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView"), proxy.bounds, @"Encore.ImageView");
         [image addSubview:cover];
@@ -1631,6 +1631,46 @@ static void loadLyrics(void) {
             return host.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
                    SGRNowPlayingArtwork(NULL, NULL) && SGRPlayerLyricsAvailable();
         }, ^{ [self checkLyricsOpen:player info:info]; });
+        return YES;
+    }
+    if ([scenario() isEqual:@"lyrics-open-offline"]) {
+        // Offline the Kit's fetch of a cover fails while Spotify still draws the cover from its own store: the lyrics open
+        // all the same, the thumbnail drawing Spotify's picture, with no picture read yet (the first track) and with the
+        // last track's still kept (a later one).
+        UIImageView *(^thumbnail)(void) = ^UIImageView *{
+            for (UIView *view in host.subviews)
+                if ([NSStringFromClass(view.class) isEqualToString:@"SGRPlayerLyricsOverlay"]) return [view valueForKey:@"cover"];
+            return nil;
+        };
+        UIImage *first = self->_cover.image;
+        HarnessWhen(@"lyrics for the first track, no artwork fetched", ^BOOL{
+            return host.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+                   SGRPlayerLyricsAvailable();
+        }, ^{
+            HARNESS_CHECK(!SGRNowPlayingArtwork(NULL, NULL) && first);
+            SGRPlayerToggleLyrics();
+            afterState(PLAYER_GATE(SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning()), ^{
+                HARNESS_CHECK(thumbnail().window && thumbnail().image == first);
+                SGRPlayerToggleLyrics();
+                serve(imageURI(@"bbbb"), solid(UIColor.cyanColor), 0.2, NO);
+                [self playTrack:@"spotify:track:harnessB" image:imageURI(@"bbbb")];
+                afterState(PLAYER_GATE(!SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning() && SGRNowPlayingArtwork(NULL, NULL)), ^{
+                    UIImage *third = solid(UIColor.greenColor);
+                    serve(imageURI(@"cccc"), solid(UIColor.blueColor), 0.2, YES);
+                    [self playTrack:@"spotify:track:harnessC" image:imageURI(@"cccc")];
+                    self->_cover.image = third;
+                    NSString *owner = nil;
+                    SGRNowPlayingArtwork(&owner, NULL);
+                    HARNESS_CHECK([owner isEqual:@"spotify:track:harnessB"]);
+                    SGRPlayerToggleLyrics();
+                    afterState(PLAYER_GATE(SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning()), ^{
+                        HARNESS_CHECK(thumbnail().window && thumbnail().image == third);
+                        NSLog(@"[harness] lyrics-open-offline checks: 2 of 2 right -- PASS");
+                        exit(0);
+                    });
+                });
+            });
+        });
         return YES;
     }
     if ([scenario() isEqual:@"cancel-dismissal"]) {
@@ -2513,6 +2553,14 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
 }
 
 - (void)start {
+    if ([scenario() isEqual:@"lyrics-open-offline"]) {
+        // Spotify's own picture, which the Kit cannot take as the track's, and the track's picture failing as offline.
+        [self showOnScreen:solid(UIColor.orangeColor)];
+        serve(imageURI(@"aaaa"), solid(UIColor.purpleColor), 0.2, YES);
+        [self playTrack:@"spotify:track:harnessA" image:imageURI(@"aaaa")];
+        [_bar viewDidLayoutSubviews];
+        return;
+    }
     if (getenv("HARNESS_NO_ARTWORK")) {
         [self showOnScreen:nil];
         [self playTrack:@"spotify:track:harnessA" image:nil];
