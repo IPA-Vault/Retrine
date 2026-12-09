@@ -135,6 +135,8 @@ static const CGFloat SGRPlayerVolumeToRow = 50;
 void SGRPlayerCoverStyleChanged(void);
 void SGRPlayerRefreshCoverSpin(void);
 BOOL SGRPlayerReplacedCoverList(UIView *list);
+// Whether `view`'s alpha is currently zeroed by the lyrics overlay (cover list or floating unit).
+BOOL SGRPlayerOverlayFaded(UIView *view);
 
 // The sideways list of covers behind the player, nil until one has laid out.
 UIView *SGRPlayerCoverList(void);

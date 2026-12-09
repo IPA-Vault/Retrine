@@ -45,6 +45,7 @@ BOOL SGNativeUI(void) { return NO; }
 BOOL SGRedesignAvailable(void) { return YES; }
 BOOL SGRStarAddOn(void) { return YES; }
 BOOL SGRPlayerPageOpen(void) { return NO; }
+BOOL SGRPlayerOverlayFaded(UIView *view) { return NO; }
 BOOL SGRPlayerTwoColumns(void) { return NO; }
 BOOL SGRPlayerMotionShowing(void) { return NO; }
 UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *cacheKey) {

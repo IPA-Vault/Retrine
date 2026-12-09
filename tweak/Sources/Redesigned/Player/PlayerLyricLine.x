@@ -599,10 +599,11 @@ BOOL SGRPlayerLyricLineOn(void) {
 
 #pragma mark - the room under the cover
 
-// Whether `view` shows: neither it nor any view above it up to `root` hidden or clear.
+// Whether `view` shows: neither it nor any view above it up to `root` hidden or clear
+// (ignoring alpha the lyrics overlay itself zeroed).
 static BOOL showsIn(UIView *view, UIView *root) {
     for (UIView *v = view; v && v != root.superview; v = v.superview) {
-        if (v.hidden || v.alpha < 0.01) return NO;
+        if (v.hidden || (!SGRPlayerOverlayFaded(v) && v.alpha < 0.01)) return NO;
     }
     return YES;
 }
@@ -644,8 +645,9 @@ static CGRect maskBox(UIView *v, UIView *host) {
     box = CGRectApplyAffineTransform(box, mask.affineTransform);
     return [host convertRect:CGRectOffset(box, mask.position.x, mask.position.y) fromView:v];
 }
-static BOOL chipVisibleThrough(UIView *v, UIView *host, CGRect *clip) {
-    if (v.hidden || v.layer.hidden || v.alpha < .01 || v.layer.opacity < .01 || CGRectIsEmpty(v.bounds)) return NO;
+static BOOL chipVisibleThrough(UIView *v, UIView *host, CGRect *clip, BOOL ignoreOverlayFade) {
+    BOOL overlayFaded = ignoreOverlayFade && SGRPlayerOverlayFaded(v);
+    if (v.hidden || v.layer.hidden || (!overlayFaded && (v.alpha < .01 || v.layer.opacity < .01)) || CGRectIsEmpty(v.bounds)) return NO;
     CGRect bounds = [host convertRect:v.bounds fromView:v];
     if (CGRectIsEmpty(bounds)) return NO;
     if (v.clipsToBounds) *clip = CGRectIntersection(*clip, bounds);
@@ -772,7 +774,11 @@ static void reportChip(UIView *host, CGRect area, CGFloat top, CGFloat titleTop,
     flushChip(NO);
 }
 #endif
-static CGFloat chipTopInBranch(UIView *view, UIView *host, CGRect clip, UIView **winner, BOOL placement) {
+static NSHashTable<UIView *> *sg_pageRestoredFloating;
+
+static CGFloat chipTopInBranch(UIView *view, UIView *host, CGRect clip, UIView **winner, BOOL placement, BOOL ignoreOverlayFade) {
+    if (ignoreOverlayFade && view != host && (SGRPlayerPageOpen() || SGRPlayerOverlayFaded(host)) &&
+        [sg_pageRestoredFloating containsObject:view]) return CGFLOAT_MAX;
     // Parent-local geometry preserves hierarchy and ignores a translation of the whole unit.
     BOOL identified = [view.accessibilityIdentifier isEqualToString:SGVideoSwitchIdentifier];
 #if SG_DRIVER
@@ -787,7 +793,7 @@ static CGFloat chipTopInBranch(UIView *view, UIView *host, CGRect clip, UIView *
 #else
     BOOL record = NO;
 #endif
-    if (!CGRectIsEmpty(clip) && !chipVisibleThrough(view, host, &clip)) clip = CGRectNull;
+    if (!CGRectIsEmpty(clip) && !chipVisibleThrough(view, host, &clip, ignoreOverlayFade)) clip = CGRectNull;
     CGRect visible = CGRectIsEmpty(clip) ? CGRectNull : CGRectIntersection(clip, [host convertRect:view.bounds fromView:view]);
     if (!record && CGRectIsEmpty(clip)) return CGFLOAT_MAX;
     BOOL control = !placement && ([view isKindOfClass:UIControl.class] || [view isKindOfClass:UIVisualEffectView.class]);
@@ -804,7 +810,7 @@ static CGFloat chipTopInBranch(UIView *view, UIView *host, CGRect clip, UIView *
     }
     for (UIView *child in view.subviews) {
         UIView *candidate = nil;
-        CGFloat other = chipTopInBranch(child, host, clip, &candidate, placement);
+        CGFloat other = chipTopInBranch(child, host, clip, &candidate, placement, ignoreOverlayFade);
         if (other < top) { top = other; *winner = candidate; }
     }
     if (owns) { *winner = view; return CGRectGetMinY(visible); }
@@ -823,10 +829,10 @@ static CGFloat visibleChipTop(UIView *host, CGRect area) {
         clip = CGRectIntersection(area, [host convertRect:host.window.bounds fromView:host.window]);
         clip = CGRectIntersection(clip, [host convertRect:floating.bounds fromView:floating]);
         for (UIView *v = floating.superview; v; v = v.superview)
-            if (!chipVisibleThrough(v, host, &clip)) { clip = CGRectNull; break; }
+            if (!chipVisibleThrough(v, host, &clip, NO)) { clip = CGRectNull; break; }
     }
     UIView *winner = nil;
-    CGFloat top = chipTopInBranch(floating, host, clip, &winner, YES);
+    CGFloat top = chipTopInBranch(floating, host, clip, &winner, YES, NO);
 #if SG_DRIVER
     sg_chip = winner;
 #endif
@@ -1092,14 +1098,23 @@ static BOOL reconcileFloatingControls(UIView *host) {
     BOOL attached = floatingUnitAttached(host, unit);
     BOOL eligible = eligibleForFloatingSuppression(host, unit);
     BOOL hideSwitch = SGVideoSwitchHidden();
+    BOOL overlayHolding = SGRPlayerPageOpen() || SGRPlayerOverlayFaded(unit);
+    if (!overlayHolding) [sg_pageRestoredFloating removeAllObjects];
 
     for (UIView *v in [sg_suppressedFloating.allObjects copy]) {
         SGRFloatingSuppressedState *state = objc_getAssociatedObject(v, &kFloatingSuppressKey);
         BOOL isHideSwitch = hideSwitch && [state.suppressedIdentifier isEqualToString:SGVideoSwitchIdentifier];
         BOOL attachedTarget = state && attached && v.window == unit.window && [v isDescendantOfView:unit]
             && [v.accessibilityIdentifier isEqualToString:state.suppressedIdentifier];
+        BOOL nativelyVisible = !v.hidden && v.alpha > 0.01 && !CGRectIsEmpty(v.bounds);
         if (!attachedTarget || (!eligible && !isHideSwitch)
-            || (!isHideSwitch && (v.hidden || v.alpha <= 0.01 || CGRectIsEmpty(v.bounds)))) {
+            || (!isHideSwitch && !nativelyVisible)) {
+            // Remember pills unmasked solely because the lyrics page took the title slot so
+            // cover-room occupancy keeps reflecting the state that returns when lyrics close.
+            if (overlayHolding && attachedTarget && !eligible && !isHideSwitch && nativelyVisible) {
+                if (!sg_pageRestoredFloating) sg_pageRestoredFloating = [NSHashTable weakObjectsHashTable];
+                [sg_pageRestoredFloating addObject:v];
+            }
             restoreFloatingView(v);
         }
     }
@@ -1183,7 +1198,7 @@ static void refreshEmptyStrip(UIView *host) {
                 CGRect strip = [host convertRect:unit.bounds fromView:unit];
                 UIView *winner = nil;
                 empty = !CGRectIsEmpty(strip) && CGRectContainsRect([host convertRect:stack.bounds fromView:stack], strip) &&
-                    chipTopInBranch(unit, unit, unit.bounds, &winner, NO) == CGFLOAT_MAX;
+                    chipTopInBranch(unit, unit, unit.bounds, &winner, NO, NO) == CGFLOAT_MAX;
             }
         }
     } else if (SGVideoSwitchHidden() && floatingUnitAttached(host, unit)) {
@@ -1297,7 +1312,7 @@ static BOOL floatingStripHasVisibleControl(UIView *host) {
     CGRect strip = [host convertRect:unit.bounds fromView:unit];
     if (CGRectIsEmpty(strip) || !CGRectContainsRect([host convertRect:stack.bounds fromView:stack], strip)) return NO;
     UIView *winner = nil;
-    return chipTopInBranch(unit, unit, unit.bounds, &winner, NO) != CGFLOAT_MAX;
+    return chipTopInBranch(unit, unit, unit.bounds, &winner, NO, YES) != CGFLOAT_MAX;
 }
 
 // With the line off, the room under the cover stays empty (SGRPlayerHidesPreview) and the cover keeps its whole square

@@ -34,6 +34,7 @@
 static BOOL sg_redesigned = YES;
 static BOOL sg_starAdd = YES;
 static BOOL sg_pageOpen = NO;
+static __weak UIView *sg_overlayFadedView;
 static BOOL sg_twoColumns = NO;
 static BOOL sg_hideVideoSwitch = NO;
 static BOOL sg_menuAvailable = YES;
@@ -82,6 +83,7 @@ UIColor *SGRAccentColor(void) { return nil; }
 SPTPlayerState *SGPlayerState(void) { return nil; }
 NSString *SGURIString(id uri) { return [uri isKindOfClass:NSString.class] ? uri : nil; }
 BOOL SGRPlayerPageOpen(void) { return sg_pageOpen; }
+BOOL SGRPlayerOverlayFaded(UIView *view) { return sg_overlayFadedView && view == sg_overlayFadedView; }
 BOOL SGRPlayerTwoColumns(void) { return sg_twoColumns; }
 BOOL SGRPlayerMotionShowing(void) { return NO; }
 void SGRBackdropInkObserve(UIView *view, void (^changed)(void)) {}
@@ -420,7 +422,25 @@ static void runChecks(void) {
         [floating viewDidLayoutSubviews];
         check(sg_reservedSide == 0,
               @"lyric-line OFF does not expand cover over a visible non-lyric floating control even with a preview");
+        // R2: overlay fading the floating unit to alpha=0 while lyrics are open must still respect
+        // a visible non-lyric control, and removing it must keep full-size cover even while page-open
+        // temporarily restores the suppressed switch pill.
+        sg_pageOpen = YES;
+        sg_overlayFadedView = floating.view;
+        floating.view.alpha = 0;
+        [floating viewDidLayoutSubviews];
+        check(sg_reservedSide == 0,
+              @"overlay-faded floating unit still respects visible non-lyric control while lyrics are open");
         [fullEpisode removeFromSuperview];
+        [floating viewDidLayoutSubviews];
+        check(sg_reservedTilt == coverTilt && fabs(sg_reservedSide - 345) < 0.5,
+              @"overlay-faded floating unit keeps 345 pt cover when only page-restored switch pill remains");
+        sg_pageOpen = NO;
+        sg_overlayFadedView = nil;
+        floating.view.alpha = 1;
+        [floating viewDidLayoutSubviews];
+        check(isSuppressedByMask(switchCtrl) && sg_reservedTilt == coverTilt && fabs(sg_reservedSide - 345) < 0.5,
+              @"closing lyrics restores switch suppression and keeps 345 pt cover");
         [preview removeFromSuperview];
         [floating viewDidLayoutSubviews];
         check(sg_reservedSide == 0 && sg_emptyStripHost == npv.view,

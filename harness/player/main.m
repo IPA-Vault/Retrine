@@ -2058,8 +2058,42 @@ static void loadLyrics(void) {
                                                       fabs(closeTarget.origin.y - fullCover.origin.y) < 0.5);
                                         afterState(PLAYER_GATE(!SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning() && covers.alpha == 1), ^{
                                             HARNESS_CHECK(CGRectEqualToRect(SGRPlayerCoverFrameIn(host), fullCover));
-                                            NSLog(@"[harness] cover-strip-preview checks: 1 of 1 right -- PASS");
-                                            NSLog(@"[harness] cover-strip-preview passed"); exit(0);
+                                            // R2: with lyric-line OFF, a populated native preview, and a visible non-lyric
+                                            // floating control, opening portrait lyrics fades the floating unit (alpha 0);
+                                            // a layout pass while open must keep the control-respecting 273 pt cover so
+                                            // closing lands on 273 pt rather than expanding to 345 pt.
+                                            unitSpace(YES);
+                                            [parent addSubview:material];
+                                            material.alpha = 1;
+                                            [self layOut];
+                                            [floating viewDidLayoutSubviews];
+                                            [tilt setNeedsLayout];
+                                            [tilt layoutIfNeeded];
+                                            CGRect controlCover = SGRPlayerCoverFrameIn(host);
+                                            HARNESS_CHECK(controlCover.size.width == 273 && floatingView.bounds.size.height == 32);
+                                            SGRPlayerToggleLyrics();
+                                            afterState(PLAYER_GATE(SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning()), ^{
+                                                HARNESS_CHECK(covers.alpha == 0 && floatingView.alpha == 0);
+                                                [self layOut];
+                                                [floating viewDidLayoutSubviews];
+                                                [tilt setNeedsLayout];
+                                                [tilt layoutIfNeeded];
+                                                HARNESS_CHECK(CGRectEqualToRect(SGRPlayerCoverFrameIn(host), controlCover));
+                                                UIView *r2Overlay = firstOfClass(host, @"SGRPlayerLyricsOverlay");
+                                                UIView *r2Thumb = [r2Overlay valueForKey:@"thumb"];
+                                                SGRPlayerToggleLyrics();
+                                                CGRect r2CloseTarget = [host convertRect:r2Thumb.bounds fromView:r2Thumb];
+                                                HARNESS_CHECK(r2Thumb && fabs(r2CloseTarget.size.width - controlCover.size.width) < 0.5 &&
+                                                              fabs(r2CloseTarget.size.height - controlCover.size.height) < 0.5 &&
+                                                              fabs(r2CloseTarget.origin.x - controlCover.origin.x) < 0.5 &&
+                                                              fabs(r2CloseTarget.origin.y - controlCover.origin.y) < 0.5);
+                                                afterState(PLAYER_GATE(!SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning() &&
+                                                                       covers.alpha == 1 && floatingView.alpha > 0.99), ^{
+                                                    HARNESS_CHECK(CGRectEqualToRect(SGRPlayerCoverFrameIn(host), controlCover));
+                                                    NSLog(@"[harness] cover-strip-preview checks: 1 of 1 right -- PASS");
+                                                    NSLog(@"[harness] cover-strip-preview passed"); exit(0);
+                                                });
+                                            });
                                         });
                                     });
                                 });

@@ -127,6 +127,7 @@ static SGRSidePick sg_sidePick;
 static CFTimeInterval sg_lyricsOnOpenUntil;
 static BOOL sg_orderedForVoiceOver;         // the player's accessibilityElements are this file's
 static __weak UIView *sg_replacedCoverList;
+static __weak UIView *sg_fadedFloating;
 static void setOpen(BOOL open, BOOL animated);
 static void forgetPreview(void);
 
@@ -193,6 +194,10 @@ BOOL SGRPlayerReplacedCoverList(UIView *list) {
     return list && list == sg_replacedCoverList;
 }
 
+BOOL SGRPlayerOverlayFaded(UIView *view) {
+    return view && (view == sg_replacedCoverList || view == sg_fadedFloating);
+}
+
 // Restore the actual list we faded to full visibility, not a transient alpha captured during presentation.
 static void replaceCoverList(BOOL replaced) {
     UIView *list = replaced ? SGRPlayerCoverList() : nil;
@@ -202,6 +207,16 @@ static void replaceCoverList(BOOL replaced) {
     }
     if (list) list.alpha = 0;
     SGRPlayerRefreshCoverSpin();
+}
+
+// Restore the actual floating unit we faded to full visibility, keeping its fade distinguishable from Spotify's own.
+static void fadeFloating(BOOL faded) {
+    UIView *unit = faded ? sg_floating.viewIfLoaded : nil;
+    if (unit != sg_fadedFloating) {
+        sg_fadedFloating.alpha = 1;
+        sg_fadedFloating = unit;
+    }
+    if (unit) unit.alpha = 0;
 }
 
 #pragma mark - the wide player's control column
@@ -1408,7 +1423,7 @@ static void setOpen(BOOL open, BOOL animated) {
     };
     void (^fade)(void) = ^{
         overlay.thumb.alpha = !open && fades ? 0 : 1;
-        sg_floating.viewIfLoaded.alpha = open ? 0 : 1;
+        fadeFloating(open);
     };
     void (^show)(void) = ^{
         overlay.stage.alpha = open ? 1 : 0;
@@ -1573,7 +1588,7 @@ static void leaveWide(UIView *host) {
     if (sg_orderedForVoiceOver) host.accessibilityElements = nil;
     sg_orderedForVoiceOver = NO;
     replaceCoverList(NO);
-    sg_floating.viewIfLoaded.alpha = 1;
+    fadeFloating(NO);
     SGRPlayerLyricsChanged();
     SGRPlayerLookChanged();
     SGLog(@"redesign player: one column again (%.0f pt wide)", host.bounds.size.width);
@@ -1608,7 +1623,7 @@ static BOOL placeWide(UIView *host) {
     overlay.stage.alpha = 1;
     overlay.stage.transform = CGAffineTransformIdentity;
     placeTitleRow(l);
-    sg_floating.viewIfLoaded.alpha = 1;
+    fadeFloating(NO);
     replaceCoverList(YES);
     showSide(overlay, sideWantsLyrics() || (wasLyrics && sg_sidePick != SGRSidePickQueue && !SGRPlayerLyricsNone()), NO);
     orderForVoiceOver(host, overlay);
@@ -1732,7 +1747,7 @@ static void replace(void) {
     SGRLyricsLayout l = layoutIn(host, NO);
     if (sg_open && !l.ok) return;
     placeTitleRow(l);
-    sg_floating.viewIfLoaded.alpha = sg_open ? 0 : 1;
+    fadeFloating(sg_open);
     if (!sg_open) return;
     SGRPlayerLyricsOverlay *overlay = objc_getAssociatedObject(host, &kOverlayKey);
     if (!overlay.superview) return;
