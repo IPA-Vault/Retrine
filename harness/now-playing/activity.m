@@ -18,7 +18,7 @@ static NSTimeInterval bridgeCost, singLead;
 extern NSInteger harnessTrackOffset;
 extern double harnessDuration;
 static dispatch_block_t timerFire;
-static NSUInteger fires, sends, ends;
+static NSUInteger fires, sends, ends, arms;
 static NSDate *started;
 static NSDate *sentStart, *sleepEnd, *sentSleepEnd;
 @implementation NSDate (ActivityClock)
@@ -47,6 +47,7 @@ dispatch_time_t HarnessActivityTime(dispatch_time_t when, int64_t delta) {
 }
 void HarnessActivitySetTimer(dispatch_source_t timer, dispatch_time_t start, uint64_t interval, uint64_t leeway) {
     harnessActivityRepeat = interval;
+    arms++;
     if (virtualClock) {
         due = start == DISPATCH_TIME_FOREVER ? INFINITY : start / (double)NSEC_PER_SEC;
         if (start != DISPATCH_TIME_FOREVER) harnessActivityDelay = (int64_t)start - llround(now * NSEC_PER_SEC);
@@ -57,7 +58,7 @@ void HarnessActivitySetTimer(dispatch_source_t timer, dispatch_time_t start, uin
 
 static NSString *sentTranslation, *sentLine;
 static NSArray *sentTitles, *upcoming;
-static NSInteger sentTab;
+static NSInteger sentTab, sentRepeatMode;
 static BOOL sentExplicitBadge;
 static NSUInteger probes;
 @interface SGLiveActivityBridge : NSObject
@@ -81,6 +82,7 @@ static NSUInteger probes;
     sentTranslation = translation;
     sentTitles = titles;
     sentTab = tab;
+    sentRepeatMode = repeatMode;
     sentStart = trackStart;
     sentSleepEnd = timerEnd;
     now += bridgeCost;
@@ -248,6 +250,30 @@ static void cardDeadlines(void) {
     harnessReport(@"panel", @"Panel");
     HARNESS_AWAIT([sentTitles isEqual:@[@"Queued"]]);
     check([sentTitles isEqual:@[@"Queued"]], @"queue-only report updates the panel");
+    app.applicationState = UIApplicationStateBackground;
+    NSUInteger armedBefore = arms;
+    now += 1; harnessPosition(1000);
+    harnessReport(@"panel", @"Panel");
+    drainMain();
+    check(arms == armedBefore, @"unchanged periodic player report does not re-tick");
+    extern BOOL harnessBuffering, harnessRepeatContext;
+    harnessBuffering = YES;
+    now += 2; // position stays at 1000 while buffering
+    harnessReport(@"panel", @"Panel");
+    drainMain();
+    check(arms == armedBefore, @"buffering stall report does not re-tick");
+    harnessBuffering = NO;
+    upcoming = @[harnessState(@"next", @"Queued").track, harnessState(@"later", @"Later").track];
+    harnessReport(@"panel", @"Panel");
+    HARNESS_AWAIT(([sentTitles isEqual:@[@"Queued", @"Later"]]));
+    check(([sentTitles isEqual:@[@"Queued", @"Later"]]), @"locked later-queue report updates the card");
+    harnessRepeatContext = YES;
+    harnessReport(@"panel", @"Panel");
+    HARNESS_AWAIT(sentRepeatMode == 1);
+    check(sentRepeatMode == 1, @"locked repeat-only report updates the card");
+    harnessRepeatContext = NO;
+    app.applicationState = UIApplicationStateActive;
+    harnessPosition(0);
     [center postNotificationName:@"SGLiveActivityAction" object:@"tab:1"]; HARNESS_AWAIT(sentTab == 1);
     check(sentTab == 1, @"card intent changes tab without a timer");
     singLead = 5;

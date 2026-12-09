@@ -74,8 +74,16 @@ BOOL SGEnabled(NSString *key) { return SGFlag(key, YES); }
 @end
 
 BOOL harnessPlaying;
+BOOL harnessBuffering;
+BOOL harnessRepeatContext, harnessRepeatTrack;
 double harnessRate = 1;
 double harnessDuration;
+@implementation SPTPlayerOptions
+- (BOOL)shufflingContext { return NO; }
+- (BOOL)repeatingContext { return harnessRepeatContext; }
+- (BOOL)repeatingTrack { return harnessRepeatTrack; }
+@end
+static SPTPlayerOptions *harnessOptions;
 @implementation SPTPlayerState {
 @public
     SPTPlayerTrack *_track;
@@ -85,7 +93,8 @@ double harnessDuration;
 - (SPTPlayerTrack *)track { return _track; }
 - (BOOL)isPaused { return !harnessPlaying; }
 - (BOOL)isPlaying { return harnessPlaying; }
-- (SPTPlayerOptions *)options { return nil; }
+- (BOOL)isBuffering { return harnessBuffering; }
+- (SPTPlayerOptions *)options { return harnessOptions ?: (harnessOptions = [SPTPlayerOptions new]); }
 - (double)position { return SGKaraokePositionMs() / 1000.; }
 - (double)positionAsOfTimestamp { return self.position; }
 - (NSArray *)future { return nil; }

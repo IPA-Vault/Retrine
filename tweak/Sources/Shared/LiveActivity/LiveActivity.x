@@ -81,6 +81,13 @@ static const double kTintLuminance = 0.04;
 static const double kAccentLuminance = 0.48;
 
 static dispatch_source_t sg_timer;
+// Armed snapshot from the last tick: unchanged periodic player reports are ignored.
+static NSInteger sg_armedMs = -1;
+static double sg_armedSpeed = 1;
+static NSDate *sg_armedAt;
+static BOOL sg_armedPaused;
+static NSString *sg_armedTrack;
+static NSString *sg_armedQueue;
 static NSString *sg_shown;
 static NSString *sg_missingLyrics;
 static NSDate *sg_lastStart;
@@ -117,7 +124,7 @@ static void wakeIn(NSTimeInterval seconds, dispatch_time_t deadline) {
 // sent within kRefresh; starts the activity when there is none and the app is in front.
 static NSTimeInterval send(NSString *shown, BOOL (^show)(void)) API_AVAILABLE(ios(17.0)) {
     // ActivityKit is asked only when there is something to send: each question is a round trip to the system,
-    // and polling usually finds the same card. An activity ended from outside is started again within kRefresh.
+    // and this runs at every tick. An activity ended from outside is started again within kRefresh.
     NSTimeInterval remaining = kRefresh + sg_lastSent.timeIntervalSinceNow;
     if (sg_ageDeadline) remaining = MIN(remaining, sg_ageDeadline.timeIntervalSinceNow);
     if ([shown isEqualToString:sg_shown] && remaining > 0) return remaining;
@@ -365,12 +372,36 @@ static void readArtwork(SPTPlayerState *state, NSString *trackID) API_AVAILABLE(
     });
 }
 
+// The repeat mode and the URIs of the tracks up next that the queue and panel views show, as one string; @"" in the
+// lyrics view, which shows neither.
+static NSString *queueMark(SPTPlayerState *state) {
+    NSInteger view = SGInt(SGKeyLiveActivityView, SGLiveActivityLyrics);
+    if (view == SGLiveActivityLyrics) return @"";
+    NSInteger repeatMode = view == SGLiveActivityPanel ? repeatModeOf(state.options) : 0;
+    NSUInteger limit = view == SGLiveActivityQueue ? kUpNextQueue : kUpNextPanel;
+    NSMutableString *mark = [NSMutableString stringWithFormat:@"%ld", (long)repeatMode];
+    for (SPTPlayerTrack *track in SGPlayerUpcomingTracks(state, limit)) {
+        [mark appendFormat:@"\n%@", SGURIString(track.URI) ?: @""];
+    }
+    return mark;
+}
+
+static void clearArmed(void) {
+    sg_armedMs = -1;
+    sg_armedSpeed = 1;
+    sg_armedAt = nil;
+    sg_armedPaused = NO;
+    sg_armedTrack = nil;
+    sg_armedQueue = nil;
+}
+
 static void tick(void) API_AVAILABLE(ios(17.0)) {
     if (!sg_timer) return;
     SPTPlayerState *state = SGPlayerState() ?: [(id<SPTPlayer>)SGKaraokePlayer() state];
     SPTPlayerTrack *track = state.track;
     if (SGLyricsPiPActive() || !track.trackTitle.length ||
         (sg_pipResumePending && (!state.isPlaying || state.isPaused))) {
+        clearArmed();
         wakeIn(-1, DISPATCH_TIME_FOREVER);
         return;
     }
@@ -465,6 +496,14 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
                                       cover:cover textSize:textSize alignment:alignment noLyrics:noLyrics
                               withoutLyrics:withoutLyrics colors:colors accent:accent progressBar:progressBar explicitBadge:showExplicit];
     });
+    sg_armedMs = position;
+    sg_armedSpeed = (isfinite(rate) && rate > 0) ? rate : 1;
+    sg_armedAt = positionDate;
+    sg_armedPaused = paused;
+    sg_armedTrack = SGURIString(track.URI) ?: track.trackTitle;
+    sg_armedQueue = view == SGLiveActivityLyrics ? @""
+        : (uris.count ? [NSString stringWithFormat:@"%ld\n%@", (long)repeatMode, [uris componentsJoinedByString:@"\n"]]
+                      : [NSString stringWithFormat:@"%ld", (long)repeatMode]);
     dispatch_time_t lyricDeadline = DISPATCH_TIME_FOREVER;
     if (sg_shown) {
         if (until > 0 && isfinite(rate) && rate > 0)
@@ -569,20 +608,20 @@ static void runShortcut(NSString *action, NSMutableDictionary *reply) API_AVAILA
         }
     } else {
         runAction(action);
-        if (sg_timer) tick();
+        tick();
         reply[@"said"] = [action hasPrefix:@"timer:"] ? sleepTimerText() : @"";
     }
     SGLog(@"shortcut: %@ -> %@", action, reply);
 }
 
 // DidReport includes seeks and changes anywhere in the queue, even when the first
-// upcoming URI (and the ordinary DidChange key) are unchanged.
+// upcoming URI (and the ordinary DidChange key) are unchanged; unchanged periodic
+// position reports and buffering stalls do not re-tick.
 @interface SGActivityPlayerObserver : NSObject <SGPlayerStateObserver>
 @property (nonatomic) BOOL pending;
 @end
 @implementation SGActivityPlayerObserver
-- (void)playerStateDidChange:(SPTPlayerState *)state {}
-- (void)playerStateDidReport:(SPTPlayerState *)state {
+- (void)tickSoon {
     if (@available(iOS 17.0, *)) {
         if (!sg_timer || self.pending) return;
         self.pending = YES;
@@ -593,12 +632,46 @@ static void runShortcut(NSString *action, NSMutableDictionary *reply) API_AVAILA
         });
     }
 }
+- (void)playerStateDidChange:(SPTPlayerState *)state {
+    [self tickSoon];
+}
+- (void)playerStateDidReport:(SPTPlayerState *)state {
+    if (@available(iOS 17.0, *)) {
+        if (!sg_timer || self.pending || sg_absentInBackground) return;
+        if (sg_pipResumePending) {
+            if (state.isPlaying && !state.isPaused) [self tickSoon];
+            return;
+        }
+        NSString *track = SGURIString(state.track.URI) ?: state.track.trackTitle;
+        if (!(track == sg_armedTrack || [track isEqualToString:sg_armedTrack]) || state.isPaused != sg_armedPaused) {
+            [self tickSoon];
+            return;
+        }
+        // The queue or repeat moved, from CarPlay or another device: no change callback says so.
+        NSString *queue = queueMark(state);
+        if (!(queue == sg_armedQueue || [queue isEqualToString:sg_armedQueue])) {
+            [self tickSoon];
+            return;
+        }
+        if (sg_armedMs < 0 || !sg_armedAt) return;
+        double speed = (isfinite(state.playbackSpeed) && state.playbackSpeed > 0) ? state.playbackSpeed : 1;
+        double elapsed = MAX(0, -sg_armedAt.timeIntervalSinceNow);
+        double expected = sg_armedMs + (state.isPaused ? 0 : elapsed * 1000 * sg_armedSpeed);
+        // As SGKaraokePositionMs reads it, from the state reported.
+        double position = (state.isPaused ? state.positionAsOfTimestamp : state.position) * 1000;
+        if (speed == sg_armedSpeed && fabs(position - expected) <= 500) return;
+        // Buffering, the song stands still and every report strays: the tick when it plays again is enough.
+        if ([state respondsToSelector:@selector(isBuffering)] && state.isBuffering) return;
+        [self tickSoon];
+    }
+}
 @end
 
 void SGSetLiveActivityEnabled(BOOL on) {
     if (@available(iOS 17.0, *)) {
         if (sg_timer) dispatch_source_cancel(sg_timer);
         sg_timer = nil;
+        clearArmed();
         sg_shown = nil;
         sg_lastStart = nil;
         sg_ageDeadline = nil;
@@ -667,7 +740,7 @@ void SGSetLiveActivityEnabled(BOOL on) {
                 dispatch_async(dispatch_get_main_queue(), ^{
                     sg_absentInBackground = NO;
                     runAction(action);
-                    if (sg_timer) tick();
+                    tick();
                 });
             }];
             // Swiped away while it plays, Spotify is told it is ending, and the card goes with it rather than
