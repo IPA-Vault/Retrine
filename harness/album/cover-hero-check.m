@@ -356,15 +356,21 @@ void SGRAlbumTestAlbumCover(NSString *artist, NSString *album, CGFloat pixels, v
 }
 
 static NSUInteger rowSearches;
+#if SGR_COVER_BASELINE
 void SGRAlbumTestPageCover(NSString *artist, NSString *album, NSString *uri, CGFloat pixels, void (^done)(NSURL *, BOOL)) {
-#if !SGR_COVER_BASELINE
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"motion-verified"]) {
-        SGMotionPageAlbumCover(artist, album, uri, pixels, done);
-        return;
-    }
-#endif
     SGRAlbumTestAlbumCover(artist, album, pixels, ^(NSURL *file) { done(file, file != nil || [album isEqual:@"Known Still"]); });
 }
+#else
+static NSNumber *lastPageCoverPersist;
+void SGRAlbumTestPageCover(NSString *artist, NSString *album, NSString *uri, BOOL persist, CGFloat pixels, void (^done)(NSURL *, BOOL)) {
+    lastPageCoverPersist = @(persist);
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"motion-verified"]) {
+        SGMotionPageAlbumCover(artist, album, uri, persist, pixels, done);
+        return;
+    }
+    SGRAlbumTestAlbumCover(artist, album, pixels, ^(NSURL *file) { done(file, file != nil || [album isEqual:@"Known Still"]); });
+}
+#endif
 void SGRAlbumTestRowMatcher(NSString *albumArtist, NSString *album, NSString *uri, CGFloat pixels, void (^ready)(BOOL (^)(NSString *, NSString *)), void (^done)(NSURL *)) {
     HARNESS_CHECK(rowRequests);
     rowSearches++;
@@ -552,7 +558,7 @@ static void checkVerifiedEdition(void) {
 
 static void checkMotionIdentifiers(SGMotionIdentifierOutcome outcome, BOOL moves) {
     headerRequests = [NSMutableArray array]; rowRequests = [NSMutableArray array];
-    identifierResult = nil; rowResult = nil; headerResult = nil;
+    identifierResult = nil; rowResult = nil; headerResult = nil; lastPageCoverPersist = nil;
     Page p = makePage(solidDarkCover());
     __attribute__((objc_precise_lifetime)) UIViewController *owner = [UIViewController new];
     owner.restorationIdentifier = fixtureURI;
@@ -571,19 +577,46 @@ static void checkMotionIdentifiers(SGMotionIdentifierOutcome outcome, BOOL moves
     NSURL *clip = [NSURL fileURLWithPath:@"/fixture-identifiers.mov"];
     stillEditionFile = moves ? clip : nil;
     firstIdentifiers(outcome == SGMotionIdentifierClip ? clip : nil, outcome);
-    if (outcome != SGMotionIdentifierMiss) {
+    if (!SGMotionIdentifierPermitsTitleFallback(outcome)) {
         NSURL *selected = [p.hero valueForKeyPath:@"clip.file"];
         HARNESS_CHECK(!headerResult && (moves ? [clip isEqual:selected] : !selected));
         NSLog(@"[harness] PASS identifier outcome %ld, motion %d", (long)outcome, moves);
         return;
     }
     HARNESS_CHECK(headerResult);
+    HARNESS_CHECK(lastPageCoverPersist != nil && lastPageCoverPersist.boolValue == (outcome != SGMotionIdentifierMetadataUnavailable));
     headerResult(nil);
     [cell layoutSubviews]; [cell layoutIfNeeded];
     HARNESS_CHECK([rowRequests.lastObject[0] isEqual:credit] && (rowResult != nil) == moves);
     if (moves) rowResult(clip);
     NSURL *selected = [p.hero valueForKeyPath:@"clip.file"];
     HARNESS_CHECK(moves ? [clip isEqual:selected] : !selected);
+}
+
+static void checkLateURIWithoutClip(void) {
+    headerRequests = [NSMutableArray array]; rowRequests = [NSMutableArray array];
+    identifierResult = nil; rowResult = nil; headerResult = nil;
+    Page p = makePage(solidDarkCover());
+    NSURL *clip = [NSURL fileURLWithPath:@"/fixture-late-uri.mov"];
+    // First pass has no albumURI and yields no clip.
+    [p.hero playMotionForArtist:@"Artist" album:@"Fixture Album"];
+    HARNESS_CHECK(!identifierResult && headerResult);
+    headerResult(nil); headerResult = nil;
+    HARNESS_CHECK(![p.hero valueForKeyPath:@"clip.file"]);
+    // Late albumURI arrives on the same page with no clip shown: identifiers run once.
+    __attribute__((objc_precise_lifetime)) UIViewController *lateOwner = [UIViewController new];
+    lateOwner.restorationIdentifier = fixtureURI;
+    lateOwner.view = p.page;
+    [p.hero playMotionForArtist:@"Artist" album:@"Fixture Album"];
+    if (!identifierResult) HARNESS_FAIL(@"Late albumURI with no displayed clip must trigger identifier lookup");
+    void (^lateIdentifiers)(NSURL *, SGMotionIdentifierOutcome) = identifierResult;
+    identifierResult = nil;
+    // Repeating with the same URI while still having no clip must not re-trigger identifiers.
+    [p.hero playMotionForArtist:@"Artist" album:@"Fixture Album"];
+    HARNESS_CHECK(!identifierResult);
+    lateIdentifiers(clip, SGMotionIdentifierClip);
+    HARNESS_CHECK([[p.hero valueForKeyPath:@"clip.file"] isEqual:clip]);
+    NSLog(@"[harness] PASS late albumURI without clip triggers identifier lookup once");
 }
 #endif
 
@@ -1157,7 +1190,34 @@ static void checkMotionAlign(void) {
                   CGRectEqualToRect(centered.layer.contentsRect, CGRectMake(0, 0, 1, 1)));
     [centered invalidate];
 
-    NSLog(@"[harness] PASS album animated cover top-aligned framing (live, frozen, resized, rotated, default centered)");
+    // 4. HR-5: Failed-seek fresh recovery must NOT reveal frame zero over a held saved frame if playback
+    // permission drops before readiness; once playback is allowed again, it reveals and plays without hide/show.
+    SGRHeaderClip *held = [[SGRHeaderClip alloc] initWithFile:tall appearance:^(BOOL shown, BOOL entrance) {}];
+    [held setFrame:CGRectMake(0, 0, 360, 360)];
+    [held updateVisible:YES active:YES mayPlay:YES];
+    HARNESS_AWAIT([held valueForKey:@"video"] && ((AVPlayerLayer *)[held valueForKey:@"video"]).readyForDisplay && held.layer.opacity == 1);
+    HARNESS_AWAIT([((AVPlayerItemVideoOutput *)[held valueForKey:@"output"]) hasNewPixelBufferForItemTime:((AVPlayer *)[held valueForKey:@"player"]).currentItem.currentTime]);
+    [held updateVisible:NO active:YES mayPlay:NO];
+    HARNESS_CHECK(held.layer.contents != nil && ![held valueForKey:@"video"]);
+    // Simulate failed restore seeking recovery: start fresh graph, then drop playback permission before readiness.
+    [held setValue:@YES forKey:@"restoreFailed"];
+    [held updateVisible:YES active:YES mayPlay:YES];
+    [held updateVisible:YES active:YES mayPlay:NO];
+    HARNESS_AWAIT([held valueForKey:@"video"] && ((AVPlayerLayer *)[held valueForKey:@"video"]).readyForDisplay);
+    [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+    AVPlayerLayer *heldVideo = [held valueForKey:@"video"];
+    AVPlayer *heldPlayer = [held valueForKey:@"player"];
+    if (heldVideo.opacity != 0 || held.layer.contents == nil || heldPlayer.rate != 0)
+        HARNESS_FAIL(@"recovery revealed frame zero during hold (videoOpacity=%g contents=%@ rate=%g)",
+                     heldVideo.opacity, held.layer.contents ? @"yes" : @"no", heldPlayer.rate);
+    // Lifting the hold reveals and starts playback immediately without another hide/show cycle.
+    [held updateVisible:YES active:YES mayPlay:YES];
+    if (heldVideo.opacity != 1 || held.layer.opacity != 1 || heldPlayer.rate <= 0)
+        HARNESS_FAIL(@"lifting hold did not reveal/play recovery (videoOpacity=%g layerOpacity=%g rate=%g)",
+                     heldVideo.opacity, held.layer.opacity, heldPlayer.rate);
+    [held invalidate];
+
+    NSLog(@"[harness] PASS album animated cover top-aligned framing (live, frozen, resized, rotated, default centered, held recovery)");
 }
 #endif
 
@@ -1240,10 +1300,14 @@ int main(int argc, char *argv[]) {
         if ([mode isEqual:@"motion-identifiers"]) {
             checkMotionIdentifiers(SGMotionIdentifierMiss, NO);
             checkMotionIdentifiers(SGMotionIdentifierMiss, YES);
+            checkMotionIdentifiers(SGMotionIdentifierMetadataUnavailable, NO);
+            checkMotionIdentifiers(SGMotionIdentifierMetadataUnavailable, YES);
             checkMotionIdentifiers(SGMotionIdentifierClip, YES);
             checkMotionIdentifiers(SGMotionIdentifierUnavailable, NO);
+            checkMotionIdentifiers(SGMotionIdentifierAmbiguous, NO);
             checkMotionIdentifiers(SGMotionIdentifierStill, NO);
             checkMotionIdentifiers(SGMotionIdentifierStill, YES);
+            checkLateURIWithoutClip();
             return 0;
         }
 #endif

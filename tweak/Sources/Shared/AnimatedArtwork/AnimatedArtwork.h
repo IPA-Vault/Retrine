@@ -103,12 +103,22 @@ SGMotionTicket *SGMotionRequestSongCover(NSString *artist, NSString *album, NSSt
 typedef BOOL (^SGMotionRowMatch)(NSString *artist, NSString *song);
 void SGMotionAlbumRowMatcher(NSString *albumArtist, NSString *album, NSString *albumURI, CGFloat pixels, void (^ready)(SGMotionRowMatch match), void (^found)(NSURL *file));
 // Main queue. A page may use rows only when the header did not identify a release.
-void SGMotionPageAlbumCover(NSString *artist, NSString *album, NSString *albumURI, CGFloat pixels, void (^done)(NSURL *file, BOOL identified));
-// Only a confirmed miss permits an unrestricted title search. A known still edition permits a year-bound one.
+// `persist` is NO when falling back from transiently unavailable Spotify metadata so a title guess cannot bypass later identifiers.
+void SGMotionPageAlbumCover(NSString *artist, NSString *album, NSString *albumURI, BOOL persist, CGFloat pixels, void (^done)(NSURL *file, BOOL identified));
+// A confirmed miss or unavailable Spotify identifier metadata permits an unrestricted title search.
+// Incomplete Apple identifier replies, post-identification media failures and ambiguity do not.
 typedef NS_ENUM(NSInteger, SGMotionIdentifierOutcome) {
-    SGMotionIdentifierUnavailable, SGMotionIdentifierMiss, SGMotionIdentifierStill, SGMotionIdentifierClip, SGMotionIdentifierAmbiguous,
+    SGMotionIdentifierUnavailable,
+    SGMotionIdentifierMetadataUnavailable,
+    SGMotionIdentifierMiss,
+    SGMotionIdentifierStill,
+    SGMotionIdentifierClip,
+    SGMotionIdentifierAmbiguous,
     SGMotionIdentifierKnownTitle
 };
+static inline BOOL SGMotionIdentifierPermitsTitleFallback(SGMotionIdentifierOutcome outcome) {
+    return outcome == SGMotionIdentifierMiss || outcome == SGMotionIdentifierMetadataUnavailable;
+}
 void SGMotionPageIdentifierCover(NSString *albumURI, NSString *artist, NSString *album, CGFloat pixels, void (^done)(NSURL *file, SGMotionIdentifierOutcome outcome));
 // After the identifiers named a still edition: the album by its title among Apple's releases of the album's year on
 // Spotify (within a year), so another of the same name and another year cannot stand in; nil without a year or a clip.

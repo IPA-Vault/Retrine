@@ -985,8 +985,9 @@ NSString *SGRAlbumCoverURI(UIView *hero) {
     BOOL changedRelease = release.length && _motionRelease.length && ![_motionRelease isEqual:release];
     if (!_motionInvalidated && _motionPage == page && !changedRelease && (_motionAlbum == key || [key isEqualToString:_motionAlbum])) {
         BOOL sameURI = _motionURI == albumURI || [_motionURI isEqual:albumURI];
+        BOOL lateURI = !_motionURI && albumURI.length && !_clip;
         NSError *error = nil;
-        if (sameURI || (!_choiceTicket && !SGAlbumCoverChoice(albumURI, &error) && !error)) {
+        if (sameURI || (!lateURI && !_choiceTicket && !SGAlbumCoverChoice(albumURI, &error) && !error)) {
             _motionURI = [albumURI copy];
             if (release) _motionRelease = [release copy];
             return;
@@ -1015,8 +1016,8 @@ NSString *SGRAlbumCoverURI(UIView *hero) {
     if (_choiceTicket || !key || !SGMotionAppleMusicOn()) return;
     // Tall, as the Music app's album page: the hero runs past the title, taller than wide, and a square clip
     // filled into it lost its sides. An album with only a square clip gets that one.
-    void (^byTitle)(void) = ^{
-        SGMotionPageAlbumCover(artist, album, albumURI, pixels, ^(NSURL *file, BOOL identified) {
+    void (^byTitle)(BOOL) = ^(BOOL persist) {
+        SGMotionPageAlbumCover(artist, album, albumURI, persist, pixels, ^(NSURL *file, BOOL identified) {
             SGRAlbumHero *hero = weakSelf;
             UIView *owner = weakPage;
             if (!hero || hero->_motionGeneration != generation || SGRAlbumPageOf(hero) != owner) return;
@@ -1056,12 +1057,12 @@ NSString *SGRAlbumCoverURI(UIView *hero) {
     // answer; a still edition they name may not be the one of Apple's that moves (a reissue's barcode), so the title
     // is asked then too, among Apple's releases of the album's year only (SGMotionPageStillEditionCover). Only an album
     // they cannot name goes to the title of every year and the rows.
-    if (!albumURI) { byTitle(); return; }
+    if (!albumURI) { byTitle(YES); return; }
     SGMotionPageIdentifierCover(albumURI, artist, album, pixels, ^(NSURL *file, SGMotionIdentifierOutcome outcome) {
         SGRAlbumHero *hero = weakSelf;
         if (!hero || hero->_motionGeneration != generation || SGRAlbumPageOf(hero) != weakPage) return;
         if (file) { [hero showMotion:file]; return; }
-        if (outcome == SGMotionIdentifierMiss) { byTitle(); return; }
+        if (SGMotionIdentifierPermitsTitleFallback(outcome)) { byTitle(outcome != SGMotionIdentifierMetadataUnavailable); return; }
         if (outcome != SGMotionIdentifierStill) return;
         SGMotionPageStillEditionCover(albumURI, artist, album, pixels, ^(NSURL *clip) {
             SGRAlbumHero *target = weakSelf;
