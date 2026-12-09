@@ -858,11 +858,16 @@ static void configureMixBitmap(UICollectionViewCell *cell, NSInteger index) {
 }
 @property (nonatomic) BOOL clipsAtThumb;
 @property NSUInteger maximumWrites, valueWrites, events, layouts;
+@property NSUInteger ancestorQueries;
 @end
 @implementation _TtCO17NowPlaying_ECMKit11ProgressBar6Slider
 static NSUInteger sliderIdentifierReads;
 // Spotify places its highlighted track elsewhere than its resting one (issue #82): this far lower while highlighted.
 static CGFloat sliderHighlightShift;
+- (BOOL)isDescendantOfView:(UIView *)view {
+    self.ancestorQueries++;
+    return [super isDescendantOfView:view];
+}
 - (void)setMaximumValue:(float)value { _maximumWrites++; [super setMaximumValue:value]; }
 - (void)setValue:(float)value { _valueWrites++; [super setValue:value]; }
 - (void)setValue:(float)value animated:(BOOL)animated {
@@ -2373,8 +2378,10 @@ static void loadLyrics(void) {
     else if ([scenario() hasPrefix:@"sheet-photo"]) [self runPhotoOrdering];
     else if ([scenario() hasPrefix:@"share"]) SGRHarnessRunShare(self.window, [scenario() isEqualToString:@"share-system"]);
     else if ([scenario() isEqualToString:@"preview"]) [self runPreviewChecks];
-    else if ([scenario() isEqualToString:@"seek"]) [self runSeekChecks];
-    else if ([scenario() isEqualToString:@"timerow"]) afterState(PLAYER_GATE(duration.view.window), ^{ [self runTimeRowChecks]; });
+    else if ([scenario() isEqualToString:@"seek"]) afterState(PLAYER_GATE(duration.view.window &&
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive), ^{ [self runSeekChecks]; });
+    else if ([scenario() isEqualToString:@"timerow"]) afterState(PLAYER_GATE(duration.view.window &&
+        UIApplication.sharedApplication.applicationState == UIApplicationStateActive), ^{ [self runTimeRowChecks]; });
     else if ([scenario() isEqualToString:@"rail-tail"]) afterState(PLAYER_GATE(
         UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
         !CGRectIsEmpty(SGRVisibleRectInWindow(duration.view))), ^{ [self runRailTailChecks]; });
@@ -2723,6 +2730,19 @@ static void logLandscape(NSString *step, NSString *want) {
     runScript(@[
     @[PLAYER_GATE(draws(@"red")), ^{
         [self check:@"1 first track" want:@"red"];
+        UIView *proxy = self->_cover.superview.superview;
+        CGRect nativeFrame = CGRectInset(proxy.bounds, 4, 4);
+        UIView *part = [[UIView alloc] initWithFrame:nativeFrame];
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+        [proxy addSubview:part];
+        [proxy setNeedsLayout];
+        [proxy layoutIfNeeded];
+        HARNESS_CHECK(CGRectEqualToRect(part.frame, nativeFrame));
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        [proxy layoutIfNeeded];
+        HARNESS_CHECK(CGRectEqualToRect(part.frame, proxy.bounds));
+        [part removeFromSuperview];
         serve(imageURI(@"bbbb"), green, 0, NO);
         [self playTrack:@"spotify:track:harnessB" image:imageURI(@"bbbb")];
     }],
@@ -6339,6 +6359,9 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
 
         // A larger text size (9.2.0 at Accessibility Medium: 21pt digits in 25pt labels): Spotify gives the times
         // their new font and size and does not lay the unit out again; the badge follows onto the new baseline.
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+        CGRect lastBadge = badge.frame;
         for (UILabel *label in labels) {
             UIView *outer = label.superview;
             outer.bounds = CGRectMake(0, 0, outer.bounds.size.width, 25);
@@ -6351,6 +6374,9 @@ static id recordGlassStyle(id self, SEL _cmd, NSInteger style) {
             label.attributedText = text;
             [outer layoutIfNeeded];
         }
+        HARNESS_CHECK(CGRectEqualToRect(lastBadge, badge.frame));
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        [elapsed.superview layoutIfNeeded];
         CGFloat larger = uikitBaseline(elapsed, unit);
         // The labels grow about their middles, so the digits' baseline comes down about 2.5pt.
         [self expect:fabs(badgeBaseline() - larger) <= 0.5 && larger - baseline > 1 step:@"the badge on the times' baseline after a change of text size"
@@ -6907,6 +6933,22 @@ static BOOL trackImagesHidden(UISlider *slider, BOOL hidden) {
         NSInteger now = SGKaraokePositionMs();
         check(@"the slider lets go once the position is there", labs(now - 60000) < 1000 && !slider.isTracking,
               [NSString stringWithFormat:@"at %ld ms, tracking %d", (long)now, slider.isTracking]);
+        answers = NO;
+        extern dispatch_block_t SGRHarnessSeekDeadline(dispatch_block_t tap);
+        dispatch_block_t deadline = SGRHarnessSeekDeadline(^{ tapAt(0.5); });
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+        SPTPlayerState *state = SGPlayerState();
+        extern void SGRHarnessReport(SPTPlayerState *);
+        for (NSNumber *seconds in @[@100, @102]) {
+            SGKaraokeSeek(seconds.integerValue * 1000);
+            [state setValue:NSDate.date forKey:@"timestamp"];
+            [state setValue:seconds forKey:@"positionAsOfTimestamp"];
+            SGRHarnessReport(state);
+        }
+        deadline();
+        HARNESS_CHECK(SGKaraokePositionMs() == 102000);
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
         NSLog(@"[harness] seek checks: %lu of %lu right -- %@", (unsigned long)right, (unsigned long)checks, right == checks ? @"PASS" : @"FAIL");
         exit(right == checks ? 0 : 1);
     });

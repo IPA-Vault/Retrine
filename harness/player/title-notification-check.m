@@ -55,6 +55,14 @@ static void finish(void) {
     [screen setControlsShown:YES];
     __weak id weakScreen = screen, weakTitle = field(@"title");
     NSTimer *timer = field(@"rest");
+    for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification]) {
+        post(event, nil);
+        [screen setControlsShown:YES];
+        check(!timer.valid && !field(@"rest"), @"inactive controls cannot rearm the rest timer");
+        post(UIApplicationDidBecomeActiveNotification, nil);
+        timer = field(@"rest");
+        check(timer.valid, @"returning to playing lyrics rearms the rest timer");
+    }
     check(timer.valid, @"deallocation fixture has an active rest timer");
     screen = nil;
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -188,7 +196,6 @@ static void coldPlayerTitle(void) {
         fputs("FAIL landscape title checks timed out\n", stderr);
         exit(1);
     });
-    if (!getenv("LANDSCAPE_DEVICE")) dispatch_async(dispatch_get_main_queue(), ^{ coldPlayerTitle(); });
     return YES;
 }
 @end
@@ -197,6 +204,7 @@ static void coldPlayerTitle(void) {
 @implementation SGTitleCheckScene
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     if (getenv("LANDSCAPE_DEVICE")) dispatch_async(dispatch_get_main_queue(), ^{ checkLandscapeLifecycle((UIWindowScene *)scene); });
+    else dispatch_async(dispatch_get_main_queue(), ^{ coldPlayerTitle(); });
 }
 @end
 int main(int argc, char **argv) {

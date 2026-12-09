@@ -52,6 +52,11 @@ static void placeLine(void);
 
 static char kLineKey, kStackKey, kTitleKey;
 static __weak UIView *sg_host;              // SPTNowPlayingView
+static BOOL sg_lineInactive;
+static NSHashTable<UIView *> *sg_deferredMargins;
+static BOOL lineActive(void) {
+    return !sg_lineInactive && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+}
 static __weak UIViewController *sg_floating; // the chips over the title (FloatingElementsUnit)
 #if SG_DRIVER
 static void flushChip(BOOL leaving);
@@ -144,6 +149,7 @@ BOOL SGRPlayerLyricLineOn(void) {
     [center addObserver:self selector:@selector(queuePlaced:) name:SGRQueueSheetPlacedNotification object:nil];
     [center addObserver:self selector:@selector(activity:) name:UIApplicationDidBecomeActiveNotification object:nil];
     [center addObserver:self selector:@selector(activity:) name:UIApplicationWillResignActiveNotification object:nil];
+    [center addObserver:self selector:@selector(activity:) name:UIApplicationDidEnterBackgroundNotification object:nil];
     // Lyrics kept for the track, or the Lyrics page's Delay changed: the line and its portions are read again.
     [center addObserver:self selector:@selector(linesChanged) name:SGKaraokeLinesKeptNotification object:nil];
     [center addObserver:self selector:@selector(linesChanged) name:SGLyricsOffsetsDidChangeNotification object:nil];
@@ -356,7 +362,7 @@ BOOL SGRPlayerLyricLineOn(void) {
 }
 
 - (void)activity:(NSNotification *)note {
-    _inactive = [note.name isEqual:UIApplicationWillResignActiveNotification];
+    _inactive = ![note.name isEqual:UIApplicationDidBecomeActiveNotification];
     [self clock];
 }
 
@@ -477,7 +483,7 @@ BOOL SGRPlayerLyricLineOn(void) {
 }
 
 - (void)tick {
-    if (!_running) return;
+    if (!_running || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     [self watchCovers:SGRPlayerCoverList()];
     _obscured = SGRPlayerPageOpen() || (_covers && _covers.alpha <= 0.01);
     if (_obscured) {
@@ -891,6 +897,7 @@ static void watchLineChip(CALayer *root) {
 // The shared switch hook removes the button, not its allocated unit. Do
 // not change the stack: give just the artwork its ordinary square back.
 static void refreshEmptyStrip(UIView *host) {
+    if (!lineActive()) return;
     UIView *unit = sg_floating.viewIfLoaded;
     CALayer *root = nil;
     BOOL empty = NO;
@@ -1008,7 +1015,7 @@ static void settlePreview(UIView *host, UIView *tilt, BOOL takes) {
 static void placeLine(void) {
     UIView *host = sg_host;
     static BOOL placing;
-    if (!host || !SGRPlayerLyricLineOn() || placing) return;
+    if (!host || !lineActive() || !SGRPlayerLyricLineOn() || placing) return;
     placing = YES; // Reserving or releasing a tilt synchronously lays it out again.
     SGRLyricLineView *line = objc_getAssociatedObject(host, &kLineKey);
     if (!line) {
@@ -1116,6 +1123,13 @@ CGRect SGRPlayerLyricLineIn(UIView *view) {
 // trailing to the column's, 9.2.0), the column's own distance from the player's side counted as where its content
 // starts. Only where the column runs from side to side: a column of a wide player has no title under it to start with.
 static void holdPreviewMargin(UIView *preview, UIView *host) {
+    if (!host) return;
+    if (!lineActive()) {
+        if (!sg_deferredMargins) sg_deferredMargins = [NSHashTable weakObjectsHashTable];
+        [sg_deferredMargins addObject:preview];
+        return;
+    }
+    if (![preview isDescendantOfView:host]) return;
     UIView *column = preview.superview;
     if (!column || column.bounds.size.width <= 0 || !host.window) return;
     CGRect inHost = [host convertRect:column.bounds fromView:column];
@@ -1132,7 +1146,7 @@ static void holdPreviewMargin(UIView *preview, UIView *host) {
 - (void)layoutSubviews {
     %orig;
     UIView *host = sg_host;
-    if (host && [(UIView *)self isDescendantOfView:host]) placeLine();
+    if (host && lineActive() && [(UIView *)self isDescendantOfView:host]) placeLine();
 }
 %end
 
@@ -1143,7 +1157,7 @@ static void holdPreviewMargin(UIView *preview, UIView *host) {
 - (void)layoutSubviews {
     %orig;
     UIView *host = sg_host;
-    if (host && [(UIView *)self isDescendantOfView:host]) placeLine();
+    if (host && lineActive() && [(UIView *)self isDescendantOfView:host]) placeLine();
 }
 %end
 
@@ -1151,7 +1165,7 @@ static void holdPreviewMargin(UIView *preview, UIView *host) {
 - (void)layoutSubviews {
     %orig;
     UIView *host = sg_host;
-    if (host && [(UIView *)self isDescendantOfView:host]) placeLine();
+    if (host && lineActive() && [(UIView *)self isDescendantOfView:host]) placeLine();
 }
 %end
 %end
@@ -1210,7 +1224,7 @@ static void watchPreviewTaps(UIView *preview) {
 - (void)layoutSubviews {
     %orig;
     UIView *host = sg_host;
-    if (host && [(UIView *)self isDescendantOfView:host]) holdPreviewMargin((UIView *)self, host);
+    holdPreviewMargin((UIView *)self, host);
 }
 %end
 
@@ -1222,7 +1236,7 @@ static void watchPreviewTaps(UIView *preview) {
 - (void)layoutSubviews {
     %orig;
     UIView *host = sg_host;
-    if (host && [(UIView *)self isDescendantOfView:host]) holdPreviewMargin((UIView *)self, host);
+    holdPreviewMargin((UIView *)self, host);
 }
 %end
 
@@ -1262,6 +1276,15 @@ static void watchPreviewTaps(UIView *preview) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    for (NSString *name in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification])
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            sg_lineInactive = ![note.name isEqual:UIApplicationDidBecomeActiveNotification];
+            if (sg_lineInactive) { watchLineChip(nil); return; }
+            for (UIView *preview in sg_deferredMargins) [preview setNeedsLayout];
+            sg_deferredMargins = nil;
+            if (SGRPlayerLyricLineOn()) placeLine();
+            else refreshEmptyStrip(sg_host);
+        }];
     if (SGRPlayerLyricLineOn()) {
         %init(SGRLyricPreviewLayout);
 #if SG_DRIVER

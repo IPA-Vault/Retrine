@@ -3423,6 +3423,15 @@ static void checkHeaderOrigin(void) {
     ];
     HarnessTask *task = [HarnessTask new];
     HeaderSession *session = [HeaderSession new];
+    task.currentRequest = [NSURLRequest requestWithURL:[NSURL URLWithString:@"https://example.org/audio"]];
+    dispatch_semaphore_t rejected = dispatch_semaphore_create(0);
+    @synchronized (task) {
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_DEFAULT, 0), ^{
+            rememberHeaders((id)session, (id)task);
+            dispatch_semaphore_signal(rejected);
+        });
+        CHECK(dispatch_semaphore_wait(rejected, dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC)) == 0);
+    }
     __block NSUInteger first = 0;
     SGSpclientHeaders(^(NSDictionary *headers) {
         CHECK([headers[@"authorization"] isEqual:@"trusted"]);

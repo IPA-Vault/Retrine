@@ -65,6 +65,7 @@ static __weak UIViewController *sg_player;
     UITapGestureRecognizer *_hide;   // only while the controls are up
     UIView *_shield;                 // only while they are not: the touch that brings them back
     BOOL _bare;                      // the track playing has no lines: the cover takes the screen
+    BOOL _inactive;
 }
 
 // Portrait once the screen is on its way out, or the scene could not turn back while it fades.
@@ -159,6 +160,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _lyrics.browsingBegan = ^{ [weakSelf rest]; };
 
     _hide = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(rest)];
+    for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification])
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(restActivity:) name:event object:nil];
     [self.view addGestureRecognizer:_hide];
     _shield = [[UIView alloc] initWithFrame:self.view.bounds];
     _shield.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -404,14 +407,21 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 - (void)restartRest {
     [_rest invalidate];
     _rest = nil;
-    if (_bare || SGRLyricsHideMode() == SGRLyricsHideOff || SGPlayerState().isPaused || UIAccessibilityIsVoiceOverRunning()) return;
+    if (_inactive || UIApplication.sharedApplication.applicationState != UIApplicationStateActive || _shield.superview ||
+        _bare || SGRLyricsHideMode() == SGRLyricsHideOff || SGPlayerState().isPaused || UIAccessibilityIsVoiceOverRunning()) return;
     __weak SGRLandscapeLyricsController *weakSelf = self;
     _rest = [NSTimer scheduledTimerWithTimeInterval:kLandscapeRest repeats:NO block:^(NSTimer *timer) {
         // A sheet over the lines (a line's meanings) keeps them up, and the clock runs again behind it.
         SGRLandscapeLyricsController *strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_inactive || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
         if (strongSelf.presentedViewController) [strongSelf restartRest];
         else [strongSelf rest];
     }];
+}
+
+- (void)restActivity:(NSNotification *)note {
+    _inactive = ![note.name isEqual:UIApplicationDidBecomeActiveNotification];
+    [self restartRest];
 }
 
 @end

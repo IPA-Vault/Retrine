@@ -252,7 +252,6 @@ static void lookupReady(NSString *track) {
 }
 
 static void captureHeaders(NSURLSession *session, NSURLRequest *request) {
-    if (![request.URL.scheme.lowercaseString isEqualToString:@"https"] || !isSpclientHost(request.URL.host)) return;
     NSMutableDictionary<NSString *, NSString *> *all = [NSMutableDictionary dictionary];
     [session.configuration.HTTPAdditionalHeaders enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL *stop) {
         if ([key isKindOfClass:NSString.class] && [value isKindOfClass:NSString.class]) all[[key lowercaseString]] = value;
@@ -281,10 +280,19 @@ static void captureHeaders(NSURLSession *session, NSURLRequest *request) {
     });
 }
 
+static BOOL canCapture(NSURLRequest *request) {
+    NSURL *url = request.URL;
+    return [url.scheme.lowercaseString isEqualToString:@"https"] && isSpclientHost(url.host);
+}
+
 static void rememberHeaders(NSURLSession *session, NSURLSessionTask *task) {
     static char revisionKey;
+    NSURLRequest *request = task.currentRequest;
+    if (!canCapture(request)) return;
     @synchronized (task) {
-        NSURLRequest *request = task.currentRequest;
+        NSURLRequest *current = task.currentRequest;
+        if (current != request && !canCapture(current)) return;
+        request = current;
         NSURLRequest *last = objc_getAssociatedObject(task, &revisionKey);
         if (last == request) return;
         // A separate copy can still be the same revision. Request equality alone ignores headers.

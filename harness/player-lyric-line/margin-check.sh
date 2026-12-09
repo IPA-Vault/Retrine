@@ -13,7 +13,7 @@ mkdir -p "$APP/Contents/MacOS"
     sed -n '/^static char kMarginInsetKey/,/^void SGRPlayerHoldMargin/{p;}; /^void SGRPlayerHoldMargin/,/^}/{ /^void SGRPlayerHoldMargin/!p; }' "$SRC/Redesigned/Player/PlayerFooter.x"
     printf '#define watchPreviewTaps(v) ((void)0)\n#define SGRPlayerLyricLineOn() NO\n#define flushChip(v) ((void)0)\n#define placeLine() ((void)0)\n#define refreshEmptyStrip(v) ((void)0)\n'
     LINE="$SRC/Redesigned/Player/PlayerLyricLine.x"
-    sed -n '/^static __weak UIView \*sg_host;/p; /^static void holdPreviewMargin(/,/^}/p' "$LINE"
+    sed -n '/^static __weak UIView \*sg_host;/p; /^static BOOL sg_lineInactive;/,/^}/p; /^static void holdPreviewMargin(/,/^}/p' "$LINE"
     sed -n '/^\/\/ These two are there whether/,/^%hook .*NowPlayingViewController/{ /^%hook .*NowPlayingViewController/!p; }' "$LINE"
     sed -n '/^%hook .*NowPlayingViewController/,/^%end/{ /^%hook/p; /^- (void)viewDidLayoutSubviews/,/^%end/p; }' "$LINE"
 } > "$OUT/margin.x"

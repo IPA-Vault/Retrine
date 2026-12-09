@@ -239,6 +239,15 @@ static void checkPagedMarquee(BOOL reduced) {
     } else {
         HARNESS_CHECK([label animationForKey:@"sg.marquee"] && label.speed == 1);
     }
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification]) {
+        [center postNotificationName:event object:nil];
+        [text layoutSubviews];
+        HARNESS_CHECK(text.title.scrollingPaused && text.artists.scrollingPaused);
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        HARNESS_CHECK(!text.title.scrollingPaused && !text.artists.scrollingPaused);
+        HARNESS_CHECK(reduced ? ![label animationForKey:@"sg.marquee"] : [label animationForKey:@"sg.marquee"] && label.speed == 1);
+    }
     sg_checks++;
     [pager removeFromSuperview];
     harnessMotion = useHostMotion;

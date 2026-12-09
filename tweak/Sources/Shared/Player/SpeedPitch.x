@@ -115,6 +115,15 @@ typedef struct {
     double rate;
 } NativeInterval;
 
+typedef struct { uint64_t order, at; } OutputEvent;
+
+typedef struct SGRunCall {
+    bool isStart;
+    struct SGRunCall *next;
+    OutputEvent priorEvent;
+    uint64_t markedOrder;
+} SGRunCall;
+
 // A RemoteIO unit of Spotify's. A slot whose unit is NULL is free; slots are used again, never freed, since a
 // render thread may hold one.
 typedef struct {
@@ -152,11 +161,14 @@ typedef struct {
     atomic_uint_fast64_t loudAt;             // host time of its last rendered buffer with sound
     // Under sg_outputsLock: when Spotify last started or connected it, as an order and as a host time,
     // and whether its notify and listener are on.
-    uint64_t order, eventAt;
+    OutputEvent event;
+    bool baseRunning;
+    SGRunCall *pending;
     BOOL listened, notified, notifyAttempted, needsConnection;
 } Output;
 
 static Output sg_outputs[kMaxOutputs];
+static atomic_bool multipleRunningOutputs;
 static _Atomic(Output *) sg_music;           // the output carrying the processors
 static SGRenderGate sg_processing;
 static pthread_mutex_t sg_processingChanges = PTHREAD_MUTEX_INITIALIZER;
@@ -420,10 +432,12 @@ uint64_t SGSpeedProbeSilence(uint64_t *host, double *ms, bool *silentNow) {
 }
 #endif
 
+static BOOL hasSound(Format *format, AudioUnitRenderActionFlags flags, const AudioBufferList *data);
+
 // The output's mixer's next `frames` frames into `data`, in chunks of at most its largest slice, each with a
 // sample time of the output's own, so Spotify's units never see a time twice (an AU renders a time it has
 // seen from cache). With `sounding`, it stops at the first chunk marked silent (SGPlayerPull).
-static OSStatus pullSource(Output *output, AudioUnit source, const AudioTimeStamp *outputTime, UInt32 frames, AudioBufferList *data, UInt32 *sounding, BOOL processing) {
+static OSStatus pullSource(Output *output, AudioUnit source, const AudioTimeStamp *outputTime, UInt32 frames, AudioBufferList *data, UInt32 *sounding, BOOL processing, AudioUnitRenderActionFlags *delivered) {
     if (!frames) {
         if (sounding) *sounding = 0;
         return noErr;
@@ -436,6 +450,7 @@ static OSStatus pullSource(Output *output, AudioUnit source, const AudioTimeStam
     for (UInt32 b = 0; b < data->mNumberBuffers && b < kMaxBuffers; b++) bytesPerFrame[b] = data->mBuffers[b].mDataByteSize / frames;
     if (sounding) *sounding = frames;
 
+    BOOL silent = YES;
     for (UInt32 done = 0; done < frames;) {
         UInt32 count = MIN(chunk, frames - done);
         struct { AudioBufferList list; AudioBuffer more[kMaxBuffers - 1]; } part;
@@ -503,28 +518,24 @@ static OSStatus pullSource(Output *output, AudioUnit source, const AudioTimeStam
             }
             return noErr;
         }
-        // A buffer marked silent may still hold what was in it before; nothing after this reads the mark.
+        // A flagged slice may still hold samples from an earlier render.
         if (flags & kAudioUnitRenderAction_OutputIsSilence) {
             silence(target);
-        } else if (output == music()) {
-            countPlayed(count, &output->client);
+        } else {
+            silent = NO;
+            if (output == music()) countPlayed(count, &output->client);
         }
         SGPlayerSourceSelector selector = atomic_load(&sg_sourceSelector);
         if (selector && processing) {
             // Keep output ownership based on Spotify's original samples, not the replacement's sound.
-            BOOL audible = NO;
-            for (UInt32 b = 0; !audible && b < target->mNumberBuffers; ++b) {
-                const float *samples = target->mBuffers[b].mData;
-                for (UInt32 i = 0; samples && i < target->mBuffers[b].mDataByteSize / sizeof(float); ++i) {
-                    if (fabsf(samples[i]) > 1e-4f) { audible = YES; break; }
-                }
-            }
-            if (audible) atomic_store_explicit(&output->loudAt, mach_absolute_time(), memory_order_relaxed);
+            if (atomic_load_explicit(&multipleRunningOutputs, memory_order_relaxed) && hasSound(&output->client, flags, target))
+                atomic_store_explicit(&output->loudAt, mach_absolute_time(), memory_order_relaxed);
             if (!(flags & kAudioUnitRenderAction_OutputIsSilence))
                 selector(atomic_load(&output->unit), epoch, sourceFrame, rateOf(&output->client), count, target);
         }
         done += count;
     }
+    if (silent && delivered) *delivered |= kAudioUnitRenderAction_OutputIsSilence;
     return noErr;
 }
 
@@ -536,18 +547,28 @@ typedef struct {
     Output *output;
     AudioUnit source;
     const AudioTimeStamp *time;
+    AudioBufferList *destination;
+    UInt32 frames;
+    AudioUnitRenderActionFlags *flags;
 } MixerPull;
 
 static OSStatus pullMixer(void *context, UInt32 frames, AudioBufferList *data, UInt32 *sounding) {
     MixerPull *mixer = context;
-    return pullSource(mixer->output, mixer->source, mixer->time, frames, data, sounding, YES);
+    // A drained Sing engine wraps the destination lanes in a fresh list; read-ahead pulls into private lanes.
+    BOOL direct = mixer->flags && !sounding && frames == mixer->frames;
+    if (direct && data != mixer->destination) {
+        direct = data->mNumberBuffers == mixer->destination->mNumberBuffers;
+        for (UInt32 b = 0; direct && b < data->mNumberBuffers; ++b)
+            direct = data->mBuffers[b].mData == mixer->destination->mBuffers[b].mData;
+    }
+    return pullSource(mixer->output, mixer->source, mixer->time, frames, data, sounding, YES, direct ? mixer->flags : NULL);
 }
 
 // The music's mixer's sound, through the stage when one is set.
-static OSStatus pullChain(Output *output, AudioUnit source, const AudioTimeStamp *time, UInt32 frames, AudioBufferList *data) {
+static OSStatus pullChain(Output *output, AudioUnit source, const AudioTimeStamp *time, UInt32 frames, AudioBufferList *data, AudioUnitRenderActionFlags *flags) {
     SGPlayerStage stage = atomic_load_explicit(&sg_stage, memory_order_acquire);
-    if (!stage) return pullSource(output, source, time, frames, data, NULL, YES);
-    MixerPull mixer = {output, source, time};
+    if (!stage) return pullSource(output, source, time, frames, data, NULL, YES, flags);
+    MixerPull mixer = {output, source, time, data, frames, flags};
     return stage(frames, data, pullMixer, &mixer);
 }
 
@@ -564,7 +585,7 @@ static OSStatus pullForUnit(void *context, UInt32 frames, AudioBufferList *data)
         silence(data);
         return noErr;
     }
-    return pullChain(output, source, NULL, frames, data);
+    return pullChain(output, source, NULL, frames, data, NULL);
 }
 
 static BOOL fitsUnit(const AudioBufferList *data, UInt32 frames, SGTimePitch *unit) {
@@ -587,12 +608,13 @@ static OSStatus feed(void *refCon, AudioUnitRenderActionFlags *flags, const Audi
     atomic_store(&output->busy, true);
     AudioUnit source = atomic_load(&output->source);
     OSStatus status = noErr;
+    *flags &= ~kAudioUnitRenderAction_OutputIsSilence;
     if (!source) {
         silence(data);
         *flags |= kAudioUnitRenderAction_OutputIsSilence;
     } else if (!SGPlayerBeginProcessing(atomic_load(&output->unit))) {
         // Another chain, or a control-side handoff: native sound, no shared stage.
-        status = pullSource(output, source, timestamp, frames, data, NULL, NO);
+        status = pullSource(output, source, timestamp, frames, data, NULL, NO, flags);
     } else {
         BOOL consumed = NO;
         output->filledMusic = YES;
@@ -612,7 +634,7 @@ static OSStatus feed(void *refCon, AudioUnitRenderActionFlags *flags, const Audi
             *flags |= kAudioUnitRenderAction_OutputIsSilence;
             status = noErr;
         } else if (status != noErr) {
-            status = pullChain(output, source, timestamp, frames, data);
+            status = pullChain(output, source, timestamp, frames, data, flags);
         }
         SGPlayerEndProcessing();
     }
@@ -835,8 +857,11 @@ static OSStatus rendered(void *refCon, AudioUnitRenderActionFlags *flags, const 
         output->filledMusic = NO;
     }
     if (!(*flags & kAudioUnitRenderAction_PostRender) || !data || !data->mNumberBuffers || !frames) return noErr;
-    BOOL sourceMetered = atomic_load(&sg_sourceSelector) && atomic_load(&output->taken) && output == music();
-    if (!sourceMetered && hasSound(&output->hardware, *flags, data)) atomic_store_explicit(&output->loudAt, mach_absolute_time(), memory_order_relaxed);
+    if (atomic_load_explicit(&multipleRunningOutputs, memory_order_relaxed)) {
+        BOOL sourceMetered = atomic_load(&sg_sourceSelector) && atomic_load(&output->taken) && output == music();
+        if (!sourceMetered && hasSound(&output->hardware, *flags, data))
+            atomic_store_explicit(&output->loudAt, mach_absolute_time(), memory_order_relaxed);
+    }
     BOOL admitted = SGPlayerBeginProcessing(atomic_load(&output->unit));
     BOOL musicBuffer = output->musicBuffer || output == music() || admitted;
     if (admitted && !atomic_load(&output->taken)) {
@@ -896,7 +921,7 @@ static Output *outputFor(AudioUnit unit) {
         output->musicBuffer = NO;
         output->controlledMusic = NO;
         SGOutputPublish(&output->outputPublication, output->outputSettings);
-        output->order = output->eventAt = 0;
+        output->event = (OutputEvent){0};
         output->listened = output->notified = output->notifyAttempted = output->needsConnection = NO;
         atomic_store(&output->unit, unit);
     }
@@ -1042,8 +1067,7 @@ static NSString *settle(Output *output, AudioStreamBasicDescription *client, Aud
 
 static void markEvent(Output *output) {
     static uint64_t order;
-    output->order = ++order;
-    output->eventAt = mach_absolute_time();
+    output->event = (OutputEvent){++order, mach_absolute_time()};
 }
 
 static NSString *describe(Output *output) {
@@ -1071,9 +1095,9 @@ static Output *choose(void) {
         if (!atomic_load(&output->unit)) continue;
         BOOL connected = atomic_load(&output->source) != NULL, running = atomic_load(&output->running);
         if (!running && !connected) continue;
-        BOOL sounds = seconds(now - MAX(atomic_load(&output->loudAt), output->eventAt)) < kSilentFor;
+        BOOL sounds = seconds(now - MAX(atomic_load(&output->loudAt), output->event.at)) < kSilentFor;
         int rank = running * 4 + connected * 2 + (running && connected && sounds);
-        if (rank > bestRank || (rank == bestRank && output->order > best->order)) {
+        if (rank > bestRank || (rank == bestRank && output->event.order > best->event.order)) {
             best = output;
             bestRank = rank;
         }
@@ -1111,9 +1135,7 @@ static void reselect(BOOL always, NSString *why) {
 
 static void checkSilence(void) {
     pthread_mutex_lock(&sg_outputsLock);
-    int running = 0;
-    for (int i = 0; i < kMaxOutputs; i++) running += atomic_load(&sg_outputs[i].unit) && atomic_load(&sg_outputs[i].running);
-    if (running > 1) reselect(NO, [NSString stringWithFormat:@"its output silent for %.0f s while another has sound", kSilentFor]);
+    if (atomic_load(&multipleRunningOutputs)) reselect(NO, [NSString stringWithFormat:@"its output silent for %.0f s while another has sound", kSilentFor]);
     pthread_mutex_unlock(&sg_outputsLock);
 }
 
@@ -1256,17 +1278,16 @@ static OSStatus (*sg_startOutput)(AudioUnit unit);
 // sg_outputsLock, after any output starts, stops or goes.
 static void updateChecking(void) {
     static dispatch_source_t timer;   // kept for good: a source must not be released while suspended
-    static BOOL checking;
+    int running = 0;
+    for (int i = 0; i < kMaxOutputs; i++) running += atomic_load(&sg_outputs[i].unit) && atomic_load(&sg_outputs[i].running);
+    BOOL checking = running > 1;
+    if (atomic_exchange(&multipleRunningOutputs, checking) == checking) return;
     if (!timer) {
         timer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, sg_outputsQueue);
         dispatch_source_set_event_handler(timer, ^{
             checkSilence();
         });
     }
-    int running = 0;
-    for (int i = 0; i < kMaxOutputs; i++) running += atomic_load(&sg_outputs[i].unit) && atomic_load(&sg_outputs[i].running);
-    if ((running > 1) == checking) return;
-    checking = running > 1;
     if (!checking) {
         dispatch_suspend(timer);
         return;
@@ -1276,45 +1297,94 @@ static void updateChecking(void) {
     dispatch_resume(timer);
 }
 
+static BOOL publishRunning(Output *output) {
+    bool running = output->baseRunning;
+    for (SGRunCall *p = output->pending; !running && p; p = p->next) running = p->isStart;
+    if (atomic_exchange(&output->running, running) == running) return NO;
+    updateChecking();
+    return YES;
+}
+
+static void admitRun(Output *output, SGRunCall *call) {
+    call->next = output->pending;
+    output->pending = call;
+    if (call->isStart) {
+        call->priorEvent = output->event;
+        publishRunning(output);
+    }
+}
+
+static void finishRun(Output *output, SGRunCall *call, OSStatus status) {
+    pthread_mutex_lock(&sg_outputsLock);
+    SGRunCall **link = &output->pending;
+    OutputEvent *event = &output->event;
+    while (*link && *link != call) {
+        // A newer start holds the prior event that would become visible if it failed.
+        if ((*link)->isStart) event = &(*link)->priorEvent;
+        link = &(*link)->next;
+    }
+    if (*link) {
+        uint64_t order = output->event.order;
+        SGRunCall *keep = status == noErr ? NULL : call->next;
+        if (status == noErr) output->baseRunning = call->isStart;
+        // Failed starts and starts superseded by a stop lose their marks, not later connections or handoffs.
+        if (status != noErr || !call->isStart) {
+            for (SGRunCall *p = call; p != keep; p = p->next) {
+                if (p->isStart && event->order == p->markedOrder) *event = p->priorEvent;
+            }
+        }
+        *link = keep;
+        if (publishRunning(output) || output->event.order != order) {
+            reselect(music() == output, call->isStart ? @"its starts settled" : @"its output stopped");
+            if (!call->isStart && status == noErr)
+                SGLog(@"audio: output %p stopped (Spotify's side %.0f Hz); the processors are on %@", atomic_load(&output->unit), rateOf(&output->client), describe(music()));
+        }
+    }
+    pthread_mutex_unlock(&sg_outputsLock);
+}
+
 static OSStatus startOutput(AudioUnit unit) {
     if (!isRemoteIO(unit)) return sg_startOutput(unit);
     pthread_mutex_lock(&sg_outputsLock);
     Output *output = outputFor(unit);
+    SGRunCall call = {.isStart = true};
     if (output) {
+        admitRun(output, &call);
         AudioStreamBasicDescription client, hardware;
         NSString *why = settle(output, &client, &hardware, NULL, NULL);
         markEvent(output);
         atomic_store(&output->sleepStarting, true);
-        atomic_store(&output->running, true);
-        updateChecking();
         output->notifyAttempted = YES;
         if (!output->notified) output->notified = AudioUnitAddRenderNotify(unit, rendered, output) == noErr;
         if (!output->listened)
             output->listened = AudioUnitAddPropertyListener(unit, kAudioUnitProperty_StreamFormat, formatChanged, output) == noErr;
         // Every start of the music's output is told, so what holds sound from before the pause starts over.
         reselect(music() == output, @"Spotify started it last");
+        call.markedOrder = output->event.order;
         AudioUnit source = atomic_load(&output->source);
         SGLog(@"audio: output %p started: Spotify's side %@, the hardware's %@, %@; the processors are on %@", unit, formatText(&client),
               formatText(&hardware), !source ? @"fed by Spotify itself" : why ? [NSString stringWithFormat:@"mixer %p through Spotify's connection (%@)", source, why]
               : [NSString stringWithFormat:@"mixer %p through the mod's callback", source], music() == output ? @"this one" : describe(music()));
     }
     pthread_mutex_unlock(&sg_outputsLock);
-    return sg_startOutput(unit);
+    OSStatus status = sg_startOutput(unit);
+    if (output) finishRun(output, &call, status);
+    return status;
 }
 
 static OSStatus (*sg_stopOutput)(AudioUnit unit);
 
 static OSStatus stopOutput(AudioUnit unit) {
-    if (unit == SGPlayerMusicOutput()) SGPlayerInvalidateSource();
-    OSStatus status = sg_stopOutput(unit);
     pthread_mutex_lock(&sg_outputsLock);
     Output *output = outputOf(unit);
-    if (output && atomic_exchange(&output->running, false)) {
-        updateChecking();
-        reselect(music() == output, @"its output stopped");
-        SGLog(@"audio: output %p stopped (Spotify's side %.0f Hz); the processors are on %@", unit, rateOf(&output->client), describe(music()));
+    SGRunCall call = {.isStart = false};
+    if (output) {
+        admitRun(output, &call);
+        if (output == music()) SGPlayerInvalidateSource();
     }
     pthread_mutex_unlock(&sg_outputsLock);
+    OSStatus status = sg_stopOutput(unit);
+    if (output) finishRun(output, &call, status);
     return status;
 }
 
@@ -1332,7 +1402,9 @@ static OSStatus disposeUnit(AudioComponentInstance unit) {
         if (!outputUnit) continue;
         if (outputUnit == unit) {
             if (output == music()) { invalidateDSPLocked(); selected = YES; }
-            atomic_store(&output->running, false);
+            output->pending = NULL;
+            output->baseRunning = false;
+            publishRunning(output);
             atomic_store(&output->source, NULL);
             waitFor(output);
             atomic_store(&output->unit, NULL);
@@ -1352,7 +1424,6 @@ static OSStatus disposeUnit(AudioComponentInstance unit) {
         }
     }
     if (changed) {
-        updateChecking();
         reselect(selected, @"a unit disposed");
     }
     // Under the lock, so its slot is not used again while its last render may still be running.
@@ -1823,8 +1894,8 @@ static BOOL hookInline(void) {
 }
 
 // Synchronous launch installation, not lazy playback work: our unconditional %ctor calls this
-// before %init. AudioEffects/Haptics/Sing may get here first from their own %ctors through
-// SGPlayerWatchMusicOutput. dispatch_once makes later registrations installation-free.
+// before %init. AudioEffects and Sing may get here first through SGPlayerWatchMusicOutput.
+// Music Haptics registers a demand watcher only while listening.
 // Supported launch injection therefore precedes Spotify's output creation/start: there is no
 // live Spotify Stop/Dispose to lose during trampoline publication. The error guard is only a
 // last resort for foreign callers; late injection into an already-playing process is unsupported.

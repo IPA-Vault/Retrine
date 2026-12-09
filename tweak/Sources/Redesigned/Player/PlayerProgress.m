@@ -36,7 +36,7 @@ static BOOL anyLearning;
 static double trackSeconds, playbackRate;
 static const float slowHz = 10;
 __thread __unsafe_unretained SGRProgressClock *SGRWritingProgress;
-static BOOL controlsFaded, transitioning;
+static BOOL controlsFaded, transitioning, inactive;
 static void (*setPause)(CADisplayLink *, SEL, BOOL);
 static BOOL (*getPause)(CADisplayLink *, SEL);
 static void (*setRange)(CADisplayLink *, SEL, CAFrameRateRange);
@@ -136,10 +136,11 @@ static BOOL visible(UIView *view, BOOL *sticky) {
     if (firing) { changed = YES; return; }
     CADisplayLink *clock = link;
     if (!clock || invalidated) return;
-    BOOL hold = NO;
+    BOOL asleep = inactive || UIApplication.sharedApplication.applicationState != UIApplicationStateActive;
+    BOOL hold = asleep;
     BOOL seen = NO, hasRail = NO, sticky = NO;
     BOOL slow = trackSeconds > 0 && isfinite(trackSeconds) && playbackRate > 0 && isfinite(playbackRate);
-    for (UIView *v in outputs) {
+    for (UIView *v in asleep ? nil : outputs) {
         hold = YES;
         seen |= visible(v, &sticky);
         SGRProgressRail *rail = objc_getAssociatedObject(v, &kRail);
@@ -148,7 +149,7 @@ static BOOL visible(UIView *view, BOOL *sticky) {
         slow &= v.window && !rail.tracking && rail.pixels > 0 && isfinite(rail.pixels) &&
             rail.pixels * MAX(1., playbackRate) <= slowHz * trackSeconds;
     }
-    hold &= !discovering && !seen;
+    hold = asleep || (hold && !discovering && !seen);
     if (held != hold) {
         held = hold;
         bindNext(self, discovering);
@@ -359,15 +360,20 @@ static void hookClocks(Class cls) {
         moved(label, move);
         if (timeLabel(label)) SGRProgressOutputMounted(label);
     });
-    for (NSString *event in @[SGRPlayerVisibilityDidChangeNotification, UIApplicationDidBecomeActiveNotification,
-                              UIWindowDidBecomeKeyNotification]) {
-        [NSNotificationCenter.defaultCenter addObserverForName:event object:nil queue:nil usingBlock:^(NSNotification *note) {
+    for (NSString *event in @[SGRPlayerVisibilityDidChangeNotification, UIWindowDidBecomeKeyNotification]) {
+        [NSNotificationCenter.defaultCenter addObserverForName:event object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             SGRProgressVisibilityChanged();
         }];
     }
 }
 
 static void installProgress(Class cls) {
+    for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification]) {
+        [NSNotificationCenter.defaultCenter addObserverForName:event object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            inactive = ![note.name isEqual:UIApplicationDidBecomeActiveNotification];
+            SGRProgressVisibilityChanged();
+        }];
+    }
     [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerSpeedDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         SPTPlayerState *state = SGPlayerState();
         SGRProgressPlaybackChanged(state.duration, state.playbackSpeed);
@@ -398,6 +404,7 @@ static void installProgress(Class cls) {
         c->outputs = [NSHashTable weakObjectsHashTable];
         objc_setAssociatedObject(l, &kClock, c, OBJC_ASSOCIATION_RETAIN);
         [clocks addObject:c];
+        [c update];
         return l;
     });
 }

@@ -33,6 +33,22 @@ static UIView *restingRail(UISlider *slider) {
 
 - (void)runRailTailChecks {
     extern void SGRHarnessSetMediaTime(CFTimeInterval time);
+    extern void SGRHarnessReport(SPTPlayerState *);
+    SPTPlayerState *playing = SGPlayerState();
+    UIView *controls = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 64, 64)];
+    UIView *play = box(controls, NSClassFromString(@"_TtC28EncoreConsumerMobile_BaseKit14PlayButtonView"),
+                       controls.bounds, @"SPTNowPlayingPlayButton");
+    UIButton *button = (id)box(play, UIButton.class, play.bounds, nil);
+    box(button, UIImageView.class, button.bounds, nil);
+    SGRPlayerPlayGlyphIn(controls);
+    SGRGlyphView *glyph = (id)firstOfClass(button, @"SGRGlyphView");
+    HARNESS_CHECK([glyph.symbol isEqual:@"pause.fill"]);
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+    SGRHarnessSetTrack(@"spotify:track:locked", nil, YES);
+    HARNESS_CHECK([glyph.symbol isEqual:@"pause.fill"]);
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    HARNESS_CHECK([glyph.symbol isEqual:@"play.fill"]);
+    SGRHarnessReport(playing);
     __block CFTimeInterval now = 100;
     SGRHarnessSetMediaTime(now);
     driveTailLinks();
@@ -183,6 +199,24 @@ static UIView *restingRail(UISlider *slider) {
         state.playbackId = state == replay ? @"repeat" : @"first";
     }
     [turns addObjectsFromArray:@[
+        ^{
+            SGRHarnessReport(item);
+            [slider removeFromSuperview]; mount(NO,0);
+            incoming(slider,304.6,306,1,NO);
+        },
+        ^{
+            HarnessTailLink *old = tailLinks.lastObject;
+            HARNESS_CHECK(old && !old.invalid);
+            NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+            [center postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+            NSUInteger walks = slider.ancestorQueries;
+            [(id<SGPlayerStateObserver>)rail playerStateDidReport:replacement];
+            [(id<SGPlayerStateObserver>)rail playerStateDidReport:item];
+            HARNESS_CHECK(slider.ancestorQueries == walks);
+            [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+            cut(slider.value,@"a track change and return while locked retire the old tail");
+            HARNESS_CHECK(tailLinks.lastObject.invalid);
+        },
         ^{
             SGRHarnessReport([TailItem new]);
             NSUInteger issued = tailLinks.count;
@@ -341,8 +375,11 @@ static UIView *restingRail(UISlider *slider) {
             HarnessTailLink *link = tailLinks.lastObject;
             NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
             [center postNotificationName:UIApplicationWillResignActiveNotification object:UIApplication.sharedApplication];
+            HARNESS_CHECK(link.invalid);
             SGRHarnessSetMediaTime(now+=.375); [link fire];
-            cut(305.25,@"inactive visible rail keeps advancing");
+            cut(304.5,@"inactive visible rail holds its last displayed sample");
+            [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+            link = tailLinks.lastObject; HARNESS_CHECK(!link.invalid);
             UIWindowScene *scene = slider.window.windowScene;
             [center postNotificationName:UISceneDidEnterBackgroundNotification object:scene];
             HARNESS_CHECK(link.invalid);
@@ -355,6 +392,8 @@ static UIView *restingRail(UISlider *slider) {
             HARNESS_CHECK(link.invalid);
             SGRHarnessSetMediaTime(now+=10); [link fire];
             [center postNotificationName:UIApplicationWillEnterForegroundNotification object:nil];
+            HARNESS_CHECK(tailLinks.lastObject.invalid);
+            [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
             cut(304.5,@"foreground reanchors without hidden time");
             link = tailLinks.lastObject; HARNESS_CHECK(!link.invalid);
             slider.hidden=YES;
@@ -397,7 +436,7 @@ static UIView *restingRail(UISlider *slider) {
             NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
             [center postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
             [[SPTEsperantoPlayer new] seekTo:19 relative:0 options:nil creatorTimestampPositionMs:0];
-            [center postNotificationName:UIApplicationWillEnterForegroundNotification object:nil];
+            [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
             cut(slider.value,@"foreground cannot reanchor the sample from before a hidden seek");
             HARNESS_CHECK(tailLinks.lastObject.invalid);
             incoming(slider,305.7,306,1,NO);

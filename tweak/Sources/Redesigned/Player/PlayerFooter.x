@@ -597,6 +597,10 @@ static ProductSource sg_portSource;
 static NSString *sg_sheetSymbol;
 static NSUInteger sg_sheetSymbolEpoch;
 static _Atomic BOOL sg_backgrounded;
+
+static BOOL routeActive(void) {
+    return !atomic_load(&sg_backgrounded) && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+}
 static __weak UIViewController *sg_sheet;
 NSNotificationName const SGRLocalProductChanged = @"SGRLocalProductChanged";
 
@@ -989,13 +993,14 @@ static BOOL holdFirstSight(AVAudioSessionPortDescription *device) {
 }
 
 static void requestRoute(BOOL resolveProduct) {
+    if (!routeActive()) return;
     NSUInteger generation = ++sg_routeGeneration;
     NSUInteger epoch = SGRAppleProductsEpoch();
     id remote;
     BOOL elsewhere = SGRConnectObserve(&remote);
     if (epoch != SGRAppleProductsEpoch() || generation != sg_routeGeneration) return;
     sg_remoteSymbol = remoteSymbol(remote);
-    if (atomic_load(&sg_backgrounded) || !SGEnabled(SGRKeyPlayerMusicIcons)) {
+    if (!SGEnabled(SGRKeyPlayerMusicIcons)) {
         SGRAppleProductsStop();
         sg_portType = nil;
         clearPort(epoch);
@@ -1039,7 +1044,7 @@ static void requestRoute(BOOL resolveProduct) {
         // The completion's own queue: the system's routes and output devices may wait on the media server.
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
             // Switched off since it was asked: no device is looked up, its Bluetooth product included.
-            if (!SGEnabled(SGRKeyPlayerMusicIcons)) return;
+            if (atomic_load(&sg_backgrounded) || !SGEnabled(SGRKeyPlayerMusicIcons)) return;
             NSString *name;
             ProductSource source = PortSource;
             BOOL split = askFlag(route, @"isSplitRoute");
@@ -1053,7 +1058,7 @@ static void requestRoute(BOOL resolveProduct) {
             NSString *line = [NSString stringWithFormat:@"%@ %@ product %@ -> %@ from %lu", NSStringFromClass([route class]),
                               port, sendTo(route, @"productIdentifier", nil), name, (unsigned long)source];
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (SGRConnectIsPlayingRemotely() || generation != sg_routeGeneration ||
+                if (!routeActive() || generation != sg_routeGeneration || SGRConnectIsPlayingRemotely() ||
                     epoch != SGRAppleProductsEpoch() || (!sg_routeOwner.window && !sg_sheet)) return;
                 if (sg_portSource == RouteKindSource ? !route : (currentUID && source < sg_portSource)) return;
                 // AirPods coming back from their case: the session already plays to Bluetooth while the system still
@@ -1082,6 +1087,7 @@ void SGRPlayerWatchProduct(UIViewController *sheet, BOOL visible) {
 }
 
 static void updateRemote(void) {
+    if (!routeActive()) return;
     NSString *remote = remoteSymbol(SGRRemoteConnectEntity());
     if (remote != sg_remoteSymbol && ![remote isEqual:sg_remoteSymbol]) requestRoute(YES);
 }
@@ -1910,17 +1916,20 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
     [NSNotificationCenter.defaultCenter addObserverForName:SGRAppleProductResetNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         if (sg_routeOwner.window || sg_sheet) requestRoute(YES);
     }];
-    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
-        atomic_store(&sg_backgrounded, YES);
-        SGRAppleProductsInvalidate();
-        dispatch_async(dispatch_get_main_queue(), ^{ if (atomic_load(&sg_backgrounded)) requestRoute(NO); });
-    }];
+    for (NSString *name in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification])
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            if (atomic_exchange(&sg_backgrounded, YES)) return;
+            ++sg_routeGeneration;
+            SGRAppleProductsInvalidate();
+            SGRAppleProductsStop();
+        }];
     for (NSString *name in @[AVAudioSessionRouteChangeNotification, SGPlayerPlaybackLocationDidChangeNotification,
-                             UIApplicationWillEnterForegroundNotification, @"MPAVRoutingControllerActiveSystemRouteDidChangeNotification"])
+                             UIApplicationDidBecomeActiveNotification, @"MPAVRoutingControllerActiveSystemRouteDidChangeNotification"])
         [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
-            BOOL foreground = [note.name isEqual:UIApplicationWillEnterForegroundNotification];
+            BOOL foreground = [note.name isEqual:UIApplicationDidBecomeActiveNotification];
             if (foreground) atomic_store(&sg_backgrounded, NO);
             else {
+                if (atomic_load(&sg_backgrounded)) return;
                 BOOL unchanged = NO;
                 if ([note.name isEqual:AVAudioSessionRouteChangeNotification] &&
                     [note.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue] == AVAudioSessionRouteChangeReasonRouteConfigurationChange) {

@@ -53,6 +53,17 @@ static CFTimeInterval sg_tappedUntil;
 static BOOL sg_tappedPaused;
 static __weak SGRGlyphView *sg_playGlyph;
 static __weak UIView *sg_controlsHost;
+static BOOL sg_controlsInactive;
+static BOOL controlsActive(void) {
+    return !sg_controlsInactive && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+}
+static NSHashTable<UIView *> *sg_deferredLayouts;
+static BOOL deferLayout(UIView *view) {
+    if (controlsActive()) return NO;
+    if (!sg_deferredLayouts) sg_deferredLayouts = [NSHashTable weakObjectsHashTable];
+    [sg_deferredLayouts addObject:view];
+    return YES;
+}
 
 static NSMutableSet<NSString *> *sg_loggedMessages;
 #define kLogFormat @"redesign player: %@ not found, left as Spotify's"
@@ -300,6 +311,7 @@ static NSString *symbolFor(BOOL paused) {
 }
 
 static void refreshPlayGlyph(BOOL animated) {
+    if (!controlsActive()) return;
     SGRGlyphView *glyph = sg_playGlyph;
     SPTPlayerState *state = SGPlayerState();
     if (!glyph || !state) return;
@@ -333,6 +345,7 @@ static void playTapped(void) {
 void SGRPlayerPlayGlyphIn(UIView *host) {
     // A state that lands after the layout asks this unit to lay out again (the watcher below).
     sg_controlsHost = host;
+    if (deferLayout(host)) return;
     UIView *play = SGRFindByIdentifier(host, @"SPTNowPlayingPlayButton", &kPlayKey);
     SGRPlayerNoteRhythmLeaf(host, SGRRhythmPlay, play);
     if (!play) {
@@ -382,6 +395,7 @@ void SGRPlayerPlayGlyphIn(UIView *host) {
     UIView *host = ((UIViewController *)self).viewIfLoaded;
     if (!host) return;
     // The unit lays out before its row does, and the glyphs are centered on the buttons in it.
+    if (deferLayout(host)) return;
     UIStackView *row = (UIStackView *)SGFindRemembered(host, &kRowKey, ^BOOL(UIView *v) { return SGIsRow(v); });
     [row layoutIfNeeded];
     skipGlyph(host, @"SPTNowPlayingPreviousTrackButton", &kPreviousKey, @"backward.fill", SGRPressNudgeBack);
@@ -402,10 +416,12 @@ static void updateSeek(SPTPlayerState *state);
 
 - (void)playerStateDidReport:(SPTPlayerState *)state {
     updateSeek(state);
+    if (!controlsActive()) return;
     SGRProgressPlaybackChanged(state.duration, state.playbackSpeed);
 }
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
+    if (!controlsActive()) return;
     // The first state can land after the controls laid out, which left the disc for want of one.
     if (!sg_playGlyph) [sg_controlsHost setNeedsLayout];
     refreshPlayGlyph(YES);
@@ -478,7 +494,7 @@ static void cancelSeek(void) {
     sg_seekHeldUntil = 0;
     UISlider *slider = sg_seekSlider;
     sg_seekSlider = nil;
-    if (slider) SGRProgressRailChanged(slider, slider.isTracking);
+    if (slider && !deferLayout(slider)) SGRProgressRailChanged(slider, slider.isTracking);
     sg_seekTrack = nil;
     [NSNotificationCenter.defaultCenter postNotificationName:SGRSeekGenerationChanged object:nil];
 }
@@ -844,6 +860,9 @@ static void tailItemReported(SGRBarRail *rail, SPTPlayerState *state);
 @property (nonatomic) NSUInteger paintedRevision, paintedSource;
 - (void)split:(CGFloat)share reversed:(BOOL)rtl size:(CGSize)size;
 @end
+static BOOL tailAppActive(SGRBarRail *rail) {
+    return !rail.appBackground && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+}
 @implementation SGRBarRail
 - (void)forgetTailScrolls {
     for (UIScrollView *scroll in _tailScrolls)
@@ -875,8 +894,16 @@ static void tailItemReported(SGRBarRail *rail, SPTPlayerState *state);
     if (_modelOffset) _sceneBackground = self.window.windowScene.activationState == UISceneActivationStateBackground;
 }
 - (void)tailVisibility:(NSNotification *)note {
-    if ([note.name isEqual:UIApplicationDidEnterBackgroundNotification]) _appBackground = YES;
-    else if ([note.name isEqual:UIApplicationWillEnterForegroundNotification]) _appBackground = NO;
+    if ([note.name isEqual:UIApplicationWillResignActiveNotification] || [note.name isEqual:UIApplicationDidEnterBackgroundNotification]) _appBackground = YES;
+    else if ([note.name isEqual:UIApplicationDidBecomeActiveNotification]) {
+        _appBackground = NO;
+        UISlider *slider = (UISlider *)self.superview;
+        if (!self.hidden && !objc_getAssociatedObject(slider, &kHeldKey) && mountedRail(slider, self)) {
+            if (_tailScrolls) [self bindTailScrolls];
+            placeRestingRail(slider, self);
+        }
+        return;
+    }
     else if ([note.name isEqual:UISceneDidEnterBackgroundNotification] || [note.name isEqual:UISceneWillEnterForegroundNotification]) {
         if (note.object != self.window.windowScene) return;
         _sceneBackground = [note.name isEqual:UISceneDidEnterBackgroundNotification];
@@ -936,13 +963,13 @@ static void bindSliderModel(UISlider *slider, SGRBarRail *rail) {
     rail.speedOffset = speedOffset;
     SGAddPlayerStateObserver(rail);
     rail.inputGeneration = atomic_load(&sg_seekGeneration);
-    rail.appBackground = UIApplication.sharedApplication.applicationState == UIApplicationStateBackground;
-    for (NSString *event in @[UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification,
+    rail.appBackground = !controlsActive();
+    for (NSString *event in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification,
                               UISceneDidEnterBackgroundNotification, UISceneWillEnterForegroundNotification, SGRPlayerVisibilityDidChangeNotification, SGRSeekGenerationChanged])
         [NSNotificationCenter.defaultCenter addObserver:rail selector:@selector(tailVisibility:) name:event object:nil];
     __weak SGRBarRail *weak = rail;
     SGRObserveVisibilityForKey(rail, &kMountedRailKey, ^{
-        if (weak.tailScrolls) [weak bindTailScrolls];
+        if (weak.tailScrolls && tailAppActive(weak)) [weak bindTailScrolls];
         tailVisibilityChanged(weak);
     });
 }
@@ -971,7 +998,7 @@ static void anchorTail(SGRBarRail *rail, SGRSliderModel920 model) {
     if (rail.finalSample && (model.isBuffering || !(model.animationSpeed > 0))) rail.paintedScale = 0;
     rail.sample = model;
     rail.sampleRetired = NO;
-    rail.sampleTime = SG_MEDIA_CLOCK();
+    rail.sampleTime = tailAppActive(rail) ? SG_MEDIA_CLOCK() : NAN;
     SPTPlayerState *state = SGPlayerState();
     rail.sampleURI = SGURIString(state.track.URI);
     rail.samplePlaybackID = tailPlaybackID(state);
@@ -1004,13 +1031,14 @@ static BOOL retireTailAfterSeek(UISlider *slider, SGRBarRail *rail) {
 // A report can retire a receiver sample, never supply its position or authorize the next clock.
 static void tailItemReported(SGRBarRail *rail, SPTPlayerState *state) {
     if (rail.modelUpdate == SGRNativeValue) return;
-    UISlider *slider = (UISlider *)rail.superview;
-    if (!mountedRail(slider, rail)) return;
+    BOOL active = tailAppActive(rail);
+    UISlider *slider = active ? (UISlider *)rail.superview : nil;
+    if (active && !mountedRail(slider, rail)) return;
     NSString *uri = SGURIString(state.track.URI), *play = tailPlaybackID(state);
     if ((!uri.length && !play.length) ||
         (uri.length && rail.sampleURI.length && ![uri isEqual:rail.sampleURI]) ||
         (play.length && rail.samplePlaybackID.length && ![play isEqual:rail.samplePlaybackID])) {
-        if (retireTailSample(rail) && !rail.hidden) placeRestingRail(slider, rail);
+        if (retireTailSample(rail) && active && !rail.hidden) placeRestingRail(slider, rail);
     } else {
         if (!rail.sampleURI.length) rail.sampleURI = uri;
         if (!rail.samplePlaybackID.length) rail.samplePlaybackID = play;
@@ -1021,11 +1049,17 @@ typedef NS_ENUM(NSUInteger, SGRSplitSource) { SGRNativeSplit, SGRInputSplit, SGR
 typedef struct { CGFloat share; SGRSplitSource source; NSUInteger revision; } SGRRailSplit;
 
 static BOOL visibleForTail(UISlider *slider, SGRBarRail *rail) {
-    return !rail.appBackground && !rail.sceneBackground && !rail.hidden && rail.alpha > 0 && mountedRail(slider, rail) &&
+    return tailAppActive(rail) && !rail.sceneBackground && !rail.hidden && rail.alpha > 0 && mountedRail(slider, rail) &&
         !SGRPlayerLandscapeCovers(slider.window) && !CGRectIsEmpty(SGRVisibleRectInWindow(slider));
 }
 
 static void tailVisibilityChanged(SGRBarRail *rail) {
+    if (!tailAppActive(rail)) {
+        [rail stopTail];
+        rail.visibleForTail = NO;
+        rail.sampleTime = NAN;
+        return;
+    }
     UISlider *slider = (UISlider *)rail.superview;
     if (!rail.modelOffset || ![slider isKindOfClass:UISlider.class]) { [rail stopTail]; return; }
     if (retireTailAfterSeek(slider, rail)) {
@@ -1091,6 +1125,7 @@ static SGRRailSplit restingShare(UISlider *slider, SGRBarRail *rail) {
 }
 
 static void placeRestingRail(UISlider *slider, SGRBarRail *rail) {
+    if (rail.modelOffset && !tailAppActive(rail)) return;
     if (rail.modelOffset) retireTailAfterSeek(slider, rail);
     if (rail.modelUpdate == SGRApplyingModel) return;
     CGRect track = [slider trackRectForBounds:slider.bounds];
@@ -1150,6 +1185,7 @@ static void scheduleRestingRail(UISlider *slider) {
         if (rail.mount != mount) return;
         rail.pending = NO;
         if (rail.modelUpdate == SGRApplyingModel) rail.modelUpdate = SGRRestingModel;
+        if (!tailAppActive(rail)) { rail.sampleTime = NAN; return; }
         if (!rail.hidden && objc_getAssociatedObject(slider, &kBarKey) == rail && mountedRail(slider, rail))
             placeRestingRail(slider, rail);
     });
@@ -1643,7 +1679,7 @@ static void placeBadge(UIView *host) {
 
 static void durationLaidOut(UIViewController *unit) {
     UIView *host = unit.viewIfLoaded;
-    if (!host) return;
+    if (!host || deferLayout(host)) return;
     if (!objc_getAssociatedObject(host, &kDurationHostKey)) objc_setAssociatedObject(host, &kDurationHostKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // The bar's element, its times at its edges, inset to the player's margin.
     UIView *bar = SGRFindByIdentifier(host, kSliderID, &kSliderKey);
@@ -1710,7 +1746,7 @@ static void durationLaidOut(UIViewController *unit) {
 - (void)layoutSubviews {
     %orig;
     UIView *time = (UIView *)self;
-    if (![time.accessibilityIdentifier isEqualToString:@"now-playing-time-take-label"]) return;
+    if (![time.accessibilityIdentifier isEqualToString:@"now-playing-time-take-label"] || deferLayout(time)) return;
     for (UIView *view = time.superview; view; view = view.superview) {
         if (!objc_getAssociatedObject(view, &kDurationHostKey)) continue;
         placeBadge(view);
@@ -1815,6 +1851,16 @@ static Class sg_episodeSlider, sg_episodeAudio;
     Class djDuration = SGRDJClass(@"DJMDurationElementsUnit");
     if (djDuration) { %init(SGRDJControlsDurationHooks, SGRDJControlsDurationUnit = djDuration); }
     sg_controlsWatcher = [SGRPlayerControlsWatcher new];
+    for (NSString *name in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification])
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            sg_controlsInactive = ![note.name isEqual:UIApplicationDidBecomeActiveNotification];
+            if (sg_controlsInactive) return;
+            for (UIView *view in sg_deferredLayouts) [view setNeedsLayout];
+            sg_deferredLayouts = nil;
+            SPTPlayerState *state = SGPlayerState();
+            [sg_controlsWatcher playerStateDidReport:state];
+            [sg_controlsWatcher playerStateDidChange:state];
+        }];
     [NSNotificationCenter.defaultCenter addObserverForName:SGKeepPausedDidChangeNotification object:nil queue:nil
         usingBlock:^(NSNotification *note) { sg_tappedUntil = 0; refreshPlayGlyph(NO); }];
     SGAddPlayerStateObserver(sg_controlsWatcher);

@@ -988,7 +988,9 @@ static const CGFloat kRowLinesGap = 1, kRowLinesMargin = 6;
 @property (nonatomic) BOOL artistInRow;
 @end
 
-@implementation SGRBarText
+@implementation SGRBarText {
+    BOOL _inactive;
+}
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.userInteractionEnabled = NO;
@@ -1003,14 +1005,21 @@ static const CGFloat kRowLinesGap = 1, kRowLinesMargin = 6;
     SGRObserveVisibility(self, ^{ [weakSelf updateScrolling]; });
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateScrolling)
                                                name:SGRPlayerVisibilityDidChangeNotification object:nil];
+    for (NSString *name in @[UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationDidBecomeActiveNotification])
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(scrollingActivity:) name:name object:nil];
     return self;
+}
+
+- (void)scrollingActivity:(NSNotification *)note {
+    _inactive = ![note.name isEqual:UIApplicationDidBecomeActiveNotification];
+    [self updateScrolling];
 }
 
 - (void)updateScrolling {
     UIWindow *window = self.window;
     // A pager changes its offset without laying the neighbouring title out again.
     // Coverage belongs to the bar, not to a page's momentary clipped rect.
-    BOOL paused = !window || SGRPlayerLandscapeCovers(window);
+    BOOL paused = !window || _inactive || !SGRArtworkAppIsActive() || SGRPlayerLandscapeCovers(window);
     for (UIView *v = self; !paused && v; v = v.superview) {
         paused = v.hidden || v.alpha <= 0;
         if (!paused && v == sgr_nowPlayingRoot)

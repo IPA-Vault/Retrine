@@ -48,7 +48,6 @@ static NSString *sg_shownTrack;
 // The duration units laid out while the switch is on, and every badge made, to hide when it goes off.
 static NSHashTable<UIView *> *sg_units;
 static NSHashTable<UIView *> *sg_badges;
-static NSString *sg_loggedFacts;
 static char kBadgeKey, kTakeKey, kRemainingKey, kTakeLabelKey;
 
 static void checkDetails(void);
@@ -60,43 +59,60 @@ static BOOL sameShown(SGQualityShown a, SGQualityShown b) {
 
 #pragma mark - Spotify's report
 
-static long long integerIn(id object, NSString *key) {
-    if (![object respondsToSelector:NSSelectorFromString(key)]) return 0;
-    id value = [object valueForKey:key];
+static long long integerValue(id value) {
     return [value isKindOfClass:NSNumber.class] ? [value longLongValue] : 0;
 }
 
-// Every field of the report once per change, so the values a song really plays at are in the log.
-static void logFacts(NSString *uri, id quality) {
-    NSMutableArray<NSString *> *facts = [NSMutableArray arrayWithObject:uri ?: @"no track"];
-    for (NSString *key in @[@"bitrateLevel", @"hifiStatus", @"strategy", @"fileOrigin", @"playingSampleRateHz",
-                            @"hardwareSampleRateHz", @"isResampled", @"qualityRestrictionReason"]) {
-        id value = [quality respondsToSelector:NSSelectorFromString(key)] ? [quality valueForKey:key] : nil;
-        [facts addObject:[NSString stringWithFormat:@"%@ %@", key, value ?: @"-"]];
-    }
-    NSString *line = [facts componentsJoinedByString:@", "];
-    if ([line isEqualToString:sg_loggedFacts]) return;
-    sg_loggedFacts = line;
-    SGLog(@"audio quality: %@", line);
-}
+enum { Bitrate, HiFi, Strategy, Origin, PlayingRate, HardwareRate, Resampled, Restriction, FactCount };
+static NSString *const keys[FactCount] = {
+    [Bitrate] = @"bitrateLevel", [HiFi] = @"hifiStatus", [Strategy] = @"strategy", [Origin] = @"fileOrigin",
+    [PlayingRate] = @"playingSampleRateHz", [HardwareRate] = @"hardwareSampleRateHz",
+    [Resampled] = @"isResampled", [Restriction] = @"qualityRestrictionReason"
+};
 
 static void update(SPTPlayerState *state) {
     SGQualityShown shown = {0};
     NSString *track = nil;
+    static BOOL observed, lastLocal, lastRemote;
+    static NSString *lastURI;
+    static id last[FactCount];
     if (sg_on && state) {
         id quality = [state respondsToSelector:NSSelectorFromString(@"playbackQuality")] ? [state valueForKey:@"playbackQuality"] : nil;
         NSString *uri = SGURIString(state.track.URI);
-        logFacts(uri, quality);
-        shown.tier = SGAudioTierShown(YES, SGPlayerPlaybackIsLocal(), uri, integerIn(quality, @"bitrateLevel"));
+        BOOL local = SGPlayerPlaybackIsLocal(), remote = SGPlayerPlaybackIsRemote();
+        BOOL factsChanged = !observed || (uri != lastURI && ![uri isEqual:lastURI]);
+        id values[FactCount];
+        for (NSUInteger i = 0; i < FactCount; i++) {
+            NSString *key = keys[i];
+            values[i] = [quality respondsToSelector:NSSelectorFromString(key)] ? [quality valueForKey:key] : nil;
+            if (values[i] != last[i] && ![values[i] isEqual:last[i]]) factsChanged = YES;
+        }
+        if (!factsChanged && lastLocal == local && lastRemote == remote) return;
+        observed = YES;
+        lastLocal = local;
+        lastRemote = remote;
+        if (factsChanged) {
+            lastURI = [uri copy];
+            NSMutableArray *facts = [NSMutableArray arrayWithObject:uri ?: @"no track"];
+            for (NSUInteger i = 0; i < FactCount; i++) {
+                id value = values[i];
+                last[i] = [value conformsToProtocol:@protocol(NSCopying)] ? [value copy] : value;
+                [facts addObject:[NSString stringWithFormat:@"%@ %@", keys[i], value ?: @"-"]];
+            }
+            SGLog(@"audio quality: %@", [facts componentsJoinedByString:@", "]);
+        }
+        shown.tier = SGAudioTierShown(YES, local, uri, integerValue(values[Bitrate]));
         if (shown.tier != SGAudioTierNone) {
             track = uri;
-            shown.source = SGAudioSourceForStrategy(integerIn(quality, @"strategy"));
-            shown.playingHz = integerIn(quality, @"playingSampleRateHz");
-            shown.hardwareHz = integerIn(quality, @"hardwareSampleRateHz");
-            shown.resampled = integerIn(quality, @"isResampled") != 0;
+            shown.source = SGAudioSourceForStrategy(integerValue(values[Strategy]));
+            shown.playingHz = integerValue(values[PlayingRate]);
+            shown.hardwareHz = integerValue(values[HardwareRate]);
+            shown.resampled = integerValue(values[Resampled]) != 0;
         }
+    } else {
+        if (!observed) return;
+        observed = NO;
     }
-    if (sameShown(shown, sg_shown) && (track == sg_shownTrack || [track isEqualToString:sg_shownTrack])) return;
     sg_shown = shown;
     sg_shownTrack = [track copy];
     checkDetails();

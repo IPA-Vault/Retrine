@@ -571,6 +571,7 @@ void SGRPlayerMenuInTitleRow(UIView *title) {}
 // here, and reads Spotify's report of the file it plays from the state's playbackQuality, which the harness sets.
 NSNotificationName const SGPlayerPlaybackLocationDidChangeNotification = @"harness.playbackLocation";
 BOOL SGPlayerPlaybackIsLocal(void) { return YES; }
+BOOL SGPlayerPlaybackIsRemote(void) { return NO; }
 static char kQualityKey;
 @implementation SPTPlayerState (HarnessQuality)
 - (id)playbackQuality { return objc_getAssociatedObject(self, &kQualityKey); }

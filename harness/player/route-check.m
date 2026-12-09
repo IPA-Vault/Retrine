@@ -551,7 +551,7 @@ static void stableLocalChecks(FixtureService *service, SGRGlyphView *button, CAL
     [nc removeObserver:sheet];
 
     answer(replies.count - 1, @"airpods");
-    changed(UIApplicationWillEnterForegroundNotification);
+    changed(UIApplicationDidBecomeActiveNotification);
     checkProduct(button, @"airpods");
     answer(replies.count - 1, [FixtureRoute new]);
     checkProduct(button, @"airpods");
@@ -559,9 +559,9 @@ static void stableLocalChecks(FixtureService *service, SGRGlyphView *button, CAL
     id nativeContents = glyph.contents;
     id redrawnContents = (__bridge id)[[[UIGraphicsImageRenderer alloc] initWithSize:glyph.bounds.size]
         imageWithActions:^(UIGraphicsImageRendererContext *context) { [context fillRect:CGRectInset(glyph.bounds, 4, 4)]; }].CGImage;
-    changed(UIApplicationWillEnterForegroundNotification);
+    changed(UIApplicationDidBecomeActiveNotification);
     answer(replies.count - 1, @"airpods");
-    changed(UIApplicationWillEnterForegroundNotification);
+    changed(UIApplicationDidBecomeActiveNotification);
     FixtureRoute *split = [FixtureRoute new];
     split.isSplitRoute = YES;
     answer(replies.count - 1, split);
@@ -649,10 +649,10 @@ static void configurationHandoffChecks(SGRGlyphView *button) {
         changed(AVAudioSessionRouteChangeNotification);
         answer(replies.count - 1, @"airpods");
         checkProduct(button, @"airpods");
-        changed(UIApplicationWillEnterForegroundNotification);
+        changed(UIApplicationDidBecomeActiveNotification);
         answer(replies.count - 1, @"speaker.fill");
         checkProduct(button, @"airpods");
-        changed(UIApplicationWillEnterForegroundNotification);
+        changed(UIApplicationDidBecomeActiveNotification);
         replies.lastObject(@"airpods");
         power(CBManagerStatePoweredOn, 1);
         dispatch_block_t late = deliverProduct(0x201B, NO);
@@ -669,7 +669,7 @@ static void configurationHandoffChecks(SGRGlyphView *button) {
         HARNESS_CHECK([button.symbol isEqual:@"hifispeaker.fill"] && !SGRPlayerLocalProductSymbol());
         if (!outputUID.length) {
             answer(replies.count - 1, @"airpods");
-            changed(UIApplicationWillEnterForegroundNotification);
+            changed(UIApplicationDidBecomeActiveNotification);
             HARNESS_CHECK([button.symbol isEqual:@"hifispeaker.fill"] && !SGRPlayerLocalProductSymbol());
         }
     }
@@ -737,8 +737,8 @@ static void retryChecks(SGRGlyphView *button, UIView *footer, UIViewController *
     power(CBManagerStatePoweredOn, 0);
     HARNESS_CHECK(radioTimer);
     dispatch_block_t retry = radioTimer;
-    changed(UIApplicationWillEnterForegroundNotification);
-    changed(UIApplicationWillEnterForegroundNotification);
+    changed(UIApplicationDidBecomeActiveNotification);
+    changed(UIApplicationDidBecomeActiveNotification);
     HARNESS_CHECK(centralInits == starts);
     retry();
     HARNESS_CHECK(centralInits == starts + 1 && power(CBManagerStatePoweredOn, 1));
@@ -746,7 +746,7 @@ static void retryChecks(SGRGlyphView *button, UIView *footer, UIViewController *
     radioTimer = nil;
     deadline();
     retry();
-    changed(UIApplicationWillEnterForegroundNotification);
+    changed(UIApplicationDidBecomeActiveNotification);
     HARNESS_CHECK(!radioTimer && centralInits == starts + 1 && !SGRPlayerLocalProductSymbol());
     NSUInteger epoch = SGRAppleProductsEpoch();
     [footer removeFromSuperview];
@@ -798,7 +798,7 @@ static void retryChecks(SGRGlyphView *button, UIView *footer, UIViewController *
         radioTimer = nil;
         deliverProduct(last.unsignedShortValue, NO)();
         starts = centralInits;
-        changed(UIApplicationWillEnterForegroundNotification);
+        changed(UIApplicationDidBecomeActiveNotification);
         HARNESS_CHECK(centralInits == starts && !radioTimer);
         if (last.unsignedShortValue == 0x201C) checkProduct(button, @"airpods.gen4");
         else HARNESS_CHECK(!SGRPlayerLocalProductSymbol() && [button.symbol isEqual:@"hifispeaker.fill"]);
@@ -975,7 +975,7 @@ static void productChecks(UIWindow *window, UIView *footer, FixtureService *serv
     HARNESS_CHECK(!radioTimer);
     fixtureVendor = 0x004c;
     NSUInteger completed = centralInits;
-    changed(UIApplicationWillEnterForegroundNotification);
+    changed(UIApplicationDidBecomeActiveNotification);
     HARNESS_CHECK(centralInits == completed && !SGRAppleProductSymbolForUID(outputUID));
     changed(AVAudioSessionRouteChangeNotification);
     HARNESS_CHECK(centralInits == completed + 1);
@@ -1196,6 +1196,8 @@ static void productChecks(UIWindow *window, UIView *footer, FixtureService *serv
     power(CBManagerStatePoweredOn, 1);
     HARNESS_CHECK(connections == priorConnections && centralInits == closed + 1 && !SGRAppleProductSymbolForUID(outputUID));
     changed(UIApplicationWillEnterForegroundNotification);
+    HARNESS_CHECK(centralInits == closed + 1);
+    changed(UIApplicationDidBecomeActiveNotification);
     HARNESS_CHECK(centralInits == closed + 2);
     [sheet viewDidDisappear:NO];
     NSUInteger stopped = connections;
@@ -1217,7 +1219,7 @@ static void productChecks(UIWindow *window, UIView *footer, FixtureService *serv
         deadline();
         completion();
         if (background.boolValue) [sheet viewDidDisappear:NO];
-        changed(UIApplicationWillEnterForegroundNotification);
+        changed(UIApplicationDidBecomeActiveNotification);
         HARNESS_CHECK(centralInits == starts && connections == connected && !SGRPlayerLocalProductSymbol());
     }
     [sheet.view removeFromSuperview];
@@ -1297,7 +1299,12 @@ static void runChecks(UIWindow *window) {
         };
         checkGeometry();
         CGSize airplaySize = glyph.bounds.size;
+        changed(UIApplicationWillResignActiveNotification);
+        NSUInteger reads = aggregatorQueries, sessions = sessionQueries;
+        requestRoute(YES);
         changed(UIApplicationWillEnterForegroundNotification);
+        HARNESS_CHECK(aggregatorQueries == reads && sessionQueries == sessions && replies.count == 1);
+        changed(UIApplicationDidBecomeActiveNotification);
         HARNESS_CHECK(replies.count == 2);
         answer(1, @"homepod.fill");
         HARNESS_CHECK([glyph.symbol isEqual:@"homepod.fill"]);
@@ -1362,7 +1369,7 @@ static void runChecks(UIWindow *window) {
         HARNESS_CHECK(SGRRemoteConnectEntity() == replacement && [glyph.symbol isEqual:@"ipad"]);
         [routeHost removeFromSuperview];
         NSUInteger closedQueries = sessionQueries, pending = replies.count;
-        changed(UIApplicationWillEnterForegroundNotification);
+        changed(UIApplicationDidBecomeActiveNotification);
         HARNESS_CHECK(sessionQueries == closedQueries && replies.count == pending);
         replacement.remote = NO;
         port = AVAudioSessionPortBuiltInSpeaker;
@@ -1371,7 +1378,7 @@ static void runChecks(UIWindow *window) {
         HARNESS_CHECK([glyph.symbol isEqual:@"airplayaudio"] && glyph.image);
         checkGeometry();
         port = AVAudioSessionPortHeadphones;
-        changed(UIApplicationWillEnterForegroundNotification);
+        changed(UIApplicationDidBecomeActiveNotification);
         HARNESS_CHECK(replies.count == pending + 1);
         answer(replies.count - 1, @"airplay.audio");
         HARNESS_CHECK([glyph.symbol isEqual:@"headphones"] && glyph.image);

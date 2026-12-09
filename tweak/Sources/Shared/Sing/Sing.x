@@ -133,6 +133,8 @@ static atomic_bool sg_outputStarted;        // Spotify has started or connected 
 static atomic_bool sg_rendered;             // the stage ran since tick last looked
 static BOOL sg_outputReachable;             // Shared/Player watches the music's output for Sing
 static void reconcileWatch(void);
+static void updateCap(void);
+static os_unfair_lock sg_commandAdmission = OS_UNFAIR_LOCK_INIT;
 
 #pragma mark - the render thread
 
@@ -536,7 +538,11 @@ static void apply(void) {
     holdBudget(engine);
     SGSingEngineSetPaused(engine, held || rest || sg_interrupted);
     SGSingEngineSetPlaybackPaused(engine, SGPlayerState().isPaused);
+    os_unfair_lock_lock(&sg_commandAdmission);
     SGSingEngineSetOn(engine, on);
+    BOOL cancelled = !on && SGSingCommandFinish(SGSingCommandRead());
+    os_unfair_lock_unlock(&sg_commandAdmission);
+    if (cancelled) updateCap();
     double lead = SGSingEngineLead(engine);
     if ((!on || held || rest || sg_interrupted) && lead > 0.05) SGLog(@"sing: keeps the %.2f s held ahead, played as it is, until Spotify pauses, seeks or skips", lead);
     updateSpatial();
@@ -960,6 +966,7 @@ static void flush(NSString *why) {
     if (!engine || lead <= 0) return;
     sg_lastFlush = CFAbsoluteTimeGetCurrent();
     SGSingEngineFlush(engine);
+    if (!SGSingEngineOn(engine)) dispatch_async(dispatch_get_main_queue(), ^{ reconcileWatch(); });
     SGLog(@"sing: %@, the %.1f s held ahead are dropped", why, lead);
 }
 
@@ -993,8 +1000,13 @@ static NSString *nextTrack(SPTPlayerState *state) {
 static void commanded(NSString *why, double target) {
     flush(why);
     SGSingEngine *engine = atomic_load(&sg_engine);
-    SGSingCommandBegin(engine, SGURIString(SGPlayerState().track.URI), target, CFAbsoluteTimeGetCurrent());
-    if (engine) dispatch_async(dispatch_get_main_queue(), ^{ reconcileWatch(); });
+    if (!engine || !SGSingEngineOn(engine)) return;
+    NSString *track = SGURIString(SGPlayerState().track.URI);
+    os_unfair_lock_lock(&sg_commandAdmission);
+    BOOL protect = SGSingEngineOn(engine);
+    if (protect) SGSingCommandBegin(engine, track, target, CFAbsoluteTimeGetCurrent());
+    os_unfair_lock_unlock(&sg_commandAdmission);
+    if (protect) dispatch_async(dispatch_get_main_queue(), ^{ reconcileWatch(); });
 }
 
 static void updateCap(void) {
