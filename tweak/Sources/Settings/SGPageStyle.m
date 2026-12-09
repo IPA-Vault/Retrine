@@ -221,10 +221,6 @@ static void hookBarMoves(Class cls) {
 
 static void countBarMoves(void) {
     if (tabBarClass && nowPlayingClass) return;
-    static int lastClassCount;
-    int count = objc_getClassList(NULL, 0);
-    if (count == lastClassCount) return;
-    lastClassCount = count;
     if (!tabBarClass) {
         Class tab = objc_lookUpClass("_TtC23NavigationUI_TabBarImpl10TabBarView");
         for (Class ancestor = tab; ancestor; ancestor = class_getSuperclass(ancestor)) {
