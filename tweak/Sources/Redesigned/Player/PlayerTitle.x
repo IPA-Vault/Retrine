@@ -158,12 +158,12 @@ static BOOL sg_titleIsDJ;
 static CGRect sg_auxFrame = {{0, 0}, {0, 0}};
 static SGRTitleDJBridge *sg_djBridge;
 static __weak UIView *sg_djFooter, *sg_djHolder;
-static void (^sg_djRefresh)(void);
+static void (^sg_djPlace)(void);
 static __weak UIControl *sg_videoSwitchControl;
 static BOOL sg_videoActive;
 static BOOL (^sg_videoTap)(void);
 static void (^sg_floatingObserver)(void);
-static BOOL sg_inDJBind, sg_inDJRefresh, sg_inVideoSet, sg_inFloatingNotify;
+static BOOL sg_inDJBind, sg_inVideoSet, sg_inFloatingNotify;
 static BOOL sg_lastDJActive, sg_lastVideoMounted, sg_lastPageOpen;
 static CGRect sg_lastDJWindowRect = {{0, 0}, {0, 0}};
 static __weak UIStackView *sg_lastObservedRow;
@@ -891,11 +891,8 @@ static void placeRow(void) {
         (nowDJActive && (CGRectIsNull(sg_lastDJWindowRect) || !CGRectEqualToRect(nowDJWindowRect, sg_lastDJWindowRect)));
     sg_lastDJActive = nowDJActive;
     sg_lastDJWindowRect = nowDJWindowRect;
-    if (djChanged && !sg_inDJBind && !sg_inDJRefresh && sg_djRefresh) {
-        sg_inDJRefresh = YES;
-        sg_djRefresh();
-        sg_inDJRefresh = NO;
-    }
+    // The footer only places its row against the slot (DJPlayer.x), which moves nothing this measured.
+    if (djChanged && !sg_inDJBind && sg_djPlace) sg_djPlace();
 
     UIStackView *currentRow = (UIStackView *)arrangedHolder(sg_titleView, nil).superview;
     if (![currentRow isKindOfClass:UIStackView.class]) currentRow = nil;
@@ -923,6 +920,8 @@ static void placeRow(void) {
 }
 
 BOOL SGRPlayerTitleSetVideoSwitch(UIControl *control, BOOL videoActive, BOOL (^onTap)(void)) {
+    // Still no switch: nothing for the row to place again.
+    if (!control && !onTap && !sg_videoSwitchControl && !sg_videoTap) return NO;
     sg_videoSwitchControl = control;
     sg_videoActive = videoActive;
     sg_videoTap = [onTap copy];
@@ -936,16 +935,13 @@ void SGRPlayerTitleSetFloatingObserver(void (^observer)(void)) {
     sg_floatingObserver = [observer copy];
 }
 
-BOOL SGRPlayerTitleBindDJ(UIView *footerHost, UIView *djHolder, void (^refresh)(void)) {
+void SGRPlayerTitleBindDJ(UIView *footerHost, UIView *djHolder, void (^place)(void)) {
     sg_djFooter = footerHost;
     sg_djHolder = djHolder;
-    sg_djRefresh = [refresh copy];
-    if (!sg_inDJRefresh) {
-        sg_inDJBind = YES;
-        placeRow();
-        sg_inDJBind = NO;
-    }
-    return sg_auxKind == SGRTitleAuxDJ && sg_auxValid && sg_auxRow != nil && sg_djBridge.active && sg_djBridge.superview == sg_auxRow;
+    sg_djPlace = [place copy];
+    sg_inDJBind = YES;
+    placeRow();
+    sg_inDJBind = NO;
 }
 
 BOOL SGRPlayerTitleDJSlotRectIn(UIView *host, CGRect *rectOut) {

@@ -96,9 +96,24 @@ UIView *SGRPlayerFooterGlyph(SGRGlyphButton *button, NSString *name) {
     button.accessibilityIdentifier = [@"retrine.footer." stringByAppendingString:name];
     return nil;
 }
+// A rhythm that respaces the stack on every pass, as PlayerFooter.x's did measured from inside the title's layout on
+// device: the title's unit lands 2 pt higher or lower each time and its container lays out again. Past the cap it stops,
+// so a build that loops on it fails the count instead of hanging the harness.
+static BOOL sg_rhythmUnsettled;
+static int sg_lowerRowCalls;
+static const int kUnsettledRespaceCap = 64;
+static __weak UIView *sg_rhythmTitleUnit, *sg_rhythmTitleContainer;
+
 // Lower the footer by 12 pt just as PlayerFooter.x does, so DJPlayer.x must measure the slot AFTER lowering.
 void SGRPlayerLowerRow(UIView *host) {
     host.transform = CGAffineTransformMakeTranslation(0, 12);
+    sg_lowerRowCalls++;
+    if (!sg_rhythmUnsettled || sg_lowerRowCalls > kUnsettledRespaceCap) return;
+    UIView *unit = sg_rhythmTitleUnit;
+    CGRect frame = unit.frame;
+    frame.origin.y += sg_lowerRowCalls % 2 ? 2 : -2;
+    unit.frame = frame;
+    [sg_rhythmTitleContainer setNeedsLayout];
 }
 BOOL SGOpenSpotifyURI(NSURL *uri) { return YES; }
 
@@ -500,6 +515,25 @@ static void runChecks(void) {
         [s.footerVC viewDidLayoutSubviews];
         CGPoint titleSlotProbe = [s.window convertPoint:CGPointMake(CGRectGetMinX(s.addSlot.frame) - 22, CGRectGetMidY(s.row.bounds)) fromView:s.row];
         verifyFourSlotFooter(s, NO, titleSlotProbe, @"compact iPad (twoColumns=NO)");
+    }
+
+    // 6. The title row's slot moving inside a layout pass only places the footer: it never runs the footer's rhythm
+    // again, which, respacing the stack on every pass, wedged the main thread opening the DJ player.
+    {
+        DJScene s = buildDJScene(NO, YES);
+        SGRShownTitleWatch(s.infoVC.view);
+        [s.row layoutIfNeeded];
+        [s.footerVC viewDidLayoutSubviews];
+        sg_rhythmTitleUnit = s.infoVC.view;
+        sg_rhythmTitleContainer = s.container;
+        sg_lowerRowCalls = 0;
+        sg_rhythmUnsettled = YES;
+        [s.footerVC.view setNeedsLayout];
+        [s.window layoutIfNeeded];
+        sg_rhythmUnsettled = NO;
+        check(sg_lowerRowCalls == 1,
+              [NSString stringWithFormat:@"unsettled rhythm: one footer pass lowers the row once (%d)", sg_lowerRowCalls]);
+        verifyRelocated(s, NO, @"unsettled rhythm");
     }
 
     printf("dj-title-slot checks: %d of %d right -- %s\n", checked - failed, checked, failed ? "FAIL" : "PASS");
