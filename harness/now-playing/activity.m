@@ -441,8 +441,9 @@ static void panelRepeatAction(void) {
         NSUInteger beforeLegacy = harnessLegacyRepeatCalls.count;
         [center postNotificationName:@"SGLiveActivityAction" object:@"repeat"];
         HARNESS_AWAIT(harnessCombinedRepeatCalls.count > beforeCombined || harnessLegacyRepeatCalls.count > beforeLegacy);
-        NSDictionary *sent = harnessCombinedRepeatCalls.count > beforeCombined ? harnessCombinedRepeatCalls.lastObject : nil;
-        check([sent[@"repeatingContext"] isEqual:steps[i][0]] &&
+        NSDictionary *sent = harnessCombinedRepeatCalls.count == beforeCombined + 1 ? harnessCombinedRepeatCalls.lastObject : nil;
+        check(harnessCombinedRepeatCalls.count == beforeCombined + 1 &&
+              [sent[@"repeatingContext"] isEqual:steps[i][0]] &&
               [sent[@"repeatingTrack"] isEqual:steps[i][1]] &&
               sent[@"logging"] == NSNull.null,
               [NSString stringWithFormat:@"panel repeat step %lu uses combined setOptions:loggingParams: API", (unsigned long)i + 1]);
