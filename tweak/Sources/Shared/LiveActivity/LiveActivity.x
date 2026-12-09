@@ -87,7 +87,7 @@ static double sg_armedSpeed = 1;
 static NSDate *sg_armedAt;
 static BOOL sg_armedPaused;
 static NSString *sg_armedTrack;
-static NSString *sg_armedQueue;
+static NSArray<NSString *> *sg_armedQueue;
 static NSString *sg_shown;
 static NSString *sg_missingLyrics;
 static NSDate *sg_lastStart;
@@ -372,18 +372,33 @@ static void readArtwork(SPTPlayerState *state, NSString *trackID) API_AVAILABLE(
     });
 }
 
-// The repeat mode and the URIs of the tracks up next that the queue and panel views show, as one string; @"" in the
-// lyrics view, which shows neither.
-static NSString *queueMark(SPTPlayerState *state) {
+// The repeat mode and visible upcoming-track fields (title, artist, URI) shown by the queue and panel
+// views; empty in the lyrics view, which shows neither.
+static NSArray<NSString *> *queueSnapshot(NSInteger view, NSInteger repeatMode,
+                                          NSArray<NSString *> *titles, NSArray<NSString *> *artists, NSArray<NSString *> *uris) {
+    if (view == SGLiveActivityLyrics) return @[];
+    NSMutableArray<NSString *> *items = [NSMutableArray arrayWithCapacity:1 + uris.count * 3];
+    [items addObject:@(repeatMode).stringValue];
+    for (NSUInteger i = 0; i < uris.count; i++) {
+        [items addObject:titles[i] ?: @""];
+        [items addObject:artists[i] ?: @""];
+        [items addObject:uris[i] ?: @""];
+    }
+    return items;
+}
+
+static NSArray<NSString *> *queueMark(SPTPlayerState *state) {
     NSInteger view = SGInt(SGKeyLiveActivityView, SGLiveActivityLyrics);
-    if (view == SGLiveActivityLyrics) return @"";
+    if (view == SGLiveActivityLyrics) return @[];
     NSInteger repeatMode = view == SGLiveActivityPanel ? repeatModeOf(state.options) : 0;
     NSUInteger limit = view == SGLiveActivityQueue ? kUpNextQueue : kUpNextPanel;
-    NSMutableString *mark = [NSMutableString stringWithFormat:@"%ld", (long)repeatMode];
+    NSMutableArray<NSString *> *items = [NSMutableArray arrayWithObject:@(repeatMode).stringValue];
     for (SPTPlayerTrack *track in SGPlayerUpcomingTracks(state, limit)) {
-        [mark appendFormat:@"\n%@", SGURIString(track.URI) ?: @""];
+        [items addObject:track.trackTitle ?: @""];
+        [items addObject:track.artistName ?: @""];
+        [items addObject:SGURIString(track.URI) ?: @""];
     }
-    return mark;
+    return items;
 }
 
 static void clearArmed(void) {
@@ -501,9 +516,7 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     sg_armedAt = positionDate;
     sg_armedPaused = paused;
     sg_armedTrack = SGURIString(track.URI) ?: track.trackTitle;
-    sg_armedQueue = view == SGLiveActivityLyrics ? @""
-        : (uris.count ? [NSString stringWithFormat:@"%ld\n%@", (long)repeatMode, [uris componentsJoinedByString:@"\n"]]
-                      : [NSString stringWithFormat:@"%ld", (long)repeatMode]);
+    sg_armedQueue = queueSnapshot(view, repeatMode, titles, artists, uris);
     dispatch_time_t lyricDeadline = DISPATCH_TIME_FOREVER;
     if (sg_shown) {
         if (until > 0 && isfinite(rate) && rate > 0)
@@ -633,11 +646,18 @@ static void runShortcut(NSString *action, NSMutableDictionary *reply) API_AVAILA
     }
 }
 - (void)playerStateDidChange:(SPTPlayerState *)state {
-    [self tickSoon];
+    if (@available(iOS 17.0, *)) {
+        if ((SGLyricsPiPActive() || !state.track.trackTitle.length) && !sg_armedTrack) return;
+        [self tickSoon];
+    }
 }
 - (void)playerStateDidReport:(SPTPlayerState *)state {
     if (@available(iOS 17.0, *)) {
         if (!sg_timer || self.pending || sg_absentInBackground) return;
+        if (SGLyricsPiPActive() || !state.track.trackTitle.length) {
+            if (sg_armedTrack) [self tickSoon];
+            return;
+        }
         if (sg_pipResumePending) {
             if (state.isPlaying && !state.isPaused) [self tickSoon];
             return;
@@ -648,8 +668,8 @@ static void runShortcut(NSString *action, NSMutableDictionary *reply) API_AVAILA
             return;
         }
         // The queue or repeat moved, from CarPlay or another device: no change callback says so.
-        NSString *queue = queueMark(state);
-        if (!(queue == sg_armedQueue || [queue isEqualToString:sg_armedQueue])) {
+        NSArray<NSString *> *queue = queueMark(state);
+        if (!(queue == sg_armedQueue || [queue isEqualToArray:sg_armedQueue])) {
             [self tickSoon];
             return;
         }

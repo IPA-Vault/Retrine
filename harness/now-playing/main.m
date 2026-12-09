@@ -70,7 +70,7 @@ BOOL SGEnabled(NSString *key) { return SGFlag(key, YES); }
 - (id)artistURI { return _metadata[@"artist_uri"]; }
 - (id)UID { return _uid; }
 - (NSDictionary *)metadata { return _metadata ?: @{}; }
-- (NSString *)artistName { return @"Artist"; }
+- (NSString *)artistName { return _metadata[@"artist_name"] ?: @"Artist"; }
 @end
 
 BOOL harnessPlaying;
