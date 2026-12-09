@@ -686,6 +686,8 @@ static void runChecks(UIWindow *window) {
     self.window = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
     self.window.rootViewController = [UIViewController new];
     self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+    // Pin displayScale to pixelsOf's kScale so headless 1x runners do not downsample the mask.
+    self.window.traitOverrides.displayScale = kScale;
     [self.window makeKeyAndVisible];
     // From a timer, not the main queue: a block of the main queue would hold back the footer's own dispatch_async to it
     // (refreshFooterInk on a new reading) until it returned.
