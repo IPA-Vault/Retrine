@@ -14,14 +14,7 @@ for f in Shared/AnimatedArtwork/LockScreenMotion.x Shared/ArtistBlock/ArtistSkip
     if [ "$f" = Shared/ArtistBlock/ArtistSkip.x ]; then source=${ARTIST_SKIP_SOURCE:-$source}; fi
     "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$source" > "$OUT/gen/$(basename "$f" .x).m"
 done
-python3 - "$SRC/Shared/Player/PlayerState.x" "$OUT/gen/player-state-repeat.inc" <<'PY'
-import pathlib, re, sys
-source = pathlib.Path(sys.argv[1]).read_text()
-matches = re.findall(r"^[^\n]*\bSGPlayerAdvanceRepeat\([^\n]*\) \{\n.*?^\}", source, re.M | re.S)
-if len(matches) != 1:
-    raise SystemExit(f"expected one complete definition of SGPlayerAdvanceRepeat, found {len(matches)}")
-pathlib.Path(sys.argv[2]).write_text(matches[0] + "\n")
-PY
+python3 "$(dirname "$0")/extract-repeat.py" "$SRC" "$OUT/gen"
 
 # main.m first, so its constructor replaces the system's setter before the hooks wrap it.
 SDK=$(xcrun --sdk macosx --show-sdk-path)

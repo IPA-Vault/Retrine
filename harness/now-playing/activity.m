@@ -438,9 +438,10 @@ static void panelRepeatAction(void) {
     for (NSUInteger i = 0; i < steps.count; i++) {
         if (i == 1) app.applicationState = UIApplicationStateBackground;
         NSUInteger beforeCombined = harnessCombinedRepeatCalls.count;
+        NSUInteger beforeLegacy = harnessLegacyRepeatCalls.count;
         [center postNotificationName:@"SGLiveActivityAction" object:@"repeat"];
-        HARNESS_AWAIT(harnessCombinedRepeatCalls.count == beforeCombined + 1);
-        NSDictionary *sent = harnessCombinedRepeatCalls.lastObject;
+        HARNESS_AWAIT(harnessCombinedRepeatCalls.count > beforeCombined || harnessLegacyRepeatCalls.count > beforeLegacy);
+        NSDictionary *sent = harnessCombinedRepeatCalls.count > beforeCombined ? harnessCombinedRepeatCalls.lastObject : nil;
         check([sent[@"repeatingContext"] isEqual:steps[i][0]] &&
               [sent[@"repeatingTrack"] isEqual:steps[i][1]] &&
               sent[@"logging"] == NSNull.null,

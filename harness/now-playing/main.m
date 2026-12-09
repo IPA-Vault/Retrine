@@ -83,8 +83,7 @@ double harnessDuration;
 - (BOOL)repeatingContext { return harnessRepeatContext; }
 - (BOOL)repeatingTrack { return harnessRepeatTrack; }
 @end
-@implementation SPTPlayerOptionOverrides
-@end
+#include "player-option-overrides.inc"
 NSMutableArray<NSDictionary *> *harnessCombinedRepeatCalls;
 NSMutableArray<NSString *> *harnessLegacyRepeatCalls;
 static SPTPlayerOptions *harnessOptions;
