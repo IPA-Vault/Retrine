@@ -273,12 +273,33 @@ static void updateBars(UIView *cell, UIView *row) {
 // kChipFade of scroll past where it was held and takes no touch, and comes back as the list brings its place back.
 // Duplicate and Select are nowhere else, so the row itself stays whatever Hide the curation pills says.
 static const CGFloat kChipFade = 24;
-static char kChipYKey, kChipPlaceKey, kChipFadedKey;
+static char kChipRowKey, kChipYKey, kChipPlaceKey, kChipFadedKey;
+
+@interface SGRWeakChipRow : NSObject
+@property (nonatomic, weak) UIView *view;
+@end
+@implementation SGRWeakChipRow
+@end
 
 static void followChipRow(UIScrollView *list) {
-    UIView *row = nil;
-    for (UIView *sibling in list.superview.subviews) {
-        if (SGClassNamed(sibling.class, @"DefaultToolbarElement")) { row = sibling; break; }
+    UIView *superview = list.superview;
+    if (!superview) return;
+    SGRWeakChipRow *cached = objc_getAssociatedObject(list, &kChipRowKey);
+    UIView *row = cached.view;
+    if (!row || row.superview != superview) {
+        row = nil;
+        for (UIView *sibling in superview.subviews) {
+            if (SGClassNamed(sibling.class, @"DefaultToolbarElement")) { row = sibling; break; }
+        }
+        if (row) {
+            if (!cached) {
+                cached = [SGRWeakChipRow new];
+                objc_setAssociatedObject(list, &kChipRowKey, cached, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            cached.view = row;
+        } else if (cached) {
+            objc_setAssociatedObject(list, &kChipRowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
     }
     if (!row) return;
     // Where the row is in the list's content. While it moves with the list that stays the same, and is its place;

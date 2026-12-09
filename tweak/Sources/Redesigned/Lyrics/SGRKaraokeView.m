@@ -355,7 +355,7 @@ static void colorGlyphs(UIView *view, UIColor *color, BOOL outline) {
     glyphs.hidden = NO;
     _lit = [[UIView alloc] initWithFrame:self.bounds];
     _lit.hidden = YES;
-    _lit.layer.mask = _fill;
+    _lit.layer.mask = _filled >= self.bounds.size.width + kGlowReach + kFillEdge / 2 ? nil : _fill;
     [self addSubview:_lit];
     CGFloat pad = _font.pointSize * 0.3;
     _ink = [CAGradientLayer layer];
@@ -389,14 +389,20 @@ static void colorGlyphs(UIView *view, UIColor *color, BOOL outline) {
 // word's glow is cut only where the sweep has not reached yet.
 - (void)fillTo:(CGFloat)cursor {
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
-    CGFloat local = MAX(-kFillEdge / 2, MIN(width + kGlowReach + kFillEdge / 2, cursor - _offset));
+    CGFloat full = width + kGlowReach + kFillEdge / 2;
+    CGFloat local = MAX(-kFillEdge / 2, MIN(full, cursor - _offset));
     if (local == _filled) return;
     _filled = local;
-    CGFloat lit = width + 2 * kGlowReach;
-    CGFloat left = _rightToLeft ? width - local - kFillEdge / 2 : local - kFillEdge / 2 - lit;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _fill.frame = CGRectMake(left, -kGlowReach, lit + kFillEdge, height + 2 * kGlowReach);
+    if (local >= full) {
+        if (_lit.layer.mask == _fill) _lit.layer.mask = nil;
+    } else {
+        CGFloat lit = width + 2 * kGlowReach;
+        CGFloat left = _rightToLeft ? width - local - kFillEdge / 2 : local - kFillEdge / 2 - lit;
+        _fill.frame = CGRectMake(left, -kGlowReach, lit + kFillEdge, height + 2 * kGlowReach);
+        if (_lit.layer.mask != _fill) _lit.layer.mask = _fill;
+    }
     [CATransaction commit];
 }
 
@@ -406,7 +412,12 @@ static void colorGlyphs(UIView *view, UIColor *color, BOOL outline) {
     _lit.hidden = NO;
     _lit.alpha = 1;
     [self fillTo:CGFLOAT_MAX];
-    _lit.layer.mask = nil;
+    if (_lit.layer.mask == _fill) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        _lit.layer.mask = nil;
+        [CATransaction commit];
+    }
 }
 
 // Rises like a critically damped spring let go as the word starts: no jolt, a long soft landing.
@@ -1976,6 +1987,8 @@ typedef struct {
     SGRKaraokeBreak *_breaks;
     NSInteger _sung[kMostSung];
     NSUInteger _sungCount;
+    NSMutableIndexSet *_staleSung;
+    BOOL _syncingSung;
     NSInteger _focus;       // the line the stack is arranged around, -1 before the first
     NSInteger _openBreak;   // the line the open break comes before, -1 while no break is open
     NSUInteger _arrangement;   // counts the changes to the three above, for the views in sight
@@ -2043,6 +2056,7 @@ typedef struct {
     _margin = kMargin;
     [self takeLook];
     _shown = [NSMutableDictionary dictionary];
+    _staleSung = [NSMutableIndexSet indexSet];
     _sightArrangement = NSUIntegerMax;
     SGAddPlayerStateObserver(self);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sheetChanged:) name:SGKaraokeLinesKeptNotification object:nil];
@@ -2594,8 +2608,12 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
                         options:UIViewAnimationOptionAllowUserInteraction
                      animations:^{ self->_scroll.contentOffset = CGPointZero; } completion:nil];
     NSUInteger arrangement = _arrangement;
-    if (_backingRooms) [self arrangeAt:[self clockMs] glide:YES];
+    double now = [self clockMs];
+    _syncingSung = YES;
+    if (_backingRooms) [self arrangeAt:now glide:YES];
     if (arrangement == _arrangement) [self placeLinesAnimated:YES];
+    [self syncSungRowsAt:now];
+    _syncingSung = NO;
     if (self.browsingEnded) self.browsingEnded();
 }
 
@@ -2618,9 +2636,13 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
     }
     if (!_tops) return;
     NSUInteger arrangement = _arrangement;
-    [self arrangeAt:[self clockMs] glide:YES];
+    double now = [self clockMs];
+    _syncingSung = YES;
+    [self arrangeAt:now glide:YES];
     // The line sung tapped again, off a page scrolled by hand: nothing moved on, so the stack is put back.
     if (_arrangement == arrangement) [self placeLinesAnimated:YES];
+    [self syncSungRowsAt:now];
+    _syncingSung = NO;
 }
 
 - (void)didMoveToWindow {
@@ -2903,6 +2925,7 @@ static NSInteger plainRestPosition(SPTPlayerState *state) {
     for (UIView *view in _shown.allValues) [self letGoOfLineView:(SGRKaraokeLineView *)view];
     [self letGoOfHeldLine];
     [_shown removeAllObjects];
+    [_staleSung removeAllIndexes];
     _sightArrangement = NSUIntegerMax;
 }
 
@@ -2922,6 +2945,7 @@ static NSInteger plainRestPosition(SPTPlayerState *state) {
 // are made again for the next, in case it is laid out in another font.
 - (void)forgetSung {
     _sungCount = 0;
+    [_staleSung removeAllIndexes];
     _focus = _openBreak = -1;
     _arrangement++;
     [_dots removeFromSuperview];
@@ -3162,6 +3186,7 @@ static NSArray<SGKaraokeLine *> *withoutMade(NSArray<SGKaraokeLine *> *lines) {
     }
     for (UIView *view in _shown.allValues) [self letGoOfLineView:(SGRKaraokeLineView *)view];
     [_shown removeAllObjects];
+    [_staleSung removeAllIndexes];
     _style = style;
     [self takeTops:tops rooms:rooms gap:gap];
     _sightArrangement = NSUIntegerMax;
@@ -3964,8 +3989,73 @@ static char kTranslationCoverContext;
         [self->_scroll addSubview:view];
         self->_shown[@(index)] = view;
         [self placeLine:view at:index animated:NO];
+        if (!self->_plain && [self isSung:index] && !self->_syncingSung) {
+            if ([self sungRowInPresentedViewport:view index:index]) {
+                [self->_staleSung removeIndex:(NSUInteger)index];
+                [view showTime:[self clockMs]];
+            } else {
+                [self->_staleSung addIndex:(NSUInteger)index];
+            }
+        }
     }];
     return view;
+}
+
+- (BOOL)sungRowInPresentedViewport:(SGRKaraokeLineView *)row index:(NSInteger)index {
+    if (!_browsing || _restoringRows || !row || row.superview != _scroll) return YES;
+    CALayer *scrollLayer = _scroll.layer;
+    CALayer *scrollShown = (CALayer *)scrollLayer.presentationLayer;
+    if (!scrollShown) {
+        if (scrollLayer.animationKeys.count) return YES;
+        scrollShown = scrollLayer;
+    }
+    CGRect viewport = scrollShown.bounds;
+    if (CGRectIsEmpty(viewport)) return YES;
+    CALayer *rowLayer = row.layer;
+    CALayer *rowShown = (CALayer *)rowLayer.presentationLayer;
+    if (!rowShown) {
+        if (rowLayer.animationKeys.count) return YES;
+        rowShown = rowLayer;
+    }
+    CGFloat marginY = kGlowReach + ceil(_font.lineHeight) + kLift + 16;
+    if (_backingRooms && index >= 0 && index < (NSInteger)_backingRooms.count) {
+        marginY += _backingRooms[(NSUInteger)index].doubleValue;
+    }
+    CGRect paddedViewport = CGRectInset(viewport, -kGlowReach, -marginY);
+    return CGRectIntersectsRect(paddedViewport, rowShown.frame) || CGRectIntersectsRect(paddedViewport, row.frame);
+}
+
+- (void)syncSungRowsAt:(double)now {
+    if (_plain) return;
+    for (NSUInteger i = 0; i < _sungCount; i++) {
+        NSInteger index = _sung[i];
+        SGRKaraokeLineView *row = _shown[@(index)];
+        if (!row) continue;
+        if ([self sungRowInPresentedViewport:row index:index]) {
+            [_staleSung removeIndex:(NSUInteger)index];
+            [row showTime:now];
+        } else {
+            [_staleSung addIndex:(NSUInteger)index];
+        }
+    }
+}
+
+- (void)syncReenteredSungRows {
+    if (_plain || _syncingSung || !_staleSung.count) return;
+    double now = NAN;
+    for (NSUInteger i = 0; i < _sungCount; i++) {
+        NSInteger index = _sung[i];
+        if (![_staleSung containsIndex:(NSUInteger)index]) continue;
+        SGRKaraokeLineView *row = _shown[@(index)];
+        if (!row) {
+            [_staleSung removeIndex:(NSUInteger)index];
+            continue;
+        }
+        if (![self sungRowInPresentedViewport:row index:index]) continue;
+        if (isnan(now)) now = [self clockMs];
+        [_staleSung removeIndex:(NSUInteger)index];
+        [row showTime:now];
+    }
 }
 
 // Views for the lines just outside the visible part as well as in it, wherever that is: around the
@@ -3980,6 +4070,7 @@ static char kTranslationCoverContext;
     CFTimeInterval started = [self lineCreationClock];
     const CFTimeInterval creationBudgetSeconds = 0.001;
     if (_detached || !_tops.count) return;
+    [self syncReenteredSungRows];
     CGFloat offset = ((CALayer *)_scroll.layer.presentationLayer ?: _scroll.layer).bounds.origin.y;
     if (_restoringRows) offset = _scroll.contentOffset.y;
     if (offset == _sightOffset && _focusTop == _sightFocus && _arrangement == _sightArrangement) return;
@@ -4073,6 +4164,7 @@ static char kTranslationCoverContext;
     if (_browsing) {
         [self placeCreditAnimated:NO];
         [self updateScrollExtent];
+        [self syncReenteredSungRows];
         return;
     }
     _focusTop = [self effectiveTopOfLine:(NSUInteger)MAX(_focus, 0)];
@@ -4353,8 +4445,10 @@ static SPTPlayerState *lyricsPlayerState(void) {
     CFTimeInterval previousPause = _stillSince;
     double now = [self clockMs];
     if (!_sample) [self updateAwakeDeadline:previousPause];
+    _syncingSung = YES;
     [self arrangeAt:now glide:_sample != nil];   // the preview coming round glides back to its first line
-    for (NSUInteger i = 0; i < _sungCount; i++) [_shown[@(_sung[i])] showTime:now];
+    [self syncSungRowsAt:now];
+    _syncingSung = NO;
     CFTimeInterval frame = [self frameTime];
     if (_dots.superview) [_dots showTime:now running:!_stillSince || frame - _stillSince < kStillFor at:frame];
     if (!_link || _link.paused || frame - _stirredAt <= kCalmAfter || _sightOffset != _scroll.contentOffset.y) return;
@@ -4419,7 +4513,10 @@ static SPTPlayerState *lyricsPlayerState(void) {
         for (NSUInteger i = 0; i < _sungCount; i++) {
             BOOL still = NO;
             for (NSUInteger j = 0; j < count; j++) still = still || sung[j] == _sung[i];
-            if (!still) _shown[@(_sung[i])].active = NO;
+            if (!still) {
+                _shown[@(_sung[i])].active = NO;
+                [_staleSung removeIndex:(NSUInteger)_sung[i]];
+            }
         }
         for (NSUInteger j = 0; j < count; j++) {
             if (![self isSung:sung[j]]) [self viewForLine:sung[j]].active = YES;
