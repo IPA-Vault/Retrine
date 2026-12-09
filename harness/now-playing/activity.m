@@ -273,6 +273,8 @@ static void cardDeadlines(void) {
     check(sentRepeatMode == 1, @"locked repeat-only report updates the card");
     harnessRepeatContext = NO;
     app.applicationState = UIApplicationStateActive;
+    // Move past kStartSlack from the buffering checks' re-anchored start before resetting to position 0.
+    now += 2;
     harnessPosition(0);
     [center postNotificationName:@"SGLiveActivityAction" object:@"tab:1"]; HARNESS_AWAIT(sentTab == 1);
     check(sentTab == 1, @"card intent changes tab without a timer");
