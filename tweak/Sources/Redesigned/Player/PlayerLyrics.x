@@ -551,7 +551,7 @@ static SGRLyricsLayout layoutIn(UIView *host, BOOL wide) {
         // The cover ends over the chips (Switch to video), which stay over the title in the column.
         CGFloat bottom = CGRectGetMinY(row);
         UIView *floating = sg_floating.viewIfLoaded;
-        if (floating.window && !floating.hidden && floating.alpha > 0.01 && floating.bounds.size.height >= 1) {
+        if (floating.window && !floating.hidden && (floating.alpha > 0.01 || (sg_open && !sg_wide)) && floating.bounds.size.height >= 1) {
             bottom = MIN(bottom, CGRectGetMinY(untransformed(floating, host)));
         }
         // As large as the column and the room over the stack allow, in the middle of that room as Spotify's own sits.
@@ -1581,15 +1581,18 @@ static void leaveWide(UIView *host) {
 
 // The columns put in place without animating: Spotify's stack in the leading one, the cover over it, the side column
 // beside them. Nothing until the player can be measured and the cover's picture has been read.
-static void placeWide(UIView *host) {
-    // Fit uses Spotify's vertical geometry, not our narrowed width. Reject before touching its stack,
-    // so a missing cover or a short opening frame cannot install and restore constraints on every pass.
+static BOOL placeWide(UIView *host) {
+    // Fit uses Spotify's vertical geometry, not our narrowed width. Reject before touching its stack
+    // or closing an open narrow page, so a missing cover or a short opening frame cannot tear down
+    // open lyrics or install and restore constraints on every pass.
     SGRLyricsLayout l = layoutIn(host, YES);
     UIImage *picture = thumbPicture(NO);
     if (!l.ok || (!sg_wide && !picture)) {
         if (!l.ok) leaveWide(host);
-        return;
+        return NO;
     }
+    BOOL wasLyrics = !sg_wide && sg_open && !sg_queuePage;
+    if (!sg_wide && sg_open) setOpen(NO, NO);
     placeColumn(host, YES);
     BOOL entering = !sg_wide;
     sg_wide = YES;
@@ -1607,14 +1610,15 @@ static void placeWide(UIView *host) {
     placeTitleRow(l);
     sg_floating.viewIfLoaded.alpha = 1;
     replaceCoverList(YES);
-    showSide(overlay, sideWantsLyrics(), NO);
+    showSide(overlay, sideWantsLyrics() || (wasLyrics && sg_sidePick != SGRSidePickQueue && !SGRPlayerLyricsNone()), NO);
     orderForVoiceOver(host, overlay);
-    if (!entering) return;
+    if (!entering) return YES;
     SGRPlayerRefreshFieldArtwork();
     // The footer lays out again for its queue glyph.
     SGRPlayerLookChanged();
     SGLog(@"redesign player: two columns, the stack %@, the cover %@, the side %@", NSStringFromCGRect(wideColumn(host)),
           NSStringFromCGRect(l.thumb), NSStringFromCGRect(l.stage));
+    return YES;
 }
 
 void SGRPlayerToggleLyrics(void) {
@@ -1713,13 +1717,17 @@ static void replace(void) {
     UIView *host = sg_host;
     if (!host || sg_moving || sg_placingColumn) return;   // a pass in the middle of the transition would cut it short
     if (wideIn(host)) {
-        // The narrow player's lines, if they were up, give their place to the side column's.
-        if (!sg_wide && sg_open) setOpen(NO, NO);
-        placeWide(host);
-        answerLyricsOnOpen(host);
-        return;
+        if (placeWide(host)) {
+            answerLyricsOnOpen(host);
+            return;
+        }
+        if (!sg_open) {
+            answerLyricsOnOpen(host);
+            return;
+        }
+    } else {
+        leaveWide(host);
     }
-    leaveWide(host);
     answerLyricsOnOpen(host);
     SGRLyricsLayout l = layoutIn(host, NO);
     if (sg_open && !l.ok) return;
@@ -2087,10 +2095,8 @@ BOOL SGRPlayerLyricsNone(void) {
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:SGRNowPlayingArtworkDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         answerPreview();
-        if (!sg_open && !sg_wide) {
-            if (sg_host.window && wideIn(sg_host)) [sg_host setNeedsLayout];
-            return;
-        }
+        if (!sg_wide && sg_host.window && wideIn(sg_host)) [sg_host setNeedsLayout];
+        if (!sg_open && !sg_wide) return;
         syncThumb();
     }];
     SGRequireClasses(@[

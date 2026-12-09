@@ -1276,9 +1276,9 @@ static void loadLyrics(void) {
     BOOL stripCheck = stripPreview || emptyLine || [scenario() isEqual:@"cover-empty-strip"];
     BOOL ownerChip = stripCheck || [scenario() isEqual:@"lyric-line-owner"] || [scenario() isEqual:@"lyric-line-owner-clip"];
     if (ownerChip || [scenario() isEqual:@"lyric-line-compact"]) { W = 393; H = 852; }
-    if ([scenario() isEqualToString:@"adaptive"]) {
-        if (getenv("HARNESS_COMPACT")) {
-            W = 500;
+    if ([scenario() isEqualToString:@"adaptive"] || [scenario() isEqualToString:@"lyrics-wide-offline"]) {
+        if (getenv("HARNESS_COMPACT") || [scenario() isEqualToString:@"lyrics-wide-offline"]) {
+            if ([scenario() isEqualToString:@"adaptive"]) W = 500;
             self.window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
         }
         if (getenv("HARNESS_RTL")) root.view.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
@@ -1380,12 +1380,12 @@ static void loadLyrics(void) {
     if (!mix) cover.image = picture;
     _cover = cover;
     cover.contentMode = UIViewContentModeScaleAspectFill;
-    if (stripCheck || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"artwork", @"still", @"motion", @"cd", @"lyrics-open-offline"] containsObject:scenario()]) {
+    if (stripCheck || [@[@"lyric-line-compact", @"lyric-line-ownership", @"artwork-unowned", @"artwork", @"still", @"motion", @"cd", @"lyrics-open-offline", @"lyrics-wide-offline"] containsObject:scenario()]) {
         UIView *proxy = box(coverElement, NSClassFromString(@"_TtC22NowPlaying_ElementsKitP33_1D6A1393FEB35D7207F503DA17E7748E14ImageViewProxy"), coverElement.bounds, nil);
         UIView *image = box(proxy, NSClassFromString(@"_TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView"), proxy.bounds, @"Encore.ImageView");
         [image addSubview:cover];
         cover.autoresizingMask = UIViewAutoresizingNone;
-        if ([scenario() isEqual:@"lyrics-open-offline"])
+        if ([scenario() isEqual:@"lyrics-open-offline"] || [scenario() isEqual:@"lyrics-wide-offline"])
             ((_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl *)cell).coverArtView = coverElement;
     } else if (!mix) [coverElement addSubview:cover];
     UIView *previewShell = mix ? inner.subviews.lastObject : box(inner, _TtC22Lyrics_NPVContainerKit19LyricsContainerView.class, CGRectMake(0, inner.bounds.size.height, coverSide, 0), nil);
@@ -1799,12 +1799,100 @@ static void loadLyrics(void) {
                                                       [owner isEqual:@"spotify:track:harnessG"] &&
                                                       thumbnail().image == exactG &&
                                                       [SGRPlayerField() valueForKey:@"_image"] == exactG);
-                                        NSLog(@"[harness] lyrics-open-offline checks: 5 of 5 right -- PASS");
-                                        exit(0);
+                                        // Landscape lyrics handover (B2): skip G -> H while offline with delayed receipt
+                                        // must clear visible landscape cover and field to neutral while keeping Kit's
+                                        // last-published artwork G intact, then update both when verified H arrives.
+                                        SGRPlayerShowLandscape(YES);
+                                        afterState(PLAYER_GATE(landscapeScreen() &&
+                                                               ((UIImageView *)[landscapeScreen() valueForKey:@"_cover"]).image == exactG &&
+                                                               [[[landscapeScreen() valueForKey:@"_field"] valueForKey:@"_image"] isEqual:exactG]), ^{
+                                            UIViewController *land = landscapeScreen();
+                                            UIImageView *landCover = [land valueForKey:@"_cover"];
+                                            SGRArtworkField *landField = [land valueForKey:@"_field"];
+                                            UILabel *landTitle = [land valueForKey:@"_title"];
+                                            serve(imageURI(@"1111"), solid(UIColor.redColor), 0.1, YES);
+                                            [self playTrack:@"spotify:track:harnessH" image:imageURI(@"1111")];
+                                            NSString *owner = nil;
+                                            HARNESS_CHECK(SGRNowPlayingArtwork(&owner, NULL) == exactG &&
+                                                          [owner isEqual:@"spotify:track:harnessG"]);
+                                            HARNESS_CHECK([landTitle.text isEqual:@"spotify:track:harnessH"] &&
+                                                          landCover.image == nil &&
+                                                          [landField valueForKey:@"_image"] == nil &&
+                                                          landField.paletteColor == nil &&
+                                                          landField.resolvedColor == nil &&
+                                                          [landField.fieldColor isEqual:SGRFieldShownColor(SGRNeutralField())]);
+                                            UIImage *greenH = solid(UIColor.greenColor);
+                                            setFixtureContent(self->_cover.superview, fixtureURL(SGPlayerState().track));
+                                            self->_cover.image = greenH;
+                                            afterState(PLAYER_GATE(landCover.image == greenH &&
+                                                                   [landField valueForKey:@"_image"] == greenH &&
+                                                                   hueNear(landField.resolvedColor, 1.0 / 3)), ^{
+                                                NSString *owner = nil;
+                                                HARNESS_CHECK(SGRNowPlayingArtwork(&owner, NULL) == greenH &&
+                                                              [owner isEqual:@"spotify:track:harnessH"]);
+                                                SGRPlayerShowLandscape(NO);
+                                                NSLog(@"[harness] lyrics-open-offline checks: 6 of 6 right -- PASS");
+                                                exit(0);
+                                            });
+                                        });
                                     });
                                 });
                             });
                         });
+                    });
+                });
+            });
+        });
+        return YES;
+    }
+    if ([scenario() isEqual:@"lyrics-wide-offline"]) {
+        // B3: Widening an iPad window while narrow lyrics opened offline (no current-track Kit artwork yet)
+        // must preserve the open narrow lyrics instead of closing them, then seamlessly hand over to two-column
+        // wide lyrics once a verified receipt arrives.
+        UIImageView *(^thumbnail)(void) = ^UIImageView *{
+            for (UIView *view in host.subviews)
+                if ([NSStringFromClass(view.class) isEqualToString:@"SGRPlayerLyricsOverlay"]) return [view valueForKey:@"cover"];
+            return nil;
+        };
+        BOOL (^fieldNeutral)(void) = ^BOOL {
+            SGRArtworkField *field = SGRPlayerField();
+            return [field valueForKey:@"_image"] == nil && field.paletteColor == nil && field.resolvedColor == nil &&
+                   [field.fieldColor isEqual:SGRFieldShownColor(SGRNeutralField())];
+        };
+        UIImage *first = self->_cover.image;
+        HarnessWhen(@"compact iPad offline lyrics ready", ^BOOL{
+            return host.window && UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
+                   SGRPlayerLyricsAvailable() && !SGRPlayerIPadRegular(host);
+        }, ^{
+            HARNESS_CHECK(!SGRNowPlayingArtwork(NULL, NULL) && first && !SGRPlayerTwoColumns());
+            SGRPlayerToggleLyrics();
+            afterState(PLAYER_GATE(SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning()), ^{
+                HARNESS_CHECK(!SGRPlayerTwoColumns() && thumbnail().window && thumbnail().image == first);
+                // Widen to iPad Regular BEFORE any verified receipt arrives: narrow lyrics must stay open.
+                self.window.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+                [self.window updateTraitsIfNeeded];
+                [self layOut];
+                [host layoutIfNeeded];
+                HARNESS_CHECK(SGRPlayerIPadRegular(host) && !SGRPlayerTwoColumns());
+                HARNESS_CHECK(SGRPlayerLyricsOpen() && thumbnail().window && thumbnail().image == first &&
+                              firstOfClass(host, @"SGRKaraokeView").window != nil);
+                // Verified native receipt arrives for track A: wide two-column lyrics must take over.
+                UIImage *yellowA = solid(UIColor.yellowColor);
+                setFixtureContent(self->_cover.superview, fixtureURL(SGPlayerState().track));
+                self->_cover.image = yellowA;
+                afterState(PLAYER_GATE(SGRPlayerTwoColumns() && SGRPlayerLyricsOpen() && thumbnail().image == yellowA), ^{
+                    HARNESS_CHECK(thumbnail().window && [SGRPlayerField() valueForKey:@"_image"] == yellowA);
+                    // Wide offline skip A -> B with delayed receipt keeps wide lyrics open and clears to neutral.
+                    serve(imageURI(@"bbbb"), solid(UIColor.redColor), 0.1, YES);
+                    [self playTrack:@"spotify:track:harnessB" image:imageURI(@"bbbb")];
+                    HARNESS_CHECK(SGRPlayerTwoColumns() && SGRPlayerLyricsOpen() &&
+                                  thumbnail().window && thumbnail().image == nil && fieldNeutral());
+                    UIImage *greenB = solid(UIColor.greenColor);
+                    setFixtureContent(self->_cover.superview, fixtureURL(SGPlayerState().track));
+                    self->_cover.image = greenB;
+                    afterState(PLAYER_GATE(thumbnail().image == greenB && [SGRPlayerField() valueForKey:@"_image"] == greenB), ^{
+                        NSLog(@"[harness] lyrics-wide-offline checks: 4 of 4 right -- PASS");
+                        exit(0);
                     });
                 });
             });
@@ -1919,21 +2007,35 @@ static void loadLyrics(void) {
             cover.frame = CGRectMake(0,0,319,319);
             HARNESS_CHECK(cover.bounds.size.width == 345);
             if (stripPreview) {
-                // Spotify's other reason for narrowing the square: its own
-                // preview, in this page's column, 8 pt below a 273 pt tilt.
+                // With lyric-line OFF and the floating strip empty, Spotify's inline lyric preview is
+                // hidden and the cover reclaims its full 345 pt square; a visible non-lyric floating
+                // control appearing beside it still prevents expanding over the control.
                 tilt.frame = CGRectMake(36,0,273,273);
                 previewShell.frame = CGRectMake(0,281,345,64);
                 [tilt layoutIfNeeded];
-                CGRect art = SGRPlayerCoverFrameIn(host);
-                HARNESS_CHECK(art.size.width == 273 && CGRectGetMaxY(art) <= CGRectGetMinY([host convertRect:previewShell.bounds fromView:previewShell]));
+                HARNESS_CHECK(previewShell.layer.mask != nil && CGRectIsEmpty(previewShell.layer.mask.bounds) &&
+                              previewShell.accessibilityElementsHidden && SGRPlayerCoverFrameIn(host).size.width == 345);
                 previewShell.hidden = YES;
                 dispatch_async(dispatch_get_main_queue(), ^{
                     [tilt layoutIfNeeded];
                     HARNESS_CHECK(SGRPlayerCoverFrameIn(host).size.width == 345);
                     previewShell.hidden = NO;
                     dispatch_async(dispatch_get_main_queue(), ^{
-                        [tilt layoutIfNeeded]; HARNESS_CHECK(SGRPlayerCoverFrameIn(host).size.width == 273);
-                        NSLog(@"[harness] cover-strip-preview passed"); exit(0);
+                        [tilt layoutIfNeeded];
+                        HARNESS_CHECK(previewShell.layer.mask != nil && CGRectIsEmpty(previewShell.layer.mask.bounds) &&
+                                      SGRPlayerCoverFrameIn(host).size.width == 345);
+                        material.alpha = 1;
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            [tilt layoutIfNeeded];
+                            HARNESS_CHECK(SGRPlayerCoverFrameIn(host).size.width == 273);
+                            [material removeFromSuperview];
+                            dispatch_async(dispatch_get_main_queue(), ^{
+                                [tilt layoutIfNeeded];
+                                HARNESS_CHECK(SGRPlayerCoverFrameIn(host).size.width == 345);
+                                NSLog(@"[harness] cover-strip-preview checks: 1 of 1 right -- PASS");
+                                NSLog(@"[harness] cover-strip-preview passed"); exit(0);
+                            });
+                        });
                     });
                 });
                 return;
@@ -1950,6 +2052,7 @@ static void loadLyrics(void) {
                     [parent addSubview:material];
                     dispatch_async(dispatch_get_main_queue(), ^{
                         [tilt layoutIfNeeded]; HARNESS_CHECK(CGRectEqualToRect(SGRPlayerCoverFrameIn(host),small));
+                        NSLog(@"[harness] %@ checks: 1 of 1 right -- PASS", scenario());
                         NSLog(@"[harness] %@ passed", scenario()); exit(0);
                     });
                 });
@@ -2691,7 +2794,7 @@ static void after(NSTimeInterval seconds, dispatch_block_t block) {
 }
 
 - (void)start {
-    if ([scenario() isEqual:@"lyrics-open-offline"]) {
+    if ([scenario() isEqual:@"lyrics-open-offline"] || [scenario() isEqual:@"lyrics-wide-offline"]) {
         // Spotify's own picture, which the Kit cannot take as the track's, and the track's picture failing as offline.
         [self showOnScreen:solid(UIColor.orangeColor)];
         serve(imageURI(@"aaaa"), solid(UIColor.purpleColor), 0.2, YES);

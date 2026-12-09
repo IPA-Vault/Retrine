@@ -238,7 +238,9 @@ come late, out of order, or not at all.
   `cover-empty-strip` uses the same retained strip with the line off, `lyric-line-empty-strip` with it on but no synced lines. The shown switch keeps the native
   319 pt tilt; hiding it fills the 345 pt column at the same top without moving the rows; other material
   fading in or reattached in the strip restores 319 without laying out the floating unit. `cover-strip-preview`
-  keeps Spotify's native 273 pt square while its lyric preview shows below it, including when the preview returns.
+  hides Spotify's lyric preview with the line off so the cover keeps its full 345 pt square when the floating
+  strip is empty (including when the preview hides and returns), and falls back to 273 pt if a visible non-lyric
+  floating control paints in the strip.
   `lyric-line-owner` and `lyric-line-owner-clip` reproduce the 393×852 Spotify 9.2.0 field trace:
   two seconds after opening, the bottom stack grows 40 pt around a 32 pt floating unit and the native
   345 pt square becomes a top-aligned 319 pt square. The identified button has a clear child drawing

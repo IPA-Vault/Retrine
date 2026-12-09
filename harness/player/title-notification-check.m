@@ -133,9 +133,11 @@ static void afterVisibleCompletion(void) {
 }
 static void runChecks(void) {
     extern UIImage *SGTitleHarnessArtwork;
+    extern NSString *SGTitleHarnessArtworkOwner;
     SGTitleHarnessArtwork = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(8, 8)] imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
         [UIColor.redColor setFill]; UIRectFill(CGRectMake(0, 0, 8, 8));
     }];
+    SGTitleHarnessArtworkOwner = @"spotify:track:A";
     SGTitleHarnessState(@"spotify:track:A", @"Song A", @"Artist A", NO);
     SGTitleHarnessMissingLines = YES;
     screen = [SGRLandscapeLyricsController new];
@@ -153,7 +155,20 @@ static void runChecks(void) {
     UIView *backdrop = field(@"field");
     id oldPixels = backdrop.layer.contents;
     HARNESS_CHECK(cover.image == SGTitleHarnessArtwork && oldPixels);
+    // Track change while Kit still holds A's last-published artwork clears landscape cover and field to neutral.
+    SGTitleHarnessState(@"spotify:track:pendingB", @"Song Pending B", @"Artist Pending B", NO);
+    check(!cover.image && !backdrop.layer.contents && SGRNowPlayingArtwork(NULL, NULL) == SGTitleHarnessArtwork,
+          @"skip with delayed B receipt clears landscape cover and field while preserving Kit last-published artwork");
+    SGTitleHarnessArtworkOwner = @"spotify:track:pendingB";
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRNowPlayingArtworkDidChangeNotification object:nil];
+    check(cover.image == SGTitleHarnessArtwork && backdrop.layer.contents != nil,
+          @"matching artwork publication restores landscape cover and field");
+    SGTitleHarnessArtworkOwner = @"spotify:track:A";
+    SGTitleHarnessState(@"spotify:track:A", @"Song A", @"Artist A", NO);
+    oldPixels = backdrop.layer.contents;
+    HARNESS_CHECK(cover.image == SGTitleHarnessArtwork && oldPixels);
     SGTitleHarnessArtwork = nil;
+    SGTitleHarnessArtworkOwner = nil;
     [NSNotificationCenter.defaultCenter postNotificationName:SGRNowPlayingArtworkDidChangeNotification object:nil];
     check(!cover.image && backdrop.layer.contents != oldPixels, @"clearing landscape artwork removes the cover and resets its field");
     textIs(@"Song A", @"Artist A", @"viewDidLoad displays original metadata");

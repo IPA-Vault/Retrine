@@ -38,6 +38,9 @@ static BOOL sg_twoColumns = NO;
 static BOOL sg_hideVideoSwitch = NO;
 static BOOL sg_menuAvailable = YES;
 static __weak UIView *sg_emptyStripHost;
+static __weak UIView *sg_showingCover;
+static __weak UIView *sg_reservedTilt;
+static CGFloat sg_reservedSide;
 static UIControl *(^sg_chaptersLiveBlock)(void);
 static BOOL (^sg_chaptersFireBlock)(void);
 static int checked, failed;
@@ -107,10 +110,15 @@ UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *cach
 }
 void SGRPlayerHoldMargin(UIView *view, CGFloat inset) {}
 void SGRPlayerEmptyStripIn(UIView *host) { sg_emptyStripHost = host; }
-UIView *SGRPlayerShowingCover(void) { return nil; }
+UIView *SGRPlayerShowingCover(void) { return sg_showingCover; }
 UIView *SGRPlayerCoverList(void) { return nil; }
-CGRect SGRPlayerNormalCover(UIView *host, UIView *tilt, CGFloat maxSide) { return CGRectNull; }
-void SGRPlayerReserveCover(UIView *tilt, CGFloat reserve) {}
+CGRect SGRPlayerNormalCover(UIView *host, UIView *tilt, CGFloat maxSide) {
+    return host && tilt && [tilt isDescendantOfView:host] ? CGRectMake(24, 95, maxSide, maxSide) : CGRectNull;
+}
+void SGRPlayerReserveCover(UIView *tilt, CGFloat reserve) {
+    sg_reservedTilt = tilt;
+    sg_reservedSide = reserve;
+}
 void SGRPlayerToggleLyrics(void) {}
 void SGRPlayerLyricsChanged(void) {}
 BOOL SGRPlayerMenuAvailableIn(UIWindow *window) { return sg_menuAvailable && window != nil; }
@@ -134,6 +142,9 @@ void SGRequireClasses(NSArray<NSString *> *names) {}
 
 @interface _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView : UIView @end
 @implementation _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView @end
+
+@interface _TtC22Lyrics_NPVContainerKit19LyricsContainerView : UIView @end
+@implementation _TtC22Lyrics_NPVContainerKit19LyricsContainerView @end
 
 @interface _TtC19NowPlaying_ViewImpl24NowPlayingViewController : UIViewController @end
 @implementation _TtC19NowPlaying_ViewImpl24NowPlayingViewController @end
@@ -361,6 +372,15 @@ static void runChecks(void) {
     check(switchCtrl.fires == 1, [NSString stringWithFormat:@"one tap fires switch control once (got %lu)", (unsigned long)switchCtrl.fires]);
 
     // 4. Non-target pills (Full Episode, Lyrics switch) are NEVER suppressed and prevent empty-strip fill.
+    UIView *coverColumn = [[UIView alloc] initWithFrame:CGRectMake(24, 110, 345, 345)];
+    _TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView *coverTilt =
+        [[_TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView alloc] initWithFrame:CGRectMake(13, 0, 319, 319)];
+    UIView *coverArt = [[UIView alloc] initWithFrame:coverTilt.bounds];
+    [coverTilt addSubview:coverArt];
+    [coverColumn addSubview:coverTilt];
+    [npv.view addSubview:coverColumn];
+    sg_showingCover = coverArt;
+
     FPControl *fullEpisode = [[FPControl alloc] initWithFrame:CGRectMake(170, 2, 120, 32)];
     fullEpisode.accessibilityIdentifier = @"nowplaying-npv-entity-segments-full-episode-button";
     [floating.view addSubview:fullEpisode];
@@ -368,6 +388,10 @@ static void runChecks(void) {
     check(fullEpisode.alpha == 1 && isRestoredFromMask(fullEpisode),
           @"Full Episode pill is never suppressed");
     check(sg_emptyStripHost == nil, @"Full Episode painting in strip prevents cover strip fill");
+    if (!wantLyricLine) {
+        check(sg_reservedSide == 0,
+              @"lyric-line OFF with visible non-lyric control and no preview must not reserve full column");
+    }
     [fullEpisode removeFromSuperview];
 
     FPControl *lyricsSwitch = [[FPControl alloc] initWithFrame:CGRectMake(170, 2, 110, 32)];
@@ -376,10 +400,34 @@ static void runChecks(void) {
     [floating viewDidLayoutSubviews];
     check(lyricsSwitch.alpha == 1 && isRestoredFromMask(lyricsSwitch) && sg_emptyStripHost == nil,
           @"Lyrics switch pill is never suppressed and prevents strip fill");
+    if (!wantLyricLine) {
+        check(sg_reservedSide == 0,
+              @"lyric-line OFF with visible Lyrics switch pill and no preview must not reserve full column");
+    }
     [lyricsSwitch removeFromSuperview];
 
     [floating viewDidLayoutSubviews];
     check(sg_emptyStripHost == npv.view, @"once non-target pills leave, empty strip fills again");
+    if (!wantLyricLine) {
+        _TtC22Lyrics_NPVContainerKit19LyricsContainerView *preview =
+            [[_TtC22Lyrics_NPVContainerKit19LyricsContainerView alloc] initWithFrame:CGRectMake(0, 281, 345, 64)];
+        [coverColumn addSubview:preview];
+        [floating viewDidLayoutSubviews];
+        check(sg_reservedTilt == coverTilt && fabs(sg_reservedSide - 345) < 0.5 &&
+              preview.layer.mask != nil && CGRectIsEmpty(preview.layer.mask.bounds) && preview.accessibilityElementsHidden,
+              @"lyric-line OFF reclaims hidden lyric-preview room when floating strip is empty");
+        [floating.view addSubview:fullEpisode];
+        [floating viewDidLayoutSubviews];
+        check(sg_reservedSide == 0,
+              @"lyric-line OFF does not expand cover over a visible non-lyric floating control even with a preview");
+        [fullEpisode removeFromSuperview];
+        [preview removeFromSuperview];
+        [floating viewDidLayoutSubviews];
+        check(sg_reservedSide == 0 && sg_emptyStripHost == npv.view,
+              @"removing preview releases reservation and hands empty strip back to SGRPlayerEmptyStripIn");
+    }
+    sg_showingCover = nil;
+    [coverColumn removeFromSuperview];
 
     // 5. HR B-02: Spotify fading a suppressed pill to alpha=0 alone makes it non-live and preserves alpha=0 on restore.
     videoBtn = titleVideoButtonsIn(row).firstObject;

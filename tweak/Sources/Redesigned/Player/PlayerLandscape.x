@@ -66,6 +66,7 @@ static __weak UIViewController *sg_player;
     UIView *_shield;                 // only while they are not: the touch that brings them back
     BOOL _bare;                      // the track playing has no lines: the cover takes the screen
     BOOL _inactive;
+    NSString *_track;
 }
 
 // Portrait once the screen is on its way out, or the scene could not turn back while it fades.
@@ -115,9 +116,6 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _field.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _field.showsBackdrop = YES;
     _field.fluid = YES;
-    NSString *identity = nil;
-    UIImage *art = SGRNowPlayingArtwork(NULL, &identity);
-    if (art) [_field setArtwork:art identity:identity animated:NO];
     [self.view addSubview:_field];
 
     _cover = [UIImageView new];
@@ -126,8 +124,9 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _cover.clipsToBounds = YES;
     _cover.layer.cornerRadius = SGRRadiusArtwork;
     _cover.layer.cornerCurve = kCACornerCurveContinuous;
-    _cover.image = art;
     [self.view addSubview:_cover];
+    _track = SGURIString(SGPlayerState().track.URI);
+    [self syncArtworkAnimated:NO];
 
     // A title or artist too long for the column scrolls, as the player's own do.
     _title = [SGMarqueeLabel new];
@@ -258,20 +257,33 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     }];
 }
 
-- (void)artworkChanged {
-    NSString *identity = nil;
-    UIImage *art = SGRNowPlayingArtwork(NULL, &identity);
+- (void)syncArtworkAnimated:(BOOL)animated {
+    NSString *owner = nil, *identity = nil;
+    UIImage *art = SGRNowPlayingArtwork(&owner, &identity);
+    NSString *playing = SGURIString(SGPlayerState().track.URI);
+    if (playing && ![owner isEqualToString:playing]) {
+        art = nil;
+        identity = nil;
+    }
     _cd.artwork = art;
     if (!art) {
         _cover.image = nil;
         [_field clearArtwork];
         return;
     }
-    // On the field's clock, so the cover and the colors behind it change as one.
-    UIImageView *cover = _cover;
-    [UIView transitionWithView:cover duration:SGRCrossfade options:UIViewAnimationOptionTransitionCrossDissolve
-                    animations:^{ cover.image = art; } completion:nil];
-    [_field setArtwork:art identity:identity animated:YES];
+    if (animated && _cover.image != art) {
+        // On the field's clock, so the cover and the colors behind it change as one.
+        UIImageView *cover = _cover;
+        [UIView transitionWithView:cover duration:SGRCrossfade options:UIViewAnimationOptionTransitionCrossDissolve
+                        animations:^{ cover.image = art; } completion:nil];
+    } else {
+        _cover.image = art;
+    }
+    [_field setArtwork:art identity:identity animated:animated];
+}
+
+- (void)artworkChanged {
+    [self syncArtworkAnimated:YES];
 }
 
 // Lines in: the lines' layout at once. None (the player's own verdict, after its grace): the cover's.
@@ -327,6 +339,11 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     if (_cd) _cd.playbackVisible = SGFlag(SGRKeyPlayerCoverCD, NO) && state.isPlaying && !state.isPaused;
     if (!state) return;
+    NSString *track = SGURIString(state.track.URI);
+    if (track && ![track isEqualToString:_track]) {
+        _track = track;
+        [self syncArtworkAnimated:YES];
+    }
     [self updateBare:NO];
     [self updateTitleForState:state];
     [_play setImage:[UIImage systemImageNamed:state.isPaused ? @"play.fill" : @"pause.fill" withConfiguration:

@@ -97,7 +97,11 @@ NSString *const SGPlayerTransitionEndedNotification = @"harness.playerTransition
 void SGRequireClasses(NSArray<NSString *> *names) {}
 id SGKaraokePlayer(void) { return nil; }
 UIImage *SGTitleHarnessArtwork;
-UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return SGTitleHarnessArtwork; }
+NSString *SGTitleHarnessArtworkOwner;
+UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) {
+    if (uri) *uri = SGTitleHarnessArtwork ? (SGTitleHarnessArtworkOwner ?: SGURIString(state.track.URI)) : nil;
+    return SGTitleHarnessArtwork;
+}
 UIColor *SGRAccentColor(void) { return nil; }
 
 @implementation SGRArtworkField

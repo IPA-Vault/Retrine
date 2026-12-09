@@ -1289,16 +1289,32 @@ static void settlePreview(UIView *host, UIView *tilt, BOOL takes) {
     }
 }
 
+static BOOL floatingStripHasVisibleControl(UIView *host) {
+    UIView *unit = sg_floating.viewIfLoaded;
+    if (!floatingUnitAttached(host, unit)) return NO;
+    UIView *stack = SGRFindByIdentifier(host, @"npv.bottomStackView", &kStackKey);
+    if (!stack || ![unit isDescendantOfView:stack]) return NO;
+    CGRect strip = [host convertRect:unit.bounds fromView:unit];
+    if (CGRectIsEmpty(strip) || !CGRectContainsRect([host convertRect:stack.bounds fromView:stack], strip)) return NO;
+    UIView *winner = nil;
+    return chipTopInBranch(unit, unit, unit.bounds, &winner, NO) != CGFLOAT_MAX;
+}
+
 // With the line off, the room under the cover stays empty (SGRPlayerHidesPreview) and the cover keeps its whole square
-// over the room Spotify left the preview and any empty floating strip; a clip playing in its place is left as it is.
+// over the room Spotify left the preview when no non-lyric floating control occupies the strip; an empty floating strip
+// without a preview is filled by SGRPlayerEmptyStripIn, and a clip playing in its place is left as it is.
 static void keepRoomUnderCover(UIView *host) {
+    static BOOL keeping;
     UIView *tilt = SGRPlayerShowingCover().superview;
-    if (!host || ![tilt isDescendantOfView:host]) return;
+    if (!host || keeping || ![tilt isDescendantOfView:host]) return;
+    keeping = YES;
     BOOL hides = SGRPlayerHidesPreview(NO, host.bounds.size.height > host.bounds.size.width, NO);
     settlePreview(host, tilt, hides);
-    CGRect normal = hides && !SGRPlayerMotionShowing()
+    BOOL reclaim = hides && !SGRPlayerMotionShowing() && previewShowing(tilt, host) && !floatingStripHasVisibleControl(host);
+    CGRect normal = reclaim
         ? SGRPlayerNormalCover(host, tilt, CGRectGetWidth(CGRectInset(host.bounds, 3 * SGRGrid, 0))) : CGRectNull;
     SGRPlayerReserveCover(CGRectIsNull(normal) ? nil : tilt, CGRectIsNull(normal) ? 0 : normal.size.width);
+    keeping = NO;
 }
 
 // A cover or a preview in the player laid out: the line follows the cover, or the cover keeps its room.
@@ -1401,7 +1417,10 @@ static void placeLine(void) {
     placing = NO;
 }
 
-void SGRPlayerLyricClipChanged(void) { placeLine(); }
+void SGRPlayerLyricClipChanged(void) {
+    if (SGRPlayerLyricLineOn()) placeLine();
+    else if (sg_host && lineActive()) keepRoomUnderCover(sg_host);
+}
 
 CGRect SGRPlayerVisibleClipLineIn(UIView *view) {
     SGRLyricLineView *line = objc_getAssociatedObject(sg_host, &kLineKey);
