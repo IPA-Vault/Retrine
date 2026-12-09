@@ -1014,14 +1014,21 @@ static void light(UITableViewCell *cell, NSTimeInterval hold, NSTimeInterval fad
     }
 }
 
+static BOOL sameText(NSString *a, NSString *b) {
+    return a == b || [a isEqualToString:b];
+}
+
 - (void)readValues {
     for (UITableViewCell *cell in self.tableView.visibleCells) {
-        if (![self.tableView indexPathForCell:cell]) continue;   // a row fading out
-        SGModRow *row = [self rowAt:[self.tableView indexPathForCell:cell]];
+        NSIndexPath *path = [self.tableView indexPathForCell:cell];
+        if (!path) continue;   // a row fading out
+        SGModRow *row = [self rowAt:path];
         if (SGAccessibilityTextSize() && row.value && !row.number
             && [cell.contentConfiguration isKindOfClass:UIListContentConfiguration.class]) {
             UIListContentConfiguration *content = (UIListContentConfiguration *)cell.contentConfiguration;
-            content.secondaryText = stackedValue(row);
+            NSString *text = stackedValue(row);
+            if (sameText(content.secondaryText, text)) continue;
+            content.secondaryText = text;
             cell.contentConfiguration = content;
             speakNew(cell, row, content);
             continue;
@@ -1030,18 +1037,21 @@ static void light(UITableViewCell *cell, NSTimeInterval hold, NSTimeInterval fad
             // valueAndChevron is sized to its text, so a new text gets a new one.
             NSString *text = row.value();
             UILabel *shown = (UILabel *)cell.accessoryView.subviews.firstObject;
-            if (![shown isKindOfClass:UILabel.class] || [shown.text isEqualToString:text]) continue;
+            if (![shown isKindOfClass:UILabel.class] || sameText(shown.text, text)) continue;
             cell.accessoryView = valueAndChevron(text);
             continue;
         }
         if (row.swatch) {
             UILabel *shown = (UILabel *)cell.accessoryView.subviews.lastObject;
-            if ([shown isKindOfClass:UILabel.class] && ![shown.text isEqualToString:row.value()]) cell.accessoryView = valueView(row);
+            NSString *text = row.value ? row.value() : nil;
+            if ([shown isKindOfClass:UILabel.class] && !sameText(shown.text, text)) cell.accessoryView = valueView(row);
             continue;
         }
         UILabel *label = (UILabel *)cell.accessoryView;
         if (!row.value || row.page || ![label isKindOfClass:UILabel.class]) continue;
-        label.text = row.value();
+        NSString *text = row.value();
+        if (sameText(label.text, text)) continue;
+        label.text = text;
         [label sizeToFit];
         [cell setNeedsLayout];
     }
