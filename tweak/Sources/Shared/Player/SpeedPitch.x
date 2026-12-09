@@ -68,6 +68,7 @@
 #import "PlayerState.h"
 #import "SpeedPitch.h"
 #import "SpeedPitchSongs.h"
+#import "SGMixerLimit.h"
 #import "SGTimePitch.h"
 #import "SGRenderGate.h"
 #import "SGOutputControl.h"
@@ -1607,6 +1608,7 @@ static BOOL publishClockLocked(SGPitchAnchor *anchor) {
 }
 
 static void speedChanged(void) {
+    SGMixerLimitSetSpeed(loadFloat(&sg_speedBits));
     [NSNotificationCenter.defaultCenter postNotificationName:SGPlayerSpeedDidChangeNotification object:nil];
 }
 
@@ -1913,6 +1915,7 @@ static void rebind(void) {
             sg_observesDisposal = sg_reachable; // disposal is one of the required lifecycle hooks
             if (!sg_reachable) SGLog(@"audio: the jailbreak's output hooks did not all take, its output cannot be reached");
             else if (!sg_setProperty) SGLog(@"redesign speed: AudioUnitSetProperty could not be hooked, the menu offers pitch only");
+            else SGMixerLimitInstall();
             return;
         }
         if (!SGRebindImport("AudioUnitSetProperty", setProperty, (void **)&sg_setProperty) || !sg_setProperty) {
@@ -1930,6 +1933,7 @@ static void rebind(void) {
             sg_dispose = AudioComponentInstanceDispose;
             SGLog(@"audio: Spotify does not import AudioComponentInstanceDispose, a disposed output is not seen");
         }
+        if (sg_setProperty) SGMixerLimitInstall();
     });
 }
 
@@ -2060,10 +2064,11 @@ BOOL SGPlayerSetDemandWatcher(SGPlayerOutputWatcher watcher, BOOL on) {
 }
 %end
 
-// Away from 1x, Spotify's core cannot keep up and stalls: the driver queue empties, the mixer hands over zeros
-// and the core reports speed 0 at the place it stopped, then resumes from there (notes/speed-rebuffer.md). Its
-// clock is right and the own one, which counted the zeros, is ahead. Each stall report hands the clock back to
-// Spotify's, and the report that resumes starts it over at the right place.
+// Above 1.2x, unless SGMixerLimit.m reached Spotify's mixer limit, Spotify's core cannot keep up and stalls: the
+// driver queue empties, the mixer hands over zeros and the core reports speed 0 at the place it stopped, then
+// resumes from there (notes/speed-rebuffer.md). Its clock is right and the own one, which counted the zeros, is
+// ahead. Each stall report hands the clock back to Spotify's, and the report that resumes starts it over at the
+// right place.
 @interface SGSpeedObserver : NSObject <SGPlayerStateObserver>
 @end
 
