@@ -378,6 +378,37 @@ class RepoRulesTests(unittest.TestCase):
         (self.root / PIXIE_TOOL).unlink()
         self.assertRegex("\n".join(rules.check(self.root)), r"Makefile:2: .*missing .*pixie_target\.py")
 
+    def test_tweak_only_checks_tweak_rules_and_skips_harness_and_docs(self):
+        self.write("README.md", "[broken](docs/missing.md)\n")
+        self.write("harness/ui/check.m", "void run(void) { abort(); }\n")
+        self.assertEqual(rules.check(self.root, tweak_only=True), [])
+        full = "\n".join(rules.check(self.root))
+        self.assertRegex(full, r"(?m)^README\.md:1: ")
+        self.assertRegex(full, r"(?m)^harness/ui/check\.m:1: ")
+        self.write(SRC + "Core/Bad.h", '#import "App/Pages.h"\n')
+        tweak_only = "\n".join(rules.check(self.root, tweak_only=True))
+        self.assertRegex(tweak_only, rf"(?m)^{re.escape(SRC + 'Core/Bad.h')}:1: ")
+        self.assertNotIn("README.md", tweak_only)
+        self.assertNotIn("harness/ui/check.m", tweak_only)
+
+    def test_check_strings_literals_handles_comments_chars_escapes_and_adjacent_joins(self):
+        literals = rules.STRINGS["literals"]
+        sample = (
+            '// @"commented"\n'
+            '/* @"block" */\n'
+            "char q = '\"'; char sq = '\\'';\n"
+            'NSString *a = @"hello \\"world\\"\\\\";\n'
+            'NSString *b = @"part1"   " part2";\n'
+            'NSString *c = @"left" /* sep */ @"right";\n'
+        )
+        found = [(sample.count("\n", 0, s) + 1, raw) for s, _, raw in literals(sample)]
+        self.assertEqual(found, [
+            (4, 'hello \\"world\\"\\\\'),
+            (5, 'part1 part2'),
+            (6, 'left'),
+            (6, 'right'),
+        ])
+
 
 class CheckStringsPlistFallbackTests(unittest.TestCase):
     VALID = (

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Check source conventions that do not need an SDK, Logos, or a running app."""
 import argparse
+from contextlib import redirect_stderr, redirect_stdout
+import io
 import json
 import os
 import re
 import runpy
-import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -47,12 +48,38 @@ LEXEME = re.compile(r'//[^\n]*|/\*[\s\S]*?\*/|"""[\s\S]*?"""|"(?:\\[\s\S]|[^"\\]
                     r"'(?:\\[\s\S]|[^'\\])*'")
 
 
+def _blank(s):
+    if "\n" not in s:
+        return " " * len(s)
+    return "\n".join(" " * len(line) for line in s.split("\n"))
+
+
 def mask(text, keep_strings=False):
-    def replace(m):
-        if keep_strings and not m[0].startswith("/"):
-            return m[0]
-        return re.sub(r"[^\n]", " ", m[0])
-    return LEXEME.sub(replace, text)
+    if keep_strings:
+        return LEXEME.sub(lambda m: _blank(m[0]) if m[0][0] == "/" else m[0], text)
+    return LEXEME.sub(lambda m: _blank(m[0]), text)
+
+
+def mask_both(text):
+    code_parts = []
+    uncommented_parts = []
+    pos = 0
+    for m in LEXEME.finditer(text):
+        start, end = m.start(), m.end()
+        if start > pos:
+            chunk = text[pos:start]
+            code_parts.append(chunk)
+            uncommented_parts.append(chunk)
+        s = m[0]
+        blank = _blank(s)
+        code_parts.append(blank)
+        uncommented_parts.append(blank if s[0] == "/" else s)
+        pos = end
+    if pos < len(text):
+        tail = text[pos:]
+        code_parts.append(tail)
+        uncommented_parts.append(tail)
+    return "".join(code_parts), "".join(uncommented_parts)
 
 
 def visible(code, position):
@@ -71,11 +98,14 @@ def visible(code, position):
     return "{".join("".join(scope) for scope in scopes)
 
 
+CLOSING_RE = {"(": re.compile(r"[()]"), "{": re.compile(r"[{}]"), "[": re.compile(r"[\[\]]")}
+ENCLOSING_RE = {"{}": re.compile(r"[{}]"), "()[]{}": re.compile(r"[()\[\]{}]")}
+
+
 def closing(code, start):
     char = code[start]
-    end = {"(": ")", "{": "}", "[": "]"}[char]
     depth = 0
-    for m in re.compile(f"[{re.escape(char + end)}]").finditer(code, start):
+    for m in CLOSING_RE[char].finditer(code, start):
         depth += 1 if m[0] == char else -1
         if not depth:
             return m.start()
@@ -84,7 +114,8 @@ def closing(code, start):
 
 def enclosing(code, position, delimiters="{}"):
     opens = []
-    for brace in re.compile(f"[{re.escape(delimiters)}]").finditer(code, 0, position):
+    pattern = ENCLOSING_RE.get(delimiters) or re.compile(f"[{re.escape(delimiters)}]")
+    for brace in pattern.finditer(code, 0, position):
         if brace[0] in "([{":
             opens.append(brace.start())
         elif opens:
@@ -205,28 +236,35 @@ def import_target(root, file, name):
     return Path(os.path.normpath(SOURCES / name))
 
 
+KEY_DEFINE = re.compile(r'(?m)^[ \t]*#\s*define\s+(SG(?:\w*Key|R?Hide)\w*)\s+@"([^"]*)"')
+HARNESS_CRASH_CALL = re.compile(r"\b(abort|NSAssert|NSCAssert|__builtin_trap|fatalError|assert)\s*\(")
+STAGE_CALL = re.compile(r"\bSGPlayerSetStage\s*\(")
+FPS_CAP = re.compile(r"\b(?:preferredFramesPerSecond\s*=(?!=)|setPreferredFramesPerSecond\s*:)")
+
+
 def directives(root, file, text, report):
     relative = file.relative_to(SOURCES)
     layer = relative.parts[0]
     includes = []
-    for m in IMPORT.finditer(text):
-        target = import_target(root, file, m[1])
-        includes.append(target)
-        if target.is_relative_to(SOURCES):
-            dest = target.relative_to(SOURCES).parts[0]
-            forbidden = (layer in LAYERS and dest in LAYERS and
-                         (LAYERS[dest] > LAYERS[layer] or {layer, dest} == {"Native", "Redesigned"}))
-        else:
-            forbidden = target.parts[:1] == ("NativeDownloads",) and not (
-                relative.as_posix() == "Settings/SGPage.m" and target in PAGE_HEADERS)
-        if forbidden:
-            report(m.start(), f"{layer} cannot import {target}")
-    redesign = layer == "Redesigned"
-    if layer in LAYERS and layer not in {"Headers", "Diagnostics"}:
-        for m in re.finditer(r'(?m)^[ \t]*#\s*define\s+(SG(?:\w*Key|R?Hide)\w*)\s+@"([^"]*)"', text):
-            prefix = "spotifyglass.redesign." if redesign else "spotifyglass."
-            if not m[2].startswith(prefix) and KEY_EXCEPTIONS.get(relative.as_posix(), {}).get(m[1]) != m[2]:
-                report(m.start(), f"{m[1]} must start with {prefix}")
+    if "#" in text:
+        for m in IMPORT.finditer(text):
+            target = import_target(root, file, m[1])
+            includes.append(target)
+            if target.is_relative_to(SOURCES):
+                dest = target.relative_to(SOURCES).parts[0]
+                forbidden = (layer in LAYERS and dest in LAYERS and
+                             (LAYERS[dest] > LAYERS[layer] or {layer, dest} == {"Native", "Redesigned"}))
+            else:
+                forbidden = target.parts[:1] == ("NativeDownloads",) and not (
+                    relative.as_posix() == "Settings/SGPage.m" and target in PAGE_HEADERS)
+            if forbidden:
+                report(m.start(), f"{layer} cannot import {target}")
+        redesign = layer == "Redesigned"
+        if layer in LAYERS and layer not in {"Headers", "Diagnostics"}:
+            for m in KEY_DEFINE.finditer(text):
+                prefix = "spotifyglass.redesign." if redesign else "spotifyglass."
+                if not m[2].startswith(prefix) and KEY_EXCEPTIONS.get(relative.as_posix(), {}).get(m[1]) != m[2]:
+                    report(m.start(), f"{m[1]} must start with {prefix}")
     return includes
 
 
@@ -582,11 +620,23 @@ def metadata(root, error):
               f"primary Spotify IPA must match SGSpotifyMadeFor ({made[1]})")
     pixie = Path("NativeDownloads/tools/pixie_target.py")
     if (root / pixie).is_file():
-        primary = subprocess.run([sys.executable, "-IB", str(pixie), "--primary-ipa"], cwd=root,
-                                 capture_output=True, text=True)
-        if primary.returncode:
-            error(pixie, 1, f"cannot resolve --primary-ipa: {primary.stderr.strip()}")
-        elif Path(primary.stdout.strip()).name != f"Spotify-{made[1]}.ipa":
+        stdout, stderr = io.StringIO(), io.StringIO()
+        saved_argv = sys.argv
+        failed = None
+        try:
+            sys.argv = [str(root / pixie), "--primary-ipa"]
+            with redirect_stdout(stdout), redirect_stderr(stderr):
+                runpy.run_path(str(root / pixie), run_name="__main__")
+        except SystemExit as exc:
+            if exc.code not in (None, 0):
+                failed = stderr.getvalue().strip() or (str(exc.code) if not isinstance(exc.code, int) else "")
+        except Exception as exc:
+            failed = stderr.getvalue().strip() or str(exc)
+        finally:
+            sys.argv = saved_argv
+        if failed is not None:
+            error(pixie, 1, f"cannot resolve --primary-ipa: {failed}")
+        elif Path(stdout.getvalue().strip()).name != f"Spotify-{made[1]}.ipa":
             error(pixie, 1, f"Pixie primary IPA must match SGSpotifyMadeFor ({made[1]})")
     else:
         for line, statement in enumerate(make.splitlines(), 1):
@@ -688,7 +738,7 @@ def documentation_links(root, error):
                 error(name, text.count("\n", 0, link.start()) + 1, f"missing local link target: {target}")
 
 
-def check(root):
+def check(root, *, tweak_only=False):
     errors = []
 
     def error(path, line, message):
@@ -696,12 +746,16 @@ def check(root):
 
     metadata(root, error)
     english_key_order(root, error)
-    documentation_links(root, error)
+    if not tweak_only:
+        documentation_links(root, error)
     pending = []
     headers = {}
     modals = []
     styled = set()
-    for base, suffixes in [(SOURCES, SOURCE_SUFFIXES), (Path("harness"), {".m", ".mm", ".swift"})]:
+    roots = [(SOURCES, SOURCE_SUFFIXES)]
+    if not tweak_only:
+        roots.append((Path("harness"), {".m", ".mm", ".swift"}))
+    for base, suffixes in roots:
         files = sorted(p for p in (root / base).rglob("*") if p.suffix in suffixes and p.is_file())
         seen = set()
         for path in files:
@@ -710,40 +764,42 @@ def check(root):
             seen.add(path)
             file = path.relative_to(root)
             text = path.read_text()
-            code = mask(text)
-            uncommented = mask(text, keep_strings=True)
+            code, uncommented = mask_both(text)
 
             def report(pos, message):
                 error(file, code.count("\n", 0, pos) + 1, message)
 
             if base != SOURCES:
                 files.extend(harness_headers(root, file, uncommented))
-                for m in re.finditer(r"\b(abort|NSAssert|NSCAssert|__builtin_trap|fatalError|assert)\s*\(", code):
+                for m in HARNESS_CRASH_CALL.finditer(code):
                     report(m.start(), f"GUI harness: report failure without {m[1]}")
                 continue
             rel = file.relative_to(SOURCES)
             layer = rel.parts[0]
             includes = directives(root, file, uncommented, report)
-            contextual_actions(code, report)
+            if "UIContextualAction" in code:
+                contextual_actions(code, report)
             if path.suffix in {".h", ".hpp", ".inc"}:
                 headers[file] = (includes, ALIAS.findall(code))
             if "addObserverForName:" in code:
                 pending.append((file, includes, code))
             if layer in {"Native", "Redesigned"} and path.suffix == ".x":
                 constructors(code, rel.as_posix(), report)
-            if rel.parts[:2] != ("Shared", "Sing"):
-                for m in re.finditer(r"\bSGPlayerSetStage\s*\(", code):
+            if rel.parts[:2] != ("Shared", "Sing") and "SGPlayerSetStage" in code:
+                for m in STAGE_CALL.finditer(code):
                     if (rel.as_posix() in {"Shared/Player/SpeedPitch.h", "Shared/Player/SpeedPitch.x"}
                             and re.search(r"\bvoid\s+$", code[:m.start()])):
                         continue
                     report(m.start(), "SGPlayerSetStage is Sing's slot")
-            for m in re.finditer(r"\b(?:preferredFramesPerSecond\s*=(?!=)|setPreferredFramesPerSecond\s*:)", code):
-                if m[0].startswith("set"):
-                    scopes = enclosing(code, m.start(), "()[]{}")
-                    if not scopes or code[scopes[-1]] != "[":
-                        continue
-                report(m.start(), "use preferredFrameRateRange")
-            styled.update(dark_initializers(code))
+            if "PreferredFramesPerSecond" in code or "preferredFramesPerSecond" in code:
+                for m in FPS_CAP.finditer(code):
+                    if m[0].startswith("set"):
+                        scopes = enclosing(code, m.start(), "()[]{}")
+                        if not scopes or code[scopes[-1]] != "[":
+                            continue
+                    report(m.start(), "use preferredFrameRateRange")
+            if "SGPresentDark" in code:
+                styled.update(dark_initializers(code))
             if "presentViewController:" in code:
                 modals.append((file, code))
             dynamic_alloc(code, uncommented, report)
@@ -768,7 +824,10 @@ def check(root):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[1])
-    problems = check(parser.parse_args().root)
+    parser.add_argument("--tweak-only", action="store_true",
+                        help="check tweak sources and metadata only; skip harness/ and documentation links")
+    args = parser.parse_args()
+    problems = check(args.root, tweak_only=args.tweak_only)
     for problem in problems:
         print(problem, file=sys.stderr)
     print(f"check-repo-rules: {len(problems)} problem(s)")

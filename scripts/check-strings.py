@@ -25,40 +25,30 @@ def problem(msg):
     problems.append(msg)
 
 # --- Objective-C literals --------------------------------------------------------------------------------------
+LITERAL_TOKEN = re.compile(
+    r'//[^\n]*|/\*[\s\S]*?(?:\*/|\Z)|\'(?:\\[\s\S]|[^\'\\\n])*\'?|(?P<objc>@)?"(?P<content>(?:\\[\s\S]|[^"\\\n])*)"?'
+)
+NON_WS = re.compile(r'\S')
+
 def literals(text):
     """@"..." literals, adjacent ones joined, comments and char literals skipped: (start, end, raw content)."""
-    i, n, units, cur = 0, len(text), [], None
-    while i < n:
-        c = text[i]
-        if text.startswith('//', i):
-            j = text.find('\n', i); i = n if j < 0 else j; continue
-        if text.startswith('/*', i):
-            j = text.find('*/', i + 2); i = n if j < 0 else j + 2; continue
-        if c == "'":
-            j = i + 1
-            while j < n and text[j] not in "'\n":
-                j += 2 if text[j] == '\\' else 1
-            i = j + 1
-            if cur: units.append(cur); cur = None
+    units, cur = [], None
+    for m in LITERAL_TOKEN.finditer(text):
+        content = m.group('content')
+        if content is None:
             continue
-        if c == '"' or (c == '@' and text.startswith('@"', i)):
-            s, j = i, i + (2 if c == '@' else 1)
-            while j < n and text[j] not in '"\n':
-                j += 2 if text[j] == '\\' else 1
-            content = text[s + (2 if c == '@' else 1):j]
-            if cur and not text[cur[1]:s].strip():
-                cur = (cur[0], j + 1, cur[2] + content, cur[3])
-            else:
-                if cur: units.append(cur)
-                cur = (s, j + 1, content, c == '@')
-            i = j + 1; continue
-        if not c.isspace() and cur:
-            units.append(cur); cur = None
-        i += 1
+        s, e = m.start(), m.end()
+        if cur and NON_WS.search(text, cur[1], s) is None:
+            cur = (cur[0], e, cur[2] + content, cur[3])
+        else:
+            if cur: units.append(cur)
+            cur = (s, e, content, m.group('objc') is not None)
     if cur: units.append(cur)
     return [(s, e, t) for s, e, t, objc in units if objc]
 
 def unescape(s):
+    if '\\' not in s:
+        return s
     out, i = [], 0
     while i < len(s):
         c = s[i]
@@ -174,6 +164,11 @@ PIXIE_UI_BEFORE = re.compile(
     r'(?:\bSAPSettingsCell\([^,\n]+,|\bSAP(?:Download)?Message\(|\bslotMessage:|'
     r'\b(?:title|subtitle|message)\s*=)\s*$')
 PIXIE_LIST_LINE = re.compile(r'\b(?:titles|title)\s*=')
+LOG_LINE = re.compile(r'SGLog\(|NSLog\(')
+PAREN_COMMA_BEFORE = re.compile(r'\)\s*,\s*$')
+DOUBLE_ARRAY_BEFORE = re.compile(r'@\[\s*@\[')
+TITLE_LIST_VAR = re.compile(r'\b(?:fieldLabels|buttonTitles|tabTitles|itemTitles)\b')
+ALPHA_TWO = re.compile(r'[A-Za-z].*[A-Za-z]', re.S)
 
 def source_files():
     for root in (SOURCES, PIXIE_SOURCES):
@@ -188,7 +183,6 @@ def scan_sources():
         text = open(path, encoding='utf-8').read()
         pixie = os.path.commonpath((path, PIXIE_SOURCES)) == PIXIE_SOURCES
         rel = os.path.relpath(path, ROOT if pixie else SOURCES)
-        settings = pixie or 'SGL(' in text or ROW_CALL.search(text)
         units = literals(text)
         for index, (s, e, raw) in enumerate(units):
             before = text[max(0, s - 200):s]
@@ -204,22 +198,23 @@ def scan_sources():
                 continue
             if LOCALIZE_CALL.search(before): continue   # the key itself
             line_start = text.rfind('\n', 0, s) + 1
-            line = text[line_start:text.find('\n', s) if text.find('\n', s) >= 0 else len(text)]
-            if re.search(r'SGLog\(|NSLog\(', line): continue
+            line_end = text.find('\n', s)
+            line = text[line_start:line_end if line_end >= 0 else len(text)]
+            if LOG_LINE.search(line): continue
             is_ui = UI_BEFORE.search(before) or (LIST_BEFORE.search(before) and LIST_LINE.search(line)) or \
-                    (re.search(r'\)\s*,\s*$', before) and 'Row(' in line) or \
+                    (PAREN_COMMA_BEFORE.search(before) and 'Row(' in line) or \
                     (pixie and (PIXIE_UI_BEFORE.search(before) or
                                 (LIST_BEFORE.search(before) and PIXIE_LIST_LINE.search(line))))
             if not is_ui:
                 if NESTED_ROW_TITLE.search(before) and ARRAY_TITLES.search(text[max(0, s - 250):s]):
                     is_ui = True
-                elif LIST_BEFORE.search(before) and not re.search(r'@\[\s*@\[', before) and \
-                     re.search(r'\b(?:fieldLabels|buttonTitles|tabTitles|itemTitles)\b', text[max(0, s - 250):s]):
+                elif LIST_BEFORE.search(before) and not DOUBLE_ARRAY_BEFORE.search(before) and \
+                     TITLE_LIST_VAR.search(text[max(0, s - 250):s]):
                     is_ui = True
             if is_ui:
                 text_ = unescape(raw)
                 # Words, not identifiers: a space, or a capital first. Flag keys and symbol names have neither.
-                if len(re.findall(r'[A-Za-z]', text_)) >= 2 and (' ' in text_.strip() or text_[:1].isupper()):
+                if ALPHA_TWO.search(text_) and (' ' in text_.strip() or text_[:1].isupper()):
                     ui.append((rel, text.count('\n', 0, s) + 1, text_))
     return used, ui
 
@@ -336,9 +331,13 @@ def main():
     info_plist = os.path.join(BUNDLE, 'Info.plist')
     if shutil.which('plutil'):
         targets = [info_plist] + [os.path.join(BUNDLE, d, 'Localizable.strings') for d in ['en.lproj'] + langs]
-        for t in targets:
-            r = subprocess.run(['plutil', '-lint', t], capture_output=True, text=True)
-            if r.returncode: problem(f'plutil: {r.stdout.strip() or r.stderr.strip()}')
+        r = subprocess.run(['plutil', '-lint', *targets], capture_output=True, text=True)
+        if r.returncode:
+            detail = '\n'.join(
+                line for line in (r.stdout + '\n' + r.stderr).splitlines()
+                if line.strip() and not line.endswith(': OK')
+            )
+            problem(f'plutil: {detail or r.stdout.strip() or r.stderr.strip()}')
     else:
         try:
             lint_plist_fallback(info_plist)
