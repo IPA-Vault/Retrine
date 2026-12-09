@@ -18,9 +18,11 @@ Build the tweak without installing it on a device:
 THEOS=/Users/oneul/theos env -u MAKELEVEL gmake -C tweak
 ```
 
-To list the full harness plan, or select harnesses for changed paths supplied one per line on standard input:
+To list the full harness plan, or inspect which harnesses CI selects for changed paths supplied one per line on standard input:
 
 ```sh
 python3 scripts/harness-plan.py plan --all
 python3 scripts/harness-plan.py plan --changed-from -
 ```
+
+These commands are for CI selection and inspection, not bulk local execution. When shared headers or core files fan out to many harnesses, run only the directly relevant harnesses locally (typically 1–5) and leave the broader matrix to GitHub CI. Check changed-symbol callers in other harnesses statically with `grep` instead of running or editing unrelated simulator harnesses.
