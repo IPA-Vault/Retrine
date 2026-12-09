@@ -191,6 +191,23 @@ void SGRShownTitleRestyle(void);
 // (PlayerLyrics.x): the title, and its explicit mark, then end that much and a gap sooner.
 void SGRShownTitleSlide(CGFloat slide);
 
+// Auxiliary title-row action slot (PlayerTitle.x): one slot immediately leading Add/More (mirrored in RTL),
+// consumed exclusively by either the relocated AI DJ button (DJPlayer.x) or the icon-only video/audio switch
+// (PlayerLyricLine.x).
+#define SGRPlayerTitleMenuDidUpdateNotification @"SGRPlayerTitleMenuDidUpdateNotification"
+#define SGRTitleVideoSwitchIdentifier @"retrine.player.titleVideoSwitch"
+// PlayerTitle.x: register/update the live video/audio switch control from FloatingElementsUnit.
+// Returns YES only when the title-row icon button is mounted in the auxiliary slot.
+BOOL SGRPlayerTitleSetVideoSwitch(UIControl *control, BOOL videoActive, BOOL (^onTap)(void));
+// PlayerTitle.x: observe title-row layout/visibility/page-open changes so FloatingElementsUnit can reconcile.
+void SGRPlayerTitleSetFloatingObserver(void (^observer)(void));
+// PlayerTitle.x: bind/refresh the AI DJ footer holder for title-row relocation.
+// Returns YES when the DJ title row is live, visible, !SGRPlayerPageOpen(), and reserved the auxiliary slot.
+BOOL SGRPlayerTitleBindDJ(UIView *footerHost, UIView *djHolder, void (^refresh)(void));
+// PlayerTitle.x: the reserved DJ auxiliary slot converted into `host`'s coordinates (call after SGRPlayerLowerRow).
+// Returns NO and sets *rectOut = CGRectNull when DJ is not currently relocated.
+BOOL SGRPlayerTitleDJSlotRectIn(UIView *host, CGRect *rectOut);
+
 #pragma mark - iPad (PlayerLyrics.x, Redesigned/NowPlayingBar/NowPlayingBar.x)
 
 // The iPad layouts, the two column player and the capsule mini player, run in an iPad window of regular width; an
@@ -585,3 +602,7 @@ UIMenu *SGRPlayerLyricsHoldMenu(UIView *glyph);
 // button and Spotify's X go (alpha, and out of VoiceOver's reach) and the ⋯ takes the add button's slot, or the row's
 // trailing one where there is none.
 void SGRPlayerMenuInTitleRow(UIView *title);
+// Whether the redesigned title-row ⋯ button is currently live and mounted in `window` (PlayerMenu.m).
+BOOL SGRPlayerMenuAvailableIn(UIWindow *window);
+// Register live-control query and selection-time fire callbacks for the hidden podcast Chapters control (PlayerMenu.m).
+void SGRPlayerMenuSetChaptersProvider(UIControl *(^live)(void), BOOL (^fire)(void));

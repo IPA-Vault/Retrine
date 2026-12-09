@@ -2069,14 +2069,14 @@ static BOOL noIcons(UIMenuElement *item) {
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
     if (is(@"normalize")) {
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-        NSArray *all = @[@"save", @"hide", @"spotify", @"sound", @"audioEffects", @"songCard", @"blockSong",
+        NSArray *all = @[@"save", @"hide", @"chapters", @"spotify", @"sound", @"audioEffects", @"songCard", @"blockSong",
                          @"lyricsPiP", @"queue", @"lyricsSearch", @"lyricsStyle", @"background", @"lyricsSource"];
         for (id corrupt in @[@"not a dictionary", @{@"main": @1, @"more": @{}}]) {
             [defaults setObject:corrupt forKey:SGRKeyPlayerMenuLayout];
             check([SGRPlayerMenuLayout() isEqual:@{@"main":all, @"more":@[]}], @"malformed layout restores default order");
         }
         [defaults setObject:@{@"main":@[@"queue", @17, @"invalid", @"queue"], @"more":@[@"queue", @"sound", @"sound", @{}]} forKey:SGRKeyPlayerMenuLayout];
-        check([SGRPlayerMenuLayout() isEqual:@{@"main":@[@"queue", @"save", @"hide", @"spotify", @"audioEffects", @"songCard", @"blockSong",
+        check([SGRPlayerMenuLayout() isEqual:@{@"main":@[@"queue", @"save", @"hide", @"chapters", @"spotify", @"audioEffects", @"songCard", @"blockSong",
              @"lyricsPiP", @"lyricsSearch", @"lyricsStyle", @"background", @"lyricsSource"], @"more":@[@"sound"]}], @"main wins duplicates and missing known items return in default order");
         exit(0);
     }

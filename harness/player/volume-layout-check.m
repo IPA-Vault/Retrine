@@ -52,6 +52,27 @@ static BOOL SGRPlayerLyricsFadeView(UIView *view, BOOL fits) {
 @end
 @implementation PlaybackControlsElementsUnit
 @end
+@interface DJMHeadUnitViewController : UIViewController
+@end
+@implementation DJMHeadUnitViewController
+@end
+@interface DJMFooterUnitViewController : UIViewController
+@end
+@implementation DJMFooterUnitViewController
+@end
+@interface _TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl : UIView
+@end
+@implementation _TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl
+@end
+@interface _TtC28NowPlaying_ContentLayersImpl31VerticalVideoCellImplementation : UIView
+@end
+@implementation _TtC28NowPlaying_ContentLayersImpl31VerticalVideoCellImplementation
+@end
+@interface SPTVideoSurfaceImpl : UIView
+@property (nonatomic, getter=isAttached) BOOL attached;
+@end
+@implementation SPTVideoSurfaceImpl
+@end
 
 #include "volume-margins-production.inc"
 #include "volume-placement-production.inc"
@@ -102,6 +123,10 @@ static BOOL sg_onScreen;
 @end
 @implementation HarnessPlayer
 - (UIWindow *)layoutWindow { return sg_onScreen ? (UIWindow *)sg_screen : nil; }
+@end
+@interface DJMFooterUnitView : HarnessPlayer
+@end
+@implementation DJMFooterUnitView
 @end
 
 typedef struct { CGFloat cover, title, underRow, withPreview; } CoverPlace;
@@ -446,15 +471,512 @@ static BOOL checkColdRhythm(NSString *scenario) {
     return ok;
 }
 
+static BOOL checkDJRhythm(void) {
+    layoutQueue = [NSMutableArray new];
+    CGSize size = CGSizeMake(390, 844);
+    sg_screen = [[HarnessWindow alloc] initWithFrame:(CGRect){CGPointZero, size}];
+    UIView *player = [[HarnessPlayer alloc] initWithFrame:(CGRect){CGPointZero, size}];
+    UIStackView *stack = [UIStackView new];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [player addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.leadingAnchor constraintEqualToAnchor:player.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:player.trailingAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:player.bottomAnchor constant:-61],
+    ]];
+    UIView *info = arrangedRow(stack, [UIView new], 64);
+    UIView *artist = [[UIView alloc] initWithFrame:CGRectMake(12, 40, 200, 18)];
+    artist.accessibilityIdentifier = @"now-playing-subtitle-label";
+    [info addSubview:artist];
+    UIView *duration = arrangedRow(stack, [UIView new], 40);
+    UIView *slider = [[UIView alloc] initWithFrame:CGRectMake(24, 8, size.width - 48, 6)];
+    slider.accessibilityIdentifier = @"SPTNowPlayingSliderV2";
+    [duration addSubview:slider];
+    DJMHeadUnitViewController *controls = [DJMHeadUnitViewController new];
+    arrangedRow(stack, controls.view, 88);
+    UIControl *play = [[UIControl alloc] initWithFrame:CGRectMake((size.width - 64) / 2, 12, 64, 64)];
+    play.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
+    [controls.view addSubview:play];
+    DJMFooterUnitViewController *footerUnit = [DJMFooterUnitViewController new];
+    footerUnit.view = [DJMFooterUnitView new];
+    UIView *footer = arrangedRow(stack, footerUnit.view, 44);
+
+    CGFloat expectedToRow = kPlayToVolume + (SGRPlayerVolumeOn() ? SGRPlayerVolumeToRow : 0);
+    BOOL ok = YES;
+    [player layoutIfNeeded];
+    sg_onScreen = YES;
+    @try {
+        // Phase 1: DJ track 1 settles full rhythm.
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        CGFloat bottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
+        CGFloat bar = CGRectGetMidY([slider convertRect:slider.bounds toView:player]);
+        CGFloat button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        CGFloat row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((bar - bottom) - 37) > 0.5 || fabs((button - bar) - 90) > 0.5 || fabs((row - button) - expectedToRow) > 0.5) {
+            NSLog(@"FAIL DJ track 1 rhythm: %g %g %g (want 37 90 %g)", bar - bottom, button - bar, row - button, expectedToRow);
+            ok = NO;
+        }
+
+        // Phase 2: DJ speech hides info & duration; stale spacing clears and triggers settling.
+        [artist removeFromSuperview];
+        [slider removeFromSuperview];
+        info.hidden = YES;
+        duration.hidden = YES;
+        [player layoutIfNeeded];
+        SGRPlayerLowerRow(footer);
+        BOOL staleCleared = [stack customSpacingAfterView:info] == UIStackViewSpacingUseDefault &&
+                            [stack customSpacingAfterView:duration] == UIStackViewSpacingUseDefault;
+        BOOL queuedSettle = layoutQueue.count > 0;
+        if (!staleCleared || !queuedSettle) {
+            NSLog(@"FAIL DJ speech clear/settle: staleCleared=%d queuedSettle=%d", staleCleared, queuedSettle);
+            ok = NO;
+        }
+        nextLayoutTurn();
+        nextLayoutTurn();
+        button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((row - button) - expectedToRow) > 0.5) {
+            NSLog(@"FAIL DJ speech play-to-footer gap: %g (want %g, volume=%d)", row - button, expectedToRow, SGRPlayerVolumeOn());
+            ok = NO;
+        }
+        UIView *volume = nil;
+        for (UIView *sub in stack.subviews) if ([sub isKindOfClass:SGRVolumeRow.class]) volume = sub;
+        if (SGRPlayerVolumeOn()) {
+            if (!volume || volume.alpha < 0.99 || CGRectIntersectsRect(volume.frame, controls.view.frame) || CGRectIntersectsRect(volume.frame, footer.frame)) {
+                NSLog(@"FAIL DJ speech volume ON: volume=%@ alpha=%g", volume, volume.alpha);
+                ok = NO;
+            }
+        } else {
+            if (volume && volume.alpha >= 0.01) {
+                NSLog(@"FAIL DJ speech volume OFF: volume still visible alpha=%g", volume.alpha);
+                ok = NO;
+            }
+        }
+        if (!objc_getAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:))) {
+            NSLog(@"FAIL DJ speech: SGRPendingRhythm retired prematurely");
+            ok = NO;
+        }
+
+        // Phase 3: next DJ track's title and slider arrive separately after footer pass (no footer layout call).
+        info.hidden = NO;
+        UIView *artist2 = [[UIView alloc] initWithFrame:CGRectMake(12, 40, 200, 18)];
+        artist2.accessibilityIdentifier = @"now-playing-subtitle-label";
+        [info addSubview:artist2];
+        [player layoutIfNeeded];
+        SGRPlayerNoteRhythmLeaf(info, SGRRhythmArtist, artist2);
+        nextLayoutTurn();
+        if (!objc_getAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:))) {
+            NSLog(@"FAIL DJ next track: SGRPendingRhythm retired before slider arrived");
+            ok = NO;
+        }
+        duration.hidden = NO;
+        UIView *slider2 = [[UIView alloc] initWithFrame:CGRectMake(24, 8, size.width - 48, 6)];
+        slider2.accessibilityIdentifier = @"SPTNowPlayingSliderV2";
+        [duration addSubview:slider2];
+        [player layoutIfNeeded];
+        SGRPlayerNoteRhythmLeaf(duration, SGRRhythmSlider, slider2);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        nextLayoutTurn();
+        bottom = CGRectGetMaxY([artist2 convertRect:artist2.bounds toView:player]);
+        bar = CGRectGetMidY([slider2 convertRect:slider2.bounds toView:player]);
+        button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((bar - bottom) - 37) > 0.5 || fabs((button - bar) - 90) > 0.5 || fabs((row - button) - expectedToRow) > 0.5 ||
+            objc_getAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:)) != nil) {
+            NSLog(@"FAIL DJ next track auto-restore: %g %g %g (want 37 90 %g)", bar - bottom, button - bar, row - button, expectedToRow);
+            ok = NO;
+        }
+    } @finally {
+        sg_onScreen = NO;
+        layoutQueue = nil;
+    }
+
+    // A2: DJ speech cold-mount where DJ footer lays out BEFORE play button mounts (no artist/slider, no second footer layout).
+    layoutQueue = [NSMutableArray new];
+    UIView *coldDJPlayer = [[HarnessPlayer alloc] initWithFrame:(CGRect){CGPointZero, size}];
+    UIStackView *coldDJStack = [UIStackView new];
+    coldDJStack.axis = UILayoutConstraintAxisVertical;
+    coldDJStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [coldDJPlayer addSubview:coldDJStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [coldDJStack.leadingAnchor constraintEqualToAnchor:coldDJPlayer.leadingAnchor],
+        [coldDJStack.trailingAnchor constraintEqualToAnchor:coldDJPlayer.trailingAnchor],
+        [coldDJStack.bottomAnchor constraintEqualToAnchor:coldDJPlayer.bottomAnchor constant:-61],
+    ]];
+    UIView *coldInfo = arrangedRow(coldDJStack, [UIView new], 64);
+    coldInfo.hidden = YES;
+    UIView *coldDuration = arrangedRow(coldDJStack, [UIView new], 40);
+    coldDuration.hidden = YES;
+    DJMHeadUnitViewController *coldControls = [DJMHeadUnitViewController new];
+    arrangedRow(coldDJStack, coldControls.view, 88);
+    DJMFooterUnitViewController *coldFooterUnit = [DJMFooterUnitViewController new];
+    coldFooterUnit.view = [DJMFooterUnitView new];
+    UIView *coldFooter = arrangedRow(coldDJStack, coldFooterUnit.view, 44);
+    [coldDJPlayer layoutIfNeeded];
+    sg_onScreen = YES;
+    @try {
+        // Footer lays out first with NO play button yet.
+        SGRPlayerLowerRow(coldFooter);
+        nextLayoutTurn();
+        if (!objc_getAssociatedObject(coldDJStack, @selector(sgr_noteRhythmLeaf:role:inStack:))) {
+            NSLog(@"FAIL DJ cold-mount: SGRPendingRhythm not armed");
+            ok = NO;
+        }
+        // Now play button mounts and reports via SGRPlayerNoteRhythmLeaf (no manual SGRPlayerLowerRow call).
+        UIControl *coldPlay = [[UIControl alloc] initWithFrame:CGRectMake((size.width - 64) / 2, 12, 64, 64)];
+        coldPlay.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
+        [coldControls.view addSubview:coldPlay];
+        [coldDJPlayer layoutIfNeeded];
+        SGRPlayerNoteRhythmLeaf(coldControls.view, SGRRhythmPlay, coldPlay);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        nextLayoutTurn();
+        CGFloat coldButton = CGRectGetMidY([coldPlay convertRect:coldPlay.bounds toView:coldDJPlayer]);
+        CGFloat coldRow = CGRectGetMidY([coldFooter convertRect:coldFooter.bounds toView:coldDJPlayer]);
+        if (fabs((coldRow - coldButton) - expectedToRow) > 0.5) {
+            NSLog(@"FAIL DJ cold-mount speech gap: %g (want %g)", coldRow - coldButton, expectedToRow);
+            ok = NO;
+        }
+        if (layoutQueue.count > 0) {
+            NSLog(@"FAIL DJ cold-mount: queue did not settle (%lu pending)", (unsigned long)layoutQueue.count);
+            ok = NO;
+        }
+        if (!objc_getAssociatedObject(coldDJStack, @selector(sgr_noteRhythmLeaf:role:inStack:))) {
+            NSLog(@"FAIL DJ cold-mount: SGRPendingRhythm retired before track leaves arrived");
+            ok = NO;
+        }
+        // Then title + slider arrive later -> full rhythm restores automatically.
+        coldInfo.hidden = NO;
+        UIView *coldArtist = [[UIView alloc] initWithFrame:CGRectMake(12, 40, 200, 18)];
+        coldArtist.accessibilityIdentifier = @"now-playing-subtitle-label";
+        [coldInfo addSubview:coldArtist];
+        coldDuration.hidden = NO;
+        UIView *coldSlider = [[UIView alloc] initWithFrame:CGRectMake(24, 8, size.width - 48, 6)];
+        coldSlider.accessibilityIdentifier = @"SPTNowPlayingSliderV2";
+        [coldDuration addSubview:coldSlider];
+        [coldDJPlayer layoutIfNeeded];
+        SGRPlayerNoteRhythmLeaf(coldInfo, SGRRhythmArtist, coldArtist);
+        SGRPlayerNoteRhythmLeaf(coldDuration, SGRRhythmSlider, coldSlider);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        nextLayoutTurn();
+        CGFloat cBottom = CGRectGetMaxY([coldArtist convertRect:coldArtist.bounds toView:coldDJPlayer]);
+        CGFloat cBar = CGRectGetMidY([coldSlider convertRect:coldSlider.bounds toView:coldDJPlayer]);
+        coldButton = CGRectGetMidY([coldPlay convertRect:coldPlay.bounds toView:coldDJPlayer]);
+        coldRow = CGRectGetMidY([coldFooter convertRect:coldFooter.bounds toView:coldDJPlayer]);
+        if (fabs((cBar - cBottom) - 37) > 0.5 || fabs((coldButton - cBar) - 90) > 0.5 || fabs((coldRow - coldButton) - expectedToRow) > 0.5 ||
+            objc_getAssociatedObject(coldDJStack, @selector(sgr_noteRhythmLeaf:role:inStack:)) != nil) {
+            NSLog(@"FAIL DJ cold-mount full rhythm restore: %g %g %g", cBar - cBottom, coldButton - cBar, coldRow - coldButton);
+            ok = NO;
+        }
+    } @finally {
+        sg_onScreen = NO;
+        layoutQueue = nil;
+    }
+
+    // Negative check: partially mounted ordinary player (missing artist/slider) must NOT get DJ controls spacing.
+    layoutQueue = [NSMutableArray new];
+    UIView *ordinaryPlayer = [[HarnessPlayer alloc] initWithFrame:(CGRect){CGPointZero, size}];
+    UIStackView *ordinaryStack = [UIStackView new];
+    ordinaryStack.axis = UILayoutConstraintAxisVertical;
+    ordinaryStack.translatesAutoresizingMaskIntoConstraints = NO;
+    [ordinaryPlayer addSubview:ordinaryStack];
+    [NSLayoutConstraint activateConstraints:@[
+        [ordinaryStack.leadingAnchor constraintEqualToAnchor:ordinaryPlayer.leadingAnchor],
+        [ordinaryStack.trailingAnchor constraintEqualToAnchor:ordinaryPlayer.trailingAnchor],
+        [ordinaryStack.bottomAnchor constraintEqualToAnchor:ordinaryPlayer.bottomAnchor constant:-61],
+    ]];
+    PlaybackControlsElementsUnit *ordControls = [PlaybackControlsElementsUnit new];
+    arrangedRow(ordinaryStack, ordControls.view, 88);
+    UIControl *ordPlay = [[UIControl alloc] initWithFrame:CGRectMake((size.width - 64) / 2, 12, 64, 64)];
+    ordPlay.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
+    [ordControls.view addSubview:ordPlay];
+    UIView *ordFooter = arrangedRow(ordinaryStack, [HarnessPlayer new], 44);
+    [ordinaryPlayer layoutIfNeeded];
+    sg_onScreen = YES;
+    @try {
+        SGRPlayerLowerRow(ordFooter);
+        nextLayoutTurn();
+        if ([ordinaryStack customSpacingAfterView:ordControls.view] != UIStackViewSpacingUseDefault) {
+            NSLog(@"FAIL ordinary partial player got DJ controls spacing: %g", [ordinaryStack customSpacingAfterView:ordControls.view]);
+            ok = NO;
+        }
+    } @finally {
+        sg_onScreen = NO;
+        layoutQueue = nil;
+    }
+    NSLog(@"%@ DJ rhythm (volume %@)", ok ? @"PASS" : @"FAIL", SGRPlayerVolumeOn() ? @"on" : @"off");
+    return ok;
+}
+
+static BOOL checkVideoClampAndChapterSlider(void) {
+    layoutQueue = [NSMutableArray new];
+    CGSize size = CGSizeMake(375, 667);
+    sg_screen = [[HarnessWindow alloc] initWithFrame:(CGRect){CGPointZero, size}];
+    UIView *player = [[HarnessPlayer alloc] initWithFrame:(CGRect){CGPointZero, size}];
+    UIStackView *stack = [UIStackView new];
+    stack.axis = UILayoutConstraintAxisVertical;
+    stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [player addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [stack.leadingAnchor constraintEqualToAnchor:player.leadingAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:player.trailingAnchor],
+        [stack.bottomAnchor constraintEqualToAnchor:player.bottomAnchor constant:-44],
+    ]];
+    UIView *floatingStrip = arrangedRow(stack, [UIView new], 36);
+    (void)floatingStrip;
+    UIView *info = arrangedRow(stack, [UIView new], 64);
+    UIView *artist = [[UIView alloc] initWithFrame:CGRectMake(12, 40, 200, 18)];
+    artist.accessibilityIdentifier = @"now-playing-subtitle-label";
+    [info addSubview:artist];
+    UIView *duration = arrangedRow(stack, [UIView new], 40);
+    PlaybackControlsElementsUnit *controls = [PlaybackControlsElementsUnit new];
+    arrangedRow(stack, controls.view, 88);
+    UIControl *play = [[UIControl alloc] initWithFrame:CGRectMake((size.width - 64) / 2, 12, 64, 64)];
+    play.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
+    [controls.view addSubview:play];
+    UIView *footer = arrangedRow(stack, [HarnessPlayer new], 44);
+
+    BOOL ok = YES;
+    [player layoutIfNeeded];
+    sg_onScreen = YES;
+    @try {
+        // A3-3: Standard SPTNowPlayingSliderV2 inside a transparent (alpha = 0) inner wrapper BEFORE the chapter
+        // slider mounts must NOT declare full rhythm or retire SGRPendingRhythm.
+        UIView *transparentWrapper = [[UIView alloc] initWithFrame:CGRectMake(24, 8, size.width - 48, 6)];
+        transparentWrapper.alpha = 0;
+        UIView *staleStandard = [[UIView alloc] initWithFrame:transparentWrapper.bounds];
+        staleStandard.accessibilityIdentifier = @"SPTNowPlayingSliderV2";
+        [transparentWrapper addSubview:staleStandard];
+        [duration addSubview:transparentWrapper];
+
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        if (!objc_getAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:))) {
+            NSLog(@"FAIL A3-3: transparent inner standard slider prematurely retired SGRPendingRhythm");
+            ok = NO;
+        }
+        // Even an explicit leaf note for the transparent inner standard slider must not declare full rhythm.
+        SGRPlayerNoteRhythmLeaf(duration, SGRRhythmSlider, staleStandard);
+        nextLayoutTurn();
+        if (!objc_getAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:))) {
+            NSLog(@"FAIL A3-3: leaf note for transparent standard slider prematurely retired SGRPendingRhythm");
+            ok = NO;
+        }
+
+        // Chaptered podcast slider mounts after footer pass and settles full rhythm automatically.
+        UIView *chapterSlider = [[UIView alloc] initWithFrame:CGRectMake(24, 8, size.width - 48, 6)];
+        chapterSlider.accessibilityIdentifier = @"ProgressBar.AudioScrubberView.Slider";
+        [duration addSubview:chapterSlider];
+        SGRPlayerNoteRhythmLeaf(duration, SGRRhythmSlider, chapterSlider);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        nextLayoutTurn();
+        CGFloat expectedToRow = kPlayToVolume + (SGRPlayerVolumeOn() ? SGRPlayerVolumeToRow : 0);
+        CGFloat bottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
+        CGFloat bar = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
+        CGFloat button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        CGFloat row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((bar - bottom) - 37) > 0.5 || fabs((button - bar) - 90) > 0.5 || fabs((row - button) - expectedToRow) > 0.5 ||
+            objc_getAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:)) != nil) {
+            NSLog(@"FAIL chapter slider audio rhythm: %g %g %g", bar - bottom, button - bar, row - button);
+            ok = NO;
+        }
+
+        // Verify fadeControls setting the arranged duration unit's own alpha = 0 does NOT break full rhythm.
+        duration.alpha = 0;
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        bar = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
+        button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((bar - bottom) - 37) > 0.5 || fabs((button - bar) - 90) > 0.5 || fabs((row - button) - expectedToRow) > 0.5) {
+            NSLog(@"FAIL fadeControls duration.alpha=0 broke rhythm: %g %g %g", bar - bottom, button - bar, row - button);
+            ok = NO;
+        }
+        duration.alpha = 1;
+
+        // Detached surface (even inside a visible video cell) or off-screen prefetched video cell must NOT clamp audio rhythm.
+        _TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl *offscreenCell =
+            [[_TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl alloc] initWithFrame:CGRectMake(size.width, 0, size.width, size.height)];
+        [player insertSubview:offscreenCell atIndex:0];
+        _TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl *detachedCell =
+            [[_TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl alloc] initWithFrame:player.bounds];
+        SPTVideoSurfaceImpl *detached = [[SPTVideoSurfaceImpl alloc] initWithFrame:CGRectMake(0, 90, size.width, 220)];
+        detached.attached = NO;
+        [detachedCell addSubview:detached];
+        [player insertSubview:detachedCell atIndex:0];
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        CGFloat audioStackTop = CGRectGetMinY([stack convertRect:stack.bounds toView:player]);
+        if (audioStackTop >= 310) {
+            NSLog(@"FAIL detached/offscreen video falsely clamped stackTop=%g", audioStackTop);
+            ok = NO;
+        }
+        [offscreenCell removeFromSuperview];
+        [detachedCell removeFromSuperview];
+
+        // B1: Full-bleed vertical video (VerticalVideoCellImplementation + attached full-height SPTVideoSurfaceImpl)
+        // must NOT collapse rhythm or hide volume.
+        _TtC28NowPlaying_ContentLayersImpl31VerticalVideoCellImplementation *verticalCell =
+            [[_TtC28NowPlaying_ContentLayersImpl31VerticalVideoCellImplementation alloc] initWithFrame:player.bounds];
+        SPTVideoSurfaceImpl *verticalSurface = [[SPTVideoSurfaceImpl alloc] initWithFrame:player.bounds];
+        verticalSurface.attached = YES;
+        [verticalCell addSubview:verticalSurface];
+        [player insertSubview:verticalCell atIndex:0];
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        bottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
+        bar = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
+        button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((bar - bottom) - 37) > 0.5 || fabs((button - bar) - 90) > 0.5 || fabs((row - button) - expectedToRow) > 0.5) {
+            NSLog(@"FAIL vertical video collapsed rhythm: %g %g %g (want 37 90 %g)", bar - bottom, button - bar, row - button, expectedToRow);
+            ok = NO;
+        }
+        UIView *vertVolume = nil;
+        for (UIView *sub in stack.subviews) if ([sub isKindOfClass:SGRVolumeRow.class]) vertVolume = sub;
+        if (SGRPlayerVolumeOn() && (!vertVolume || vertVolume.alpha < 0.99)) {
+            NSLog(@"FAIL vertical video hid volume row: volume=%@ alpha=%g", vertVolume, vertVolume.alpha);
+            ok = NO;
+        }
+        [verticalCell removeFromSuperview];
+
+        // B1 (non-cell full-bleed background surface): also must NOT collapse rhythm.
+        SPTVideoSurfaceImpl *fullBleedSurface = [[SPTVideoSurfaceImpl alloc] initWithFrame:player.bounds];
+        fullBleedSurface.attached = YES;
+        [player insertSubview:fullBleedSurface atIndex:0];
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        bottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
+        bar = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
+        button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((bar - bottom) - 37) > 0.5 || fabs((button - bar) - 90) > 0.5 || fabs((row - button) - expectedToRow) > 0.5) {
+            NSLog(@"FAIL full-bleed surface collapsed rhythm: %g %g %g", bar - bottom, button - bar, row - button);
+            ok = NO;
+        }
+        [fullBleedSurface removeFromSuperview];
+
+        // Active video on short viewport (videoBottom = 320): bottomStackView top must stay >= 320 without translating views.
+        _TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl *videoCell =
+            [[_TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl alloc] initWithFrame:player.bounds];
+        SPTVideoSurfaceImpl *surface = [[SPTVideoSurfaceImpl alloc] initWithFrame:CGRectMake(0, 100, size.width, 220)];
+        surface.attached = YES;
+        [videoCell addSubview:surface];
+        [player insertSubview:videoCell atIndex:0];
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        CGFloat videoBottom = CGRectGetMaxY([surface convertRect:surface.bounds toView:player]);
+        CGFloat videoStackTop = CGRectGetMinY([stack convertRect:stack.bounds toView:player]);
+        if (videoStackTop < videoBottom - 0.5 || !CGAffineTransformIsIdentity(stack.transform) || !CGAffineTransformIsIdentity(surface.transform)) {
+            NSLog(@"FAIL short viewport video overlap: stackTop=%g videoBottom=%g", videoStackTop, videoBottom);
+            ok = NO;
+        }
+
+        // A5: Detaching surface while RETAINING visible HorizontalVideoCellImpl restores full audio rhythm.
+        surface.attached = NO;
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        bottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
+        bar = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
+        button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((bar - bottom) - 37) > 0.5 || fabs((button - bar) - 90) > 0.5 || fabs((row - button) - expectedToRow) > 0.5) {
+            NSLog(@"FAIL detached-surface-in-retained-cell rhythm restore: %g %g %g", bar - bottom, button - bar, row - button);
+            ok = NO;
+        }
+        // Also removing surface completely while retaining empty HorizontalVideoCellImpl must NOT clamp rhythm.
+        [surface removeFromSuperview];
+        SGRPlayerLowerRow(footer);
+        nextLayoutTurn();
+        bottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
+        bar = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
+        button = CGRectGetMidY([play convertRect:play.bounds toView:player]);
+        row = CGRectGetMidY([footer convertRect:footer.bounds toView:player]);
+        if (fabs((bar - bottom) - 37) > 0.5 || fabs((button - bar) - 90) > 0.5 || fabs((row - button) - expectedToRow) > 0.5) {
+            NSLog(@"FAIL empty HorizontalVideoCellImpl falsely clamped rhythm: %g %g %g", bar - bottom, button - bar, row - button);
+            ok = NO;
+        }
+        [videoCell removeFromSuperview];
+        // A3-3 (zero-height discovery): duration unit mounts & reports a zero-height visible slider BEFORE footer
+        // lays out; footer lays out and must record pending.slider so when the slider receives a non-zero height,
+        // full rhythm settles automatically without needing another slider report.
+        UIView *zeroPlayer = [[HarnessPlayer alloc] initWithFrame:(CGRect){CGPointZero, size}];
+        UIStackView *zeroStack = [UIStackView new];
+        zeroStack.axis = UILayoutConstraintAxisVertical;
+        zeroStack.translatesAutoresizingMaskIntoConstraints = NO;
+        [zeroPlayer addSubview:zeroStack];
+        [NSLayoutConstraint activateConstraints:@[
+            [zeroStack.leadingAnchor constraintEqualToAnchor:zeroPlayer.leadingAnchor],
+            [zeroStack.trailingAnchor constraintEqualToAnchor:zeroPlayer.trailingAnchor],
+            [zeroStack.bottomAnchor constraintEqualToAnchor:zeroPlayer.bottomAnchor constant:-44],
+        ]];
+        UIView *zInfo = arrangedRow(zeroStack, [UIView new], 64);
+        UIView *zArtist = [[UIView alloc] initWithFrame:CGRectMake(12, 40, 200, 18)];
+        zArtist.accessibilityIdentifier = @"now-playing-subtitle-label";
+        [zInfo addSubview:zArtist];
+        UIView *zDuration = arrangedRow(zeroStack, [UIView new], 40);
+        UIView *zSlider = [[UIView alloc] initWithFrame:CGRectMake(24, 8, size.width - 48, 0)];
+        zSlider.accessibilityIdentifier = @"ProgressBar.AudioScrubberView.Slider";
+        [zDuration addSubview:zSlider];
+        PlaybackControlsElementsUnit *zControls = [PlaybackControlsElementsUnit new];
+        arrangedRow(zeroStack, zControls.view, 88);
+        UIControl *zPlay = [[UIControl alloc] initWithFrame:CGRectMake((size.width - 64) / 2, 12, 64, 64)];
+        zPlay.accessibilityIdentifier = @"SPTNowPlayingPlayButton";
+        [zControls.view addSubview:zPlay];
+        UIView *zFooter = arrangedRow(zeroStack, [HarnessPlayer new], 44);
+        [zeroPlayer layoutIfNeeded];
+
+        // Duration reports zero-height slider before footer lays out.
+        SGRPlayerNoteRhythmLeaf(zDuration, SGRRhythmSlider, zSlider);
+        SGRPlayerLowerRow(zFooter);
+        SGRPendingRhythm *zPending = objc_getAssociatedObject(zeroStack, @selector(sgr_noteRhythmLeaf:role:inStack:));
+        if (!zPending || zPending.slider != zSlider) {
+            NSLog(@"FAIL A3-3 zero-height discovery: pending=%@ slider=%@", zPending, zPending.slider);
+            ok = NO;
+        }
+        // Slider now receives its non-zero frame before the queued check runs (no second slider report needed).
+        zSlider.frame = CGRectMake(24, 8, size.width - 48, 6);
+        nextLayoutTurn();
+        nextLayoutTurn();
+        nextLayoutTurn();
+        CGFloat zBottom = CGRectGetMaxY([zArtist convertRect:zArtist.bounds toView:zeroPlayer]);
+        CGFloat zBar = CGRectGetMidY([zSlider convertRect:zSlider.bounds toView:zeroPlayer]);
+        CGFloat zButton = CGRectGetMidY([zPlay convertRect:zPlay.bounds toView:zeroPlayer]);
+        CGFloat zRow = CGRectGetMidY([zFooter convertRect:zFooter.bounds toView:zeroPlayer]);
+        if (fabs((zBar - zBottom) - 37) > 0.5 || fabs((zButton - zBar) - 90) > 0.5 || fabs((zRow - zButton) - expectedToRow) > 0.5 ||
+            objc_getAssociatedObject(zeroStack, @selector(sgr_noteRhythmLeaf:role:inStack:)) != nil) {
+            NSLog(@"FAIL A3-3 zero-height slider auto-settle: %g %g %g", zBar - zBottom, zButton - zBar, zRow - zButton);
+            ok = NO;
+        }
+    } @finally {
+        sg_onScreen = NO;
+        layoutQueue = nil;
+    }
+    NSLog(@"%@ chapter slider & video clamp", ok ? @"PASS" : @"FAIL");
+    return ok;
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
       if (argc > 1 && strcmp(argv[1], "cover") == 0) return checkCover(argc, argv);
+      if (argc > 1 && strcmp(argv[1], "dj") == 0) return checkDJRhythm() ? 0 : 1;
       @try {
         for (NSString *scenario in @[@"report before footer", @"insert artist before frame", @"slider last", @"play last",
                                       @"removed retained artist", @"missing", @"hidden ancestor",
                                       @"landscape", @"moved", @"detached"]) {
             if (!checkColdRhythm(scenario)) return 1;
         }
+        if (!checkDJRhythm()) return 1;
+        if (!checkVideoClampAndChapterSlider()) return 1;
         if (!checkReusedTitle()) return 1;
         if (!checkPhone(CGSizeMake(402, 874), 572, YES)) return 1;
         // The SE has no bottom safe-area inset; the same Spotify units end at its 667 pt screen edge.

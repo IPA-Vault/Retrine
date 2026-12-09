@@ -1547,7 +1547,7 @@ void SGRPlayerHoldMargin(UIView *view, CGFloat contentX) {
 // each, the moves this file and PlayerLyrics.x add left out, so a pass that finds the gaps right changes nothing.
 // Only in a player taller than wide with one column, and only the ordinary player's units (found by Spotify's ids);
 // elsewhere, or when one is missing, Spotify's own spacing comes back.
-static char kArtistKey, kSliderKey, kPlayKey, kRhythmKey;
+static char kArtistKey, kSliderKey, kChapterSliderKey, kPlayKey, kRhythmKey;
 
 static UIView *arrangedIn(UIStackView *stack, UIView *view, BOOL visibleOnly) {
     for (UIView *v = view; v; v = v.superview) {
@@ -1555,6 +1555,79 @@ static UIView *arrangedIn(UIStackView *stack, UIView *view, BOOL visibleOnly) {
         if (v.superview == stack) return [stack.arrangedSubviews containsObject:v] ? v : nil;
     }
     return nil;
+}
+
+static BOOL sliderInnerBranchVisible(UIView *slider, UIView *arranged) {
+    if (!slider || !arranged || arranged.hidden) return NO;
+    // Check inner wrappers strictly below the arranged unit so lyrics fadeControls (arranged.alpha = 0) keeps rhythm.
+    for (UIView *v = slider; v && v != arranged; v = v.superview) {
+        if (v.hidden || v.alpha <= 0.01) return NO;
+    }
+    return YES;
+}
+
+static UIView *rhythmSliderIn(UIStackView *stack) {
+    UIView *standard = SGRFindByIdentifier(stack, @"SPTNowPlayingSliderV2", &kSliderKey);
+    BOOL standardVisible = sliderInnerBranchVisible(standard, arrangedIn(stack, standard, YES));
+    if (standardVisible && standard.bounds.size.height >= 1) return standard;
+    UIView *chapter = SGRFindByIdentifier(stack, @"ProgressBar.AudioScrubberView.Slider", &kChapterSliderKey);
+    BOOL chapterVisible = sliderInnerBranchVisible(chapter, arrangedIn(stack, chapter, YES));
+    if (chapterVisible && chapter.bounds.size.height >= 1) return chapter;
+    // Retain a mounted slider from a visible branch before its first non-zero frame so pending.slider discovers it;
+    // rhythmReady enforces bounds.size.height >= 1 for measurement.
+    if (standardVisible) return standard;
+    if (chapterVisible) return chapter;
+    return nil;
+}
+
+static BOOL isDJPlayer(UIView *row, UIView *controls) {
+    NSString *rowClass = NSStringFromClass(row.class);
+    if ([rowClass containsString:@"DJMFooterUnitView"]) return YES;
+    NSString *rowUnit = NSStringFromClass(unitOf(row).class);
+    if ([rowUnit containsString:@"DJMFooterUnitViewController"]) return YES;
+    NSString *controlsUnit = NSStringFromClass(unitOf(controls).class);
+    return [controlsUnit containsString:@"DJMHeadUnitViewController"];
+}
+
+static BOOL videoSurfaceActive(UIView *view) {
+    SEL sel = @selector(isAttached);
+    if (![view respondsToSelector:sel]) return NO;
+    IMP imp = [view methodForSelector:sel];
+    return imp ? ((BOOL (*)(id, SEL))imp)(view, sel) : NO;
+}
+
+static void scanVideoBottom(UIView *root, UIView *player, UIView *skip, CGFloat baseStackTop, CGFloat *surfaceBottom) {
+    if (!root || root == skip || root.hidden || root.alpha <= 0.01) return;
+    NSString *name = NSStringFromClass(root.class);
+    if ([name containsString:@"VerticalVideoCellImplementation"]) return;
+    if ([name containsString:@"SPTVideoSurfaceImpl"]) {
+        if (videoSurfaceActive(root)) {
+            CGRect rect = [root convertRect:root.bounds toView:player];
+            CGRect visible = CGRectIntersection(rect, player.bounds);
+            if (!CGRectIsNull(visible) && visible.size.width >= 1 && visible.size.height >= 1) {
+                CGFloat top = CGRectGetMinY(visible);
+                CGFloat bottom = CGRectGetMaxY(visible);
+                // Full-bleed background/vertical surfaces sit behind the stack and cannot be cleared by removing spacing.
+                if (!(top <= 1 && bottom > baseStackTop)) *surfaceBottom = MAX(*surfaceBottom, bottom);
+            }
+        }
+        return;
+    }
+    for (UIView *child in root.subviews) {
+        scanVideoBottom(child, player, skip, baseStackTop, surfaceBottom);
+    }
+}
+
+static BOOL visibleVideoBottomIn(UIView *player, UIView *skip, CGFloat baseStackTop, CGFloat *videoBottom) {
+    CGFloat surfaceBottom = -CGFLOAT_MAX;
+    for (UIView *child in player.subviews) {
+        scanVideoBottom(child, player, skip, baseStackTop, &surfaceBottom);
+    }
+    if (surfaceBottom > -CGFLOAT_MAX) {
+        *videoBottom = surfaceBottom;
+        return YES;
+    }
+    return NO;
 }
 
 // Where `y` of `view` is in `player`, its arranged view's transform left out.
@@ -1577,64 +1650,148 @@ static BOOL spaceAfter(UIStackView *stack, UIView *view, CGFloat spacing) {
     return YES;
 }
 
-// From `gap` to `target`, by the spacing after `view`; YES when the spacing changed. The spacing the measured frames were laid out with is read from
+typedef struct {
+    __unsafe_unretained UIView *view;
+    CGFloat laidOut, extra;
+    BOOL valid;
+} SGRRhythmGap;
+
+// From `gap` to `target`, by the spacing after `view`. The spacing the measured frames were laid out with is read from
 // the frames themselves (the room between `view` and the arranged view after it), not from the stack's setting, which
 // may be ahead of a layout still to come: a pass before it would add the same room again. Never under Spotify's own
 // spacing, and never more than the target over it.
-static BOOL closeGap(UIStackView *stack, UIView *view, CGFloat gap, CGFloat target) {
+static SGRRhythmGap measureGap(UIStackView *stack, UIView *view, CGFloat gap, CGFloat target) {
     NSArray<UIView *> *arranged = stack.arrangedSubviews;
     NSUInteger index = [arranged indexOfObject:view];
     UIView *next = nil;
     for (NSUInteger i = index + 1; index != NSNotFound && i < arranged.count && !next; i++) {
         if (!arranged[i].hidden) next = arranged[i];
     }
-    if (!next) return NO;
+    if (!next) return (SGRRhythmGap){0};
     CGFloat laidOut = (next.center.y - next.bounds.size.height / 2) - (view.center.y + view.bounds.size.height / 2);
-    return spaceAfter(stack, view, round(MIN(MAX(stack.spacing, laidOut + target - gap), stack.spacing + target)));
+    CGFloat desired = round(MIN(MAX(stack.spacing, laidOut + target - gap), stack.spacing + target));
+    return (SGRRhythmGap){ view, laidOut, MAX(0, desired - stack.spacing), YES };
 }
 
-static void dropRhythm(UIStackView *stack) {
+static void clampGapsForVideo(UIStackView *stack, UIView *player, SGRRhythmGap *gaps, NSUInteger count) {
+    CGFloat currentStackTop = CGRectGetMinY([stack convertRect:stack.bounds toView:player]);
+    CGFloat baseStackTop = currentStackTop;
+    CGFloat idealTotal = 0;
+    for (NSUInteger i = 0; i < count; i++) {
+        if (!gaps[i].valid) continue;
+        baseStackTop += gaps[i].laidOut - stack.spacing;
+        idealTotal += gaps[i].extra;
+    }
+    CGFloat videoBottom = 0;
+    if (!visibleVideoBottomIn(player, stack, baseStackTop, &videoBottom)) return;
+    CGFloat maxExtra = MAX(0, floor(baseStackTop - videoBottom));
+    if (idealTotal <= maxExtra) return;
+    if (maxExtra <= 0) {
+        for (NSUInteger i = 0; i < count; i++) gaps[i].extra = 0;
+        return;
+    }
+    CGFloat scale = maxExtra / idealTotal;
+    for (NSUInteger i = 0; i < count; i++) {
+        if (gaps[i].valid) gaps[i].extra = floor(gaps[i].extra * scale);
+    }
+}
+
+static BOOL applyGap(UIStackView *stack, SGRRhythmGap gap) {
+    if (!gap.valid) return NO;
+    CGFloat spacing = stack.spacing + gap.extra;
+    if (gap.extra == 0 && [stack customSpacingAfterView:gap.view] == UIStackViewSpacingUseDefault) return NO;
+    return spaceAfter(stack, gap.view, spacing);
+}
+
+static BOOL dropSpacingExcept(UIStackView *stack, UIView *keep) {
     NSHashTable<UIView *> *spaced = objc_getAssociatedObject(stack, &kRhythmKey);
-    for (UIView *view in spaced.allObjects) [stack setCustomSpacing:UIStackViewSpacingUseDefault afterView:view];
-    [spaced removeAllObjects];
+    BOOL changed = NO;
+    for (UIView *view in spaced.allObjects) {
+        if (view == keep) continue;
+        if ([stack customSpacingAfterView:view] != UIStackViewSpacingUseDefault) {
+            [stack setCustomSpacing:UIStackViewSpacingUseDefault afterView:view];
+            changed = YES;
+        }
+        [spaced removeObject:view];
+    }
+    return changed;
+}
+
+static BOOL dropRhythm(UIStackView *stack) {
+    return dropSpacingExcept(stack, nil);
 }
 
 typedef struct {
     __unsafe_unretained UIView *artist, *slider, *play, *info, *duration, *controls;
 } SGRRhythmUnits;
 
+typedef NS_ENUM(NSUInteger, SGRRhythmState) {
+    SGRRhythmNone,
+    SGRRhythmControls,
+    SGRRhythmFull,
+};
+
 static BOOL rhythmReady(UIStackView *stack, SGRRhythmUnits *u) {
     if (stack.hidden || u->artist.bounds.size.height < 1 || u->slider.bounds.size.height < 1 || u->play.bounds.size.height < 1) return NO;
     u->info = arrangedIn(stack, u->artist, YES);
     u->duration = arrangedIn(stack, u->slider, YES);
     u->controls = arrangedIn(stack, u->play, YES);
+    if (!sliderInnerBranchVisible(u->slider, u->duration)) return NO;
     NSArray<UIView *> *arranged = stack.arrangedSubviews;
     return u->info && u->duration && u->controls && [arranged indexOfObject:u->info] < [arranged indexOfObject:u->duration]
         && [arranged indexOfObject:u->duration] < [arranged indexOfObject:u->controls];
 }
 
-// YES while the rhythm holds the stack: `rowMiddle` is where the footer row's middle ends up in `player`. `respaced`
+static BOOL controlsRhythmReady(UIStackView *stack, UIView *row, SGRRhythmUnits *u) {
+    if (stack.hidden || u->play.bounds.size.height < 1) return NO;
+    u->controls = arrangedIn(stack, u->play, YES);
+    UIView *footer = arrangedIn(stack, row, YES);
+    if (!u->controls || !footer) return NO;
+    NSArray<UIView *> *arranged = stack.arrangedSubviews;
+    return [arranged indexOfObject:u->controls] < [arranged indexOfObject:footer] && isDJPlayer(row, u->controls);
+}
+
+// Which rhythm holds the stack: `rowMiddle` is where the footer row's middle ends up in `player`. `respaced`
 // says whether a spacing changed, which moves the stack's views only once the player lays the stack out again.
-static BOOL keepRhythm(UIStackView *stack, UIView *player, CGFloat rowMiddle, BOOL wanted, SGRRhythmUnits u, BOOL *respaced) {
+static SGRRhythmState keepRhythm(UIStackView *stack, UIView *player, UIView *row, CGFloat rowMiddle, BOOL wanted, SGRRhythmUnits u, BOOL *respaced) {
     *respaced = NO;
-    if (!wanted || !rhythmReady(stack, &u)) {
-        dropRhythm(stack);
-        return NO;
+    if (!wanted) {
+        *respaced = dropRhythm(stack);
+        return SGRRhythmNone;
     }
-    CGFloat artistBottom = untransformedY(stack, u.info, u.artist, CGRectGetMaxY(u.artist.bounds), player);
-    CGFloat bar = untransformedY(stack, u.duration, u.slider, CGRectGetMidY(u.slider.bounds), player);
-    CGFloat playMiddle = untransformedY(stack, u.controls, u.play, CGRectGetMidY(u.play.bounds), player);
     CGFloat toRow = kPlayToVolume + (SGRPlayerVolumeOn() ? SGRPlayerVolumeToRow : 0);
-    BOOL afterInfo = closeGap(stack, u.info, bar - artistBottom, kArtistToBar);
-    BOOL afterBar = closeGap(stack, u.duration, playMiddle - bar, kBarToPlay);
-    BOOL afterControls = closeGap(stack, u.controls, rowMiddle - playMiddle, toRow);
-    *respaced = afterInfo || afterBar || afterControls;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        SGLog(@"redesign player: rhythm from gaps %.0f, %.0f and %.0f to the Music app's %.0f, %.0f and %.0f", bar - artistBottom,
-              playMiddle - bar, rowMiddle - playMiddle, kArtistToBar, kBarToPlay, toRow);
-    });
-    return YES;
+    if (rhythmReady(stack, &u)) {
+        CGFloat artistBottom = untransformedY(stack, u.info, u.artist, CGRectGetMaxY(u.artist.bounds), player);
+        CGFloat bar = untransformedY(stack, u.duration, u.slider, CGRectGetMidY(u.slider.bounds), player);
+        CGFloat playMiddle = untransformedY(stack, u.controls, u.play, CGRectGetMidY(u.play.bounds), player);
+        SGRRhythmGap gaps[3] = {
+            measureGap(stack, u.info, bar - artistBottom, kArtistToBar),
+            measureGap(stack, u.duration, playMiddle - bar, kBarToPlay),
+            measureGap(stack, u.controls, rowMiddle - playMiddle, toRow),
+        };
+        clampGapsForVideo(stack, player, gaps, 3);
+        BOOL afterInfo = applyGap(stack, gaps[0]);
+        BOOL afterBar = applyGap(stack, gaps[1]);
+        BOOL afterControls = applyGap(stack, gaps[2]);
+        *respaced = afterInfo || afterBar || afterControls;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            SGLog(@"redesign player: rhythm from gaps %.0f, %.0f and %.0f to the Music app's %.0f, %.0f and %.0f", bar - artistBottom,
+                  playMiddle - bar, rowMiddle - playMiddle, kArtistToBar, kBarToPlay, toRow);
+        });
+        return SGRRhythmFull;
+    }
+    if (controlsRhythmReady(stack, row, &u)) {
+        BOOL cleared = dropSpacingExcept(stack, u.controls);
+        CGFloat playMiddle = untransformedY(stack, u.controls, u.play, CGRectGetMidY(u.play.bounds), player);
+        SGRRhythmGap gap = measureGap(stack, u.controls, rowMiddle - playMiddle, toRow);
+        clampGapsForVideo(stack, player, &gap, 1);
+        BOOL afterControls = applyGap(stack, gap);
+        *respaced = cleared || afterControls;
+        return SGRRhythmControls;
+    }
+    *respaced = dropRhythm(stack);
+    return SGRRhythmNone;
 }
 
 // The stack moves its views for new spacing only when the player lays it out, a pass the footer's own is part of and
@@ -1642,8 +1799,9 @@ static BOOL keepRhythm(UIStackView *stack, UIView *player, CGFloat rowMiddle, BO
 // and nothing laid the footer out again (its size had not changed). So one pass of the player's, out of every layout, on
 // the next turn of the run loop, and the footer placed after it against where the controls are then. That pass asks for
 // none of its own (sg_rhythmSettling), whatever it finds; one is pending per player at a time.
-static char kRhythmPendingKey;
+static char kRhythmPendingKey, kVideoRefreshPendingKey;
 static BOOL sg_rhythmSettling;
+static NSMapTable<UIView *, UIView *> *sg_playerRows;
 
 static void settleRhythm(UIView *player, UIView *row) {
     if (sg_rhythmSettling || objc_getAssociatedObject(player, &kRhythmPendingKey)) return;
@@ -1662,10 +1820,51 @@ static void settleRhythm(UIView *player, UIView *row) {
     });
 }
 
+static BOOL hasAttachedVideoSurface(UIView *view) {
+    if ([NSStringFromClass(view.class) containsString:@"SPTVideoSurfaceImpl"]) return videoSurfaceActive(view);
+    for (UIView *child in view.subviews) {
+        if (hasAttachedVideoSurface(child)) return YES;
+    }
+    return NO;
+}
+
+static void refreshVideoRhythmForSurface(UIView *surface) {
+    if (!surface) return;
+    if (!NSThread.isMainThread) {
+        __weak UIView *weakSurface = surface;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            UIView *liveSurface = weakSurface;
+            if (liveSurface) refreshVideoRhythmForSurface(liveSurface);
+        });
+        return;
+    }
+    if (sg_rhythmSettling || !sg_playerRows) return;
+    UIView *player = nil, *row = nil;
+    for (UIView *v = surface; v; v = v.superview) {
+        UIView *candidate = [sg_playerRows objectForKey:v];
+        if (candidate) {
+            player = v;
+            row = candidate;
+            break;
+        }
+    }
+    if (!player || !row || !player.window || row.superview.superview != player) return;
+    if (objc_getAssociatedObject(player, &kVideoRefreshPendingKey)) return;
+    objc_setAssociatedObject(player, &kVideoRefreshPendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UIView *weakPlayer = player, *weakRow = row;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIView *livePlayer = weakPlayer, *liveRow = weakRow;
+        if (!livePlayer) return;
+        objc_setAssociatedObject(livePlayer, &kVideoRefreshPendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (!livePlayer.window || liveRow.superview.superview != livePlayer) return;
+        SGRPlayerLowerRow(liveRow);
+    });
+}
+
 @interface SGRPendingRhythm : NSObject <SGRRhythmReporter>
 @property(nonatomic, weak) UIView *row;
 @property(nonatomic, weak) UIView *artist, *slider, *play;
-@property(nonatomic) BOOL checkQueued;
+@property(nonatomic) BOOL checkQueued, controlsSettled;
 - (void)queueCheckIn:(UIStackView *)stack;
 @end
 
@@ -1686,7 +1885,10 @@ static BOOL wantsRhythm(UIView *player, BOOL columns) {
     switch (role) {
         case SGRRhythmArtist: self.artist = leaf; break;
         case SGRRhythmSlider: self.slider = leaf; break;
-        case SGRRhythmPlay: self.play = leaf; break;
+        case SGRRhythmPlay:
+            if (self.play != leaf) self.controlsSettled = NO;
+            self.play = leaf;
+            break;
     }
     [self queueCheckIn:stack];
 }
@@ -1698,20 +1900,36 @@ static BOOL wantsRhythm(UIView *player, BOOL columns) {
     return self.artist && self.slider && self.play;
 }
 
+- (BOOL)hasDJControlsLeafIn:(UIStackView *)stack row:(UIView *)row {
+    if (!arrangedIn(stack, self.play, NO)) self.play = nil;
+    UIView *controls = arrangedIn(stack, self.play, NO);
+    return controls && isDJPlayer(row, controls);
+}
+
 - (void)queueCheckIn:(UIStackView *)stack {
-    if (![self hasMountedLeavesIn:stack] || self.checkQueued) return;
+    UIView *row = [self mountedRowIn:stack];
+    if (!row || self.checkQueued) return;
+    BOOL full = [self hasMountedLeavesIn:stack];
+    BOOL djControls = !full && !self.controlsSettled && [self hasDJControlsLeafIn:stack row:row];
+    if (!full && !djControls) return;
     self.checkQueued = YES;
     __weak UIStackView *weakStack = stack;
     dispatch_async(dispatch_get_main_queue(), ^{
         self.checkQueued = NO;
         UIStackView *live = weakStack;
         if (objc_getAssociatedObject(live, @selector(sgr_noteRhythmLeaf:role:inStack:)) != self) return;
-        UIView *row = [self mountedRowIn:live];
-        if (!row || ![self hasMountedLeavesIn:live]) return;
+        UIView *liveRow = [self mountedRowIn:live];
+        if (!liveRow) return;
         SGRRhythmUnits u = {self.artist, self.slider, self.play};
-        if (!rhythmReady(live, &u)) return;
-        objc_setAssociatedObject(live, @selector(sgr_noteRhythmLeaf:role:inStack:), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        SGRPlayerLowerRow(row);
+        if ([self hasMountedLeavesIn:live] && rhythmReady(live, &u)) {
+            objc_setAssociatedObject(live, @selector(sgr_noteRhythmLeaf:role:inStack:), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            SGRPlayerLowerRow(liveRow);
+            return;
+        }
+        if (!self.controlsSettled && [self hasDJControlsLeafIn:live row:liveRow] && controlsRhythmReady(live, liveRow, &u)) {
+            self.controlsSettled = YES;
+            SGRPlayerLowerRow(liveRow);
+        }
     });
 }
 @end
@@ -1720,6 +1938,8 @@ void SGRPlayerLowerRow(UIView *row) {
     UIView *stack = row.superview, *player = stack.superview;
     UIWindow *window = row.window;
     if (![stack isKindOfClass:UIStackView.class] || !player || !window) return;
+    if (!sg_playerRows) sg_playerRows = [NSMapTable weakToWeakObjectsMapTable];
+    [sg_playerRows setObject:row forKey:player];
     // Where the stack put the row, the row's own transform left out, and where it belongs.
     CGFloat middle = [stack convertPoint:row.center toView:player].y;
     CGFloat height = player.bounds.size.height;
@@ -1736,16 +1956,18 @@ void SGRPlayerLowerRow(UIView *row) {
     SGRRhythmUnits u = {};
     if (wanted) {
         u.artist = SGRFindByIdentifier(stack, @"now-playing-subtitle-label", &kArtistKey);
-        u.slider = SGRFindByIdentifier(stack, @"SPTNowPlayingSliderV2", &kSliderKey);
+        u.slider = rhythmSliderIn((UIStackView *)stack);
         u.play = SGRFindByIdentifier(stack, @"SPTNowPlayingPlayButton", &kPlayKey);
     }
-    BOOL rhythm = keepRhythm((UIStackView *)stack, player, middle + move, wanted, u, &respaced);
-    if (wanted && !rhythm) {
+    SGRRhythmState state = keepRhythm((UIStackView *)stack, player, row, middle + move, wanted, u, &respaced);
+    BOOL rhythm = state != SGRRhythmNone;
+    if (wanted && state != SGRRhythmFull) {
         if (pending.row != row) {
             pending = [SGRPendingRhythm new];
             pending.row = row;
             objc_setAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:), pending, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
+        pending.controlsSettled = (state == SGRRhythmControls);
         if (u.artist) pending.artist = u.artist;
         if (u.slider) pending.slider = u.slider;
         if (u.play) pending.play = u.play;
@@ -1754,7 +1976,7 @@ void SGRPlayerLowerRow(UIView *row) {
         objc_setAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (respaced) settleRhythm(player, row);
-    SGRPlayerStackWithoutVolume(player, rhythm && !SGRPlayerVolumeOn());
+    SGRPlayerStackWithoutVolume(player, state == SGRRhythmFull && !SGRPlayerVolumeOn());
 
     // Only the controls, and only straight above: a volume row between them keeps its place and theirs.
     UIView *above = rowAbove(row);
@@ -1903,9 +2125,103 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
 }
 %end
 
+%group SGRFooterVideoHooks
+%hook SPTVideoSurfaceImpl
+- (void)willMoveToSuperview:(UIView *)newSuperview {
+    if (!newSuperview) refreshVideoRhythmForSurface((UIView *)self);
+    %orig;
+}
+
+- (void)didMoveToSuperview {
+    %orig;
+    refreshVideoRhythmForSurface((UIView *)self);
+}
+
+- (void)willMoveToWindow:(UIWindow *)newWindow {
+    if (!newWindow) refreshVideoRhythmForSurface((UIView *)self);
+    %orig;
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    refreshVideoRhythmForSurface((UIView *)self);
+}
+
+- (void)setHidden:(BOOL)hidden {
+    BOOL was = ((UIView *)self).hidden;
+    %orig;
+    if (was != hidden) refreshVideoRhythmForSurface((UIView *)self);
+}
+
+- (void)setAlpha:(CGFloat)alpha {
+    CGFloat was = ((UIView *)self).alpha;
+    %orig;
+    if ((was <= 0.01) != (alpha <= 0.01)) refreshVideoRhythmForSurface((UIView *)self);
+}
+
+- (void)layoutSubviews {
+    %orig;
+    refreshVideoRhythmForSurface((UIView *)self);
+}
+%end
+
+%hook _TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl
+- (void)setHidden:(BOOL)hidden {
+    BOOL was = ((UIView *)self).hidden;
+    %orig;
+    if (was != hidden && hasAttachedVideoSurface((UIView *)self)) refreshVideoRhythmForSurface((UIView *)self);
+}
+
+- (void)setAlpha:(CGFloat)alpha {
+    CGFloat was = ((UIView *)self).alpha;
+    %orig;
+    if ((was <= 0.01) != (alpha <= 0.01) && hasAttachedVideoSurface((UIView *)self)) refreshVideoRhythmForSurface((UIView *)self);
+}
+
+- (void)layoutSubviews {
+    %orig;
+    if (hasAttachedVideoSurface((UIView *)self)) refreshVideoRhythmForSurface((UIView *)self);
+}
+%end
+
+%hook _TtC28NowPlaying_ContentLayersImpl24HorizontalVideoViewModel
+- (void)videoSurfaceDidAttachVideo:(id)surface {
+    %orig;
+    if ([surface isKindOfClass:UIView.class]) refreshVideoRhythmForSurface((UIView *)surface);
+}
+- (void)videoSurfaceDidDetachVideo:(id)surface {
+    %orig;
+    if ([surface isKindOfClass:UIView.class]) refreshVideoRhythmForSurface((UIView *)surface);
+}
+%end
+
+%hook _TtC22NowPlaying_ElementsKit14VideoElementUI
+- (void)videoSurfaceDidAttachVideo:(id)surface {
+    %orig;
+    if ([surface isKindOfClass:UIView.class]) refreshVideoRhythmForSurface((UIView *)surface);
+}
+- (void)videoSurfaceDidDetachVideo:(id)surface {
+    %orig;
+    if ([surface isKindOfClass:UIView.class]) refreshVideoRhythmForSurface((UIView *)surface);
+}
+%end
+%end
+
+%group SGRFooterVideoAttachedHook
+%hook SPTVideoSurfaceImpl
+- (void)setAttached:(BOOL)attached {
+    %orig;
+    refreshVideoRhythmForSurface((UIView *)self);
+}
+%end
+%end
+
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
+    %init(SGRFooterVideoHooks);
+    Class surfaceClass = NSClassFromString(@"SPTVideoSurfaceImpl");
+    if (surfaceClass && class_getInstanceMethod(surfaceClass, @selector(setAttached:))) %init(SGRFooterVideoAttachedHook);
     [NSNotificationCenter.defaultCenter addObserverForName:SGRConnectEntityChanged object:nil queue:nil usingBlock:^(NSNotification *note) {
         if (NSThread.isMainThread) requestRoute(YES);
         else dispatch_async(dispatch_get_main_queue(), ^{ requestRoute(YES); });

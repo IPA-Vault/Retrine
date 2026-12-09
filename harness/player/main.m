@@ -1252,12 +1252,20 @@ static void loadLyrics(void) {
         UIViewController *unit = [_TtC20NowPlaying_ModesImpl20FloatingElementsUnit new];
         UIView *button = box(unit.view,UIButton.class,CGRectMake(0,0,128,32),SGVideoSwitchIdentifier);
         [unit viewDidLayoutSubviews];
-        HARNESS_CHECK(!!button.superview == (native || reopened));
-        if (!native && !reopened) {
-            SGSetEnabled(SGKeyStock,YES); [unit.view addSubview:button]; [unit viewDidLayoutSubviews];
-            HARNESS_CHECK(button.superview);
+        // Native keeps the button by default and detaches only when hidden; Redesigned never detaches via VideoSwitch.x.
+        HARNESS_CHECK(button.superview != nil);
+        if (native) {
+            SGSetEnabled(SGKeyHideVideoSwitch, YES); [unit viewDidLayoutSubviews];
+            HARNESS_CHECK(!button.superview);
+        } else if (!reopened) {
+            HARNESS_CHECK(SGVideoSwitchHidden());
+            SGSetEnabled(SGKeyStock,YES); [unit viewDidLayoutSubviews];
+            HARNESS_CHECK(button.superview != nil && !SGVideoSwitchHidden());
             [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyStock]; SGPrefsChanged();
-            SGSetEnabled(SGKeyHideVideoSwitch,NO); [unit viewDidLayoutSubviews]; HARNESS_CHECK(button.superview);
+            SGSetEnabled(SGKeyHideVideoSwitch,NO); [unit viewDidLayoutSubviews];
+            HARNESS_CHECK(button.superview != nil && !SGVideoSwitchHidden());
+        } else {
+            HARNESS_CHECK(!SGVideoSwitchHidden());
         }
         NSLog(@"[harness] %@ passed",scenario()); exit(0);
     }
@@ -1699,7 +1707,8 @@ static void loadLyrics(void) {
         return YES;
     }
     __block CGRect beforeSwitch = CGRectNull;
-    if (ownerChip) afterState(PLAYER_GATE(host.window && SGRPlayerCoverFrameIn(host).size.width == 345), ^{
+    if (ownerChip) afterState(PLAYER_GATE(host.window && (!stripCheck || UIApplication.sharedApplication.applicationState == UIApplicationStateActive) &&
+                                          SGRPlayerCoverFrameIn(host).size.width == 345), ^{
         beforeSwitch = SGRPlayerCoverFrameIn(host);
         unitSpace(YES);
         tilt.frame = CGRectMake(13,CGRectGetMinY(nativeTilt),319,319);
@@ -1723,7 +1732,10 @@ static void loadLyrics(void) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [tilt layoutIfNeeded];
             CGRect full = SGRPlayerCoverFrameIn(host);
-            HARNESS_CHECK(!chip.superview && floatingView.bounds.size.height == 32 && tilt.bounds.size.width == 319);
+            HARNESS_CHECK(chip.superview && chip.alpha > 0.01 && chip.layer.mask != nil &&
+                          CGRectIsEmpty(chip.layer.mask.bounds) && !chip.userInteractionEnabled &&
+                          chip.accessibilityElementsHidden &&
+                          floatingView.bounds.size.height == 32 && tilt.bounds.size.width == 319);
             HARNESS_CHECK(full.size.width == 345 && full.origin.x == 24 && fabs(full.origin.y-small.origin.y) < .01 &&
                           [baseline isEqual:rows()]);
             cover.frame = CGRectMake(0,0,319,319);
@@ -1917,9 +1929,12 @@ static void loadLyrics(void) {
                 }
                 floatingView.alpha = 0; [floating viewDidLayoutSubviews];
                 HARNESS_CHECK(CGRectEqualToRect(line.frame,preview));
-                // VideoSwitch.x removes only the identified button, not its wrapper, unit or native tilt.
+                // Redesigned suppresses the identified button with an empty mask, preserving its superview and native alpha.
                 SGSetEnabled(SGKeyHideVideoSwitch, YES); [floating viewDidLayoutSubviews];
-                HARNESS_CHECK(!chip.superview); floatingView.alpha = 1;
+                HARNESS_CHECK(chip.superview && chip.alpha > 0.01 && chip.layer.mask != nil &&
+                              CGRectIsEmpty(chip.layer.mask.bounds) && !chip.userInteractionEnabled &&
+                              chip.accessibilityElementsHidden);
+                floatingView.alpha = 1;
                 for (NSNumber *pair in @[@YES,@NO]) {
                     SGRSetLyricsTextShown(SGRLyricsTextTranslation,pair.boolValue); [floating viewDidLayoutSubviews];
                     CGRect art = SGRPlayerCoverFrameIn(host);
@@ -1928,9 +1943,14 @@ static void loadLyrics(void) {
                     if (!field) hiddenFits &= fabs(art.origin.y-playbackTop)<.01 && fabs(CGRectGetMaxY(art)+8-line.frame.origin.y)<.01;
                 }
                 tilt.frame = nativeTilt; [tilt setNeedsLayout]; [tilt layoutIfNeeded]; unitSpace(NO); [self layOut];
-                NSLog(@"[harness] collapsed art=%@ line=%@",NSStringFromCGRect(SGRPlayerCoverFrameIn(host)),NSStringFromCGRect(line.frame));
+                CGRect collapsed = SGRPlayerCoverFrameIn(host);
+                NSLog(@"[harness] collapsed art=%@ line=%@",NSStringFromCGRect(collapsed),NSStringFromCGRect(line.frame));
                 HARNESS_CHECK(CGRectEqualToRect(line.frame,preview));
-                if (!field) HARNESS_CHECK(CGRectEqualToRect(SGRPlayerCoverFrameIn(host),beforeSwitch));
+                if (!field) HARNESS_CHECK(fabs(collapsed.size.width - collapsed.size.height) < .01 &&
+                                          fabs(collapsed.origin.y - playbackTop) < .01 &&
+                                          fabs(CGRectGetMidX(collapsed) - CGRectGetMidX(host.bounds)) < .5 &&
+                                          fabs(CGRectGetMaxY(collapsed) + 8 - CGRectGetMinY(preview)) < .01 &&
+                                          collapsed.size.width <= beforeSwitch.size.width);
                 NSLog(@"[harness] anchored=%d retained-strip=%d",anchored,hiddenFits);
                 HARNESS_CHECK(anchored && hiddenFits);
                 NSLog(@"[harness] owner chip passed"); exit(0);

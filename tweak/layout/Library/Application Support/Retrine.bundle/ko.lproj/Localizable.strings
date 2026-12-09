@@ -1,5 +1,6 @@
 /* Retrine's Korean. Historical license and Pixie lookup keys remain stable. Follow existing terminology and tone. */
 
+"menu.chapters" = "챕터";
 "menu.default" = "기본값";
 "menu.dropdown.back" = "뒤로";
 "menu.dropdown.title" = "메뉴";
@@ -201,6 +202,7 @@
 "player.speed_pitch.keep_song" = "이 곡에 유지";
 "player.speed_pitch.off" = "끔";
 "player.speed_pitch.original_pitch" = "원래 피치";
+"player.video_switch.audio" = "오디오로 전환";
 "player.speed_pitch.percent" = "%.0f퍼센트";
 "player.speed_pitch.pitch" = "피치";
 "player.speed_pitch.pitch_follows_speed" = "피치가 속도를 따름";

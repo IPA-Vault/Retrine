@@ -46,6 +46,8 @@
 
 "dj.unavailable" = "Next DJ Set unavailable";
 
+"menu.chapters" = "Chapters";
+
 "menu.default" = "Default";
 
 "menu.dropdown.back" = "Back";
@@ -139,6 +141,8 @@
 "player.speed_pitch.title" = "Speed and pitch";
 "player.speed_pitch.unavailable" = "Unavailable";
 "player.speed_pitch.unavailable_here" = "Unavailable here";
+
+"player.video_switch.audio" = "Switch to audio";
 
 "player.volume" = "Volume";
 

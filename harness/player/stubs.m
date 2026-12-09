@@ -421,6 +421,10 @@ void SGRShownTitleRestyle(void) {
     if (restyle) restyle();
 }
 void SGRShownTitleSlide(CGFloat slide) {}
+BOOL SGRPlayerTitleSetVideoSwitch(UIControl *control, BOOL videoActive, BOOL (^onTap)(void)) { return NO; }
+void SGRPlayerTitleSetFloatingObserver(void (^observer)(void)) {}
+BOOL SGRPlayerTitleBindDJ(UIView *footerHost, UIView *djHolder, void (^refresh)(void)) { return NO; }
+BOOL SGRPlayerTitleDJSlotRectIn(UIView *host, CGRect *rectOut) { if (rectOut) *rectOut = CGRectNull; return NO; }
 
 // Speed and pitch: a number the harness keeps, with no audio behind it.
 static double sg_speed = 1, sg_speedBeforeHold;
@@ -566,6 +570,8 @@ __weak UIView *SGRHarnessWatchedMore;
 void SGRPlayerMenuWatch(UIView *button) { SGRHarnessWatchedMore = button; }
 UIMenu *SGRPlayerLyricsHoldMenu(UIView *glyph) { return nil; }
 void SGRPlayerMenuInTitleRow(UIView *title) {}
+BOOL SGRPlayerMenuAvailableIn(UIWindow *window) { return NO; }
+void SGRPlayerMenuSetChaptersProvider(UIControl *(^live)(void), BOOL (^fire)(void)) {}
 
 // PlayerState.x's playback location: this device plays. The audio quality badge (Shared/Player/AudioQuality.x) is built
 // here, and reads Spotify's report of the file it plays from the state's playbackQuality, which the harness sets.

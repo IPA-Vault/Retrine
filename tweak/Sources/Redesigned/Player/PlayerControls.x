@@ -478,7 +478,7 @@ static const NSTimeInterval kSeekLongest = 0.5;
 static const NSInteger kSeekNear = 1500;
 static const NSTimeInterval kSeekHold = 2, kSeekCheck = 1;
 
-static char kSliderKey, kSeekTapKey, kTakeTimeKey, kRemainingTimeKey, kStepKey;
+static char kSliderKey, kChapterSliderKey, kSeekTapKey, kTakeTimeKey, kRemainingTimeKey, kStepKey;
 static __weak UISlider *sg_seekSlider;
 static NSInteger sg_seekTarget;
 static CFTimeInterval sg_seekHeldUntil;
@@ -667,6 +667,7 @@ static void seekTo(UISlider *slider, CGFloat share) {
 
 // The progress bar's slider in the duration unit (01.txt:224).
 static NSString *const kSliderID = @"SPTNowPlayingSliderV2";
+static NSString *const kChapterSliderID = @"ProgressBar.AudioScrubberView.Slider";
 
 static void watchSlider(UIView *host) {
     UISlider *slider = (UISlider *)SGRFindByIdentifier(host, kSliderID, &kSliderKey);
@@ -1677,19 +1678,39 @@ static void placeBadge(UIView *host) {
     SGRBackdropInkObserve(host, ^{ if (weak) inkBadge(weak); });
 }
 
+static UIView *ownedSliderIn(UIView *host, NSString *identifier, const void *key) {
+    UIView *slider = SGRFindByIdentifier(host, identifier, key);
+    UIView *owner = slider.superview;
+    while (owner && !objc_getAssociatedObject(owner, &kDurationHostKey)) owner = owner.superview;
+    return owner == host ? slider : nil;
+}
+
+static BOOL sliderBranchVisibleInHost(UIView *view, UIView *host) {
+    if (!view) return NO;
+    for (UIView *v = view; v && v != host; v = v.superview) {
+        if (v.hidden || v.alpha <= 0.01) return NO;
+    }
+    return [view isDescendantOfView:host];
+}
+
 static void durationLaidOut(UIViewController *unit) {
     UIView *host = unit.viewIfLoaded;
     if (!host || deferLayout(host)) return;
     if (!objc_getAssociatedObject(host, &kDurationHostKey)) objc_setAssociatedObject(host, &kDurationHostKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     // The bar's element, its times at its edges, inset to the player's margin.
-    UIView *bar = SGRFindByIdentifier(host, kSliderID, &kSliderKey);
-    UIView *owner = bar.superview;
-    while (owner && !objc_getAssociatedObject(owner, &kDurationHostKey)) owner = owner.superview;
-    if (owner != host) bar = nil;
-    SGRPlayerNoteRhythmLeaf(host, SGRRhythmSlider, bar);
+    UIView *bar = ownedSliderIn(host, kSliderID, &kSliderKey);
+    BOOL barBranchVisible = sliderBranchVisibleInHost(bar, host);
+    UIView *chapter = ownedSliderIn(host, kChapterSliderID, &kChapterSliderKey);
+    BOOL chapterBranchVisible = sliderBranchVisibleInHost(chapter, host);
+    UIView *rhythmSlider = (barBranchVisible && bar.bounds.size.height >= 1) ? bar : nil;
+    if (!rhythmSlider && chapterBranchVisible && chapter.bounds.size.height >= 1) rhythmSlider = chapter;
+    if (!rhythmSlider) rhythmSlider = barBranchVisible ? bar : (chapterBranchVisible ? chapter : nil);
+    SGRPlayerNoteRhythmLeaf(host, SGRRhythmSlider, rhythmSlider);
     // The bar the player shows (the mini player's has the same identifier and no times), drawn translucent.
-    if ([bar isKindOfClass:UISlider.class] && !objc_getAssociatedObject(bar, &kBarKey)) {
-        UISlider *slider = (UISlider *)bar;
+    // Ignore host.alpha (lyrics fadeControls) so a fading duration unit keeps its standard rail mounted.
+    UIView *railBar = (chapterBranchVisible && !barBranchVisible) ? nil : (barBranchVisible ? bar : nil);
+    if ([railBar isKindOfClass:UISlider.class] && !objc_getAssociatedObject(railBar, &kBarKey)) {
+        UISlider *slider = (UISlider *)railBar;
         SGRBarRail *rail = [SGRBarRail new];
         bindSliderModel(slider, rail);
         objc_setAssociatedObject(slider, &kBarKey, rail, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1699,9 +1720,9 @@ static void durationLaidOut(UIViewController *unit) {
         __weak UISlider *weak = slider;
         SGRBackdropInkObserve(slider, ^{ colorBar(weak); });
         invalidateColor(slider);
-        [bar setNeedsLayout];
+        [railBar setNeedsLayout];
     }
-    SGRBarRail *rest = objc_getAssociatedObject(bar, &kBarKey);
+    SGRBarRail *rest = objc_getAssociatedObject(railBar, &kBarKey);
     SGRBarRail *previous = objc_getAssociatedObject(host, &kMountedRailKey);
     if (previous != rest || (rest && rest.host != host)) {
         if (previous.host == host) {
@@ -1711,10 +1732,11 @@ static void durationLaidOut(UIViewController *unit) {
         invalidateRailMount(rest);
         rest.host = host;
         objc_setAssociatedObject(host, &kMountedRailKey, rest, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        if (rest) placeRestingRail((UISlider *)bar, rest);
+        if (rest) placeRestingRail((UISlider *)railBar, rest);
     }
-    while (bar && bar.superview != host) bar = bar.superview;
-    if (bar) SGRPlayerHoldMargin(bar, 0);
+    UIView *marginBar = railBar;
+    while (marginBar && marginBar.superview != host) marginBar = marginBar.superview;
+    if (marginBar) SGRPlayerHoldMargin(marginBar, 0);
     watchSlider(host);
     UILabel *taken = monospaced(host, @"now-playing-time-take-label-internal", &kTakeKey);
     monospaced(host, @"now-playing-time-remaning-label-internal", &kRemainingKey);
