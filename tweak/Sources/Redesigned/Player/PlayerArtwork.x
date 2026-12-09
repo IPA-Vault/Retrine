@@ -632,11 +632,50 @@ void SGRPlayerCoverStyleChanged(void) {
 @property(nonatomic, readonly) UIView *coverArtView;
 @end
 
+static BOOL liveReceipt(SGRMixPage *page);
+static SGRMixPage *cellReceipt(UICollectionViewCell *cell);
+
+static BOOL publishReceipt(SGRMixPage *receipt) {
+    if (!coverActive() || !receipt || !receipt.bitmap.window || !liveReceipt(receipt)) return NO;
+    UIScrollView *pager = coverPagerOf(receipt.cell);
+    if (pager.dragging || pager.decelerating) return NO;
+    NSString *playing = SGURIString(SGPlayerState().track.URI);
+    if (!playing || ![receipt.configuration.uri isEqualToString:playing]) return NO;
+    SGRSetNowPlayingVerifiedArtwork(receipt.image, receipt.configuration.uri, receipt.writtenURL, SGRArtworkQualityHigh);
+    return YES;
+}
+
+static BOOL publishVerifiedNativeCover(UIScrollView *preferredPager) {
+    if (!coverActive()) return NO;
+    NSString *playing = SGURIString(SGPlayerState().track.URI);
+    if (!playing) return NO;
+    SGRMixPage *fallback = nil;
+    for (UIView *tilt in sg_tilts) {
+        UICollectionViewCell *cell = (id)coverCellOf(tilt);
+        if (!cell) continue;
+        UIScrollView *pager = preferredPager && [cell isDescendantOfView:preferredPager] ? preferredPager : coverPagerOf(cell);
+        if (preferredPager && pager != preferredPager) continue;
+        if (!pager.window || pager.dragging || pager.decelerating) continue;
+        SGRMixPage *receipt = cellReceipt(cell);
+        if (!receipt || ![receipt.configuration.uri isEqualToString:playing]) continue;
+        if (centeredCell(cell, pager)) {
+            SGRSetNowPlayingVerifiedArtwork(receipt.image, receipt.configuration.uri, receipt.writtenURL, SGRArtworkQualityHigh);
+            return YES;
+        }
+        if (!fallback) fallback = receipt;
+    }
+    if (!fallback) return NO;
+    SGRSetNowPlayingVerifiedArtwork(fallback.image, fallback.configuration.uri, fallback.writtenURL, SGRArtworkQualityHigh);
+    return YES;
+}
+
 static void bindPlayerHost(void) {
     if (!coverActive()) return;
     UIScrollView *list = (UIScrollView *)SGRPlayerCoverList();
     UIScrollView *pager = list ?: coverPagerOf(settledHost);
-    if (pager.dragging || pager.decelerating || (sg_cdEnabled && SGRPlayerPagerMoving(pager))) return;
+    if (pager.dragging || pager.decelerating) return;
+    publishVerifiedNativeCover(pager);
+    if (sg_cdEnabled && SGRPlayerPagerMoving(pager)) return;
     UIImageView *host = nil;
     id<SGRConfiguredCoverCell> configuredCell = nil;
     if (list.window) {
@@ -1637,8 +1676,10 @@ static void checkSlotSelection(UIView *parent) {
     if (!NSThread.isMainThread) objc_setAssociatedObject(self, &kReceipt, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     %orig;
     if (receipt && objc_getAssociatedObject(receipt.cell, &kReceipt) == receipt) {
-        if (self.image == image) receipt.image = image;
-        else clearReceipt(receipt.cell);
+        if (self.image == image) {
+            receipt.image = image;
+            publishReceipt(receipt);
+        } else clearReceipt(receipt.cell);
         SGRPlayerMixCoverLaidOut();
     }
     if (NSThread.isMainThread && coverActive()) SGRPlayerCoverSourceDelivered(self);

@@ -159,6 +159,7 @@ static void setAlone(BOOL alone, BOOL animated) { sg_alone = alone; }
 static BOOL singing(void) { return NO; }
 static void restartRestAfter(NSTimeInterval wait) {}
 static void refreshSide(BOOL animated) {}
+static void syncThumb(void) {}
 // The preview tap waiting for lyrics (PlayerLyrics.x) belongs to the player's view, which this check has none of.
 static id sg_pendingPreview;
 static void forgetPreview(void) { sg_pendingPreview = nil; }

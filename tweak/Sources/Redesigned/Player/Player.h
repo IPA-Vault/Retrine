@@ -98,6 +98,8 @@ void SGRPlayerPickPhoto(UIViewController *from, void (^done)(BOOL stored));
 SGRArtworkField *SGRPlayerField(void);
 // Sync the live field with the current clip lookup and hold its motion when paused or covered.
 void SGRPlayerHoldField(void);
+// Reconcile the live field's artwork with the playing track when lyrics or wide layout opens.
+void SGRPlayerRefreshFieldArtwork(void);
 
 #pragma mark - the player's margins and rhythm
 

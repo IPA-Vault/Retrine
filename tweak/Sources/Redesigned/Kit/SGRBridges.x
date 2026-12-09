@@ -263,6 +263,17 @@ void SGRSetNowPlayingArtwork(UIImage *image, NSString *trackURI, SGRArtworkQuali
     publish(image, wanted.source, MIN(quality, SGRArtworkQualityHigh));
 }
 
+void SGRSetNowPlayingVerifiedArtwork(UIImage *image, NSString *trackURI, NSURL *sourceURL, SGRArtworkQuality quality) {
+    if (!image || !trackURI || !sourceURL || !artworkIsActive()) return;
+    followPlayer(NO);
+    if (!wanted || wanted.revision || ![trackURI isEqual:wanted.track]) return;
+    if ([wanted.source hasPrefix:@"local:"] || [wanted.source hasPrefix:@"track:"]) return;
+    NSString *digest = SGAlbumCoverImageKey(sourceURL);
+    if (!((digest && [wanted.metadataKeys containsObject:digest]) ||
+          [sourceURL.absoluteString isEqualToString:wanted.source])) return;
+    publish(image, wanted.source, MIN(quality, SGRArtworkQualityHigh));
+}
+
 UIImage *SGRNowPlayingArtwork(NSString **trackURI, NSString **identity) {
     if (trackURI) *trackURI = displayed.track;
     if (identity) *identity = displayed.identity;

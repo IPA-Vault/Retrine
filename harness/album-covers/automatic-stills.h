@@ -28,8 +28,16 @@ void SGAlbumCoverBindHost(UIImageView *view, NSString *owner, NSString *album) {
 }
 #else
 void SGAlbumCoverListRequested(void) {}
-NSString *SGAlbumCoverImageKey(id url) {
-    return SGAlbumCoverMetadataKeys(@{@"image_url":[url absoluteString]}).firstObject;
+NSString *SGAlbumCoverImageKey(id value) {
+    NSString *url = [value isKindOfClass:NSURL.class] ? [value absoluteString] : value;
+    if (![url isKindOfClass:NSString.class]) return nil;
+    for (NSString *prefix in @[@"spotify:image:", @"https://i.scdn.co/image/"]) {
+        if ([url hasPrefix:prefix]) {
+            NSString *identifier = [url substringFromIndex:prefix.length];
+            if (identifier.length == 40 && [identifier hasPrefix:@"ab67616d"]) return [identifier substringFromIndex:16];
+        }
+    }
+    return nil;
 }
 @interface SPTImageLoaderImplementation : NSObject
 @property(nonatomic, readonly) id delegate;

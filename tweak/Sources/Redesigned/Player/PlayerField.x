@@ -276,11 +276,20 @@ static void resumeCoverAccent(void) {
 }
 
 static void showArtwork(SGRArtworkField *field, BOOL animated) {
-    NSString *identity = nil;
-    UIImage *image = SGRNowPlayingArtwork(NULL, &identity);
+    NSString *owner = nil, *identity = nil;
+    UIImage *image = SGRNowPlayingArtwork(&owner, &identity);
+    NSString *playing = SGURIString(SGPlayerState().track.URI);
+    if ((SGRPlayerPageOpen() || SGRPlayerTwoColumns()) && playing && ![owner isEqualToString:playing]) {
+        image = nil;
+        identity = nil;
+    }
     if (image) [field setArtwork:image identity:identity animated:animated];
     else [field clearArtwork];
     followCover(image, identity);
+}
+
+void SGRPlayerRefreshFieldArtwork(void) {
+    if (sg_field) showArtwork(sg_field, YES);
 }
 
 static SGRArtworkField *fieldIn(UIView *plane) {
@@ -366,6 +375,10 @@ static SGRArtworkField *fieldIn(UIView *plane) {
     dispatch_once(&once, ^{ SGLog(@"redesign player: Spotify's color %@ (%@), state %@", color, [color class], [state class]); });
     if (![color isKindOfClass:UIColor.class]) return;
     sg_spotifyColor = color;
+    NSString *owner = nil;
+    SGRNowPlayingArtwork(&owner, NULL);
+    NSString *playing = SGURIString(SGPlayerState().track.URI);
+    if ((SGRPlayerPageOpen() || SGRPlayerTwoColumns()) && playing && ![owner isEqualToString:playing]) return;
     UIView *plane = ((UIViewController *)self).viewIfLoaded;
     SGRArtworkField *field = plane ? objc_getAssociatedObject(plane, &kFieldKey) : nil;
     [field setProvisionalColor:color];
@@ -404,10 +417,17 @@ static char kTrackMetadataKey;
 @interface SGRPlayerCoverWatcher : NSObject <SGPlayerStateObserver>
 @end
 
-@implementation SGRPlayerCoverWatcher
+@implementation SGRPlayerCoverWatcher {
+    NSString *_track;
+}
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     SGRPlayerHoldField();
+    NSString *track = SGURIString(state.track.URI);
+    if (track && ![track isEqualToString:_track]) {
+        _track = track;
+        if (sg_field && (SGRPlayerPageOpen() || SGRPlayerTwoColumns())) showArtwork(sg_field, YES);
+    }
 }
 
 @end
