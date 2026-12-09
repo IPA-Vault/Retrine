@@ -683,7 +683,7 @@ static void checkNewSources(void) {
 
     SGLyricsQuery *query = [SGLyricsQuery new];
     query.title = @"Made up"; query.artist = @"Singer feat. Guest"; query.seconds = 200;
-    __block NSUInteger calls = 0, plain = 0;
+    __block NSUInteger plain = 0;
     __block SGLyricsResult *got;
     sg_sourceAnswer = ^id(NSURL *url, NSDictionary *headers, NSData *body, NSInteger *status) {
         if ([url.host isEqualToString:@"m.bugs.co.kr"]) return @{@"list": @[
@@ -695,8 +695,8 @@ static void checkNewSources(void) {
         if ([url.path containsString:@"/T/"]) return @{@"lyrics": @"invalid"};
         plain++; return @{@"lyrics": @"Made up words"};
     };
-    SGBugsAsk(query, ^(SGLyricsResult *r) { CHECK(NSThread.isMainThread); got = r; calls++; });
-    CHECK(calls == 1 && plain == 1 && got && !got.synced);
+    got = sourceAnswer(SGBugsAsk, query);
+    CHECK(plain == 1 && got && !got.synced);
     checkBugsSearchCooldown();
     __block NSUInteger genieRequests = 0;
     sg_sourceAnswer = ^id(NSURL *url, NSDictionary *headers, NSData *body, NSInteger *status) {
@@ -771,22 +771,21 @@ static void checkNewSources(void) {
             @"path": @[@"track"], @"extensions": @{@"type": @"JwtTokenMissingError"}}], @"data": @{@"track": NSNull.null}};
         return deezer;
     };
-    calls = 0; NSUInteger requests = sg_sourceRequests;
-    SGDeezerAskWith(nil, query, ^(SGLyricsResult *r) { got = r; calls++; });
-    CHECK(calls == 1 && !got && sg_sourceRequests == requests);
-    SGDeezerAskWith(@"bad;cookie", query, ^(SGLyricsResult *r) { CHECK(!r); });
+    NSUInteger requests = sg_sourceRequests;
+    got = awaitReply(^(void (^done)(id)) { SGDeezerAskWith(nil, query, done); }, nil);
+    CHECK(!got && sg_sourceRequests == requests);
+    CHECK(!awaitReply(^(void (^done)(id)) { SGDeezerAskWith(@"bad;cookie", query, done); }, nil));
     CHECK(sg_sourceRequests == requests);
-    calls = 0;
-    SGDeezerAskWith(@"made-up-cookie", query, ^(SGLyricsResult *r) { got = r; calls++; });
-    CHECK(calls == 1 && !got && logins == 2 && lyricsRequests == 2);
+    got = awaitReply(^(void (^done)(id)) { SGDeezerAskWith(@"made-up-cookie", query, done); }, nil);
+    CHECK(!got && logins == 2 && lyricsRequests == 2);
     refuse = NO;
     query.requestContext = [SGLyricsRequestContext new];
-    SGDeezerAskWith(@"made-up-cookie", query, ^(SGLyricsResult *r) { got = r; });
+    got = awaitReply(^(void (^done)(id)) { SGDeezerAskWith(@"made-up-cookie", query, done); }, nil);
     CHECK(!got && query.requestContext.failed);
     SGDeezerForgetKey();
-    SGDeezerAskWith(@"made-up-cookie", query, ^(SGLyricsResult *r) { got = r; });
+    got = awaitReply(^(void (^done)(id)) { SGDeezerAskWith(@"made-up-cookie", query, done); }, nil);
     CHECK(got.wordTimed && logins == 3);
-    SGDeezerAskWith(@"made-up-cookie", query, ^(SGLyricsResult *r) { got = r; });
+    got = awaitReply(^(void (^done)(id)) { SGDeezerAskWith(@"made-up-cookie", query, done); }, nil);
     CHECK(got.wordTimed && logins == 3 && lyricsRequests == 4);
 
     id (^healthyDeezer)(NSURL *, NSDictionary *, NSData *, NSInteger *) = sg_sourceAnswer;
@@ -795,7 +794,7 @@ static void checkNewSources(void) {
         return healthyDeezer(url, headers, body, status);
     };
     query.requestContext = [SGLyricsRequestContext new];
-    SGDeezerAskWith(@"made-up-cookie", query, ^(SGLyricsResult *r) { got = r; });
+    got = awaitReply(^(void (^done)(id)) { SGDeezerAskWith(@"made-up-cookie", query, done); }, nil);
     CHECK(!got && query.requestContext.failed);
     sg_sourceAnswer = healthyDeezer;
 
@@ -808,9 +807,8 @@ static void checkNewSources(void) {
         return previousAnswer(url, headers, body, status);
     };
     query.title = @"\"Made up\"";
-    calls = 0;
-    SGDeezerAskWith(@"made-up-cookie", query, ^(SGLyricsResult *r) { got = r; calls++; });
-    CHECK(calls == 1 && got.wordTimed && logins == 4);
+    got = awaitReply(^(void (^done)(id)) { SGDeezerAskWith(@"made-up-cookie", query, done); }, nil);
+    CHECK(got.wordTimed && logins == 4);
 
     // Every source also completes its early miss on main when called from a worker queue.
     __block NSUInteger finished = 0;
@@ -936,8 +934,7 @@ static void checkDeezerKeychain(void) {
         return deezerBody(@{@"text": @"Recovered after unlock"});
     };
     sg_arlReadStatus = errSecSuccess;
-    __block SGLyricsResult *answer;
-    SGDeezerAsk(query, ^(SGLyricsResult *result) { answer = result; });
+    SGLyricsResult *answer = sourceAnswer(SGDeezerAsk, query);
     CHECK([SGKaraokeLineText(answer.karaokeLines.firstObject) isEqual:@"Recovered after unlock"]);
     CHECK(SGDeezerARLSet() && sg_arlReads == 5);
     sg_sourceAnswer = saved;

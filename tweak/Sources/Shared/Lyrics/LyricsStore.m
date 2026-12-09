@@ -201,11 +201,16 @@ static NSURL *fileFor(NSString *track) {
     return [directory() URLByAppendingPathComponent:[key stringByAppendingPathExtension:@"plist"]];
 }
 
-static NSMutableDictionary<NSString *, NSDictionary *> *sg_files;
+static NSMutableDictionary<NSString *, NSMutableDictionary *> *sg_files;
 static unsigned long long sg_bytes;
 static NSUInteger sg_entries;
 static struct stat sg_stamp;
 static dispatch_source_t sg_directoryEvents;
+
+static NSArray<NSNumber *> *fileIdentity(struct stat value) {
+    return @[@(value.st_dev), @(value.st_ino), @(value.st_size),
+             @(value.st_mtimespec.tv_sec), @(value.st_mtimespec.tv_nsec)];
+}
 
 static BOOL directoryStamp(struct stat *value) {
     if (stat(directory().fileSystemRepresentation, value) == 0) return YES;
@@ -260,7 +265,7 @@ static BOOL inventory(void) {
         if (![url.pathExtension isEqualToString:@"plist"] || ![values[NSURLIsRegularFileKey] boolValue]) continue;
         NSNumber *size = values[NSURLFileSizeKey] ?: @0;
         total += size.unsignedLongLongValue;
-        files[url.lastPathComponent] = @{@"url": url, @"size": size, @"date": values[NSURLContentModificationDateKey] ?: NSDate.distantPast};
+        files[url.lastPathComponent] = [@{@"url": url, @"size": size, @"date": values[NSURLContentModificationDateKey] ?: NSDate.distantPast} mutableCopy];
     }
     sg_files = files;
     sg_bytes = total;
@@ -308,16 +313,46 @@ static BOOL removeFile(NSURL *url) {
     return YES;
 }
 
+static BOOL isAutomaticEntry(NSMutableDictionary *entry) {
+    NSURL *url = entry[@"url"];
+    struct stat current;
+    if (stat(url.fileSystemRepresentation, &current) != 0) {
+        [entry removeObjectForKey:@"automatic"];
+        [entry removeObjectForKey:@"identity"];
+        return NO;
+    }
+    NSArray<NSNumber *> *identity = fileIdentity(current);
+    NSNumber *cached = entry[@"automatic"];
+    if (cached && [entry[@"identity"] isEqual:identity]) return cached.boolValue;
+    [entry removeObjectForKey:@"automatic"];
+    [entry removeObjectForKey:@"identity"];
+    NSDictionary *plist = [NSDictionary dictionaryWithContentsOfURL:url error:nil];
+    if (![plist isKindOfClass:NSDictionary.class]) return NO;
+    struct stat after;
+    if (stat(url.fileSystemRepresentation, &after) != 0 || ![fileIdentity(after) isEqual:identity]) return NO;
+    BOOL automatic = [plist[@"automatic"] boolValue];
+    entry[@"automatic"] = @(automatic);
+    entry[@"identity"] = identity;
+    return automatic;
+}
+
 // Plan against the projected size, excluding the destination from the victims.
 // Nothing is evicted unless the staged playback write actually publishes.
-static NSArray *evictionOrder(NSArray<NSDictionary *> *files, unsigned long long bytes, BOOL *prunePlayback) {
-    NSArray *oldest = [files sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
+static NSArray *evictionOrder(NSArray<NSMutableDictionary *> *files, unsigned long long bytes, BOOL *prunePlayback) {
+    NSArray<NSMutableDictionary *> *oldest = [files sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
         return [a[@"date"] compare:b[@"date"]];
     }];
     NSMutableArray *automatic = NSMutableArray.array, *foreground = NSMutableArray.array;
-    for (NSDictionary *file in oldest) {
-        if ([[NSDictionary dictionaryWithContentsOfURL:file[@"url"] error:nil][@"automatic"] boolValue]) {
-            [automatic addObject:file]; bytes -= [file[@"size"] unsignedLongLongValue];
+    NSUInteger remainingCount = files.count + 1;
+    for (NSMutableDictionary *file in oldest) {
+        if (isAutomaticEntry(file)) {
+            [automatic addObject:file];
+            remainingCount--;
+            bytes -= [file[@"size"] unsignedLongLongValue];
+            if (remainingCount <= sg_countCap && bytes <= sg_byteCap) {
+                *prunePlayback = NO;
+                return automatic;
+            }
         } else [foreground addObject:file];
     }
     *prunePlayback = foreground.count + 1 > sg_countCap || bytes > sg_byteCap;
@@ -451,7 +486,8 @@ static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *cre
         extern void SGLyricsBeforeRename(void);
         SGLyricsBeforeRename();
 #endif
-        BOOL eligible = !destination || ((!destination.bound || sameRecord(destination, url)) && stat(staged.fileSystemRepresentation, &next) == 0);
+        BOOL stagedStatOK = stat(staged.fileSystemRepresentation, &next) == 0;
+        BOOL eligible = !destination || ((!destination.bound || sameRecord(destination, url)) && stagedStatOK);
         // Provider preferences and Keychain caches belong to main. Never wait for main holding a lease.
         if (currentSelection) dispatch_sync(dispatch_get_main_queue(), ^{
             if (!currentSelection()) [lease invalidate];
@@ -476,8 +512,15 @@ static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *cre
             [NSFileManager.defaultManager removeItemAtURL:staged error:nil];
             return;
         }
+        NSMutableDictionary *entry = [@{@"url":url, @"size":@(data.length), @"date":NSDate.date} mutableCopy];
+        struct stat published;
+        if (stagedStatOK && stat(url.fileSystemRepresentation, &published) == 0
+            && [fileIdentity(published) isEqual:fileIdentity(next)]) {
+            entry[@"automatic"] = @(pixie);
+            entry[@"identity"] = fileIdentity(published);
+        }
         sg_bytes = bytes;
-        sg_files[url.lastPathComponent] = @{@"url":url, @"size":@(data.length), @"date":NSDate.date};
+        sg_files[url.lastPathComponent] = entry;
         publishedMutation(replacing ? -1 : 0);
         if (victims) {
             NSUInteger removed = 0;
@@ -621,7 +664,7 @@ void SGLyricsStoreLoad(NSString *track, void (^done)(NSArray<SGKaraokeLine *> *,
         NSDate *now = NSDate.date;
         if (lines && [NSFileManager.defaultManager setAttributes:@{NSFileModificationDate: now} ofItemAtPath:url.path error:nil]) {
             NSDictionary *entry = sg_files[url.lastPathComponent];
-            if (entry) sg_files[url.lastPathComponent] = @{@"url":url, @"size":entry[@"size"], @"date":now};
+            if (entry) sg_files[url.lastPathComponent] = [@{@"url":url, @"size":entry[@"size"], @"date":now} mutableCopy];
         }
         dispatch_async(dispatch_get_main_queue(), ^{
             // Check at delivery, not on the I/O queue: the selection may change during a read.

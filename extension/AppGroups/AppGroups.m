@@ -21,7 +21,9 @@
 // swapped for one the signature has, the same in the app and every extension.
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
+#import <os/lock.h>
 #import <os/log.h>
+#import <sys/stat.h>
 
 typedef struct __SecTask *SecTaskRef;
 extern SecTaskRef SecTaskCreateFromSelf(CFAllocatorRef allocator);
@@ -33,6 +35,9 @@ extern CFTypeRef SecTaskCopyValueForEntitlement(SecTaskRef task, CFStringRef ent
 
 static os_log_t sLog;
 static NSArray<NSString *> *sEntitled;
+static os_unfair_lock sContainerCacheLock = OS_UNFAIR_LOCK_INIT;
+static NSMutableDictionary<NSString *, NSURL *> *sContainerCache;
+static NSMutableSet<NSString *> *sStandInGroups;
 static NSURL *(*sOrigContainerURL)(id, SEL, NSString *);
 static id (*sOrigInitWithSuiteName)(id __attribute__((ns_consumed)), SEL, NSString *) NS_RETURNS_RETAINED;
 
@@ -52,24 +57,51 @@ static NSArray<NSString *> *EntitledGroups(CFStringRef entitlement) {
   return [groups sortedArrayUsingSelector:@selector(compare:)];
 }
 
+static void EnsurePreferencesDirectory(NSURL *container) {
+  NSURL *prefs = [container URLByAppendingPathComponent:@"Library/Preferences" isDirectory:YES];
+  struct stat st;
+  if (stat(prefs.fileSystemRepresentation, &st) == 0 && S_ISDIR(st.st_mode)) return;
+  [NSFileManager.defaultManager createDirectoryAtURL:prefs
+      withIntermediateDirectories:YES attributes:nil error:NULL];
+}
+
 // The folder that stands in for `group`, or nil when the process may use the group as it is (or
 // has no group at all to put it in).
 static NSURL *RedirectedContainer(NSString *group) {
   if (![group isKindOfClass:NSString.class] || ![group hasPrefix:@"group."]) return nil;
   if ([sEntitled containsObject:group]) return nil;
+  os_unfair_lock_lock(&sContainerCacheLock);
+  NSURL *cached = sContainerCache[group];
+  BOOL standIn = cached ? [sStandInGroups containsObject:group] : NO;
+  os_unfair_lock_unlock(&sContainerCacheLock);
+  if (cached) {
+    if (standIn) EnsurePreferencesDirectory(cached);
+    return cached;
+  }
   NSFileManager *fm = NSFileManager.defaultManager;
   // AltStore and SideStore register the original group with the team appended, which is the
   // real thing already.
   NSString *prefix = [group stringByAppendingString:@"."];
   for (NSString *entitled in sEntitled) {
-    if ([entitled hasPrefix:prefix]) return sOrigContainerURL(fm, @selector(containerURLForSecurityApplicationGroupIdentifier:), entitled);
+    if ([entitled hasPrefix:prefix]) {
+      NSURL *url = sOrigContainerURL(fm, @selector(containerURLForSecurityApplicationGroupIdentifier:), entitled);
+      if (url) {
+        os_unfair_lock_lock(&sContainerCacheLock);
+        sContainerCache[group] = url;
+        os_unfair_lock_unlock(&sContainerCacheLock);
+      }
+      return url;
+    }
   }
   for (NSString *entitled in sEntitled) {
     NSURL *host = sOrigContainerURL(fm, @selector(containerURLForSecurityApplicationGroupIdentifier:), entitled);
     if (!host) continue;
     NSURL *url = [host URLByAppendingPathComponent:group isDirectory:YES];
-    [fm createDirectoryAtURL:[url URLByAppendingPathComponent:@"Library/Preferences" isDirectory:YES]
-        withIntermediateDirectories:YES attributes:nil error:NULL];
+    os_unfair_lock_lock(&sContainerCacheLock);
+    sContainerCache[group] = url;
+    [sStandInGroups addObject:group];
+    os_unfair_lock_unlock(&sContainerCacheLock);
+    EnsurePreferencesDirectory(url);
     return url;
   }
   return nil;
@@ -135,6 +167,8 @@ static void InstallAppGroups(void) {
   InstallKeychainHook();
   sEntitled = EntitledGroups(CFSTR("com.apple.security.application-groups"));
   if (sEntitled.count == 0) return;
+  sContainerCache = [NSMutableDictionary dictionary];
+  sStandInGroups = [NSMutableSet set];
 
   Method m = class_getInstanceMethod(NSFileManager.class, @selector(containerURLForSecurityApplicationGroupIdentifier:));
   sOrigContainerURL = (void *)method_setImplementation(m, (IMP)SGContainerURL);

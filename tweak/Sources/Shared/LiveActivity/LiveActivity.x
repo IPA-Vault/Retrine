@@ -248,6 +248,19 @@ static NSString *lyricsLine(NSString *trackID, NSInteger position, BOOL paused, 
 static NSString *sg_artTrack, *sg_tint, *sg_accent;
 static NSData *sg_cover;
 static __weak id sg_artObject;
+static NSString *sg_artPendingTrack;
+static NSUInteger sg_artRequestRevision;
+static NSUInteger sg_artPublishedRevision;
+
+static dispatch_queue_t artworkQueue(void) {
+    static dispatch_queue_t queue;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        queue = dispatch_queue_create("spotifyglass.liveActivity.artwork",
+            dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+    });
+    return queue;
+}
 
 // The cover at the largest of a few sizes whose JPEG fits kCoverBytes, drawn in device RGB so no color
 // profile rides along; nil when none fits.
@@ -294,29 +307,62 @@ static NSString *accentOf(double red, double green, double blue) {
             (int)(blue + (255 - blue) * white)];
 }
 
-static void readArtwork(SPTPlayerState *state, NSString *trackID) {
+static void readArtwork(SPTPlayerState *state, NSString *trackID) API_AVAILABLE(ios(17.0)) {
     if (!trackID) return;
     NSDictionary *info = MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo;
     if (![info[MPMediaItemPropertyTitle] isEqual:state.track.trackTitle]) return;
     MPMediaItemArtwork *artwork = info[MPMediaItemPropertyArtwork];
-    if ([trackID isEqualToString:sg_artTrack] && artwork == sg_artObject) return;
+    if (([trackID isEqualToString:sg_artTrack] || [trackID isEqualToString:sg_artPendingTrack])
+        && artwork == sg_artObject) return;
     sg_artObject = artwork;
     UIImage *image = [artwork isKindOfClass:MPMediaItemArtwork.class] ? [artwork imageWithSize:CGSizeMake(64, 64)] : nil;
-    if (!image.CGImage) return;
-    unsigned char pixel[4] = {0};
-    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
-    CGContextRef context = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
-    CGColorSpaceRelease(space);
-    if (!context) return;
-    CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
-    CGContextDrawImage(context, CGRectMake(0, 0, 1, 1), image.CGImage);
-    CGContextRelease(context);
-    sg_artTrack = trackID;
-    sg_tint = tintOf(pixel[0], pixel[1], pixel[2]);
-    sg_accent = accentOf(pixel[0], pixel[1], pixel[2]);
-    sg_cover = coverJPEG(image.CGImage);
-    static int logged;
-    if (logged++ < 6) SGLog(@"live activity: cover of %@, %lu bytes", trackID, (unsigned long)sg_cover.length);
+    CGImageRef cgImage = image.CGImage;
+    if (!cgImage) {
+        sg_artPendingTrack = nil;
+        sg_artRequestRevision++;
+        return;
+    }
+    CGImageRetain(cgImage);
+    NSString *requestedTrack = [trackID copy];
+    sg_artPendingTrack = requestedTrack;
+    NSUInteger revision = ++sg_artRequestRevision;
+    dispatch_async(artworkQueue(), ^{
+        unsigned char pixel[4] = {0};
+        NSString *tint = nil, *accent = nil;
+        NSData *cover = nil;
+        CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+        CGContextRef context = CGBitmapContextCreate(pixel, 1, 1, 8, 4, space, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+        CGColorSpaceRelease(space);
+        if (context) {
+            CGContextSetInterpolationQuality(context, kCGInterpolationMedium);
+            CGContextDrawImage(context, CGRectMake(0, 0, 1, 1), cgImage);
+            CGContextRelease(context);
+            tint = tintOf(pixel[0], pixel[1], pixel[2]);
+            accent = accentOf(pixel[0], pixel[1], pixel[2]);
+            cover = coverJPEG(cgImage);
+        }
+        (void)image;
+        CGImageRelease(cgImage);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (revision != sg_artRequestRevision) return;
+            sg_artPendingTrack = nil;
+            if (!sg_timer || SGLyricsPiPActive() || sg_absentInBackground
+                || !SGFlag(SGKeyLiveActivity, NO) || !SGLiveActivityAllowedByInstall()
+                || ![requestedTrack isEqualToString:SGKaraokePlayingTrack()]) {
+                sg_artObject = nil;
+                return;
+            }
+            if (!tint || !accent) return;
+            sg_artTrack = requestedTrack;
+            sg_tint = tint;
+            sg_accent = accent;
+            sg_cover = cover;
+            sg_artPublishedRevision = revision;
+            static int logged;
+            if (logged++ < 6) SGLog(@"live activity: cover of %@, %lu bytes", requestedTrack, (unsigned long)sg_cover.length);
+            tick();
+        });
+    });
 }
 
 static void tick(void) API_AVAILABLE(ios(17.0)) {
@@ -344,11 +390,12 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     NSInteger alignment = SGInt(SGKeyLiveActivityAlignment, SGLiveActivityAlignCenter);
     NSInteger withoutLyrics = SGInt(SGKeyLiveActivityWithoutLyrics, SGLiveActivityWithoutLyricsNote);
     readArtwork(state, trackID);
-    NSString *tint = sg_tint;
+    BOOL sameArtwork = trackID && [sg_artTrack isEqualToString:trackID];
+    NSString *tint = sameArtwork ? sg_tint : nil;
     // Artwork off: no cover anywhere, the Dynamic Island's note in its place; the color is still the cover's.
-    NSData *cover = SGEnabled(SGKeyLiveActivityArtwork) ? sg_cover : nil;
+    NSData *cover = (sameArtwork && SGEnabled(SGKeyLiveActivityArtwork)) ? sg_cover : nil;
     NSInteger colors = SGInt(SGKeyLiveActivityColors, SGLiveActivityColorsSpotify);
-    NSString *accent = colors == SGLiveActivityColorsArtwork ? sg_accent : nil;
+    NSString *accent = (sameArtwork && colors == SGLiveActivityColorsArtwork) ? sg_accent : nil;
     BOOL progressBar = SGEnabled(SGKeyLiveActivityProgressBar);
     NSDictionary *meta = track.metadata;
     BOOL trackExplicit = [meta isKindOfClass:NSDictionary.class]
@@ -406,7 +453,7 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
         @((long long)sleepEnd.timeIntervalSince1970).stringValue, @(sleepMode).stringValue, tint ?: @"", translation ?: @"",
         paused ? @"" : @((long long)trackStart.timeIntervalSince1970).stringValue, paused ? @(round(pausedAt.doubleValue * 100)).stringValue : @"",
         paused ? @"" : @((long long)trackEnd.timeIntervalSince1970).stringValue,
-        cover ? sg_artTrack : @"", @(textSize).stringValue, @(alignment).stringValue, noLyrics ? @"1" : @"0",
+        cover ? [NSString stringWithFormat:@"%@:%lu", sg_artTrack ?: @"", (unsigned long)sg_artPublishedRevision] : @"", @(textSize).stringValue, @(alignment).stringValue, noLyrics ? @"1" : @"0",
         @(withoutLyrics).stringValue, @(colors).stringValue, accent ?: @"", progressBar ? @"1" : @"0", showExplicit ? @"1" : @"0", nil];
     for (NSUInteger i = 0; i < titles.count; i++) [parts addObject:[NSString stringWithFormat:@"%@\t%@\t%@", titles[i], artists[i], uris[i]]];
     NSTimeInterval wait = send([parts componentsJoinedByString:@"\n"], ^BOOL {
@@ -559,6 +606,9 @@ void SGSetLiveActivityEnabled(BOOL on) {
         sg_lineRevision++;
         sg_translationTrack = nil;
         sg_translationRevision++;
+        sg_artPendingTrack = nil;
+        sg_artObject = nil;
+        sg_artRequestRevision++;
         // A sleep timer runs on its own clock (SleepTimer.m) and stays set: the shortcut and the control set it
         // with the card off, and a card switched back on shows it from its first tick.
         if (!on || !SGLiveActivityAllowedByInstall() || SGLyricsPiPActive()) {

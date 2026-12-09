@@ -166,12 +166,36 @@ static NSString *textOf(NSData *data) {
 
 #pragma mark - names
 
+static NSRegularExpression *whitespaceRegex(void) {
+    static NSRegularExpression *regex;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        regex = [NSRegularExpression regularExpressionWithPattern:@"\\s+" options:0 error:nil];
+    });
+    return regex;
+}
+
+static NSRegularExpression *editionRegex(void) {
+    static NSRegularExpression *regex;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        regex = [NSRegularExpression regularExpressionWithPattern:@"\\([^)]*\\)|\\[[^\\]]*\\]" options:0 error:nil];
+    });
+    return regex;
+}
+
 static NSString *plain(NSString *name) {
     NSString *key = [name stringByFoldingWithOptions:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch | NSWidthInsensitiveSearch
                                               locale:nil].lowercaseString;
+    if (!key.length) return key;
+    static NSRegularExpression *punctuation;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        punctuation = [NSRegularExpression regularExpressionWithPattern:@"[^\\p{L}\\p{N}\\s]" options:0 error:nil];
+    });
     // Punctuation goes without leaving a gap, so "n’" and "n'" both become "n".
-    key = [key stringByReplacingOccurrencesOfString:@"[^\\p{L}\\p{N}\\s]" withString:@"" options:NSRegularExpressionSearch range:NSMakeRange(0, key.length)];
-    key = [key stringByReplacingOccurrencesOfString:@"\\s+" withString:@" " options:NSRegularExpressionSearch range:NSMakeRange(0, key.length)];
+    key = [punctuation stringByReplacingMatchesInString:key options:0 range:NSMakeRange(0, key.length) withTemplate:@""];
+    key = [whitespaceRegex() stringByReplacingMatchesInString:key options:0 range:NSMakeRange(0, key.length) withTemplate:@" "];
     return [key stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
 }
 
@@ -180,9 +204,7 @@ NSString *SGMotionNameKey(NSString *name) {
     // Apple Music adds " - Single" and " - EP" to names Spotify gives bare.
     NSRange dash = [name rangeOfString:@" - "];
     if (dash.location != NSNotFound) name = [name substringToIndex:dash.location];
-    NSString *edition = @"\\([^)]*\\)|\\[[^\\]]*\\]";
-    NSString *bare = plain([name stringByReplacingOccurrencesOfString:edition withString:@" " options:NSRegularExpressionSearch
-                                                                range:NSMakeRange(0, name.length)]);
+    NSString *bare = plain([editionRegex() stringByReplacingMatchesInString:name options:0 range:NSMakeRange(0, name.length) withTemplate:@" "]);
     // A name that is all brackets keeps them, so it still has a key.
     return bare.length ? bare : plain(name);
 }
@@ -194,9 +216,8 @@ NSString *SGMotionSearchName(NSString *name) {
     NSString *bare = name;
     NSRange dash = [bare rangeOfString:@" - "];
     if (dash.location != NSNotFound) bare = [bare substringToIndex:dash.location];
-    bare = [bare stringByReplacingOccurrencesOfString:@"\\([^)]*\\)|\\[[^\\]]*\\]" withString:@" " options:NSRegularExpressionSearch
-                                               range:NSMakeRange(0, bare.length)];
-    bare = [bare stringByReplacingOccurrencesOfString:@"\\s+" withString:@" " options:NSRegularExpressionSearch range:NSMakeRange(0, bare.length)];
+    bare = [editionRegex() stringByReplacingMatchesInString:bare options:0 range:NSMakeRange(0, bare.length) withTemplate:@" "];
+    bare = [whitespaceRegex() stringByReplacingMatchesInString:bare options:0 range:NSMakeRange(0, bare.length) withTemplate:@" "];
     bare = [bare stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
     return bare.length ? bare : name;
 }
@@ -206,22 +227,29 @@ NSString *SGMotionSearchName(NSString *name) {
 // survive, including notes with several paragraphs.
 NSString *SGMotionEditorialText(id html) {
     if (![html isKindOfClass:NSString.class] || [html length] > 65536) return nil;
+    static NSArray *replacements;
+    static NSDictionary *entities;
+    static NSRegularExpression *entity;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        replacements = @[
+            @[[NSRegularExpression regularExpressionWithPattern:@"(?is)<(script|style)\\b[^>]*>.*?</\\1\\s*>" options:0 error:nil], @""],
+            @[[NSRegularExpression regularExpressionWithPattern:@"(?is)<!--.*?-->" options:0 error:nil], @""],
+            @[[NSRegularExpression regularExpressionWithPattern:@"(?i)</?(p|div|br|li|h[1-6])\\b[^>]*>" options:0 error:nil], @"\n"],
+            @[[NSRegularExpression regularExpressionWithPattern:@"(?s)<[^>]*>" options:0 error:nil], @""],
+        ];
+        entities = @{@"amp": @"&", @"lt": @"<", @"gt": @">", @"quot": @"\"", @"apos": @"'",
+            @"nbsp": @" ", @"ndash": @"–", @"mdash": @"—", @"hellip": @"…", @"lsquo": @"‘", @"rsquo": @"’",
+            @"ldquo": @"“", @"rdquo": @"”"};
+        entity = [NSRegularExpression regularExpressionWithPattern:@"&(#x[0-9a-fA-F]+|#[0-9]+|[A-Za-z]+);" options:0 error:nil];
+    });
     NSString *text = html;
-    for (NSArray *replacement in @[
-        @[@"(?is)<(script|style)\\b[^>]*>.*?</\\1\\s*>", @""],
-        @[@"(?is)<!--.*?-->", @""],
-        @[@"(?i)</?(p|div|br|li|h[1-6])\\b[^>]*>", @"\n"],
-        @[@"(?s)<[^>]*>", @""],
-    ]) {
-        text = [text stringByReplacingOccurrencesOfString:replacement[0] withString:replacement[1]
-                                                 options:NSRegularExpressionSearch range:NSMakeRange(0, text.length)];
+    for (NSArray *replacement in replacements) {
+        text = [(NSRegularExpression *)replacement[0] stringByReplacingMatchesInString:text options:0
+                                                                               range:NSMakeRange(0, text.length)
+                                                                        withTemplate:replacement[1]];
     }
-    NSDictionary *entities = @{@"amp": @"&", @"lt": @"<", @"gt": @">", @"quot": @"\"", @"apos": @"'",
-        @"nbsp": @" ", @"ndash": @"–", @"mdash": @"—", @"hellip": @"…", @"lsquo": @"‘", @"rsquo": @"’",
-        @"ldquo": @"“", @"rdquo": @"”"};
     NSMutableString *decoded = [text mutableCopy];
-    NSRegularExpression *entity = [NSRegularExpression regularExpressionWithPattern:@"&(#x[0-9a-fA-F]+|#[0-9]+|[A-Za-z]+);"
-                                                                           options:0 error:nil];
     for (NSTextCheckingResult *match in [[entity matchesInString:text options:0 range:NSMakeRange(0, text.length)] reverseObjectEnumerator]) {
         NSString *name = [text substringWithRange:[match rangeAtIndex:1]];
         NSString *value = entities[name];
@@ -235,9 +263,10 @@ NSString *SGMotionEditorialText(id html) {
         }
         if (value) [decoded replaceCharactersInRange:match.range withString:value];
     }
+    NSRegularExpression *space = whitespaceRegex();
     NSMutableArray *paragraphs = [NSMutableArray array];
     for (NSString *line in [decoded componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet]) {
-        NSString *clean = [line stringByReplacingOccurrencesOfString:@"\\s+" withString:@" " options:NSRegularExpressionSearch range:NSMakeRange(0, line.length)];
+        NSString *clean = [space stringByReplacingMatchesInString:line options:0 range:NSMakeRange(0, line.length) withTemplate:@" "];
         clean = [clean stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
         if (clean.length) [paragraphs addObject:clean];
     }
@@ -251,8 +280,13 @@ static NSNumber *albumExplicit(id rating) {
 }
 
 static NSNumber *releaseDateYear(id date) {
-    if (![date isKindOfClass:NSString.class] || [date rangeOfString:@"^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$"
-        options:NSRegularExpressionSearch].location == NSNotFound) return nil;
+    if (![date isKindOfClass:NSString.class]) return nil;
+    static NSRegularExpression *regex;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        regex = [NSRegularExpression regularExpressionWithPattern:@"^[0-9]{4}(-[0-9]{2}(-[0-9]{2})?)?$" options:0 error:nil];
+    });
+    if ([regex rangeOfFirstMatchInString:date options:0 range:NSMakeRange(0, [date length])].location == NSNotFound) return nil;
     return @([[date substringToIndex:4] integerValue]);
 }
 
@@ -310,8 +344,13 @@ NSDictionary *SGMotionAlbumNotesIn(NSArray *records, NSString *artist, NSString 
 
 static NSString *artistFold(NSString *text) {
     if (![text isKindOfClass:NSString.class]) return @"";
+    static NSRegularExpression *formatChars;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        formatChars = [NSRegularExpression regularExpressionWithPattern:@"\\p{Cf}" options:0 error:nil];
+    });
     NSString *folded = [text stringByFoldingWithOptions:NSCaseInsensitiveSearch | NSWidthInsensitiveSearch locale:nil].lowercaseString;
-    return [folded stringByReplacingOccurrencesOfString:@"\\p{Cf}" withString:@"" options:NSRegularExpressionSearch range:NSMakeRange(0, folded.length)];
+    return [formatChars stringByReplacingMatchesInString:folded options:0 range:NSMakeRange(0, folded.length) withTemplate:@""];
 }
 
 static NSString *artistNameKey(NSString *name) { return plain(artistFold(name)); }
@@ -319,9 +358,13 @@ static NSString *artistNameKey(NSString *name) { return plain(artistFold(name));
 static NSString *artistReleaseKey(NSString *title) {
     NSString *key = artistFold(title);
     // Bare "with" is part of a title ("Stay with Me"), never proof of a credit.
-    NSString *suffix = @"(?:\\s+-\\s+(?:single|ep)|\\s*\\(deluxe(?: edition)?\\)|\\s*\\((?:with|feat\\.|ft\\.)\\s+[^()]+\\)|\\s*\\[(?:with|feat\\.|ft\\.)\\s+[^\\[\\]]+\\]|\\s+(?:feat\\.|ft\\.)\\s+.+)\\s*$";
+    static NSRegularExpression *suffix;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        suffix = [NSRegularExpression regularExpressionWithPattern:@"(?:\\s+-\\s+(?:single|ep)|\\s*\\(deluxe(?: edition)?\\)|\\s*\\((?:with|feat\\.|ft\\.)\\s+[^()]+\\)|\\s*\\[(?:with|feat\\.|ft\\.)\\s+[^\\[\\]]+\\]|\\s+(?:feat\\.|ft\\.)\\s+.+)\\s*$" options:0 error:nil];
+    });
     while (YES) {
-        NSRange range = [key rangeOfString:suffix options:NSRegularExpressionSearch];
+        NSRange range = [suffix rangeOfFirstMatchInString:key options:0 range:NSMakeRange(0, key.length)];
         if (range.location == NSNotFound) break;
         key = [key substringToIndex:range.location];
     }
@@ -372,23 +415,29 @@ static NSArray<NSString *> *linesOf(NSString *playlist) {
     return lines;
 }
 
-static NSString *firstGroup(NSString *pattern, NSString *text) {
-    NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:pattern options:0 error:nil];
+static NSString *firstGroup(NSRegularExpression *regex, NSString *text) {
+    if (!text.length) return nil;
     NSTextCheckingResult *match = [regex firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
     return match ? [text substringWithRange:[match rangeAtIndex:1]] : nil;
 }
 
 NSString *SGMotionStreamIn(NSString *master, CGFloat pixels) {
     if (![master isKindOfClass:NSString.class]) return nil;
+    static NSRegularExpression *resolutionRegex, *codecsRegex;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        resolutionRegex = [NSRegularExpression regularExpressionWithPattern:@"RESOLUTION=(\\d+)x\\d+" options:0 error:nil];
+        codecsRegex = [NSRegularExpression regularExpressionWithPattern:@"CODECS=\"([^\"]*)\"" options:0 error:nil];
+    });
     NSArray<NSString *> *lines = linesOf(master);
     NSString *best = nil;
     NSInteger bestWidth = 0;
     BOOL bestHEVC = NO;
     for (NSUInteger i = 0; i + 1 < lines.count; i++) {
         if (![lines[i] hasPrefix:@"#EXT-X-STREAM-INF:"] || [lines[i + 1] hasPrefix:@"#"]) continue;
-        NSInteger width = [firstGroup(@"RESOLUTION=(\\d+)x\\d+", lines[i]) integerValue];
+        NSInteger width = [firstGroup(resolutionRegex, lines[i]) integerValue];
         if (width <= 0) continue;
-        NSString *codecs = firstGroup(@"CODECS=\"([^\"]*)\"", lines[i]);
+        NSString *codecs = firstGroup(codecsRegex, lines[i]);
         BOOL hevc = [codecs hasPrefix:@"hvc1"] || [codecs hasPrefix:@"hev1"];
         BOOL wide = width >= pixels, bestWide = bestWidth >= pixels;
         BOOL better = !best || (wide != bestWide ? wide
@@ -404,9 +453,14 @@ NSString *SGMotionStreamIn(NSString *master, CGFloat pixels) {
 
 NSString *SGMotionWholeFileIn(NSString *media) {
     if (![media isKindOfClass:NSString.class]) return nil;
+    static NSRegularExpression *uriRegex;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        uriRegex = [NSRegularExpression regularExpressionWithPattern:@"URI=\"([^\"]*)\"" options:0 error:nil];
+    });
     NSMutableSet<NSString *> *uris = [NSMutableSet set];
     for (NSString *line in linesOf(media)) {
-        NSString *uri = [line hasPrefix:@"#"] ? firstGroup(@"URI=\"([^\"]*)\"", line) : line;
+        NSString *uri = [line hasPrefix:@"#"] ? firstGroup(uriRegex, line) : line;
         if (uri) [uris addObject:uri];
     }
     return uris.count == 1 ? uris.anyObject : nil;
@@ -458,7 +512,11 @@ static BOOL usable(NSString *jwt) {
 static NSString *tokenIn(NSData *script) {
     NSString *text = textOf(script);
     if (!text) return nil;
-    NSRegularExpression *jwt = [NSRegularExpression regularExpressionWithPattern:@"eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+" options:0 error:nil];
+    static NSRegularExpression *jwt;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        jwt = [NSRegularExpression regularExpressionWithPattern:@"eyJ[A-Za-z0-9_-]+\\.eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+" options:0 error:nil];
+    });
     for (NSTextCheckingResult *match in [jwt matchesInString:text options:0 range:NSMakeRange(0, text.length)]) {
         NSString *candidate = [text substringWithRange:match.range];
         if ([claimsOf(candidate)[@"iss"] isEqual:@"AMPWebPlay"]) return candidate;
@@ -472,7 +530,12 @@ static void readToken(void (^done)(NSString *token)) {
     fetch(requestFor(browse), ^id(NSData *data) {
         NSString *html = textOf(data);
         if (!html) return nil;
-        NSRange path = [html rangeOfString:@"/assets/index[^\"'\\s>]*\\.js" options:NSRegularExpressionSearch];
+        static NSRegularExpression *scriptPath;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            scriptPath = [NSRegularExpression regularExpressionWithPattern:@"/assets/index[^\"'\\s>]*\\.js" options:0 error:nil];
+        });
+        NSRange path = [scriptPath rangeOfFirstMatchInString:html options:0 range:NSMakeRange(0, html.length)];
         return path.location == NSNotFound ? nil : [NSURL URLWithString:[html substringWithRange:path] relativeToURL:browse].absoluteURL;
     }, ^(NSURL *script, NSInteger status) {
         if (!script) {
@@ -756,8 +819,8 @@ SGMotionTicket *SGMotionRequestAlbumCover(NSString *artist, NSString *album, CGF
 static NSString *coverKey(id name) {
     if (![name isKindOfClass:NSString.class]) return @"";
     NSString *text = [name lowercaseString];
-    return [[text stringByReplacingOccurrencesOfString:@"\\s+" withString:@" " options:NSRegularExpressionSearch
-        range:NSMakeRange(0, text.length)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    return [[whitespaceRegex() stringByReplacingMatchesInString:text options:0 range:NSMakeRange(0, text.length) withTemplate:@" "]
+            stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
 }
 
 // A release's name as both catalogs agree on it: Apple Music names an EP "X - EP" and a single "X - Single"
@@ -774,11 +837,17 @@ static NSString *releaseKey(id name) {
 // same words, set apart by a slash on one side and brackets on the other.
 static NSString *wordsKey(NSString *name) {
     if (![name isKindOfClass:NSString.class]) return @"";
+    static NSRegularExpression *apostrophe, *nonWord;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        apostrophe = [NSRegularExpression regularExpressionWithPattern:@"['’]" options:0 error:nil];
+        nonWord = [NSRegularExpression regularExpressionWithPattern:@"[^\\p{L}\\p{N}]+" options:0 error:nil];
+    });
     NSString *key = [name stringByFoldingWithOptions:NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch | NSWidthInsensitiveSearch
                                               locale:nil].lowercaseString;
     // An apostrophe joins its word ("n'" and "n’" both "n"), every other mark parts words.
-    key = [key stringByReplacingOccurrencesOfString:@"['’]" withString:@"" options:NSRegularExpressionSearch range:NSMakeRange(0, key.length)];
-    key = [key stringByReplacingOccurrencesOfString:@"[^\\p{L}\\p{N}]+" withString:@" " options:NSRegularExpressionSearch range:NSMakeRange(0, key.length)];
+    key = [apostrophe stringByReplacingMatchesInString:key options:0 range:NSMakeRange(0, key.length) withTemplate:@""];
+    key = [nonWord stringByReplacingMatchesInString:key options:0 range:NSMakeRange(0, key.length) withTemplate:@" "];
     return [key stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
 }
 
@@ -1005,8 +1074,12 @@ static BOOL creditedTo(id record, NSArray<NSString *> *artists) {
     NSMutableSet *spotify = [NSMutableSet set];
     for (NSString *artist in artists) [spotify addObject:artistNameKey(artist)];
     if ([spotify containsObject:artistNameKey(credit)]) return YES;
-    NSString *joined = [credit stringByReplacingOccurrencesOfString:@"\\s*&\\s*" withString:@"," options:NSRegularExpressionSearch
-                                                               range:NSMakeRange(0, [credit length])];
+    static NSRegularExpression *ampersand;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        ampersand = [NSRegularExpression regularExpressionWithPattern:@"\\s*&\\s*" options:0 error:nil];
+    });
+    NSString *joined = [ampersand stringByReplacingMatchesInString:credit options:0 range:NSMakeRange(0, [credit length]) withTemplate:@","];
     for (NSString *part in [joined componentsSeparatedByString:@","])
         if (![spotify containsObject:artistNameKey(part)]) return NO;
     return YES;
@@ -1771,8 +1844,13 @@ void SGMotionSongsWithISRC(NSString *isrc, void (^done)(NSArray *songs)) {
     }
     lookUp([@"isrc\n" stringByAppendingString:isrc], done, ^(void (^answer)(id, BOOL)) {
         // The phone's own country first, as Apple sells some recordings only there; then the US catalog.
+        static NSRegularExpression *regionRegex;
+        static dispatch_once_t once;
+        dispatch_once(&once, ^{
+            regionRegex = [NSRegularExpression regularExpressionWithPattern:@"^[a-z]{2}$" options:0 error:nil];
+        });
         NSString *region = NSLocale.currentLocale.countryCode.lowercaseString;
-        if (![region rangeOfString:@"^[a-z]{2}$" options:NSRegularExpressionSearch].length) region = @"us";
+        if (!region || ![regionRegex rangeOfFirstMatchInString:region options:0 range:NSMakeRange(0, region.length)].length) region = @"us";
         // filter[isrc] and fields[songs], the brackets escaped: iOS before 17 makes no URL of them bare.
         NSString *(^addressIn)(NSString *) = ^NSString *(NSString *storefront) {
             return [NSString stringWithFormat:@"https://amp-api.music.apple.com/v1/catalog/%@/songs?filter%%5Bisrc%%5D=%@&fields%%5Bsongs%%5D=isrc,durationInMillis,hasHaptics",

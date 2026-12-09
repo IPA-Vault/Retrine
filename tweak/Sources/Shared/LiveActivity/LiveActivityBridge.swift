@@ -262,33 +262,15 @@ public final class SGLiveActivityBridge: NSObject {
         await backgroundTime.finish(generation)
     }
 
-    // A new activity can only be requested while the app is in the foreground; an update works from the background.
-    // One call per new state. View and tab are SGLiveActivityView's and SGLiveActivityTab's values;
-    // titles, artists and URIs pair up by index, the tracks up next; timerEnd is nil without a timer.
-    @objc public static func show(view: Int, paused: Bool, line: String, nextLine: String,
-                                  titles: [String], artists: [String], uris: [String],
-                                  tab: Int, title: String, artist: String, shuffle: Bool, repeatMode: Int,
-                                  timerEnd: Date?, timerEndOfTrack: Bool, timerEndOfAlbum: Bool,
-                                  tint: String?, trackStart: Date?, trackEnd: Date?, pausedAt: NSNumber?, translation: String?,
-                                  cover: Data?, textSize: Int, alignment: Int, noLyrics: Bool, withoutLyrics: Int,
-                                  colors: Int, accent: String?, progressBar: Bool, explicitBadge: Bool) -> Bool {
-        let tracks = titles.indices.map {
-            SGLyricsAttributes.Track(title: titles[$0], artist: artists[$0], uri: uris[$0])
-        }
-        var state = SGLyricsAttributes.ContentState(
-            view: SGLyricsAttributes.View(rawValue: view) ?? .lyrics, paused: paused,
-            line: line, nextLine: nextLine, tracks: tracks,
-            tab: SGLyricsAttributes.Tab(rawValue: tab) ?? .controls, title: title, artist: artist,
-            shuffle: shuffle, repeatMode: repeatMode, timerEnd: timerEnd, timerEndOfTrack: timerEndOfTrack,
-            tint: tint, trackStart: trackStart, trackEnd: trackEnd, pausedAt: pausedAt?.doubleValue,
-            translation: translation, cover: cover, textSize: textSize, timerEndOfAlbum: timerEndOfAlbum,
-            alignment: alignment, noLyrics: noLyrics, withoutLyrics: withoutLyrics, colors: colors, accent: accent,
-            progressBar: progressBar, explicitBadge: explicitBadge ? true : nil)
-        // Budget the actual encoded state, including UTF-8 and JSON escaping. URIs are identities:
-        // never truncate one into a different action; drop queue entries if text alone is insufficient.
+    // Single execution owner (MainActor, matching show()'s caller) reuses one JSONEncoder.
+    @MainActor private static let stateEncoder = JSONEncoder()
+
+    // Budget the actual encoded state, including UTF-8 and JSON escaping. URIs are identities:
+    // never truncate one into a different action; drop queue entries if text alone is insufficient.
+    @MainActor private static func fittedState(_ initial: State) -> State? {
+        var state = initial
         do {
-            let encoder = JSONEncoder()
-            while try encoder.encode(state).count > maxStateBytes {
+            while try stateEncoder.encode(state).count > maxStateBytes {
                 if state.cover != nil { state.cover = nil; continue }
                 let texts = [state.line, state.nextLine, state.translation ?? "", state.title, state.artist]
                     + state.tracks.flatMap { [$0.title, $0.artist] }
@@ -296,7 +278,7 @@ public final class SGLiveActivityBridge: NSObject {
                       !texts[index].isEmpty else {
                     if !state.tracks.isEmpty { state.tracks.removeLast(); continue }
                     log.error("[spotifyglass] live activity: state exceeds the payload budget without display text")
-                    return false
+                    return nil
                 }
                 // Character boundaries preserve composed glyphs. Even one enormous grapheme shrinks to empty.
                 let shortened = String(texts[index].prefix(texts[index].count / 2))
@@ -314,8 +296,34 @@ public final class SGLiveActivityBridge: NSObject {
             }
         } catch {
             log.error("[spotifyglass] live activity: state cannot be encoded: \(String(describing: error), privacy: .public)")
-            return false
+            return nil
         }
+        return state
+    }
+
+    // A new activity can only be requested while the app is in the foreground; an update works from the background.
+    // One call per new state. View and tab are SGLiveActivityView's and SGLiveActivityTab's values;
+    // titles, artists and URIs pair up by index, the tracks up next; timerEnd is nil without a timer.
+    @objc public static func show(view: Int, paused: Bool, line: String, nextLine: String,
+                                  titles: [String], artists: [String], uris: [String],
+                                  tab: Int, title: String, artist: String, shuffle: Bool, repeatMode: Int,
+                                  timerEnd: Date?, timerEndOfTrack: Bool, timerEndOfAlbum: Bool,
+                                  tint: String?, trackStart: Date?, trackEnd: Date?, pausedAt: NSNumber?, translation: String?,
+                                  cover: Data?, textSize: Int, alignment: Int, noLyrics: Bool, withoutLyrics: Int,
+                                  colors: Int, accent: String?, progressBar: Bool, explicitBadge: Bool) -> Bool {
+        let tracks = titles.indices.map {
+            SGLyricsAttributes.Track(title: titles[$0], artist: artists[$0], uri: uris[$0])
+        }
+        let initialState = SGLyricsAttributes.ContentState(
+            view: SGLyricsAttributes.View(rawValue: view) ?? .lyrics, paused: paused,
+            line: line, nextLine: nextLine, tracks: tracks,
+            tab: SGLyricsAttributes.Tab(rawValue: tab) ?? .controls, title: title, artist: artist,
+            shuffle: shuffle, repeatMode: repeatMode, timerEnd: timerEnd, timerEndOfTrack: timerEndOfTrack,
+            tint: tint, trackStart: trackStart, trackEnd: trackEnd, pausedAt: pausedAt?.doubleValue,
+            translation: translation, cover: cover, textSize: textSize, timerEndOfAlbum: timerEndOfAlbum,
+            alignment: alignment, noLyrics: noLyrics, withoutLyrics: withoutLyrics, colors: colors, accent: accent,
+            progressBar: progressBar, explicitBadge: explicitBadge ? true : nil)
+        guard let state = MainActor.assumeIsolated({ fittedState(initialState) }) else { return false }
         let content = ActivityContent(state: state, staleDate: Date(timeIntervalSinceNow: staleAfter))
         if let id = showing.first {
             queue(.update(id, content, background: inBackground))
