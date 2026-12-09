@@ -1907,15 +1907,19 @@ void SGLyricsRequestOwned(SGLyricsInterest *interest, BOOL disk, void (^done)(SG
     dispatch_async(dispatch_get_main_queue(), ^{ admitLyrics(interest, disk); });
 }
 
-void SGLyricsFetch(NSString *trackID, void (^done)(SGLyricsResult *result)) {
+void SGLyricsFetchWithStatus(NSString *trackID, void (^done)(SGLyricsResult *result, BOOL retired)) {
     SGLyricsRequestOwned(SGLyricsNewInterest(trackID, nil, nil), NO, ^(SGLyricsResult *answer, BOOL retired) {
         NSArray *display = nil;
         if (answer && SGLyricsResolveAnswer(trackID, &display, NULL) == answer && display && display != answer.karaokeLines) {
             answer = SGLyricsSnapshot(answer);
             answer.karaokeLines = display;
         }
-        done(answer);
+        done(answer, retired);
     });
+}
+
+void SGLyricsFetch(NSString *trackID, void (^done)(SGLyricsResult *result)) {
+    SGLyricsFetchWithStatus(trackID, ^(SGLyricsResult *answer, BOOL retired) { done(answer); });
 }
 
 void SGLyricsFetchForSpotify(NSString *trackID, void (^done)(SGLyricsResult *result)) {

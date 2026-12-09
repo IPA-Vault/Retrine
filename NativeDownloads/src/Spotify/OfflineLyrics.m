@@ -29,11 +29,74 @@ static NSArray<NSString *> *tracksIn(NSArray *values) {
     return tracks.array;
 }
 
+static const NSUInteger kGetItemsBatchLimit = 128;
+static const NSUInteger kVerifyMaxAttempts = 5;
+#ifdef SAP_TESTING
+static const double kVerifyRetrySeconds = 0.02;
+#else
+static const double kVerifyRetrySeconds = 0.25;
+#endif
+
+// Main queue: monotonic request/removal epochs so a completed removal invalidates older in-flight
+// collection reads without blocking subsequent re-downloads.
+static uint64_t sg_nextEpoch;
+static uint64_t sg_allRemovedEpoch;
+static NSMutableDictionary<NSString *, NSNumber *> *sg_entityRemovedEpoch;
+static NSMutableDictionary<NSString *, NSNumber *> *sg_trackRemovedEpoch;
+static NSMutableDictionary<NSString *, NSNumber *> *sg_trackRequestedEpoch;
+static NSMutableDictionary<NSString *, NSNumber *> *sg_readingAdd;
+
+static void ensureState(void) {
+    if (sg_readingAdd) return;
+    sg_entityRemovedEpoch = [NSMutableDictionary dictionary];
+    sg_trackRemovedEpoch = [NSMutableDictionary dictionary];
+    sg_trackRequestedEpoch = [NSMutableDictionary dictionary];
+    sg_readingAdd = [NSMutableDictionary dictionary];
+}
+
+static id strictScalar(NSArray *fields, unsigned number, unsigned wire, id fallback) {
+    if (!fields) return nil;
+    id result = nil;
+    NSUInteger count = 0;
+    for (NSDictionary *field in fields) {
+        if ([field[@"number"] unsignedIntValue] != number) continue;
+        if (++count > 1 || [field[@"wire"] unsignedIntValue] != wire) return nil;
+        result = field[@"value"];
+    }
+    return result ?: fallback;
+}
+
+static NSDictionary<NSString *, NSNumber *> *parseOfflineItems(NSData *data, NSArray<NSString *> *wanted) {
+    NSArray *fields = SAPProtoFields(data);
+    if (!fields) return nil;
+    NSMutableArray *items = [NSMutableArray array];
+    for (NSDictionary *field in fields) {
+        if ([field[@"number"] unsignedIntValue] != 1) continue;
+        if ([field[@"wire"] unsignedIntValue] != 2) return nil;
+        NSArray *item = SAPProtoFields(field[@"value"]);
+        if (!item) return nil;
+        [items addObject:item];
+    }
+    NSSet *scope = [NSSet setWithArray:wanted];
+    NSMutableDictionary<NSString *, NSNumber *> *out = [NSMutableDictionary dictionary];
+    for (NSArray *item in items) {
+        NSData *uriData = strictScalar(item, 1, 2, nil);
+        NSString *uri = uriData ? [[NSString alloc] initWithData:uriData encoding:NSUTF8StringEncoding] : nil;
+        NSNumber *state = strictScalar(item, 2, 0, @0);
+        if (!uri || ![scope containsObject:uri] || out[uri] || !state || state.unsignedLongLongValue > 7) return nil;
+        out[uri] = state;
+    }
+    return out.count == wanted.count ? out : nil;
+}
+
 // An album's or playlist's tracks, read from Spotify; nil for any other URI. Main queue.
 static void readTracks(NSString *uri, void (^done)(NSArray *tracks)) {
-    if (entityURI(uri, @"album")) SAPFetchArtistAlbumTrackURIs(uri, ^(NSArray *tracks, NSString *error) { done(tracks); });
+    void (^finish)(NSArray *) = ^(NSArray *tracks) {
+        dispatch_async(dispatch_get_main_queue(), ^{ done(tracks); });
+    };
+    if (entityURI(uri, @"album")) SAPFetchArtistAlbumTrackURIs(uri, ^(NSArray *tracks, NSString *error) { finish(tracks); });
     else if (entityURI(uri, @"playlist")) SAPPlaylistReadList(uri, ^(id contents, NSString *error) {
-        done([contents isKindOfClass:NSDictionary.class] ? contents[@"items"] : nil);
+        finish([contents isKindOfClass:NSDictionary.class] ? contents[@"items"] : nil);
     });
 }
 
@@ -42,20 +105,97 @@ static void post(NSNotificationName name, NSArray *values) {
     if (tracks.count) [NSNotificationCenter.defaultCenter postNotificationName:name object:nil userInfo:@{@"tracks": tracks}];
 }
 
+static void verifyRemovedBatch(NSArray<NSString *> *tracks, NSUInteger offset, uint64_t removeStartEpoch,
+                               NSString *entity, NSUInteger attempt, BOOL anyConfirmed,
+                               NSMutableArray<NSString *> *confirmed, NSMutableArray<NSString *> *remaining);
+
+static void verifyRemovedTracks(NSArray<NSString *> *tracks, uint64_t removeStartEpoch, NSString *entity,
+                                NSUInteger attempt, BOOL anyConfirmed) {
+    ensureState();
+    if (sg_allRemovedEpoch > removeStartEpoch) return;
+    NSMutableArray<NSString *> *active = [NSMutableArray array];
+    for (NSString *track in tracks) {
+        if ([sg_trackRequestedEpoch[track] unsignedLongLongValue] <= removeStartEpoch) [active addObject:track];
+    }
+    if (!active.count) return;
+    verifyRemovedBatch(active, 0, removeStartEpoch, entity, attempt, anyConfirmed,
+                       [NSMutableArray array], [NSMutableArray array]);
+}
+
+static void verifyRemovedBatch(NSArray<NSString *> *tracks, NSUInteger offset, uint64_t removeStartEpoch,
+                               NSString *entity, NSUInteger attempt, BOOL anyConfirmed,
+                               NSMutableArray<NSString *> *confirmed, NSMutableArray<NSString *> *remaining) {
+    if (sg_allRemovedEpoch > removeStartEpoch) return;
+    if (offset >= tracks.count) {
+        if (confirmed.count) {
+            uint64_t confirmedEpoch = ++sg_nextEpoch;
+            for (NSString *track in confirmed) sg_trackRemovedEpoch[track] = @(confirmedEpoch);
+            post(SAPOfflineLyricsRemovedNotification, confirmed);
+            anyConfirmed = YES;
+        }
+        if (!remaining.count) {
+            if (entity && anyConfirmed) {
+                uint64_t doneEpoch = ++sg_nextEpoch;
+                sg_entityRemovedEpoch[entity] = @(doneEpoch);
+                if (sg_readingAdd[entity] && [sg_readingAdd[entity] unsignedLongLongValue] < doneEpoch)
+                    [sg_readingAdd removeObjectForKey:entity];
+            }
+            return;
+        }
+        if (attempt + 1 >= kVerifyMaxAttempts) return;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kVerifyRetrySeconds * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{
+            verifyRemovedTracks(remaining, removeStartEpoch, entity, attempt + 1, anyConfirmed);
+        });
+        return;
+    }
+    NSUInteger count = MIN(kGetItemsBatchLimit, tracks.count - offset);
+    NSArray<NSString *> *batch = [tracks subarrayWithRange:NSMakeRange(offset, count)];
+    NSMutableData *request = [NSMutableData data];
+    for (NSString *track in batch) [request appendData:SAPProtoBytes(1, [track dataUsingEncoding:NSUTF8StringEncoding])];
+    SAPCallReadOnlyServiceCancellable(SAPOfflineService, @"GetItems", request, ^(NSData *data, NSString *error) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (sg_allRemovedEpoch > removeStartEpoch) return;
+            NSDictionary<NSString *, NSNumber *> *states = error ? nil : parseOfflineItems(data, batch);
+            for (NSString *track in batch) {
+                if ([sg_trackRequestedEpoch[track] unsignedLongLongValue] > removeStartEpoch) continue;
+                NSNumber *state = states[track];
+                if (state && state.unsignedLongLongValue == 0) [confirmed addObject:track];
+                else [remaining addObject:track];
+            }
+            verifyRemovedBatch(tracks, offset + count, removeStartEpoch, entity, attempt, anyConfirmed,
+                               confirmed, remaining);
+        });
+    });
+}
+
 void SAPRequestOfflineLyrics(NSString *uri, NSArray *trackURLs) {
     if (!SAP_OFFLINE_LYRICS_PATCHED) return;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if (trackURLs.count) post(SAPOfflineLyricsRequestedNotification, trackURLs);
-        else if (entityURI(uri, @"track")) post(SAPOfflineLyricsRequestedNotification, @[uri]);
-        else {
+        ensureState();
+        uint64_t epoch = ++sg_nextEpoch;
+        if (trackURLs.count) {
+            NSArray<NSString *> *tracks = tracksIn(trackURLs);
+            for (NSString *track in tracks) sg_trackRequestedEpoch[track] = @(epoch);
+            post(SAPOfflineLyricsRequestedNotification, tracks);
+        } else if (entityURI(uri, @"track")) {
+            sg_trackRequestedEpoch[uri] = @(epoch);
+            post(SAPOfflineLyricsRequestedNotification, @[uri]);
+        } else if (entityURI(uri, @"album") || entityURI(uri, @"playlist")) {
             // The native UI and the transport both report one album download: read its tracks once.
-            static NSMutableSet<NSString *> *reading;
-            if (!reading) reading = [NSMutableSet set];
-            if (!uri || [reading containsObject:uri]) return;
-            [reading addObject:uri];
+            if (sg_readingAdd[uri]) return;
+            sg_readingAdd[uri] = @(epoch);
             readTracks(uri, ^(NSArray *tracks) {
-                [reading removeObject:uri];
-                post(SAPOfflineLyricsRequestedNotification, tracks);
+                if ([sg_readingAdd[uri] unsignedLongLongValue] == epoch) [sg_readingAdd removeObjectForKey:uri];
+                if (sg_allRemovedEpoch >= epoch || [sg_entityRemovedEpoch[uri] unsignedLongLongValue] >= epoch) return;
+                NSMutableArray<NSString *> *valid = [NSMutableArray array];
+                for (NSString *track in tracksIn(tracks)) {
+                    if ([sg_trackRemovedEpoch[track] unsignedLongLongValue] >= epoch) continue;
+                    if ([sg_trackRequestedEpoch[track] unsignedLongLongValue] < epoch)
+                        sg_trackRequestedEpoch[track] = @(epoch);
+                    [valid addObject:track];
+                }
+                post(SAPOfflineLyricsRequestedNotification, valid);
             });
         }
     });
@@ -64,12 +204,22 @@ void SAPRequestOfflineLyrics(NSString *uri, NSArray *trackURLs) {
 void SAPRemoveOfflineLyrics(NSString *uri, NSArray *trackURLs) {
     if (!SAP_OFFLINE_LYRICS_PATCHED) return;
     dispatch_async(dispatch_get_main_queue(), ^{
-        if ([uri isEqual:@"spotify:all"])
+        ensureState();
+        uint64_t removeStartEpoch = ++sg_nextEpoch;
+        if ([uri isEqual:@"spotify:all"]) {
+            sg_allRemovedEpoch = removeStartEpoch;
+            [sg_readingAdd removeAllObjects];
             [NSNotificationCenter.defaultCenter postNotificationName:SAPOfflineLyricsRemovedNotification object:nil
                                                             userInfo:@{@"all": @YES}];
-        else if (trackURLs.count) post(SAPOfflineLyricsRemovedNotification, trackURLs);
-        else if (entityURI(uri, @"track")) post(SAPOfflineLyricsRemovedNotification, @[uri]);
-        else readTracks(uri, ^(NSArray *tracks) { post(SAPOfflineLyricsRemovedNotification, tracks); });
+        } else if (trackURLs.count) {
+            verifyRemovedTracks(tracksIn(trackURLs), removeStartEpoch, nil, 0, NO);
+        } else if (entityURI(uri, @"track")) {
+            verifyRemovedTracks(@[uri], removeStartEpoch, nil, 0, NO);
+        } else if (entityURI(uri, @"album") || entityURI(uri, @"playlist")) {
+            readTracks(uri, ^(NSArray *tracks) {
+                verifyRemovedTracks(tracksIn(tracks), removeStartEpoch, uri, 0, NO);
+            });
+        }
     });
 }
 

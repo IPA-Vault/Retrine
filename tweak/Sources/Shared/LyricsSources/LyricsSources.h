@@ -214,6 +214,10 @@ BOOL SGLyricsEnabled(void);   // any source at all is on
 
 // Asks the sources in order and merges what they give, on the main queue. nil when none had lyrics.
 void SGLyricsFetch(NSString *trackID, void (^done)(SGLyricsResult *result));
+// Same as SGLyricsFetch, also reporting whether the request was retired (for example while inactive)
+// rather than settled as a miss.
+void SGLyricsFetchWithStatus(NSString *trackID, void (^done)(SGLyricsResult *result, BOOL retired));
+BOOL SGLyricsMayStartRequest(void);
 NSArray *SGLyricsSelection(void);
 BOOL SGKaraokeReadBeforeWalk(NSString *track, dispatch_block_t miss);
 BOOL SGKaraokeReadingOffline(NSString *track);

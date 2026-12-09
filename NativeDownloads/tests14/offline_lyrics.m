@@ -6,13 +6,37 @@
 
 NSString *const SAPOfflineService = @"spotify.offline_esperanto.proto.Offline";
 static NSString *const track = @"spotify:track:0123456789ABCDEFGHIJKL";
+static NSString *const track2 = @"spotify:track:1123456789ABCDEFGHIJKL";
 static NSString *const album = @"spotify:album:0123456789ABCDEFGHIJKL";
-static NSUInteger albums, playlists, metadataCalls, metadataMode;
+static NSString *const playlist = @"spotify:playlist:0123456789ABCDEFGHIJKL";
+static NSUInteger albums, playlists, metadataCalls, metadataMode, getItemsCalls, getItemsLagRemaining;
+static BOOL getItemsError, getItemsOmit, holdPlaylist;
+static NSMutableDictionary<NSString *, NSNumber *> *offlineStates;
 static void (^albumReply)(NSArray *, NSString *);
+static void (^playlistReply)(id, NSString *);
 
 dispatch_block_t SAPCallReadOnlyServiceCancellable(NSString *service, NSString *method, NSData *payload, void (^reply)(NSData *, NSString *)) {
+    if ([service isEqual:SAPOfflineService] && [method isEqual:@"GetItems"]) {
+        getItemsCalls++;
+        NSArray *fields = SAPProtoFields(payload);
+        BOOL lag = getItemsLagRemaining > 0;
+        if (lag) getItemsLagRemaining--;
+        NSMutableData *response = [NSMutableData data];
+        for (NSDictionary *f in fields) {
+            if ([f[@"number"] unsignedIntValue] != 1) continue;
+            NSString *uri = [[NSString alloc] initWithData:f[@"value"] encoding:NSUTF8StringEncoding];
+            if (getItemsOmit) continue;
+            uint64_t state = lag ? 3 : [offlineStates[uri] unsignedLongLongValue];
+            NSMutableData *item = [SAPProtoBytes(1, [uri dataUsingEncoding:NSUTF8StringEncoding]) mutableCopy];
+            if (state) [item appendData:SAPProtoInteger(2, state)];
+            [response appendData:SAPProtoBytes(1, item)];
+        }
+        BOOL fail = getItemsError;
+        dispatch_async(dispatch_get_main_queue(), ^{ reply(fail ? nil : response, fail ? @"offline" : nil); });
+        return ^{};
+    }
     NSCAssert([service isEqual:@"spotify.metadata_esperanto.proto.ClassicMetadataService"] && [method isEqual:@"GetEntity"],
-              @"Lyrics must use the native track metadata service");
+              @"Lyrics must use native metadata or offline GetItems service");
     NSString *uri = SAPProtoString(SAPProtoFields(payload), 1);
     metadataCalls++;
     uint8_t gid[16] = {0};
@@ -40,6 +64,10 @@ void SAPFetchArtistAlbumTrackURIs(NSString *uri, void (^completion)(NSArray *, N
 
 dispatch_block_t SAPPlaylistReadList(NSString *uri, void (^completion)(id, NSString *)) {
     playlists++;
+    if (holdPlaylist) {
+        playlistReply = [completion copy];
+        return ^{};
+    }
     completion(@{@"items": @[track, @"spotify:episode:0123456789ABCDEFGHIJKL"]}, nil);
     return ^{};
 }
@@ -51,30 +79,34 @@ static void runUntil(BOOL (^done)(void)) {
 
 int main(void) {
     @autoreleasepool {
+        offlineStates = [NSMutableDictionary dictionary];
         NSCAssert(SAPOfflineLyricsPatched(), @"The fixture is built as a patched build");
         __block NSUInteger received = 0;
+        __block NSArray *lastRequested = nil;
         id requested = [NSNotificationCenter.defaultCenter addObserverForName:SAPOfflineLyricsRequestedNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             NSCAssert(NSThread.isMainThread, @"Posted on the main queue");
-            NSCAssert([note.userInfo[@"tracks"] isEqual:@[track]], @"Only exact track URIs, each once");
+            lastRequested = note.userInfo[@"tracks"];
             received++;
         }];
         SAPRequestOfflineLyrics(track, nil);
-        SAPRequestOfflineLyrics(@"spotify:playlist:0123456789ABCDEFGHIJKL", nil);
+        SAPRequestOfflineLyrics(playlist, nil);
         SAPRequestOfflineLyrics(album, @[[NSURL URLWithString:track], track, @"invalid"]);
         SAPRequestOfflineLyrics(@"spotify:track:../escape/0123456789ABC", nil);
         // The native UI and the transport report one album download twice: one read serves both.
         SAPRequestOfflineLyrics(album, nil);
         SAPRequestOfflineLyrics(album, nil);
         runUntil(^BOOL { return received == 3 && albumReply != nil; });
-        NSCAssert(received == 3 && playlists == 1 && albums == 1, @"Track, explicit and playlist paths deliver; one album read");
+        NSCAssert(received == 3 && playlists == 1 && albums == 1 && [lastRequested isEqual:@[track]],
+                  @"Track, explicit and playlist paths deliver; one album read");
         albumReply(@[track], nil);
         albumReply = nil;
         runUntil(^BOOL { return received == 4; });
-        NSCAssert(received == 4, @"The album's tracks were not delivered");
+        NSCAssert(received == 4 && [lastRequested isEqual:@[track]], @"The album's tracks were not delivered");
         SAPRequestOfflineLyrics(album, nil);
         runUntil(^BOOL { return albumReply != nil; });
         NSCAssert(albums == 2, @"A finished read does not block the next download of the album");
         albumReply(nil, @"offline");
+        albumReply = nil;
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
         NSCAssert(received == 4, @"A failed read names no tracks");
 
@@ -113,24 +145,28 @@ int main(void) {
         NSCAssert(retried, @"Metadata retry never completed");
 
         __block NSUInteger removed = 0, all = 0;
+        __block NSArray *lastRemoved = nil;
         id removal = [NSNotificationCenter.defaultCenter addObserverForName:SAPOfflineLyricsRemovedNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             if ([note.userInfo[@"all"] boolValue]) all++;
             else {
-                NSCAssert([note.userInfo[@"tracks"] isEqual:@[track]], @"A removal names only tracks");
+                lastRemoved = note.userInfo[@"tracks"];
                 removed++;
             }
         }];
+        offlineStates[track] = @0;
         SAPRemoveOfflineLyrics(track, nil);
-        SAPRemoveOfflineLyrics(@"spotify:playlist:0123456789ABCDEFGHIJKL", nil);
+        SAPRemoveOfflineLyrics(playlist, nil);
         SAPRemoveOfflineLyrics(album, nil);
         runUntil(^BOOL { return removed == 2 && albumReply != nil; });
         albumReply(@[track], nil);
         albumReply = nil;
+        runUntil(^BOOL { return removed == 3; });
+        NSCAssert(removed == 3 && [lastRemoved isEqual:@[track]], @"Confirmed track, playlist and album removals were not delivered");
         SAPRemoveOfflineLyrics(@"spotify:all", nil);
-        runUntil(^BOOL { return removed == 3 && all == 1; });
-        NSCAssert(removed == 3 && all == 1, @"Track, playlist, album and every-download removals were not delivered");
+        runUntil(^BOOL { return all == 1; });
+        NSCAssert(all == 1, @"Every-download removal was not delivered");
 
-        // The transport hook: an added download asks at once; a removal waits for Spotify's success reply.
+        // The transport hook: an added download asks at once; a removal confirms state via GetItems after Spotify ACKs.
         NSData *payload = SAPProtoBytes(2, [track dataUsingEncoding:NSUTF8StringEncoding]);
         NSUInteger before = received;
         id unchanged = ^(NSData *data) {};
@@ -144,9 +180,107 @@ int main(void) {
         wrapped(SAPProtoInteger(1, 3));
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
         NSCAssert(forwarded && removed == 3, @"A failed removal is forwarded and keeps the lyrics");
+
+        // P1: ACK when the track is still held by a downloaded album/playlist keeps lyrics.
+        offlineStates[track] = @3;
+        NSUInteger callsBefore = getItemsCalls;
         wrapped(SAPProtoInteger(1, 0));
-        runUntil(^BOOL { return removed == 4; });
-        NSCAssert(removed == 4, @"A successful removal removes the lyrics");
+        runUntil(^BOOL { return getItemsCalls >= callsBefore + 5; });
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+        NSCAssert(removed == 3 && getItemsCalls == callsBefore + 5,
+                  @"A retained track keeps its lyrics even after RemoveDownload ACKs");
+
+        // P1: ERROR (state 1), transport failure, and omitted item fail closed.
+        offlineStates[track] = @1;
+        callsBefore = getItemsCalls;
+        SAPRemoveOfflineLyrics(track, nil);
+        runUntil(^BOOL { return getItemsCalls >= callsBefore + 5; });
+        NSCAssert(removed == 3, @"Item.ERROR state 1 is never treated as NOT_DOWNLOADED");
+
+        offlineStates[track] = @0;
+        getItemsError = YES;
+        callsBefore = getItemsCalls;
+        SAPRemoveOfflineLyrics(track, nil);
+        runUntil(^BOOL { return getItemsCalls >= callsBefore + 5; });
+        getItemsError = NO;
+        NSCAssert(removed == 3, @"Transport error on GetItems keeps lyrics");
+
+        getItemsOmit = YES;
+        callsBefore = getItemsCalls;
+        SAPRemoveOfflineLyrics(track, nil);
+        runUntil(^BOOL { return getItemsCalls >= callsBefore + 5; });
+        getItemsOmit = NO;
+        NSCAssert(removed == 3, @"Omitted track in GetItems keeps lyrics");
+
+        // P1: Native reset of an album removes only tracks confirmed NOT_DOWNLOADED, keeping tracks held elsewhere.
+        offlineStates[track] = @0;
+        offlineStates[track2] = @3;
+        callsBefore = getItemsCalls;
+        SAPRemoveOfflineLyrics(album, nil);
+        runUntil(^BOOL { return albumReply != nil; });
+        albumReply(@[track, track2], nil);
+        albumReply = nil;
+        runUntil(^BOOL { return removed == 4 && getItemsCalls >= callsBefore + 5; });
+        NSCAssert(removed == 4 && [lastRemoved isEqual:@[track]],
+                  @"Mixed album removal notifies only confirmed-removed tracks and preserves retained tracks");
+
+        // P1: Async settling lag (first GetItems still reports 3, next reports 0) confirms on retry.
+        offlineStates[track] = @0;
+        getItemsLagRemaining = 1;
+        wrapped(SAPProtoInteger(1, 0));
+        runUntil(^BOOL { return removed == 5; });
+        NSCAssert(removed == 5 && [lastRemoved isEqual:@[track]],
+                  @"A removal that settles to NOT_DOWNLOADED on readback retry removes the lyrics");
+
+        // P2: Remove-all invalidates an older in-flight playlist read without blocking a subsequent re-download.
+        holdPlaylist = YES;
+        playlistReply = nil;
+        NSUInteger receivedBefore = received;
+        SAPRequestOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^stalePlaylistReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        SAPRemoveOfflineLyrics(@"spotify:all", nil);
+        runUntil(^BOOL { return all == 2; });
+        SAPRequestOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^freshPlaylistReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        stalePlaylistReply(@{@"items": @[track]}, nil);
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+        NSCAssert(received == receivedBefore, @"Remove-all must discard older pending playlist additions");
+        freshPlaylistReply(@{@"items": @[track2]}, nil);
+        runUntil(^BOOL { return received == receivedBefore + 1; });
+        NSCAssert(received == receivedBefore + 1 && [lastRequested isEqual:@[track2]],
+                  @"A fresh download after remove-all must not be blocked by the stale read");
+        holdPlaylist = NO;
+
+        // P2: Confirmed targeted track removal filters that track out of an older pending album read.
+        receivedBefore = received;
+        albumReply = nil;
+        SAPRequestOfflineLyrics(album, nil);
+        runUntil(^BOOL { return albumReply != nil; });
+        void (^staleAlbumReply)(NSArray *, NSString *) = albumReply;
+        albumReply = nil;
+        offlineStates[track] = @0;
+        SAPRemoveOfflineLyrics(track, nil);
+        runUntil(^BOOL { return removed == 6; });
+        staleAlbumReply(@[track, track2], nil);
+        runUntil(^BOOL { return received == receivedBefore + 1; });
+        NSCAssert(received == receivedBefore + 1 && [lastRequested isEqual:@[track2]],
+                  @"Older pending album read must exclude tracks confirmed removed meanwhile");
+
+        // P2: A re-download requested while removal readback is retrying cancels the stale removal.
+        offlineStates[track] = @0;
+        getItemsLagRemaining = 1;
+        NSUInteger removedBefore = removed;
+        callsBefore = getItemsCalls;
+        SAPRemoveOfflineLyrics(track, nil);
+        runUntil(^BOOL { return getItemsCalls == callsBefore + 1; });
+        SAPRequestOfflineLyrics(track, nil);
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.08]];
+        NSCAssert(removed == removedBefore, @"A fresh download supersedes an older in-flight removal readback");
+
         [NSNotificationCenter.defaultCenter removeObserver:removal];
         [NSNotificationCenter.defaultCenter removeObserver:requested];
         puts("Offline lyrics bridge tests passed");
