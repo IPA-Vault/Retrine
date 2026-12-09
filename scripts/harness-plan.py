@@ -1253,12 +1253,13 @@ def _is_new_ips(path, existing, started):
     info = path.lstat()
     if not stat.S_ISREG(info.st_mode):
         return False
-    # macOS has creation time. On filesystems without it, never take an
-    # updated pre-existing report for a new one.
+    # macOS has creation time. On filesystems without it, a newly created
+    # file's coarse mtime can trail time.time() by a kernel tick, so rely on
+    # the pre-run snapshot instead.
     created = getattr(info, "st_birthtime", None)
-    if created is None and path in existing:
-        return False
-    return (info.st_mtime if created is None else created) >= started
+    if created is None:
+        return path not in existing
+    return created >= started
 
 
 def _read_ips_report(path):

@@ -473,6 +473,63 @@ class ParallelExecution(unittest.TestCase):
         self.assertNotIn("Crash report", lyrics_block)
         self.assertNotIn("=== Unattributed crash reports:", text)
 
+    def test_parallel_host_crash_without_birthtime_survives_coarse_mtime_lag(self):
+        entries = [
+            {"name": "CrashA", "dir": "crash-a", "run": "sh harness/crash-a/build.sh && harness/crash-a/build/crash-a-bin"},
+            {"name": "FailB", "dir": "fail-b", "run": "sh harness/fail-b/build.sh && harness/fail-b/build/fail-b-bin"},
+        ]
+        with TemporaryDirectory() as tmp:
+            reports = Path(tmp) / "Library/Logs/DiagnosticReports"
+            reports.mkdir(parents=True)
+            preexisting = reports / "BeforeRun-2026-12-09.ips"
+            preexisting.write_text('{"bug_type":"309"}\n' + json.dumps({"procName": "BeforeRun"}))
+            started = threading.Barrier(2, timeout=5)
+
+            batch_started = 1_700_000_000.000
+            worker_started = 1_700_000_000.004
+            clock_ticks = iter((batch_started,))
+
+            def fake_run(command, *, output=None, cancel_event=None):
+                started.wait()
+                if "crash-a" in command:
+                    with preexisting.open("a") as f:
+                        f.write("\n")
+                    report = reports / "crash-a-bin-2026-12-09.ips"
+                    payload = {"procName": "crash-a-bin", "procPath": "/tmp/harness/crash-a/build/crash-a-bin"}
+                    report.write_text('{"bug_type":"309"}\n' + json.dumps(payload))
+                    os.utime(report, (batch_started, batch_started))
+                    return 134
+                return 1
+
+            real_lstat = Path.lstat
+
+            def lstat_without_birthtime(path):
+                st = real_lstat(path)
+                if path.suffix == ".ips":
+                    return SimpleNamespace(st_mode=st.st_mode, st_mtime=st.st_mtime)
+                return st
+
+            out = io.StringIO()
+            with patch.dict(planner.os.environ, HOME=tmp, GITHUB_STEP_SUMMARY=""), \
+                    patch.object(planner, "HARNESSES", entries), \
+                    patch.object(planner, "check_preference_lock_coverage"), \
+                    patch.object(planner, "harness_locks", return_value=nullcontext()), \
+                    patch.object(planner, "run_harness", side_effect=fake_run), \
+                    patch.object(planner.time, "time", side_effect=lambda: next(clock_ticks, worker_started)), \
+                    patch.object(Path, "lstat", lstat_without_birthtime), \
+                    patch.object(planner, "CRASH_REPORT_WAIT_SECONDS", 0.1), \
+                    patch.object(planner, "CRASH_REPORT_QUIET_SECONDS", 0.02), \
+                    patch.object(planner, "CRASH_REPORT_POLL_SECONDS", 0.01), \
+                    redirect_stdout(out):
+                rc = planner.cmd_run(SimpleNamespace(names=["CrashA,FailB"], shard="unit", jobs=2))
+
+        self.assertEqual(rc, 1)
+        text = out.getvalue()
+        crasha_block = text.split("=== CrashA: ", 1)[1].split("=== CrashA: FAIL", 1)[0]
+        self.assertIn("Process: crash-a-bin", crasha_block)
+        self.assertNotIn("BeforeRun", text)
+        self.assertNotIn("=== Unattributed crash reports:", text)
+
 
 class GlobalSelection(unittest.TestCase):
     def setUp(self):
