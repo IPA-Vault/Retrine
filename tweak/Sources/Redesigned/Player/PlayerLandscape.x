@@ -519,6 +519,8 @@ void SGRPlayerShowLandscape(BOOL show) {
         SGRAnimate(SGRMotionFade, ^{ window.alpha = 0; }, ^(BOOL finished) {
             [(SGRLandscapeLyricsController *)window.rootViewController retireLyrics];
             window.hidden = YES;
+            // The screen goes with the window, and its lines' display link with it.
+            window.rootViewController = nil;
             [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
             if (sg_window) return;
             for (UIWindow *other in scene.windows) {
