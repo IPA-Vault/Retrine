@@ -31,6 +31,7 @@
 // beside it shows the lyrics or the queue (PlayerQueue.m's list) for as long as the player is that wide, whatever the
 // lyrics glyph says: the glyph and the footer's queue glyph only pick which. It holds in either orientation: on iPad
 // the landscape screen of PlayerLandscape.x never goes up (iPhone only), so a turn only lays the columns out again.
+#import <objc/message.h>
 #import <UIKit/UIGestureRecognizerSubclass.h>
 #import "Core/SGCore.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
@@ -209,15 +210,8 @@ static void replaceCoverList(BOOL replaced) {
     SGRPlayerRefreshCoverSpin();
 }
 
-// Restore the actual floating unit we faded to full visibility, keeping its fade distinguishable from Spotify's own.
-static void fadeFloating(BOOL faded) {
-    UIView *unit = faded ? sg_floating.viewIfLoaded : nil;
-    if (unit != sg_fadedFloating) {
-        sg_fadedFloating.alpha = 1;
-        sg_fadedFloating = unit;
-    }
-    if (unit) unit.alpha = 0;
-}
+static void fadeFloating(BOOL faded);
+static void syncFadedFloating(void);
 
 #pragma mark - the wide player's control column
 
@@ -1730,13 +1724,17 @@ static void answerLyricsOnOpen(UIView *host) {
 // animating, since the frames it is measured from have just changed.
 static void replace(void) {
     UIView *host = sg_host;
-    if (!host || sg_moving || sg_placingColumn) return;   // a pass in the middle of the transition would cut it short
+    if (!host || sg_moving || sg_placingColumn) {   // a pass in the middle of the transition would cut it short
+        syncFadedFloating();
+        return;
+    }
     if (wideIn(host)) {
         if (placeWide(host)) {
             answerLyricsOnOpen(host);
             return;
         }
         if (!sg_open) {
+            fadeFloating(NO);
             answerLyricsOnOpen(host);
             return;
         }
@@ -1745,7 +1743,10 @@ static void replace(void) {
     }
     answerLyricsOnOpen(host);
     SGRLyricsLayout l = layoutIn(host, NO);
-    if (sg_open && !l.ok) return;
+    if (sg_open && !l.ok) {
+        fadeFloating(sg_open && !sg_wide);
+        return;
+    }
     placeTitleRow(l);
     fadeFloating(sg_open);
     if (!sg_open) return;
@@ -1843,10 +1844,170 @@ static void replace(void) {
 }
 %end
 
+static BOOL unitAttachedToLivePlayer(UIViewController *unit) {
+    UIView *view = unit.viewIfLoaded;
+    if (!view || !view.window) return NO;
+    UIView *host = sg_host;
+    if (host && host.window && (view.window != host.window || ![view isDescendantOfView:host])) return NO;
+    return YES;
+}
+
+@interface SGRLyricsUnitWindowBox : NSObject
+@property (nonatomic, weak) UIViewController *unit;
+@property (nonatomic) BOOL isFloating;
+@end
+@implementation SGRLyricsUnitWindowBox @end
+
+static char kLyricsUnitWinKey, kLyricsUnitWinClsKey;
+static UIView *informationUnitLaidOut(UIViewController *unit);
+
+static UIViewController *findAttachedLyricsUnitIn(UIView *root, Class unitClass) {
+    if (!root || !unitClass) return nil;
+    UIResponder *next = root.nextResponder;
+    if ([next isKindOfClass:unitClass] && ((UIViewController *)next).viewIfLoaded == root
+        && unitAttachedToLivePlayer((UIViewController *)next)) {
+        return (UIViewController *)next;
+    }
+    for (UIView *child in root.subviews) {
+        UIViewController *found = findAttachedLyricsUnitIn(child, unitClass);
+        if (found) return found;
+    }
+    return nil;
+}
+
+static UIViewController *resolveLiveLyricsUnit(UIView *host, Class unitClass) {
+    if (!host || !host.window || !unitClass) return nil;
+    return findAttachedLyricsUnitIn(host, unitClass);
+}
+
+static void publishInfoUnit(UIViewController *unit) {
+    UIView *title = informationUnitLaidOut(unit);
+    static Class ordinaryInfo;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ ordinaryInfo = NSClassFromString(@"_TtC20NowPlaying_ModesImpl23InformationElementsUnit"); });
+    if (title && ordinaryInfo && [unit isKindOfClass:ordinaryInfo]) SGRPlayerMenuInTitleRow(title);
+}
+
+static void resolveOutgoingLyricsUnit(UIViewController *unit, BOOL isFloating) {
+    if (isFloating) {
+        if (sg_floating == unit || !unitAttachedToLivePlayer(sg_floating)) {
+            static Class floatingClass;
+            static dispatch_once_t once;
+            dispatch_once(&once, ^{ floatingClass = NSClassFromString(@"_TtC20NowPlaying_ModesImpl20FloatingElementsUnit"); });
+            UIViewController *live = resolveLiveLyricsUnit(sg_host, floatingClass);
+            if (sg_floating == unit || live != sg_floating) {
+                sg_floating = live;
+                replace();
+            }
+        }
+        return;
+    }
+    if (sg_info == unit || !unitAttachedToLivePlayer(sg_info)) {
+        UIViewController *live = resolveLiveLyricsUnit(sg_host, unit.class);
+        if (live) publishInfoUnit(live);
+        else if (sg_info == unit) sg_info = nil;
+    }
+}
+
+static void lyricsUnitDidMoveToWindow(UIViewController *unit, BOOL isFloating) {
+    if (!unit) return;
+    if (unitAttachedToLivePlayer(unit)) {
+        if (isFloating) {
+            sg_floating = unit;
+            replace();
+        } else {
+            publishInfoUnit(unit);
+        }
+        return;
+    }
+    resolveOutgoingLyricsUnit(unit, isFloating);
+}
+
+static void lyricsUnitDidDisappear(UIViewController *unit, BOOL isFloating) {
+    if (!unit || unitAttachedToLivePlayer(unit)) return;
+    resolveOutgoingLyricsUnit(unit, isFloating);
+}
+
+static void clearLyricsUnitWindow(UIView *view, UIViewController *unit) {
+    if (!view) return;
+    SGRLyricsUnitWindowBox *box = objc_getAssociatedObject(view, &kLyricsUnitWinKey);
+    if (box && (!unit || box.unit == unit)) box.unit = nil;
+}
+
+static void watchLyricsUnitWindow(UIViewController *unit, BOOL isFloating) {
+    UIView *view = unit.viewIfLoaded;
+    if (!view) return;
+    SGRLyricsUnitWindowBox *box = objc_getAssociatedObject(view, &kLyricsUnitWinKey);
+    if (!box) {
+        box = [SGRLyricsUnitWindowBox new];
+        objc_setAssociatedObject(view, &kLyricsUnitWinKey, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    box.unit = unit;
+    box.isFloating = isFloating;
+
+    SEL sel = @selector(didMoveToWindow);
+    Class reported = view.class;
+    const char *reportedName = class_getName(reported);
+    if (strncmp(reportedName, "_Tt", 3) == 0 || strchr(reportedName, '.') != NULL) {
+        if (objc_getAssociatedObject(reported, &kLyricsUnitWinClsKey)) return;
+        Method inherited = class_getInstanceMethod(reported, sel);
+        if (!inherited) return;
+        Method own = NULL;
+        unsigned int count = 0;
+        Method *methods = class_copyMethodList(reported, &count);
+        for (unsigned int i = 0; i < count; i++) {
+            if (method_getName(methods[i]) == sel) { own = methods[i]; break; }
+        }
+        free(methods);
+        IMP replaced = own ? method_getImplementation(own) : NULL;
+        IMP imp = imp_implementationWithBlock(^(UIView *selfView) {
+            if (replaced) {
+                ((void (*)(id, SEL))replaced)(selfView, sel);
+            } else {
+                struct objc_super sup = { selfView, class_getSuperclass(reported) };
+                ((void (*)(struct objc_super *, SEL))objc_msgSendSuper)(&sup, sel);
+            }
+            SGRLyricsUnitWindowBox *b = objc_getAssociatedObject(selfView, &kLyricsUnitWinKey);
+            if (b.unit && b.unit.viewIfLoaded == selfView) lyricsUnitDidMoveToWindow(b.unit, b.isFloating);
+        });
+        if (own) method_setImplementation(own, imp);
+        else if (!class_addMethod(reported, sel, imp, method_getTypeEncoding(inherited))) return;
+        objc_setAssociatedObject(reported, &kLyricsUnitWinClsKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+
+    static const char *const kPrefix = "SGRLyricsUnitWin_";
+    Class current = object_getClass(view);
+    for (Class c = current; c; c = class_getSuperclass(c)) {
+        if (strncmp(class_getName(c), kPrefix, strlen(kPrefix)) == 0) return;
+    }
+    const char *name = class_getName(current);
+    if (strncmp(name, "NSKVONotifying_", 15) == 0) return;
+    NSString *subName = [NSString stringWithFormat:@"%s%s", kPrefix, name];
+    Class sub = objc_getClass(subName.UTF8String);
+    if (!sub) {
+        sub = objc_allocateClassPair(current, subName.UTF8String, 0);
+        if (!sub) return;
+        Method m = class_getInstanceMethod(current, sel);
+        IMP imp = imp_implementationWithBlock(^(UIView *selfView) {
+            struct objc_super sup = { selfView, current };
+            ((void (*)(struct objc_super *, SEL))objc_msgSendSuper)(&sup, sel);
+            SGRLyricsUnitWindowBox *b = objc_getAssociatedObject(selfView, &kLyricsUnitWinKey);
+            if (b.unit && b.unit.viewIfLoaded == selfView) lyricsUnitDidMoveToWindow(b.unit, b.isFloating);
+        });
+        if (m) class_addMethod(sub, sel, imp, method_getTypeEncoding(m));
+        class_addMethod(sub, @selector(class), imp_implementationWithBlock(^Class(id selfView) { return reported; }), "#@:");
+        objc_registerClassPair(sub);
+    }
+    object_setClass(view, sub);
+}
+
 // The ordinary player's units and the AI DJ's (DJMInformationUnitViewController, DJMDurationElementsUnit, which
 // hold the same title row and progress bar) are measured the same way, so the DJ's player has these lyrics too.
 // The title's arranged view, nil when the row has no title yet.
 static UIView *informationUnitLaidOut(UIViewController *unit) {
+    watchLyricsUnitWindow(unit, NO);
+    if (!unitAttachedToLivePlayer(unit)) return nil;
     sg_info = unit;
     UIView *host = unit.viewIfLoaded;
     // The title and the artist are two labels of one arranged element view, which is what moves.
@@ -1895,8 +2056,61 @@ static void durationUnitLaidOut(UIViewController *unit) {
     replace();
 }
 
+// Restore the actual floating unit we faded to full visibility, keeping its fade distinguishable from Spotify's own.
+static void fadeFloating(BOOL faded) {
+    UIView *unit = nil;
+    if (faded) {
+        if (unitAttachedToLivePlayer(sg_floating)) {
+            unit = sg_floating.viewIfLoaded;
+        } else {
+            static Class floatingClass;
+            static dispatch_once_t once;
+            dispatch_once(&once, ^{ floatingClass = NSClassFromString(@"_TtC20NowPlaying_ModesImpl20FloatingElementsUnit"); });
+            UIViewController *live = resolveLiveLyricsUnit(sg_host, floatingClass);
+            if (live) {
+                sg_floating = live;
+                unit = live.viewIfLoaded;
+            }
+        }
+    }
+    if (unit != sg_fadedFloating) {
+        sg_fadedFloating.alpha = 1;
+        sg_fadedFloating = unit;
+    }
+    if (unit) unit.alpha = 0;
+}
+
+static void syncFadedFloating(void) {
+    if (!sg_host) {
+        fadeFloating(NO);
+        return;
+    }
+    if (sg_fadedFloating && (!sg_open || sg_wide || !unitAttachedToLivePlayer(sg_floating) || sg_floating.viewIfLoaded != sg_fadedFloating)) {
+        fadeFloating(sg_open && !sg_wide);
+    }
+}
+
 // The ordinary player's ⋯ beside its title (PlayerMenu.m); the AI DJ's keeps its own in its header.
 %hook _TtC20NowPlaying_ModesImpl23InformationElementsUnit
+- (void)setView:(UIView *)view {
+    UIView *oldView = ((UIViewController *)self).viewIfLoaded;
+    if (oldView && oldView != view) clearLyricsUnitWindow(oldView, (UIViewController *)self);
+    %orig;
+    watchLyricsUnitWindow((UIViewController *)self, NO);
+}
+- (void)viewDidLoad {
+    %orig;
+    watchLyricsUnitWindow((UIViewController *)self, NO);
+}
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    watchLyricsUnitWindow((UIViewController *)self, NO);
+    lyricsUnitDidMoveToWindow((UIViewController *)self, NO);
+}
+- (void)viewDidDisappear:(BOOL)animated {
+    %orig;
+    lyricsUnitDidDisappear((UIViewController *)self, NO);
+}
 - (void)viewDidLayoutSubviews {
     %orig;
     UIView *title = informationUnitLaidOut((UIViewController *)self);
@@ -1955,8 +2169,30 @@ static void durationUnitLaidOut(UIViewController *unit) {
 // room the lines take, so they go while the lines are up. The row keeps its height: the rest of the
 // bottom stack stays where it was, which is the whole point of lifting only the title out of it.
 %hook _TtC20NowPlaying_ModesImpl20FloatingElementsUnit
+- (void)setView:(UIView *)view {
+    UIView *oldView = ((UIViewController *)self).viewIfLoaded;
+    if (oldView && oldView != view) clearLyricsUnitWindow(oldView, (UIViewController *)self);
+    %orig;
+    watchLyricsUnitWindow((UIViewController *)self, YES);
+    if (oldView && oldView != view && sg_floating == (UIViewController *)self) replace();
+}
+- (void)viewDidLoad {
+    %orig;
+    watchLyricsUnitWindow((UIViewController *)self, YES);
+}
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    watchLyricsUnitWindow((UIViewController *)self, YES);
+    lyricsUnitDidMoveToWindow((UIViewController *)self, YES);
+}
+- (void)viewDidDisappear:(BOOL)animated {
+    %orig;
+    lyricsUnitDidDisappear((UIViewController *)self, YES);
+}
 - (void)viewDidLayoutSubviews {
     %orig;
+    watchLyricsUnitWindow((UIViewController *)self, YES);
+    if (!unitAttachedToLivePlayer((UIViewController *)self)) return;
     sg_floating = (UIViewController *)self;
     replace();
 }

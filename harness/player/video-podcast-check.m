@@ -85,11 +85,11 @@ static BOOL vp_onScreen;
 @interface _TtC28NowPlaying_ContentLayersImpl31VerticalVideoCellImplementation : VPPhoneView @end
 @implementation _TtC28NowPlaying_ContentLayersImpl31VerticalVideoCellImplementation @end
 @interface SPTVideoSurfaceImpl : VPPhoneView
-@property (nonatomic, getter=isAttached) BOOL attached;
+@property (nonatomic) BOOL isAttached;
 - (void)setAttachedSilently:(BOOL)attached;
 @end
 @implementation SPTVideoSurfaceImpl
-- (void)setAttachedSilently:(BOOL)attached { _attached = attached; }
+- (void)setAttachedSilently:(BOOL)attached { _isAttached = attached; }
 - (UIView *)superview {
     if (!NSThread.isMainThread) vp_offMainUIKitAccess = YES;
     return [super superview];
@@ -414,11 +414,11 @@ int main(void) {
         _TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl *videoCell =
             [[_TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl alloc] initWithFrame:player.bounds];
         SPTVideoSurfaceImpl *surface = [[SPTVideoSurfaceImpl alloc] initWithFrame:CGRectMake(0, 100, size.width, 220)];
-        surface.attached = NO;
+        surface.isAttached = NO;
         [videoCell addSubview:surface];
         [player insertSubview:videoCell atIndex:0];
         // Late attach on mounted surface triggers hook automatically.
-        surface.attached = YES;
+        surface.isAttached = YES;
         drainQueue();
         CGFloat videoBottom = CGRectGetMaxY([surface convertRect:surface.bounds toView:player]);
         CGFloat stackTop = CGRectGetMinY([stack convertRect:stack.bounds toView:player]);
@@ -427,7 +427,7 @@ int main(void) {
 
         // A1 + A5 detach: detaching surface while RETAINING visible HorizontalVideoCellImpl pager cell restores full
         // audio rhythm automatically (no manual SGRPlayerLowerRow call).
-        surface.attached = NO;
+        surface.isAttached = NO;
         drainQueue();
         artistBottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
         barMid = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
@@ -440,7 +440,7 @@ int main(void) {
         // A1-1: Attaching SPTVideoSurfaceImpl while HorizontalVideoCellImpl.alpha == 0 keeps audio rhythm intact;
         // revealing the cell via videoCell.alpha = 1 WITHOUT manual SGRPlayerLowerRow engages the clamp.
         videoCell.alpha = 0;
-        surface.attached = YES;
+        surface.isAttached = YES;
         drainQueue();
         artistBottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
         barMid = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
@@ -468,7 +468,7 @@ int main(void) {
 
         // A1-2: Calling videoSurfaceDidAttachVideo: off the main thread marshals to main without off-main UIKit access.
         videoCell.alpha = 1;
-        surface.attached = NO;
+        surface.isAttached = NO;
         drainQueue();
         vp_offMainUIKitAccess = NO;
         [surface setAttachedSilently:YES];

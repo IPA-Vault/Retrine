@@ -25,7 +25,7 @@ f_layout = footer[footer.index("#pragma mark - lower down"):footer.index("static
 f_hooks_start = footer.index("%group SGRFooterVideoHooks")
 f_hooks_end = footer.index("%ctor", f_hooks_start)
 f_hooks = footer[f_hooks_start:f_hooks_end]
-(out / "vp-footer-hooks.x").write_text(f_hooks + "\n%ctor {\n    %init(SGRFooterVideoHooks);\n    Class surfaceClass = NSClassFromString(@\"SPTVideoSurfaceImpl\");\n    if (surfaceClass && class_getInstanceMethod(surfaceClass, @selector(setAttached:))) %init(SGRFooterVideoAttachedHook);\n}\n")
+(out / "vp-footer-hooks.x").write_text(f_hooks + "\n%ctor {\n    %init(SGRFooterVideoHooks);\n    Class surfaceClass = NSClassFromString(@\"SPTVideoSurfaceImpl\");\n    if (surfaceClass && class_getInstanceMethod(surfaceClass, @selector(setIsAttached:))) %init(SGRFooterVideoAttachedHook);\n}\n")
 
 controls = (player / "PlayerControls.x").read_text()
 c_ids = controls[controls.index("static NSString *const kSliderID"):controls.index("static void watchSlider(")]

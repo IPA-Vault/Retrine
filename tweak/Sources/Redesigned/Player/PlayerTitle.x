@@ -164,7 +164,9 @@ static BOOL sg_videoActive;
 static BOOL (^sg_videoTap)(void);
 static void (^sg_floatingObserver)(void);
 static BOOL sg_inDJBind, sg_inVideoSet, sg_inFloatingNotify;
+static BOOL sg_pendingFloatingNotify, sg_pendingPageClosing, sg_floatingFollowUpScheduled;
 static BOOL sg_lastDJActive, sg_lastVideoMounted, sg_lastPageOpen;
+static BOOL sg_videoSlotReady, sg_lastVideoSlotReady;
 static CGRect sg_lastDJWindowRect = {{0, 0}, {0, 0}};
 static __weak UIStackView *sg_lastObservedRow;
 
@@ -719,11 +721,13 @@ static void widenRow(UIView *titleView, UILabel *title, CGFloat markRoom) {
         && rowVisible && title.text.length > 0
         && sg_djHolder && sg_djFooter && sg_djFooter.window && win == sg_djFooter.window
         && !sg_djFooter.hidden && sg_djFooter.alpha > 0.01;
-    BOOL videoEligible = !sg_titleIsDJ && !pageOpen && !SGRPlayerTwoColumns() && phonePortrait && rowVisible
+    BOOL videoSlotEligible = !sg_titleIsDJ && !pageOpen && !SGRPlayerTwoColumns() && phonePortrait && rowVisible;
+    BOOL videoEligible = videoSlotEligible
         && sg_videoSwitchControl && sg_videoTap && win == sg_videoSwitchControl.window;
     SGRTitleAuxKind wantAux = djEligible ? SGRTitleAuxDJ : videoEligible ? SGRTitleAuxVideo : SGRTitleAuxNone;
     CGFloat auxWidth = 0;
     CGFloat avail = rtl ? CGRectGetMaxX(own) - edge : edge - CGRectGetMinX(own);
+    sg_videoSlotReady = videoSlotEligible && avail >= kAuxSlotWidth + kMinTitleWidth;
     if (wantAux != SGRTitleAuxNone && avail >= kAuxSlotWidth + kMinTitleWidth) {
         auxWidth = kAuxSlotWidth;
         sg_auxKind = wantAux;
@@ -791,6 +795,7 @@ static void placeMark(SGRTitleMark *mark, UIView *titleView, UILabel *title) {
 }
 
 static void placeRowNow(void) {
+    sg_videoSlotReady = NO;
     UIView *titleView = sg_titleView, *artistView = sg_artistView;
     UILabel *title = sg_titleLabel;
     UIView *container = titleView.superview;
@@ -878,6 +883,37 @@ static void placeRowNow(void) {
     if (shown) placeMark(mark, titleView, title);
 }
 
+static void schedulePendingFloatingNotify(void);
+
+static void notifyFloatingObserverNow(BOOL pageClosing) {
+    if (sg_inVideoSet || sg_inFloatingNotify || !sg_floatingObserver) {
+        sg_pendingFloatingNotify = YES;
+        sg_pendingPageClosing |= pageClosing;
+        return;
+    }
+    sg_inFloatingNotify = YES;
+    sg_floatingObserver();
+    sg_inFloatingNotify = NO;
+    if (pageClosing) {
+        sg_pendingFloatingNotify = YES;
+        sg_pendingPageClosing = NO;
+    }
+    if (sg_pendingFloatingNotify) schedulePendingFloatingNotify();
+}
+
+static void schedulePendingFloatingNotify(void) {
+    if (!sg_pendingFloatingNotify || sg_floatingFollowUpScheduled || !sg_floatingObserver) return;
+    sg_floatingFollowUpScheduled = YES;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        sg_floatingFollowUpScheduled = NO;
+        if (!sg_pendingFloatingNotify || sg_inVideoSet || sg_inFloatingNotify || !sg_floatingObserver) return;
+        BOOL pageClosing = sg_pendingPageClosing;
+        sg_pendingFloatingNotify = NO;
+        sg_pendingPageClosing = NO;
+        notifyFloatingObserverNow(pageClosing);
+    });
+}
+
 // Once at a time: placing the row lays the container out, which would place it again.
 static void placeRow(void) {
     if (sg_placing) return;
@@ -897,38 +933,47 @@ static void placeRow(void) {
     UIStackView *currentRow = (UIStackView *)arrangedHolder(sg_titleView, nil).superview;
     if (![currentRow isKindOfClass:UIStackView.class]) currentRow = nil;
     BOOL nowVideoMounted = (sg_auxKind == SGRTitleAuxVideo && sg_auxValid && sg_videoButton.superview == sg_auxRow);
+    BOOL nowVideoSlotReady = sg_videoSlotReady;
     BOOL pageOpen = SGRPlayerPageOpen();
     BOOL pageClosing = !pageOpen && sg_lastPageOpen;
-    BOOL floatingChanged = (nowVideoMounted != sg_lastVideoMounted) || (currentRow != sg_lastObservedRow) || (pageOpen != sg_lastPageOpen);
+    BOOL externalEdge = (nowVideoSlotReady && !sg_lastVideoSlotReady)
+        || (currentRow != sg_lastObservedRow) || (pageOpen != sg_lastPageOpen);
+    BOOL mountEdge = (nowVideoMounted != sg_lastVideoMounted);
     sg_lastVideoMounted = nowVideoMounted;
+    sg_lastVideoSlotReady = nowVideoSlotReady;
     sg_lastObservedRow = currentRow;
     sg_lastPageOpen = pageOpen;
-    if (floatingChanged && !sg_inVideoSet && !sg_inFloatingNotify && sg_floatingObserver) {
-        sg_inFloatingNotify = YES;
-        sg_floatingObserver();
-        sg_inFloatingNotify = NO;
-        if (pageClosing) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (!sg_inVideoSet && !sg_inFloatingNotify && sg_floatingObserver) {
-                    sg_inFloatingNotify = YES;
-                    sg_floatingObserver();
-                    sg_inFloatingNotify = NO;
-                }
-            });
+    if (sg_inVideoSet) {
+        if (externalEdge) {
+            sg_pendingFloatingNotify = YES;
+            sg_pendingPageClosing |= pageClosing;
+        }
+    } else if (externalEdge || mountEdge) {
+        if (sg_inFloatingNotify) {
+            sg_pendingFloatingNotify = YES;
+            sg_pendingPageClosing |= pageClosing;
+        } else if (sg_floatingObserver) {
+            notifyFloatingObserverNow(pageClosing);
         }
     }
 }
 
 BOOL SGRPlayerTitleSetVideoSwitch(UIControl *control, BOOL videoActive, BOOL (^onTap)(void)) {
-    // Still no switch: nothing for the row to place again.
-    if (!control && !onTap && !sg_videoSwitchControl && !sg_videoTap) return NO;
+    // Still no switch and nothing mounted: nothing for the row to place again.
+    if (!control && !onTap && !sg_videoSwitchControl && !sg_videoTap
+        && sg_auxKind != SGRTitleAuxVideo && !sg_videoButton.superview && !sg_lastVideoMounted) {
+        if (sg_pendingFloatingNotify && !sg_inFloatingNotify) schedulePendingFloatingNotify();
+        return NO;
+    }
     sg_videoSwitchControl = control;
     sg_videoActive = videoActive;
     sg_videoTap = [onTap copy];
     sg_inVideoSet = YES;
     placeRow();
     sg_inVideoSet = NO;
-    return sg_auxKind == SGRTitleAuxVideo && sg_auxValid && sg_videoButton != nil && sg_videoButton.superview == sg_auxRow && !sg_videoButton.hidden;
+    BOOL mounted = sg_auxKind == SGRTitleAuxVideo && sg_auxValid && sg_videoButton != nil && sg_videoButton.superview == sg_auxRow && !sg_videoButton.hidden;
+    if (sg_pendingFloatingNotify && !sg_inFloatingNotify) schedulePendingFloatingNotify();
+    return mounted;
 }
 
 void SGRPlayerTitleSetFloatingObserver(void (^observer)(void)) {

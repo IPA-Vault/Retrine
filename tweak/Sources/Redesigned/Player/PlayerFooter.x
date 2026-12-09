@@ -2209,7 +2209,7 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
 
 %group SGRFooterVideoAttachedHook
 %hook SPTVideoSurfaceImpl
-- (void)setAttached:(BOOL)attached {
+- (void)setIsAttached:(BOOL)attached {
     %orig;
     refreshVideoRhythmForSurface((UIView *)self);
 }
@@ -2221,7 +2221,7 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
     %init;
     %init(SGRFooterVideoHooks);
     Class surfaceClass = NSClassFromString(@"SPTVideoSurfaceImpl");
-    if (surfaceClass && class_getInstanceMethod(surfaceClass, @selector(setAttached:))) %init(SGRFooterVideoAttachedHook);
+    if (surfaceClass && class_getInstanceMethod(surfaceClass, @selector(setIsAttached:))) %init(SGRFooterVideoAttachedHook);
     [NSNotificationCenter.defaultCenter addObserverForName:SGRConnectEntityChanged object:nil queue:nil usingBlock:^(NSNotification *note) {
         if (NSThread.isMainThread) requestRoute(YES);
         else dispatch_async(dispatch_get_main_queue(), ^{ requestRoute(YES); });
