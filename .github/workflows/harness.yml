@@ -54,6 +54,8 @@ jobs:
         run: python3 -B -m unittest discover -s scripts -p test_release_notes_en.py
       - name: Check local worktree path fallback
         run: python3 -B -m unittest discover -s scripts -p test_local_paths.py
+      - name: Check issue translation
+        run: python3 -B -m unittest discover -s scripts -p test_translate_issue.py
       - name: Select harnesses
         if: github.event_name == 'pull_request'
         id: plan
