@@ -18,6 +18,7 @@
 #import <UIKit/UIKit.h>
 #import <AVFoundation/AVFoundation.h>
 #import <CommonCrypto/CommonDigest.h>
+#import <objc/runtime.h>
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #if !SGR_COVER_BASELINE
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
@@ -52,7 +53,29 @@ NSURL *SGDataRoot(NSSearchPathDirectory directory) {
 @end
 #endif
 
-static const CGFloat kWidth = 402, kHeroHeight = 430;
+static const CGFloat kWidth = 402, kHeroHeight = 430, kRenderScale = 2;
+
+// Detached offscreen heroes inherit host screen scale (1x on headless runners or minimal bundles), while iOS devices
+// are always >= 2x (capped at 2x by AlbumHeader.x) and checkCover's per-row step limits assume 2x.
+static void pinHeroDisplayScale(Class heroClass) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        if (!heroClass) return;
+        SEL sel = @selector(traitCollection);
+        Method m = class_getInstanceMethod(heroClass, sel);
+        if (!m) return;
+        IMP orig = method_getImplementation(m);
+        IMP replacement = imp_implementationWithBlock(^UITraitCollection *(UIView *self) {
+            UITraitCollection *base = ((UITraitCollection *(*)(id, SEL))orig)(self, sel);
+            if (base.displayScale >= kRenderScale) return base;
+            return [base traitCollectionByModifyingTraits:^(id<UIMutableTraits> traits) {
+                traits.displayScale = kRenderScale;
+            }];
+        });
+        if (!class_addMethod(heroClass, sel, replacement, method_getTypeEncoding(m)))
+            method_setImplementation(m, replacement);
+    });
+}
 
 @interface UIView (SGRAlbumHero)
 - (void)followCover:(UIImageView *)source;
@@ -77,7 +100,9 @@ static Page makePage(UIImage *cover) {
     p.page.accessibilityIdentifier = @"CreativeWorkPlatform.CreativeWorkTemplateView";
     [p.page layoutIfNeeded];
     HARNESS_CHECK([p.page.subviews.firstObject isKindOfClass:SGRArtworkField.class]);
-    p.hero = [[NSClassFromString(@"SGRAlbumHero") alloc] initWithFrame:CGRectMake(0, 0, kWidth, kHeroHeight)];
+    Class heroClass = NSClassFromString(@"SGRAlbumHero");
+    pinHeroDisplayScale(heroClass);
+    p.hero = [[heroClass alloc] initWithFrame:CGRectMake(0, 0, kWidth, kHeroHeight)];
     HARNESS_CHECK(p.hero);
     [p.page addSubview:p.hero];
     p.source = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 248, 248)];
@@ -816,7 +841,9 @@ static void checkCover(NSString *name, UIImage *cover, CGFloat sharpFrom, CGFloa
         renderOf(p.hero).contents == (__bridge id)[(UIImage *)[[installedCache objectForKey:[p.hero valueForKey:@"renderKey"]] valueForKey:@"image"] CGImage]);
     CALayer *render = renderOf(p.hero);
     CGImageRef drawn = (__bridge CGImageRef)render.contents;
-    size_t wide = CGImageGetWidth(drawn);
+    size_t wide = CGImageGetWidth(drawn), minWide = (size_t)lround(kWidth * kRenderScale);
+    if (wide < minWide)
+        HARNESS_FAIL(@"%@: rendered %zu px wide (expected at least %zu px at %.0fx)", name, wide, minWide, kRenderScale);
     CGFloat scale = wide / kWidth, top = CGRectGetMinY(render.frame), side = MIN(kWidth, kHeroHeight);
     size_t high = (size_t)lround(kHeroHeight * scale), topRow = (size_t)lround(top * scale);
     if (fabs(CGRectGetMaxY(render.frame) - kHeroHeight) > 0.01 || CGImageGetHeight(drawn) != high - topRow)
