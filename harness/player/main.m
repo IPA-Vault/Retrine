@@ -2032,8 +2032,37 @@ static void loadLyrics(void) {
                             dispatch_async(dispatch_get_main_queue(), ^{
                                 [tilt layoutIfNeeded];
                                 HARNESS_CHECK(SGRPlayerCoverFrameIn(host).size.width == 345);
-                                NSLog(@"[harness] cover-strip-preview checks: 1 of 1 right -- PASS");
-                                NSLog(@"[harness] cover-strip-preview passed"); exit(0);
+                                // R1: with lyric-line OFF, a populated native preview, and no floating control,
+                                // opening portrait lyrics hides the cover pager (alpha 0); a layout pass while
+                                // open must keep the full-size reservation so closing lands on the full cover.
+                                unitSpace(NO);
+                                [self layOut];
+                                [tilt layoutIfNeeded];
+                                CGRect fullCover = SGRPlayerCoverFrameIn(host);
+                                HARNESS_CHECK(fullCover.size.width == 345 && floatingView.bounds.size.height == 0);
+                                afterState(PLAYER_GATE(SGRNowPlayingArtwork(NULL, NULL) && SGRPlayerLyricsAvailable()), ^{
+                                    SGRPlayerToggleLyrics();
+                                    afterState(PLAYER_GATE(SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning()), ^{
+                                        HARNESS_CHECK(covers.alpha == 0);
+                                        [self layOut];
+                                        [tilt setNeedsLayout];
+                                        [tilt layoutIfNeeded];
+                                        HARNESS_CHECK(CGRectEqualToRect(SGRPlayerCoverFrameIn(host), fullCover));
+                                        UIView *overlay = firstOfClass(host, @"SGRPlayerLyricsOverlay");
+                                        UIView *thumb = [overlay valueForKey:@"thumb"];
+                                        SGRPlayerToggleLyrics();
+                                        CGRect closeTarget = [host convertRect:thumb.bounds fromView:thumb];
+                                        HARNESS_CHECK(thumb && fabs(closeTarget.size.width - fullCover.size.width) < 0.5 &&
+                                                      fabs(closeTarget.size.height - fullCover.size.height) < 0.5 &&
+                                                      fabs(closeTarget.origin.x - fullCover.origin.x) < 0.5 &&
+                                                      fabs(closeTarget.origin.y - fullCover.origin.y) < 0.5);
+                                        afterState(PLAYER_GATE(!SGRPlayerLyricsOpen() && !SGRPlayerIsTransitioning() && covers.alpha == 1), ^{
+                                            HARNESS_CHECK(CGRectEqualToRect(SGRPlayerCoverFrameIn(host), fullCover));
+                                            NSLog(@"[harness] cover-strip-preview checks: 1 of 1 right -- PASS");
+                                            NSLog(@"[harness] cover-strip-preview passed"); exit(0);
+                                        });
+                                    });
+                                });
                             });
                         });
                     });

@@ -1310,7 +1310,9 @@ static void keepRoomUnderCover(UIView *host) {
     keeping = YES;
     BOOL hides = SGRPlayerHidesPreview(NO, host.bounds.size.height > host.bounds.size.width, NO);
     settlePreview(host, tilt, hides);
-    BOOL reclaim = hides && !SGRPlayerMotionShowing() && previewShowing(tilt, host) && !floatingStripHasVisibleControl(host);
+    BOOL preview = NO;
+    SGRPlayerPreviewLayers(tilt.superview, &preview);
+    BOOL reclaim = hides && !SGRPlayerMotionShowing() && preview && !floatingStripHasVisibleControl(host);
     CGRect normal = reclaim
         ? SGRPlayerNormalCover(host, tilt, CGRectGetWidth(CGRectInset(host.bounds, 3 * SGRGrid, 0))) : CGRectNull;
     SGRPlayerReserveCover(CGRectIsNull(normal) ? nil : tilt, CGRectIsNull(normal) ? 0 : normal.size.width);
