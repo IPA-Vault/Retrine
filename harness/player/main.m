@@ -4122,13 +4122,20 @@ static void installSettingsWorkProbes(void) {
         SGRHarnessReportAlbum(nil);
     });
     when(^BOOL { return motionOn() != nil; }, ^{ playerBefore = playerNow(); });
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    void (^activity)(NSNotificationName) = ^(NSNotificationName name) {
+        [center postNotificationName:name object:UIApplication.sharedApplication];
+    };
     step(0, ^{
         closedDecoder = motionOn();
+        activity(UIApplicationWillResignActiveNotification);
+        [self expect:!motionOn() && !hillsOn() step:@"resigning active removes motion from the visible card" detail:cardState()];
         [nav pushViewController:[UIViewController new] animated:NO];
         [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGRKeyPlayerAnimatedStill];
     });
     // UIKit updates the navigation stack before the covered page finishes disappearing.
     when(^BOOL { return nav.topViewController != page() && !page().viewIfLoaded.window && !nav.transitionCoordinator; }, ^{
+        activity(UIApplicationDidBecomeActiveNotification);
         [self expect:![[card() valueForKey:@"_active"] boolValue] && !motionOn() && !hillsOn() step:@"covered: no clip or hills on the card" detail:cardState()];
         [self expect:!closedDecoder step:@"covered: the preview decoder is released" detail:closedDecoder ? @"still retained" : @"released"];
         [nav popViewControllerAnimated:NO];
@@ -4661,7 +4668,45 @@ static void installSettingsWorkProbes(void) {
         NSString *color = colorName([(UIImageView *)[card() valueForKey:@"_cover"] image]);
         [self expect:[color isEqualToString:@"magenta"] && [[[card() valueForKey:@"_title"] text] isEqualToString:@"Last song F"]
                 step:@"a late last-song image cannot replace the song now shown" detail:color];
-        // A last-song lookup belongs only to the preview, not the real player.
+        // Last-song lookups belong only to the preview, not the real player.
+        SGRHarnessHoldLookups(@"spotify:track:beforeLock");
+        [NSUserDefaults.standardUserDefaults setObject:@{@"uri": @"spotify:track:beforeLock", @"title": @"Before lock",
+            @"canvas": @"https://canvas.harness/before-lock.mp4"} forKey:SGKeyLastTrack];
+        SGRHarnessClearTrack();
+        pick(SGRPlayerBackgroundAnimated);
+        SGRPlayerMotionPreview(^(BOOL found){ latePreviewCallbacks++; });
+    });
+    when(^BOOL { return SGRHarnessLookupReady(@"spotify:track:beforeLock"); }, ^{
+        activity(UIApplicationWillResignActiveNotification);
+        SGRHarnessDeliverLookups(@"spotify:track:beforeLock");
+        SGRHarnessHoldLookups(@"spotify:track:whileLocked");
+        [NSUserDefaults.standardUserDefaults setObject:@{@"uri": @"spotify:track:whileLocked", @"title": @"While locked",
+            @"canvas": @"https://canvas.harness/while-locked.mp4"} forKey:SGKeyLastTrack];
+        SGRHarnessClearTrack();
+    });
+    step(0, ^{
+        [self expect:[[[card() valueForKey:@"_title"] text] isEqual:@"Before lock"] && !SGRHarnessLookupReady(@"spotify:track:whileLocked")
+                step:@"inactive track change leaves the card and lookup untouched" detail:cardState()];
+        activity(UIApplicationDidBecomeActiveNotification);
+    });
+    when(^BOOL { return SGRHarnessLookupReady(@"spotify:track:whileLocked"); }, ^{
+        [self expect:[[[card() valueForKey:@"_title"] text] isEqual:@"While locked"] && latePreviewCallbacks == 0
+                step:@"activation requests the updated track without delivering the cancelled result" detail:cardState()];
+        SGRHarnessDeliverLookups(@"spotify:track:whileLocked");
+    });
+    when(^BOOL { return motionOn() != nil; }, ^{
+        [page() viewDidDisappear:NO];
+        Method state = class_getInstanceMethod(UIApplication.class, @selector(applicationState));
+        IMP inactive = imp_implementationWithBlock(^UIApplicationState(id app) { return UIApplicationStateInactive; });
+        IMP original = method_setImplementation(state, inactive);
+        [page() viewWillAppear:NO];
+        method_setImplementation(state, original);
+        imp_removeBlock(inactive);
+        [self expect:![[card() valueForKey:@"_active"] boolValue] && !motionOn()
+                step:@"appearance while already inactive does not start the card" detail:cardState()];
+        activity(UIApplicationDidBecomeActiveNotification);
+    });
+    when(^BOOL { return motionOn() != nil; }, ^{
         SGRHarnessHoldLookups(@"spotify:track:lastG");
         NSString *canvas = [NSString stringWithFormat:@"https://canvas.harness/closed-%d.mp4", getpid()];
         [NSUserDefaults.standardUserDefaults setObject:@{@"uri": @"spotify:track:lastG", @"title": @"Last song G", @"canvas": canvas}
