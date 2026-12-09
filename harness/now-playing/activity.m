@@ -105,7 +105,7 @@ id SGKaraokeObserveLinesKept(void (^changed)(NSNotification *)) {
 }
 static NSUInteger queueLimit;
 NSArray *SGPlayerUpcomingTracks(SPTPlayerState *state, NSUInteger limit) { queueLimit = limit; return upcoming ?: @[]; }
-id SGPlayerAdvanceRepeat(id player, id options) { return nil; }
+#include "player-state-repeat.inc"
 SGSleepTimerMode SGSleepTimerCurrentMode(void) { return sleepEnd ? SGSleepTimerAtTime : SGSleepTimerOff; }
 NSDate *SGSleepTimerEnd(void) { return sleepEnd; }
 void SGSetSleepTimer(SGSleepTimerMode mode, NSTimeInterval seconds) {}
@@ -411,6 +411,57 @@ static void explicitBadgeUpdates(void) {
     [defaults setVolatileDomain:@{} forName:NSArgumentDomain];
 }
 
+static void panelRepeatAction(void) {
+    extern BOOL harnessPlaying, harnessRepeatContext, harnessRepeatTrack;
+    extern NSMutableArray<NSDictionary *> *harnessCombinedRepeatCalls;
+    extern NSMutableArray<NSString *> *harnessLegacyRepeatCalls;
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [defaults setVolatileDomain:@{SGKeyLiveActivityView: @(SGLiveActivityPanel)} forName:NSArgumentDomain];
+    app = [HarnessActivityApp new];
+    app.applicationState = UIApplicationStateActive;
+    harnessPlaying = YES;
+    harnessRepeatContext = NO;
+    harnessRepeatTrack = NO;
+    [harnessCombinedRepeatCalls removeAllObjects];
+    [harnessLegacyRepeatCalls removeAllObjects];
+    harnessReport(@"repeat-track", @"Repeat Song");
+    SGSetLiveActivityEnabled(YES);
+    refresh();
+    check(sentRepeatMode == 0, @"panel repeat starts off");
+
+    NSArray<NSArray<NSNumber *> *> *steps = @[
+        @[@YES, @NO, @1],
+        @[@YES, @YES, @2],
+        @[@NO, @NO, @0],
+    ];
+    for (NSUInteger i = 0; i < steps.count; i++) {
+        if (i == 1) app.applicationState = UIApplicationStateBackground;
+        NSUInteger beforeCombined = harnessCombinedRepeatCalls.count;
+        [center postNotificationName:@"SGLiveActivityAction" object:@"repeat"];
+        HARNESS_AWAIT(harnessCombinedRepeatCalls.count == beforeCombined + 1);
+        NSDictionary *sent = harnessCombinedRepeatCalls.lastObject;
+        check([sent[@"repeatingContext"] isEqual:steps[i][0]] &&
+              [sent[@"repeatingTrack"] isEqual:steps[i][1]] &&
+              sent[@"logging"] == NSNull.null,
+              [NSString stringWithFormat:@"panel repeat step %lu uses combined setOptions:loggingParams: API", (unsigned long)i + 1]);
+        check(harnessLegacyRepeatCalls.count == 0,
+              [NSString stringWithFormat:@"panel repeat step %lu never calls legacy repeat setters", (unsigned long)i + 1]);
+        harnessRepeatContext = steps[i][0].boolValue;
+        harnessRepeatTrack = steps[i][1].boolValue;
+        harnessReport(@"repeat-track", @"Repeat Song");
+        NSInteger expectedMode = steps[i][2].integerValue;
+        HARNESS_AWAIT(sentRepeatMode == expectedMode);
+        check(sentRepeatMode == expectedMode,
+              [NSString stringWithFormat:@"panel repeat step %lu updates card repeatMode to %ld", (unsigned long)i + 1, (long)expectedMode]);
+    }
+
+    SGSetLiveActivityEnabled(NO);
+    harnessPlaying = harnessRepeatContext = harnessRepeatTrack = NO;
+    app = nil;
+    [defaults setVolatileDomain:@{} forName:NSArgumentDomain];
+}
+
 void activityChecks(void) {
     [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGKeyLiveActivityTranslation: @YES} forName:NSArgumentDomain];
     harnessLanguage = @"en";
@@ -467,4 +518,5 @@ void activityChecks(void) {
     SGSetLiveActivityEnabled(NO);
     cardDeadlines();
     explicitBadgeUpdates();
+    panelRepeatAction();
 }

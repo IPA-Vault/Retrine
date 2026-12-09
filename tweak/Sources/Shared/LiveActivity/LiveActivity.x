@@ -89,6 +89,7 @@ static BOOL sg_armedPaused;
 static NSString *sg_armedTrack;
 static NSArray<NSString *> *sg_armedQueue;
 static NSString *sg_shown;
+static NSInteger sg_sentRepeatMode = -1;
 static NSString *sg_missingLyrics;
 static NSDate *sg_lastStart;
 static NSDate *sg_lastSent;
@@ -503,13 +504,22 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
         @(withoutLyrics).stringValue, @(colors).stringValue, accent ?: @"", progressBar ? @"1" : @"0", showExplicit ? @"1" : @"0", nil];
     for (NSUInteger i = 0; i < titles.count; i++) [parts addObject:[NSString stringWithFormat:@"%@\t%@\t%@", titles[i], artists[i], uris[i]]];
     NSTimeInterval wait = send([parts componentsJoinedByString:@"\n"], ^BOOL {
-        return [SGLiveActivityBridge showWithView:view paused:paused line:line nextLine:next titles:titles artists:artists uris:uris
+        BOOL ok = [SGLiveActivityBridge showWithView:view paused:paused line:line nextLine:next titles:titles artists:artists uris:uris
                                         tab:tab title:title artist:artist shuffle:shuffle repeatMode:repeatMode
                                    timerEnd:sleepEnd timerEndOfTrack:sleepMode == SGSleepTimerEndOfTrack
                             timerEndOfAlbum:sleepMode == SGSleepTimerEndOfAlbum
                                        tint:tint trackStart:trackStart trackEnd:trackEnd pausedAt:pausedAt translation:translation
                                       cover:cover textSize:textSize alignment:alignment noLyrics:noLyrics
                               withoutLyrics:withoutLyrics colors:colors accent:accent progressBar:progressBar explicitBadge:showExplicit];
+        if (ok) {
+            if (panel && repeatMode != sg_sentRepeatMode) {
+                sg_sentRepeatMode = repeatMode;
+                SGLog(@"live activity: card repeatMode=%ld shuffle=%d", (long)repeatMode, (int)shuffle);
+            } else if (!panel) {
+                sg_sentRepeatMode = -1;
+            }
+        }
+        return ok;
     });
     sg_armedMs = position;
     sg_armedSpeed = (isfinite(rate) && rate > 0) ? rate : 1;
@@ -693,6 +703,7 @@ void SGSetLiveActivityEnabled(BOOL on) {
         sg_timer = nil;
         clearArmed();
         sg_shown = nil;
+        sg_sentRepeatMode = -1;
         sg_lastStart = nil;
         sg_ageDeadline = nil;
         sg_absentInBackground = NO;

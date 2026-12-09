@@ -470,6 +470,14 @@ static NSDictionary *nowPlaying(void) {
     if (track.trackTitle) d[@"title"] = track.trackTitle;
     if (track.artistName) d[@"artist"] = track.artistName;
     if (track.URI) d[@"uri"] = [track.URI description];
+    if ([state respondsToSelector:@selector(contextURI)] && state.contextURI) d[@"contextURI"] = [state.contextURI description];
+    SPTPlayerOptions *options = [state respondsToSelector:@selector(options)] ? state.options : nil;
+    if (options && [options respondsToSelector:@selector(repeatingContext)] && [options respondsToSelector:@selector(repeatingTrack)]) {
+        if ([options respondsToSelector:@selector(shufflingContext)]) d[@"shuffle"] = @(options.shufflingContext);
+        d[@"repeatingContext"] = @(options.repeatingContext);
+        d[@"repeatingTrack"] = @(options.repeatingTrack);
+        d[@"repeatMode"] = @(options.repeatingTrack ? 2 : options.repeatingContext ? 1 : 0);
+    }
     d[@"position"] = @(round((state.isPaused ? state.positionAsOfTimestamp : state.position) * 10) / 10);
     d[@"duration"] = @(round(state.duration * 10) / 10);
     d[@"playing"] = @((BOOL)(state.isPlaying && !state.isPaused));
@@ -871,6 +879,15 @@ static NSDictionary<NSString *, SGCommand> *commands(void) {
                 return onMain(^id {
                     [requirePlayer() skipToNextTrackWithOptions:nil];
                     return @{};
+                });
+            },
+            // Triggers the same in-process notification as SGLiveActivityActionIntent.perform().
+            @"liveactivity.action" : ^NSDictionary *(NSDictionary *p) {
+                NSString *action = p[@"action"] ?: p[@"arg"];
+                if (!action.length) fail(@"liveactivity.action takes an action (e.g. repeat, shuffle, tab:0)");
+                return onMain(^id {
+                    [NSNotificationCenter.defaultCenter postNotificationName:@"SGLiveActivityAction" object:action];
+                    return @{@"action" : action};
                 });
             },
             @"tab" : ^NSDictionary *(NSDictionary *p) {

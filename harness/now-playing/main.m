@@ -83,6 +83,10 @@ double harnessDuration;
 - (BOOL)repeatingContext { return harnessRepeatContext; }
 - (BOOL)repeatingTrack { return harnessRepeatTrack; }
 @end
+@implementation SPTPlayerOptionOverrides
+@end
+NSMutableArray<NSDictionary *> *harnessCombinedRepeatCalls;
+NSMutableArray<NSString *> *harnessLegacyRepeatCalls;
 static SPTPlayerOptions *harnessOptions;
 @implementation SPTPlayerState {
 @public
@@ -122,6 +126,25 @@ static void recordCommand(id receiver, NSString *route, CommandPlayer *player) {
 @interface SPTEsperantoPlayer : CommandPlayer @end
 @implementation SPTEsperantoPlayer
 - (void)skipToNextTrack { recordCommand(self, @"legacy", self); }
+- (id)setOptions:(SPTPlayerOptionOverrides *)changes loggingParams:(id)logging {
+    if (!harnessCombinedRepeatCalls) harnessCombinedRepeatCalls = [NSMutableArray array];
+    [harnessCombinedRepeatCalls addObject:@{
+        @"repeatingContext": changes.repeatingContext ?: NSNull.null,
+        @"repeatingTrack": changes.repeatingTrack ?: NSNull.null,
+        @"logging": logging ?: NSNull.null,
+    }];
+    return @"combined-repeat-task";
+}
+- (id)setRepeatingContext:(BOOL)on {
+    if (!harnessLegacyRepeatCalls) harnessLegacyRepeatCalls = [NSMutableArray array];
+    [harnessLegacyRepeatCalls addObject:[NSString stringWithFormat:@"context:%d", on]];
+    return @"legacy-context-task";
+}
+- (id)setRepeatingTrack:(BOOL)on {
+    if (!harnessLegacyRepeatCalls) harnessLegacyRepeatCalls = [NSMutableArray array];
+    [harnessLegacyRepeatCalls addObject:[NSString stringWithFormat:@"track:%d", on]];
+    return @"legacy-track-task";
+}
 @end
 static SPTEsperantoPlayer *sg_player;
 static NSUInteger discoveryReads;
