@@ -10,8 +10,9 @@ static NSString *const track2 = @"spotify:track:1123456789ABCDEFGHIJKL";
 static NSString *const album = @"spotify:album:0123456789ABCDEFGHIJKL";
 static NSString *const playlist = @"spotify:playlist:0123456789ABCDEFGHIJKL";
 static NSUInteger albums, playlists, metadataCalls, metadataMode, getItemsCalls, getItemsLagRemaining;
-static BOOL getItemsError, getItemsOmit, holdPlaylist;
+static BOOL getItemsError, getItemsOmit, holdPlaylist, holdGetItems;
 static NSMutableDictionary<NSString *, NSNumber *> *offlineStates;
+static NSMutableArray<dispatch_block_t> *heldGetItems;
 static void (^albumReply)(NSArray *, NSString *);
 static void (^playlistReply)(id, NSString *);
 
@@ -32,7 +33,9 @@ dispatch_block_t SAPCallReadOnlyServiceCancellable(NSString *service, NSString *
             [response appendData:SAPProtoBytes(1, item)];
         }
         BOOL fail = getItemsError;
-        dispatch_async(dispatch_get_main_queue(), ^{ reply(fail ? nil : response, fail ? @"offline" : nil); });
+        dispatch_block_t deliver = ^{ reply(fail ? nil : response, fail ? @"offline" : nil); };
+        if (holdGetItems) [heldGetItems addObject:[deliver copy]];
+        else dispatch_async(dispatch_get_main_queue(), deliver);
         return ^{};
     }
     NSCAssert([service isEqual:@"spotify.metadata_esperanto.proto.ClassicMetadataService"] && [method isEqual:@"GetEntity"],
@@ -80,6 +83,7 @@ static void runUntil(BOOL (^done)(void)) {
 int main(void) {
     @autoreleasepool {
         offlineStates = [NSMutableDictionary dictionary];
+        heldGetItems = [NSMutableArray array];
         NSCAssert(SAPOfflineLyricsPatched(), @"The fixture is built as a patched build");
         __block NSUInteger received = 0;
         __block NSArray *lastRequested = nil;
@@ -280,6 +284,104 @@ int main(void) {
         SAPRequestOfflineLyrics(track, nil);
         [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.08]];
         NSCAssert(removed == removedBefore, @"A fresh download supersedes an older in-flight removal readback");
+
+        // R1: Turning a playlist off then back on while the removal's GetItems is outstanding must
+        // neither publish the stale removal nor discard the newer playlist membership read.
+        holdGetItems = YES;
+        holdPlaylist = YES;
+        [heldGetItems removeAllObjects];
+        playlistReply = nil;
+        offlineStates[track] = @0;
+        removedBefore = removed;
+        receivedBefore = received;
+        SAPRemoveOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^removeListReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        removeListReply(@{@"items": @[track]}, nil);
+        runUntil(^BOOL { return heldGetItems.count == 1; });
+        SAPRequestOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^redownloadListReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        dispatch_block_t heldRemoveGetItems = heldGetItems[0];
+        [heldGetItems removeObjectAtIndex:0];
+        heldRemoveGetItems();
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+        NSCAssert(removed == removedBefore, @"Re-downloading a playlist supersedes its pending removal readback");
+        redownloadListReply(@{@"items": @[track]}, nil);
+        runUntil(^BOOL { return received == receivedBefore + 1; });
+        NSCAssert(received == receivedBefore + 1 && [lastRequested isEqual:@[track]],
+                  @"Pending removal completion must not discard a newer playlist re-download");
+
+        // R1 (independent track removal): confirming an older track removal while a newer playlist
+        // membership read is pending stamps the removal's start epoch, not completion time. Even if
+        // an even older playlist read is still in flight, the newer playlist request starts its own
+        // read so it is not swallowed by the stale read's epoch.
+        [heldGetItems removeAllObjects];
+        playlistReply = nil;
+        offlineStates[track] = @0;
+        removedBefore = removed;
+        receivedBefore = received;
+        SAPRequestOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^olderListReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        SAPRemoveOfflineLyrics(track, nil);
+        runUntil(^BOOL { return heldGetItems.count == 1; });
+        SAPRequestOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^newerListReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        dispatch_block_t heldTrackGetItems = heldGetItems[0];
+        [heldGetItems removeObjectAtIndex:0];
+        heldTrackGetItems();
+        runUntil(^BOOL { return removed == removedBefore + 1; });
+        olderListReply(@{@"items": @[track]}, nil);
+        [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.03]];
+        NSCAssert(received == receivedBefore,
+                  @"Playlist read started before the track removal must still be invalidated");
+        newerListReply(@{@"items": @[track]}, nil);
+        runUntil(^BOOL { return received == receivedBefore + 1; });
+        NSCAssert(received == receivedBefore + 1 && [lastRequested isEqual:@[track]],
+                  @"Older track removal completing later must not invalidate a newer playlist request");
+
+        // R2: Removing a >128-track playlist where a track confirmed in batch 1 is re-downloaded
+        // while batch 2 is outstanding must exclude that track when publishing the removal.
+        NSMutableArray<NSString *> *many = [NSMutableArray arrayWithCapacity:130];
+        for (NSUInteger i = 1; i <= 130; i++) {
+            NSString *u = [NSString stringWithFormat:@"spotify:track:%022lu", (unsigned long)i];
+            [many addObject:u];
+            offlineStates[u] = @0;
+        }
+        [heldGetItems removeAllObjects];
+        playlistReply = nil;
+        removedBefore = removed;
+        receivedBefore = received;
+        SAPRemoveOfflineLyrics(playlist, nil);
+        runUntil(^BOOL { return playlistReply != nil; });
+        void (^largeRemoveListReply)(id, NSString *) = playlistReply;
+        playlistReply = nil;
+        largeRemoveListReply(@{@"items": many}, nil);
+        runUntil(^BOOL { return heldGetItems.count == 1; });
+        dispatch_block_t batch1 = heldGetItems[0];
+        [heldGetItems removeObjectAtIndex:0];
+        batch1();
+        runUntil(^BOOL { return heldGetItems.count == 1; });
+        // Re-download batch 1's first track while batch 2 is still in flight.
+        SAPRequestOfflineLyrics(many[0], nil);
+        runUntil(^BOOL { return received == receivedBefore + 1; });
+        NSCAssert([lastRequested isEqual:@[many[0]]], @"Fresh track re-download was requested");
+        dispatch_block_t batch2 = heldGetItems[0];
+        [heldGetItems removeObjectAtIndex:0];
+        batch2();
+        runUntil(^BOOL { return removed == removedBefore + 1; });
+        NSCAssert(removed == removedBefore + 1 && lastRemoved.count == 129 &&
+                  ![lastRemoved containsObject:many[0]] &&
+                  [lastRemoved containsObject:many[1]] && [lastRemoved containsObject:many[129]],
+                  @"Batch-1 track re-downloaded before batch 2 completes must not be removed");
+        holdGetItems = NO;
+        holdPlaylist = NO;
 
         [NSNotificationCenter.defaultCenter removeObserver:removal];
         [NSNotificationCenter.defaultCenter removeObserver:requested];
