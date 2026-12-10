@@ -2,6 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
 #import "../harness-fail.h"
+#import "../harness-wait.h"
 #import "title-notification-stubs.h"
 #import "landscape-lifecycle.h"
 #import "Redesigned/Kit/SGRKit.h"
@@ -116,7 +117,8 @@ static void finish(void) {
     hostWindow = nil;
     check(timer.valid, @"deallocation fixture has an active rest timer");
     screen = nil;
-    dispatch_async(dispatch_get_main_queue(), ^{
+    // UIKit's window detachment hands the controller to autorelease pools that drain on a later run-loop pass.
+    HarnessWhen(@"landscape controller and title deallocation", ^BOOL { return weakScreen == nil && weakTitle == nil; }, ^{
         check(weakScreen == nil && weakTitle == nil, @"observers do not retain controller or displayed label");
         check(!timer.valid, @"deallocation invalidates the rest timer");
         check(SGTitleHarnessObserverCount() == 0, @"player-state weak observer released");
