@@ -25,26 +25,27 @@ info_hook_end = src.index("%end", info_hook_start) + len("%end")
 fl_start = src.index("%hook _TtC20NowPlaying_ModesImpl20FloatingElementsUnit")
 fl_end = src.index("%end", fl_start) + len("%end")
 unit_code = src[info_fn_start:info_fn_end] + "\n" + src[info_hook_start:info_hook_end] + "\n" + src[fl_start:fl_end]
-preamble = """#import <UIKit/UIKit.h>
-#import <objc/message.h>
-#import <objc/runtime.h>
-#import "Core/SGCore.h"
-#import "Redesigned/Kit/SGRKit.h"
-#import "Redesigned/Player/Player.h"
-static char kTitleKey;
-static __weak UIView *sg_host, *sg_titleElement;
-static __weak UIViewController *sg_info, *sg_floating;
-UIViewController *fp_lyricsInfo(void) { return sg_info; }
-UIViewController *fp_lyricsFloating(void) { return sg_floating; }
-static inline void replace(void) {}
-%hook _TtC19NowPlaying_ViewImpl24NowPlayingViewController
-- (void)viewDidLayoutSubviews {
-    %orig;
-    UIView *host = ((UIViewController *)self).viewIfLoaded;
-    if (host.window) sg_host = host;
-}
-%end
-"""
+preamble = "\n".join([
+    '#import <UIKit/UIKit.h>',
+    '#import <objc/message.h>',
+    '#import <objc/runtime.h>',
+    '#import "Core/SGCore.h"',
+    '#import "Redesigned/Kit/SGRKit.h"',
+    '#import "Redesigned/Player/Player.h"',
+    'static char kTitleKey;',
+    'static __weak UIView *sg_host, *sg_titleElement;',
+    'static __weak UIViewController *sg_info, *sg_floating;',
+    'UIViewController *fp_lyricsInfo(void) { return sg_info; }',
+    'UIViewController *fp_lyricsFloating(void) { return sg_floating; }',
+    'static inline void replace(void) {}',
+    '%hook _TtC19NowPlaying_ViewImpl24NowPlayingViewController',
+    '- (void)viewDidLayoutSubviews {',
+    '    %orig;',
+    '    UIView *host = ((UIViewController *)self).viewIfLoaded;',
+    '    if (host.window) sg_host = host;',
+    '}',
+    '%end',
+]) + "\n"
 Path(sys.argv[2]).write_text(preamble + unit_code + "\n%ctor { if (SGRedesignedUI()) %init; }\n")
 PY
 "$LOGOS" -c generator=internal "$OUT/PlayerLyricsUnits.x" > "$OUT/PlayerLyricsUnits.m"
