@@ -29,8 +29,21 @@ CGImageRef harnessPublicationFrame(NSString *line, CGImageRef backdrop) {
     // Distinct fixture pixels name the two lyric frames, independently of their fallback handler.
     return CGImageRetain(publicationFixture ? ([line isEqual:@"First"] ? red.CGImage : secondFrame.CGImage) : backdrop);
 }
+static NSMutableArray<NSDictionary *> *forwardedHistory;
 void harnessRecordPublished(NSDictionary *info) {
-    if (publishedLyricFrames) [publishedLyricFrames addObject:info];
+    @synchronized (cacheRoot) {
+        if (publishedLyricFrames) [publishedLyricFrames addObject:info ?: @{}];
+        if (forwardedHistory) [forwardedHistory addObject:info ? [info copy] : @{}];
+    }
+}
+static void startForwardedCapture(void) {
+    @synchronized (cacheRoot) { forwardedHistory = [NSMutableArray array]; }
+}
+static NSArray<NSDictionary *> *snapshotForwarded(void) {
+    @synchronized (cacheRoot) { return [forwardedHistory copy] ?: @[]; }
+}
+static void stopForwardedCapture(void) {
+    @synchronized (cacheRoot) { forwardedHistory = nil; }
 }
 void publicationChecks(void) {
     background(@{@"mode": @0, @"darkness": @0});

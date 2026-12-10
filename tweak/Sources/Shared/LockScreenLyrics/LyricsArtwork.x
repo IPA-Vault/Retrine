@@ -476,14 +476,32 @@ static MPMediaItemAnimatedArtwork *artworkFor(NSString *artworkID, SGLockLine *l
 }
 %end
 
-static void clear(void) {
+static NSString *sg_shownURI;
+static BOOL sg_deferredClear;
+
+static void clearDeferredOrShown(BOOL trackChange, BOOL unconditional, NSString *title) {
     sg_showingMotion = NO;
     sg_armedValid = NO;
     invalidateRenders();
-    if (!sg_shownID) return;
+    sg_shownURI = nil;
+    if (!sg_shownID) {
+        if (unconditional && sg_deferredClear) {
+            sg_deferredClear = NO;
+            SGNowPlayingSetExtras(@"lyrics", nil, nil);
+        }
+        return;
+    }
     setShown(nil);
-    SGNowPlayingSetExtras(@"lyrics", nil, nil);
+    if (trackChange) {
+        sg_deferredClear = YES;
+        SGNowPlayingClearExtrasForTrack(@"lyrics", title);
+    } else {
+        sg_deferredClear = NO;
+        SGNowPlayingSetExtras(@"lyrics", nil, unconditional ? nil : title);
+    }
 }
+
+static void clear(void) { clearDeferredOrShown(NO, YES, nil); }
 
 static void recordArtArmed(SPTPlayerState *state, NSString *trackID, NSArray<SGKaraokeLine *> *lines,
                            BOOL timed, NSInteger positionMs, NSInteger delayMs, CFAbsoluteTime sampledAt) {
@@ -631,7 +649,9 @@ static NSTimeInterval update(void) {
         SPTPlayerState *state = SGPlayerState();
         NSString *trackID = SGKaraokePlayingTrack();
         if (!trackID || !state) {
-            clear();
+            NSString *uri = SGURIString(state.track.URI);
+            BOOL trackChange = uri.length && sg_shownURI && ![uri isEqualToString:sg_shownURI];
+            clearDeferredOrShown(trackChange, !state, state.track.trackTitle);
             return -1;
         }
         if (![trackID isEqualToString:sg_track]) {
@@ -663,7 +683,8 @@ static NSTimeInterval update(void) {
                 told = trackID;
                 SGLog(@"lock lyrics: %@ has no synced lines, the lock screen keeps the cover or the moving artwork", trackID);
             }
-            clear();
+            NSString *uri = SGURIString(state.track.URI);
+            clearDeferredOrShown(sg_shownURI && ![uri isEqualToString:sg_shownURI], NO, state.track.trackTitle);
             recordArtArmed(state, trackID, lines, NO, -1, SGKaraokeDelayMs(), CFAbsoluteTimeGetCurrent());
             SGLockMotionShowPlain(YES);
             return -1;
@@ -785,6 +806,8 @@ static NSTimeInterval update(void) {
         sg_widgetCoverChanged = NO;
         if (![sg_shownID hasPrefix:trackID]) SGLog(@"lock lyrics: lines offered for %@", trackID);
         if (motion && ![sg_shownID hasSuffix:[@"-" stringByAppendingString:look]]) SGLog(@"lock lyrics: the lines of %@ over %@", trackID, motion.lastPathComponent);
+        sg_shownURI = SGURIString(state.track.URI);
+        sg_deferredClear = NO;
         setShown(artworkID);
         SGLockMotionShowPlain(NO);
         SGNowPlayingSetExtras(@"lyrics", @{MPNowPlayingInfoProperty3x4AnimatedArtwork:
@@ -992,7 +1015,7 @@ static void startLyricsArtwork(BOOL replay) {
                 choice = picked;
                 if (reread) invalidateRenders();
                 if (!enabling && changed && SGLockArtworkShowsLyrics(picked)) {
-                    clear();
+                    clearDeferredOrShown(NO, NO, SGPlayerState().track.trackTitle);
                     sg_settingsPending = YES;
                     NSUInteger revision = ++sg_settingsRevision;
                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 120 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{

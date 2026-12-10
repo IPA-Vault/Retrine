@@ -204,7 +204,10 @@ void SGAddPlayerStateObserver(id<SGPlayerStateObserver> observer) {
 }
 extern BOOL harnessMotionSourcesOff;
 NSArray *SGMotionSourceOrder(void) { return harnessMotionSourcesOff ? @[] : @[@"canvas"]; }
-NSURL *SGMotionCanvasIn(NSDictionary *metadata) { return nil; }
+NSURL *SGMotionCanvasIn(NSDictionary *metadata) {
+    NSString *url = [metadata isKindOfClass:NSDictionary.class] ? metadata[@"canvas.url"] : nil;
+    return [url isKindOfClass:NSString.class] && url.length ? [NSURL URLWithString:url] : nil;
+}
 NSString *SGLocalFileCoverInURL(NSString *url) { return nil; }
 BOOL SGMotionCanvasOutranks(NSArray *order, NSString *source) { return YES; }
 void SGMotionClipFor(NSString *uri, NSURL *canvas, NSString *artist, NSString *album,
@@ -355,9 +358,26 @@ BOOL SGMotionClipShape(NSURL *file, CGFloat ratio, NSURL *out) {
     @synchronized (cacheRoot) { diskJobs++; }
     return writeFrame(out, blue.CGImage);
 }
+static dispatch_semaphore_t fluidWriteEntered, fluidWriteRelease;
+static BOOL holdFluidWrite, fluidWriteGateTimedOut, fluidWriteCancelled;
+
+CGSize SGFluidClipSize(CGFloat pixels) { return SGLyricsClipSize(MIN(pixels, SGFluidClipMaxWidthPixels)); }
 CGImageRef SGFluidClipFrame(CGImageRef cover, CGSize size) { return CGImageRetain(cover); }
-BOOL SGFluidClipWrite(NSURL *file, CGImageRef cover, CGSize size) {
-    @synchronized (cacheRoot) { diskJobs++; }
+BOOL SGFluidClipWrite(NSURL *file, CGImageRef cover, CGSize size, BOOL (^current)(void)) {
+    BOOL hold;
+    @synchronized (cacheRoot) {
+        diskJobs++;
+        hold = holdFluidWrite;
+        if (hold) holdFluidWrite = NO;
+    }
+    if (hold) {
+        dispatch_semaphore_signal(fluidWriteEntered);
+        fluidWriteGateTimedOut = dispatch_semaphore_wait(fluidWriteRelease, dispatch_time(DISPATCH_TIME_NOW, HarnessWaitSeconds * (int64_t)NSEC_PER_SEC)) != 0;
+    }
+    if (current && !current()) {
+        @synchronized (cacheRoot) { fluidWriteCancelled = YES; }
+        return NO;
+    }
     return writeFrame(file, cover);
 }
 
@@ -689,6 +709,412 @@ static void interleavedMode(void) {
     drainMain();
     choose(SGLockArtworkOff);
     check(artwork() == nil, @"final Off clears the applied artwork despite an interleaved background write");
+}
+
+static void nativeInfoForTrack(NSString *uri, NSString *title, UIImage *cover, NSNumber *explicitFlag) {
+    NSMutableDictionary *info = [@{MPMediaItemPropertyTitle: title, MPMediaItemPropertyArtist: @"Artist",
+        MPNowPlayingInfoPropertyElapsedPlaybackTime: @0, MPNowPlayingInfoPropertyPlaybackRate: @0} mutableCopy];
+    if (uri) info[MPNowPlayingInfoPropertyExternalContentIdentifier] = uri;
+    if (explicitFlag) info[MPMediaItemPropertyIsExplicit] = explicitFlag;
+    if (cover) info[MPMediaItemPropertyArtwork] = [[MPMediaItemArtwork alloc] initWithBoundsSize:CGSizeMake(2048, 2048)
+        requestHandler:^UIImage *(CGSize size) { nativeAcquisitions++; lastCoverRequest = size; return cover; }];
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = info;
+}
+
+static void publishOffMainWhileMainBlocked(NSDictionary *info, NSString *label) {
+    dispatch_semaphore_t done = dispatch_semaphore_create(0);
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = info;
+        dispatch_semaphore_signal(done);
+    });
+    check(dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, HarnessWaitSeconds * (int64_t)NSEC_PER_SEC)) == 0,
+          label);
+}
+
+static void skipRaceChecks(void) {
+    supported = @[MPNowPlayingInfoProperty3x4AnimatedArtwork];
+    NSURL *fileA = [cacheRoot URLByAppendingPathComponent:@"skip-race-a.mp4"];
+    NSURL *fileB = [cacheRoot URLByAppendingPathComponent:@"skip-race-b.mp4"];
+    [NSData.data writeToURL:fileA atomically:YES];
+    [NSData.data writeToURL:fileB atomically:YES];
+    NSString *animKey = MPNowPlayingInfoProperty3x4AnimatedArtwork;
+
+    // 1. Gate 1 + Gate 2 + R2: A animated -> B state and late Canvas rewalk/offer while A is live -> B setter:
+    // zero outgoing A resends; first forwarded B dictionary immediately carries B's offer.
+    choose(SGLockArtworkOff);
+    nativeInfoForTrack(@"spotify:track:case1-a", @"Track A", red, nil);
+    sourceFile = fileA;
+    state = harnessState(@"spotify:track:case1-a", @"Track A");
+    position = 0;
+    harnessLines(@[]);
+    report();
+    choose(SGLockArtworkMotion);
+    HARNESS_AWAIT(posterCallbacks.count > 0);
+    finishPoster();
+    id artA = artwork();
+    check(artA != nil && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"Track A"],
+          @"case 1 setup attaches Track A's animated artwork");
+
+    startForwardedCapture();
+    NSUInteger lookupsBefore = lookups;
+    sourceFile = nil;
+    state = harnessState(@"spotify:track:case1-b", @"Track B");
+    report();
+    check(lookups == lookupsBefore + 1 && snapshotForwarded().count == 0 && artwork() == artA,
+          @"case 1: B state before Spotify publishes sends zero resends and preserves Track A");
+    sourceFile = fileB;
+    harnessMetadata(@{@"canvas.url": @"https://canvas.invalid/late-b.mp4"});
+    reportOnly();
+    check(lookups == lookupsBefore + 2 && snapshotForwarded().count == 0 && artwork() == artA,
+          @"case 1 (R2): late Canvas rewalk for B before publish sends zero resends and preserves Track A");
+    HARNESS_AWAIT(posterCallbacks.count > 0);
+    finishPoster();
+    check(snapshotForwarded().count == 0 && artwork() == artA,
+          @"case 1: B's late-Canvas offer ready while A is live sends zero resends and preserves Track A");
+
+    NSMutableDictionary *copiedB = [MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo mutableCopy];
+    copiedB[MPMediaItemPropertyTitle] = @"Track B";
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = copiedB;
+    NSArray<NSDictionary *> *forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count == 1
+          && [forwarded[0][MPMediaItemPropertyTitle] isEqual:@"Track B"]
+          && forwarded[0][animKey] != nil && forwarded[0][animKey] != artA
+          && [video(forwarded[0][animKey]) isEqual:fileB],
+          @"case 1: zero A resends and first forwarded B dictionary immediately carries B's offer");
+
+    // 1b. Gate 1 + Gate 2: player-first skip to no-Canvas Track B: A playback update retains A; copied B strips A.
+    choose(SGLockArtworkOff);
+    nativeInfoForTrack(@"spotify:track:case1b-a", @"Track A", red, nil);
+    sourceFile = fileA;
+    state = harnessState(@"spotify:track:case1b-a", @"Track A");
+    report();
+    choose(SGLockArtworkMotion);
+    HARNESS_AWAIT(posterCallbacks.count > 0);
+    finishPoster();
+    id art1b = artwork();
+    startForwardedCapture();
+    sourceFile = nil;
+    state = harnessState(@"spotify:track:case1b-b", @"Track B");
+    report();
+    check(snapshotForwarded().count == 0 && artwork() == art1b,
+          @"case 1b: skip to no-Canvas Track B sends zero resends while Track A is live");
+    NSMutableDictionary *copiedAUpdate = [MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo mutableCopy];
+    copiedAUpdate[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @12;
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = copiedAUpdate;
+    NSMutableDictionary *copiedNoCanvasB = [copiedAUpdate mutableCopy];
+    copiedNoCanvasB[MPMediaItemPropertyTitle] = @"Track B";
+    copiedNoCanvasB[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @0;
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = copiedNoCanvasB;
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count == 2
+          && [forwarded[0][MPMediaItemPropertyTitle] isEqual:@"Track A"] && forwarded[0][animKey] == art1b
+          && [forwarded[1][MPMediaItemPropertyTitle] isEqual:@"Track B"] && !forwarded[1][animKey],
+          @"case 1b: copied A update retains A and copied no-Canvas B strips A on publish");
+
+    // 2. Gate 1 + Gate 2: Spotify-first different-title skip (paused, no further setter):
+    // Track B carrying copied A is stripped on B's report; when B has Canvas, B's offer attaches immediately.
+    choose(SGLockArtworkOff);
+    nativeInfoForTrack(@"spotify:track:case2-a", @"Track A", red, nil);
+    sourceFile = fileA;
+    state = harnessState(@"spotify:track:case2-a", @"Track A");
+    report();
+    choose(SGLockArtworkMotion);
+    HARNESS_AWAIT(posterCallbacks.count > 0);
+    finishPoster();
+    id art2a = artwork();
+    check(art2a != nil, @"case 2 setup attaches Track A's animated artwork");
+
+    startForwardedCapture();
+    NSMutableDictionary *spotifyFirstB = [MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo mutableCopy];
+    spotifyFirstB[MPMediaItemPropertyTitle] = @"Track B";
+    spotifyFirstB[MPNowPlayingInfoPropertyPlaybackRate] = @0;
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = spotifyFirstB;
+    sourceFile = nil;
+    state = harnessState(@"spotify:track:case2-b", @"Track B");
+    report();
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    BOOL sawResentA = NO;
+    for (NSDictionary *dict in forwarded) {
+        if ([dict[MPMediaItemPropertyTitle] isEqual:@"Track A"]) sawResentA = YES;
+    }
+    check(!sawResentA && forwarded.count >= 2 && [forwarded.lastObject[MPMediaItemPropertyTitle] isEqual:@"Track B"]
+          && !forwarded.lastObject[animKey] && !artwork(),
+          @"case 2: Spotify-first paused Track B strips carried-over A on B's report without resending A");
+
+    startForwardedCapture();
+    NSMutableDictionary *spotifyFirstC = [spotifyFirstB mutableCopy];
+    spotifyFirstC[MPMediaItemPropertyTitle] = @"Track C";
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = spotifyFirstC;
+    sourceFile = fileB;
+    state = harnessState(@"spotify:track:case2-c", @"Track C");
+    report();
+    HARNESS_AWAIT(posterCallbacks.count > 0);
+    finishPoster();
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count >= 2
+          && [forwarded.lastObject[MPMediaItemPropertyTitle] isEqual:@"Track C"]
+          && forwarded.lastObject[animKey] != nil && [video(forwarded.lastObject[animKey]) isEqual:fileB],
+          @"case 2b: Spotify-first paused Track C receives its Canvas offer immediately without another setter");
+
+    // 3. Gate 2 + R4: paused Every Song fluid cover -> Motion (no Canvas) -> Off, and direct Every Song -> Off.
+    choose(SGLockArtworkOff);
+    nativeInfoForTrack(@"spotify:track:r4-still", @"Still Track", red, nil);
+    sourceFile = nil;
+    state = harnessState(@"spotify:track:r4-still", @"Still Track");
+    report();
+    choose(SGLockArtworkEverySong);
+    HARNESS_AWAIT(artwork() != nil);
+    id fluidOffer = artwork();
+    check(fluidOffer != nil, @"case 3 (R4) setup attaches paused Every Song fluid cover");
+
+    startForwardedCapture();
+    choose(SGLockArtworkMotion);
+    forwarded = snapshotForwarded();
+    check(forwarded.count == 1 && !forwarded[0][animKey] && !artwork() && !preview(fluidOffer),
+          @"case 3 (R4): Every Song -> Motion with no Canvas drops cancelled fluid offer immediately without a setter");
+    choose(SGLockArtworkOff);
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count == 1 && !artwork(),
+          @"case 3 (R4): Motion -> Off leaves artwork clear without spurious resends");
+
+    choose(SGLockArtworkEverySong);
+    HARNESS_AWAIT(artwork() != nil);
+    id fluidOffer2 = artwork();
+    startForwardedCapture();
+    choose(SGLockArtworkOff);
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count == 1 && !forwarded[0][animKey] && !artwork() && !preview(fluidOffer2),
+          @"case 3b (R4): direct Every Song -> Off drops fluid offer immediately without a setter");
+
+    // 4. Gate 1 + Gate 2 + R5: Lyrics track-change skip preserves A until B publishes;
+    // same-track lyric loss (instrumental/untimed on current URI) and Off clear in place immediately.
+    nativeInfoForTrack(@"spotify:track:lyrics-a", @"Lyrics A", red, nil);
+    state = harnessState(@"spotify:track:lyrics-a", @"Lyrics A");
+    harnessLines(@[lineOf(@"Line one", 0, 10000)]);
+    report();
+    choose(SGLockArtworkLyrics);
+    id lyricA = artwork();
+    check(lyricA != nil && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"Lyrics A"],
+          @"case 4 setup attaches Lyrics A's artwork");
+    startForwardedCapture();
+    state = harnessState(@"spotify:track:lyrics-b", @"Lyrics B");
+    harnessLines(@[]);
+    report();
+    check((getenv("LSL") || snapshotForwarded().count == 0)
+          && artwork() == lyricA && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"Lyrics A"],
+          @"case 4: skipping from Lyrics A to unsynced Lyrics B before Spotify updates does not strip Lyrics A");
+    NSMutableDictionary *copiedLyricsB = [MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo mutableCopy];
+    copiedLyricsB[MPMediaItemPropertyTitle] = @"Lyrics B";
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = copiedLyricsB;
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count >= 1 && [forwarded.lastObject[MPMediaItemPropertyTitle] isEqual:@"Lyrics B"]
+          && !forwarded.lastObject[animKey],
+          @"case 4: copied lyric artwork on Lyrics B is stripped on publish");
+
+    // R5: same-track lyric loss clears immediately in place without waiting for a Spotify setter.
+    nativeInfoForTrack(@"spotify:track:lyrics-c", @"Lyrics C", red, nil);
+    state = harnessState(@"spotify:track:lyrics-c", @"Lyrics C");
+    harnessLines(@[lineOf(@"Line C", 0, 10000)]);
+    report();
+    id lyricC = artwork();
+    check(lyricC != nil && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"Lyrics C"],
+          @"case 4 (R5) setup attaches Lyrics C's artwork");
+    startForwardedCapture();
+    harnessLines(@[]);
+    report();
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count >= 1 && [forwarded.lastObject[MPMediaItemPropertyTitle] isEqual:@"Lyrics C"]
+          && !forwarded.lastObject[animKey] && !artwork(),
+          @"case 4 (R5): same-track lyric loss removes lyric artwork immediately without a Spotify setter");
+
+    // Same-track Off clears immediately.
+    harnessLines(@[lineOf(@"Line C2", 0, 10000)]);
+    report();
+    check(artwork() != nil, @"case 4 (R5) re-attaches Lyrics C artwork");
+    startForwardedCapture();
+    choose(SGLockArtworkOff);
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count >= 1 && !forwarded.lastObject[animKey] && !artwork(),
+          @"case 4 (R5): turning Lyrics Off removes lyric artwork immediately");
+
+    // 4b (R5): Skip from synced A to unsynced B, then turn artwork Off before Spotify publishes B:
+    // transition keeps A live, and Off immediately removes A's deferred lyric artwork.
+    nativeInfoForTrack(@"spotify:track:r5-off-a", @"Lyrics Off A", red, nil);
+    state = harnessState(@"spotify:track:r5-off-a", @"Lyrics Off A");
+    harnessLines(@[lineOf(@"Off A", 0, 10000)]);
+    report();
+    choose(SGLockArtworkLyrics);
+    id lyricOffA = artwork();
+    check(lyricOffA != nil && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"Lyrics Off A"],
+          @"case 4b (R5) setup attaches Lyrics Off A's artwork");
+    startForwardedCapture();
+    state = harnessState(@"spotify:track:r5-off-b", @"Lyrics Off B");
+    harnessLines(@[]);
+    report();
+    report(); // second unsynced report for B before Off must still keep A live
+    check((getenv("LSL") || snapshotForwarded().count == 0)
+          && artwork() == lyricOffA && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"Lyrics Off A"],
+          @"case 4b (R5): synced A -> unsynced B keeps A's live artwork before B publishes");
+    choose(SGLockArtworkOff);
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count >= 1 && !forwarded.lastObject[animKey] && !artwork(),
+          @"case 4b (R5): turning artwork Off before B publishes immediately strips A's deferred lyric artwork");
+
+    // 4c (R10): Skip from synced song to differently titled podcast episode (valid URI, nil karaoke trackID)
+    // before Spotify updates Now Playing: keeps outgoing song intact, strips copied artwork on episode publish.
+    nativeInfoForTrack(@"spotify:track:r10-song", @"Lyric Song", red, nil);
+    state = harnessState(@"spotify:track:r10-song", @"Lyric Song");
+    harnessLines(@[lineOf(@"Song line", 0, 10000)]);
+    report();
+    choose(SGLockArtworkLyrics);
+    id lyricSongA = artwork();
+    check(lyricSongA != nil && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"Lyric Song"],
+          @"case 4c (R10) setup attaches Lyric Song's artwork");
+    startForwardedCapture();
+    state = harnessState(@"spotify:episode:r10-ep", @"Podcast Ep");
+    harnessLines(@[]);
+    report();
+    check((getenv("LSL") || snapshotForwarded().count == 0)
+          && artwork() == lyricSongA && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"Lyric Song"],
+          @"case 4c (R10): skipping from synced song to podcast episode before publish preserves outgoing song");
+    NSMutableDictionary *copiedEpisode = [MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo mutableCopy];
+    copiedEpisode[MPMediaItemPropertyTitle] = @"Podcast Ep";
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = copiedEpisode;
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count >= 1 && [forwarded.lastObject[MPMediaItemPropertyTitle] isEqual:@"Podcast Ep"]
+          && !forwarded.lastObject[animKey] && !artwork(),
+          @"case 4c (R10): copied lyric artwork is stripped when podcast episode publishes");
+
+    // 4d (R9): MotionLyrics skip from A's plain animated cover to B; B's clip becomes ready before B's synced
+    // lyrics while A is still live; B's lyrics then replace B's pending plain clip without stripping A.
+    choose(SGLockArtworkOff);
+    nativeInfoForTrack(@"spotify:track:r9-a", @"MotionLyrics A", red, nil);
+    sourceFile = fileA;
+    state = harnessState(@"spotify:track:r9-a", @"MotionLyrics A");
+    harnessLines(@[]);
+    report();
+    choose(SGLockArtworkMotionLyrics);
+    HARNESS_AWAIT(posterCallbacks.count > 0);
+    finishPoster();
+    id artR9A = artwork();
+    check(artR9A != nil && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"MotionLyrics A"],
+          @"case 4d (R9) setup attaches A's plain animated artwork under MotionLyrics");
+    startForwardedCapture();
+    sourceFile = fileB;
+    state = harnessState(@"spotify:track:r9-b", @"MotionLyrics B");
+    harnessLines(@[]);
+    report();
+    HARNESS_AWAIT(posterCallbacks.count > 0);
+    finishPoster();
+    check((getenv("LSL") || snapshotForwarded().count == 0)
+          && artwork() == artR9A && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"MotionLyrics A"],
+          @"case 4d (R9): B's pending plain clip ready while A is live preserves A without resending");
+    harnessLines(@[lineOf(@"R9 Lyric", 0, 10000)]);
+    report();
+    check((getenv("LSL") || snapshotForwarded().count == 0)
+          && artwork() == artR9A && [harnessSystem()[MPMediaItemPropertyTitle] isEqual:@"MotionLyrics A"],
+          @"case 4d (R9): B's synced lyrics replacing B's pending plain clip while A is live does not strip A");
+    NSMutableDictionary *copiedR9B = [MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo mutableCopy];
+    copiedR9B[MPMediaItemPropertyTitle] = @"MotionLyrics B";
+    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = copiedR9B;
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count >= 1 && [forwarded.lastObject[MPMediaItemPropertyTitle] isEqual:@"MotionLyrics B"]
+          && forwarded.lastObject[animKey] != nil && forwarded.lastObject[animKey] != artR9A
+          && [name(forwarded.lastObject[animKey]) containsString:@"r9-b"],
+          @"case 4d (R9): publishing B strips A's plain clip and immediately attaches B's lyric artwork");
+    choose(SGLockArtworkOff);
+
+    // 5. Gate 4 + Gate 5 + R8: Hidden omits E on off-main copied setter while main is blocked;
+    // toggle-off restores E from current player state, never adds E on a clean track, no-op toggles do nothing.
+    SGNowPlayingSetHideExplicit(NO);
+    state = harnessState(@"spotify:track:exp-a", @"Explicit Track");
+    harnessMetadata(@{@"is_explicit": @"true"});
+    report();
+    nativeInfoForTrack(@"spotify:track:exp-a", @"Explicit Track", nil, @YES);
+    check([harnessSystem()[MPMediaItemPropertyIsExplicit] boolValue],
+          @"case 5 setup keeps explicit flag when Hidden is off");
+
+    startForwardedCapture();
+    SGNowPlayingSetHideExplicit(YES);
+    NSMutableDictionary *copiedHidden = [MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo mutableCopy];
+    copiedHidden[MPMediaItemPropertyIsExplicit] = @YES;
+    copiedHidden[MPNowPlayingInfoPropertyElapsedPlaybackTime] = @10;
+    publishOffMainWhileMainBlocked(copiedHidden, @"case 5: off-main setter with Hidden on completes while main is blocked");
+    NSUInteger countBeforeNoOp = snapshotForwarded().count;
+    SGNowPlayingSetHideExplicit(YES);
+    check(snapshotForwarded().count == countBeforeNoOp,
+          @"case 5 (R8): no-op Hidden=YES toggle emits zero resends");
+    SGNowPlayingSetHideExplicit(NO);
+    countBeforeNoOp = snapshotForwarded().count;
+    SGNowPlayingSetHideExplicit(NO);
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count == countBeforeNoOp && forwarded.count == 3
+          && !forwarded[0][MPMediaItemPropertyIsExplicit]
+          && !forwarded[1][MPMediaItemPropertyIsExplicit]
+          && [forwarded[2][MPMediaItemPropertyIsExplicit] boolValue],
+          @"case 5: Hidden strips on toggle and off-main setter, toggle-off restores @YES, no-op toggle does nothing");
+
+    // Clean track never receives E on toggle-off.
+    state = harnessState(@"spotify:track:clean-b", @"Clean Track");
+    harnessMetadata(@{});
+    report();
+    nativeInfoForTrack(@"spotify:track:clean-b", @"Clean Track", nil, nil);
+    startForwardedCapture();
+    SGNowPlayingSetHideExplicit(YES);
+    SGNowPlayingSetHideExplicit(NO);
+    forwarded = snapshotForwarded();
+    stopForwardedCapture();
+    check(forwarded.count == 0 && !harnessSystem()[MPMediaItemPropertyIsExplicit],
+          @"case 5b: clean track neither resends nor acquires E across Hidden toggles");
+
+    // 6. Gate 3: Mid-encode fluid clip cancellation on track skip stops promptly and delivers nil.
+    choose(SGLockArtworkOff);
+    nativeInfoForTrack(@"spotify:track:fluid-a", @"Fluid A", red, nil);
+    sourceFile = nil;
+    state = harnessState(@"spotify:track:fluid-a", @"Fluid A");
+    report();
+    choose(SGLockArtworkEverySong);
+    HARNESS_AWAIT(artwork() != nil);
+    id fluidOfferA = artwork();
+    fluidWriteEntered = dispatch_semaphore_create(0);
+    fluidWriteRelease = dispatch_semaphore_create(0);
+    @synchronized (cacheRoot) {
+        holdFluidWrite = YES;
+        fluidWriteGateTimedOut = NO;
+        fluidWriteCancelled = NO;
+    }
+    __block NSUInteger fluidDone = 0;
+    __block NSURL *fluidResult = fileA;
+    Video fluidVideo = objc_getAssociatedObject(fluidOfferA, &videoKey);
+    fluidVideo(CGSizeMake(24, 32), ^(NSURL *url) {
+        dispatch_async(dispatch_get_main_queue(), ^{ fluidDone++; fluidResult = url; });
+    });
+    check(dispatch_semaphore_wait(fluidWriteEntered, dispatch_time(DISPATCH_TIME_NOW, HarnessWaitSeconds * (int64_t)NSEC_PER_SEC)) == 0,
+          @"fluid clip write reaches encoder gate");
+    state = harnessState(@"spotify:track:fluid-b", @"Fluid B");
+    report();
+    dispatch_semaphore_signal(fluidWriteRelease);
+    HARNESS_AWAIT(fluidDone == 1);
+    BOOL cancelled = NO;
+    @synchronized (cacheRoot) { cancelled = fluidWriteCancelled; }
+    check(cancelled && !fluidWriteGateTimedOut && !fluidResult,
+          @"skipping during a fluid clip encode cancels it via current() and delivers nil");
+
+    choose(SGLockArtworkOff);
+    nativeInfo(nil);
 }
 
 void artworkChecks(void) {
@@ -1668,6 +2094,7 @@ void artworkChecks(void) {
     harnessExtrasNow = 0;
     [NSUserDefaults.standardUserDefaults setVolatileDomain:@{} forName:NSArgumentDomain];
     choose(SGLockArtworkOff);
+    skipRaceChecks();
     interleavedMode();
     playerDeadlines();
     failedLookup();
