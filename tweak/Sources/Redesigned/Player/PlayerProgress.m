@@ -16,7 +16,7 @@
     __weak id target;
     NSHashTable<UIView *> *outputs;
     atomic_bool requested, invalidated;
-    BOOL inactiveOnly, refreshPending, firing, changed, discovering, resetOutputs, held, wrote;
+    BOOL refreshPending, firing, changed, discovering, resetOutputs, held, wrote;
 }
 @property (atomic) CAFrameRateRange requestedRange;
 - (void)update;
@@ -79,7 +79,7 @@ void SGRProgressOutputMounted(UIView *view) {
         return;
     }
     for (SGRProgressClock *c in clocks.allObjects) {
-        if (c->invalidated || c->inactiveOnly) continue;
+        if (c->invalidated) continue;
         c->resetOutputs = YES;
         bindNext(c, YES);
         [c update];
@@ -139,8 +139,8 @@ static BOOL visible(UIView *view, BOOL *sticky) {
     BOOL asleep = inactive || UIApplication.sharedApplication.applicationState != UIApplicationStateActive;
     BOOL hold = asleep;
     BOOL seen = NO, hasRail = NO, sticky = NO;
-    BOOL slow = !inactiveOnly && trackSeconds > 0 && isfinite(trackSeconds) && playbackRate > 0 && isfinite(playbackRate);
-    for (UIView *v in (asleep || inactiveOnly) ? nil : outputs) {
+    BOOL slow = trackSeconds > 0 && isfinite(trackSeconds) && playbackRate > 0 && isfinite(playbackRate);
+    for (UIView *v in asleep ? nil : outputs) {
         hold = YES;
         seen |= visible(v, &sticky);
         SGRProgressRail *rail = objc_getAssociatedObject(v, &kRail);
@@ -149,10 +149,10 @@ static BOOL visible(UIView *view, BOOL *sticky) {
         slow &= v.window && !rail.tracking && rail.pixels > 0 && isfinite(rail.pixels) &&
             rail.pixels * MAX(1., playbackRate) <= slowHz * trackSeconds;
     }
-    hold = asleep || (!inactiveOnly && hold && !discovering && !seen);
+    hold = asleep || (hold && !discovering && !seen);
     if (held != hold) {
         held = hold;
-        if (!inactiveOnly) bindNext(self, discovering);
+        bindNext(self, discovering);
     }
     BOOL rerun = NO;
     @synchronized (self) {
@@ -160,7 +160,7 @@ static BOOL visible(UIView *view, BOOL *sticky) {
         if (hold) refreshPending = YES;
         BOOL pause = hold || requested;
         CAFrameRateRange range = self.requestedRange;
-        if (!inactiveOnly && !discovering && !sticky && !pause && hasRail && slow &&
+        if (!discovering && !sticky && !pause && hasRail && slow &&
             (!range.preferred || range.preferred > slowHz) &&
             (!range.maximum || range.maximum > slowHz)) range = CAFrameRateRangeMake(slowHz, slowHz, slowHz);
         if (!CAFrameRateRangeIsEqualToRange(getRange(clock, @selector(preferredFrameRateRange)), range))
@@ -174,8 +174,7 @@ static BOOL visible(UIView *view, BOOL *sticky) {
             id owner = target;
             if (owner) {
                 firing = YES;
-                if (inactiveOnly) ((void (*)(id, SEL))objc_msgSend)(owner, @selector(onDisplayLink));
-                else ((void (*)(id, SEL, id))objc_msgSend)(owner, @selector(displayLinkFired:), clock);
+                ((void (*)(id, SEL, id))objc_msgSend)(owner, @selector(displayLinkFired:), clock);
                 firing = NO;
                 rerun = changed && !invalidated;
                 changed = NO;
@@ -417,21 +416,16 @@ static void installProgress(Class cls) {
         const char *name = class_getName(object_getClass(target));
         BOOL progressOwner = sel == @selector(displayLinkFired:) &&
             strstr(name, "NowPlaying_ElementsImpl") && strstr(name, "WeakWrapper");
-        BOOL lyricsOwner = sel == @selector(onDisplayLink) &&
-            strcmp(name, "_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler") == 0;
-        if (!progressOwner && !lyricsOwner) return l;
+        if (!progressOwner) return l;
         if (!clocks) hookClocks(cls);
-        if (progressOwner) hookFire(object_getClass(target), sel);
+        hookFire(object_getClass(target), sel);
         SGRProgressClock *c = [SGRProgressClock new];
-        c->inactiveOnly = lyricsOwner;
         c->target = target;
         c->link = l;
         c->requested = getPause(l, @selector(isPaused));
         c.requestedRange = getRange(l, @selector(preferredFrameRateRange));
-        if (progressOwner) {
-            bindNext(c, YES);
-            c->outputs = [NSHashTable weakObjectsHashTable];
-        }
+        bindNext(c, YES);
+        c->outputs = [NSHashTable weakObjectsHashTable];
         objc_setAssociatedObject(l, &kClock, c, OBJC_ASSOCIATION_RETAIN);
         [clocks addObject:c];
         [c update];

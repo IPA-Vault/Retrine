@@ -42,6 +42,7 @@ static IMP publish(Method method, IMP imp) {
 }
 #define method_setImplementation publish
 #define UILabel TrackerLabel
+#import "Shared/Lyrics/SGLyricsClockHold.m"
 #import "PlayerProgress.m"
 #undef UILabel
 #undef method_setImplementation
@@ -120,6 +121,12 @@ static void settled(CGRect rect) {
 @implementation _TtC28NowPlaying_PublishersKitImplP33_511666F69F010A0FB8E91DF20F9CD1E911WeakWrapper
 - (void)displayLinkFired:(id)link { ++_fires; }
 @end
+@interface UnrelatedDisplayLinkTarget : NSObject
+@property NSUInteger fires;
+@end
+@implementation UnrelatedDisplayLinkTarget
+- (void)onDisplayLink { ++_fires; }
+@end
 @interface TrackerLink : NSObject
 @property (getter=isPaused) BOOL paused;
 @property id target;
@@ -147,6 +154,10 @@ static void settled(CGRect rect) {
     return ((NSNumber *)[_target valueForKey:@"fires"]).unsignedIntegerValue - before;
 }
 - (void)invalidate { _paused = YES; _target = nil; _invalidatedOnWorker = !NSThread.isMainThread; }
+@end
+@interface NativeTrackerLink : TrackerLink
+@end
+@implementation NativeTrackerLink
 @end
 static void invalidateOnWorker(TrackerLink *link) {
     dispatch_group_t group = dispatch_group_create();
@@ -222,10 +233,30 @@ static void checkBindingAndRange(TrackerNode *bar) {
     if (failed.count) HARNESS_FAIL(@"%@", [failed componentsJoinedByString:@"; "]);
 }
 
-static void checkLyricsOwner(void) {
+static void drainMainQueue(void) {
+    __block BOOL drained = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ drained = YES; });
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:5];
+    while (!drained && deadline.timeIntervalSinceNow > 0)
+        [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:deadline];
+    HARNESS_CHECK(drained);
+}
+
+static TrackerLink *createOnWorker(Class linkClass, id target, SEL sel) {
+    __block TrackerLink *created = nil;
+    dispatch_group_t group = dispatch_group_create();
+    dispatch_group_async(group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        HARNESS_CHECK(!NSThread.isMainThread);
+        created = (TrackerLink *)[linkClass displayLinkWithTarget:target selector:sel];
+    });
+    HARNESS_CHECK(!dispatch_group_wait(group, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC)));
+    return created;
+}
+
+static void checkLyricsOwnerForClass(Class linkClass) {
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *handler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
-    TrackerLink *link = [TrackerLink displayLinkWithTarget:handler selector:@selector(onDisplayLink)];
+    TrackerLink *link = (TrackerLink *)[linkClass displayLinkWithTarget:handler selector:@selector(onDisplayLink)];
     CAFrameRateRange own = CAFrameRateRangeMake(15, 60, 30);
     link.preferredFrameRateRange = own;
     position = 200;
@@ -233,35 +264,63 @@ static void checkLyricsOwner(void) {
     settled(surface.bounds);
     HARNESS_CHECK([link second] == 30 && CAFrameRateRangeIsEqualToRange(link.preferredFrameRateRange, own));
     HARNESS_CHECK(handler.lastPosition == 200);
-    // Unproven PublishersKit WeakWrapper must remain untouched while inactive.
+    // Unproven PublishersKit WeakWrapper and generic onDisplayLink targets remain untouched while inactive.
     _TtC28NowPlaying_PublishersKitImplP33_511666F69F010A0FB8E91DF20F9CD1E911WeakWrapper *pub = [_TtC28NowPlaying_PublishersKitImplP33_511666F69F010A0FB8E91DF20F9CD1E911WeakWrapper new];
-    TrackerLink *pubLink = [TrackerLink displayLinkWithTarget:pub selector:@selector(displayLinkFired:)];
+    TrackerLink *pubLink = (TrackerLink *)[linkClass displayLinkWithTarget:pub selector:@selector(displayLinkFired:)];
+    UnrelatedDisplayLinkTarget *other = [UnrelatedDisplayLinkTarget new];
+    TrackerLink *otherLink = (TrackerLink *)[linkClass displayLinkWithTarget:other selector:@selector(onDisplayLink)];
+    // Off-main construction while active registers safely and later obeys inactivity hold.
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *workerActiveHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *workerActiveLink = createOnWorker(linkClass, workerActiveHandler, @selector(onDisplayLink));
+    drainMainQueue();
+    HARNESS_CHECK([workerActiveLink second] == 20);
     // Resign pauses the lyrics owner physically while preserving Spotify's requested pause = NO.
     [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
     position = 245;
     HARNESS_CHECK(!link.isPaused && [link second] == 0 && handler.lastPosition == 200);
-    HARNESS_CHECK([pubLink second] == 20);
-    // Cold creation while inactive starts paused; Spotify setting paused = YES is preserved across activation.
-    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *coldHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
-    TrackerLink *cold = [TrackerLink displayLinkWithTarget:coldHandler selector:@selector(onDisplayLink)];
-    HARNESS_CHECK([cold second] == 0);
-    cold.paused = YES;
-    // Activation reconciles immediately without waiting for another tick and restores foreground range.
+    HARNESS_CHECK(!workerActiveLink.isPaused && [workerActiveLink second] == 0 && workerActiveHandler.lastPosition == 200);
+    HARNESS_CHECK([pubLink second] == 20 && [otherLink second] == 20);
+    // Cold creation while inactive (both main and off-main): starts paused, 0 callbacks while held.
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *coldRunHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *coldRun = (TrackerLink *)[linkClass displayLinkWithTarget:coldRunHandler selector:@selector(onDisplayLink)];
+    HARNESS_CHECK(!coldRun.isPaused && [coldRun second] == 0 && coldRunHandler.fires == 0);
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *coldPausedHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *coldPaused = (TrackerLink *)[linkClass displayLinkWithTarget:coldPausedHandler selector:@selector(onDisplayLink)];
+    HARNESS_CHECK([coldPaused second] == 0);
+    coldPaused.paused = YES;
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *workerColdHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *workerCold = createOnWorker(linkClass, workerColdHandler, @selector(onDisplayLink));
+    // Immediately held before main queue drains!
+    HARNESS_CHECK(!workerCold.isPaused && [workerCold second] == 0 && workerColdHandler.fires == 0);
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *workerColdInvalidHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *workerColdInvalid = createOnWorker(linkClass, workerColdInvalidHandler, @selector(onDisplayLink));
+    invalidateOnWorker(workerColdInvalid);
+    // Activation reconciles immediately (once) for running links; paused/invalidated stay stopped.
+    NSUInteger firesBeforeActivate = handler.fires;
     [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
-    HARNESS_CHECK(handler.lastPosition == 245 && [link second] == 30);
+    drainMainQueue();
+    HARNESS_CHECK(handler.fires == firesBeforeActivate + 1 && handler.lastPosition == 245 && [link second] == 30);
     HARNESS_CHECK(CAFrameRateRangeIsEqualToRange(link.preferredFrameRateRange, own));
-    HARNESS_CHECK(cold.isPaused && [cold second] == 0 && coldHandler.fires == 0);
+    HARNESS_CHECK(workerActiveHandler.lastPosition == 245 && [workerActiveLink second] == 20);
+    HARNESS_CHECK(coldRunHandler.fires == 1 && coldRunHandler.lastPosition == 245 && [coldRun second] == 20);
+    HARNESS_CHECK(coldPaused.isPaused && [coldPaused second] == 0 && coldPausedHandler.fires == 0);
+    HARNESS_CHECK(workerColdHandler.fires == 1 && workerColdHandler.lastPosition == 245 && [workerCold second] == 20);
+    HARNESS_CHECK(workerColdInvalid.isPaused && [workerColdInvalid second] == 0 && workerColdInvalidHandler.fires == 0);
     // Worker-thread invalidation preserves requested range and detaches cleanly.
     invalidateOnWorker(link);
     HARNESS_CHECK(link.isPaused && CAFrameRateRangeIsEqualToRange(link.preferredFrameRateRange, own));
-    [cold invalidate];
+    [workerActiveLink invalidate];
+    [coldRun invalidate];
+    [coldPaused invalidate];
+    [workerCold invalidate];
     [pubLink invalidate];
+    [otherLink invalidate];
 
     // Worker invalidation racing lyrics reveal: once invalidate returns, no reveal or unpause may land after it.
     dispatch_queue_t worker = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
     for (int i = 0; i < 200; i++) {
         _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *raceHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
-        TrackerLink *raceLink = [TrackerLink displayLinkWithTarget:raceHandler selector:@selector(onDisplayLink)];
+        TrackerLink *raceLink = (TrackerLink *)[linkClass displayLinkWithTarget:raceHandler selector:@selector(onDisplayLink)];
         raceLink.preferredFrameRateRange = own;
         [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
         position = 300 + (NSUInteger)i;
@@ -287,7 +346,7 @@ static void checkLyricsOwner(void) {
 
     // Worker setPaused:YES before reveal wins over activation reveal even before main queue drains.
     _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *pauseHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
-    TrackerLink *pauseLink = [TrackerLink displayLinkWithTarget:pauseHandler selector:@selector(onDisplayLink)];
+    TrackerLink *pauseLink = (TrackerLink *)[linkClass displayLinkWithTarget:pauseHandler selector:@selector(onDisplayLink)];
     [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
     position = 510;
     dispatch_group_t pauseGroup = dispatch_group_create();
@@ -299,7 +358,7 @@ static void checkLyricsOwner(void) {
 
     // Re-entrant invalidation inside onDisplayLink during reveal completes without deadlock.
     _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *reentrantHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
-    TrackerLink *reentrantLink = [TrackerLink displayLinkWithTarget:reentrantHandler selector:@selector(onDisplayLink)];
+    TrackerLink *reentrantLink = (TrackerLink *)[linkClass displayLinkWithTarget:reentrantHandler selector:@selector(onDisplayLink)];
     reentrantLink.preferredFrameRateRange = own;
     __weak TrackerLink *weakReentrant = reentrantLink;
     reentrantHandler.onFire = ^{ [weakReentrant invalidate]; };
@@ -312,8 +371,38 @@ static void checkLyricsOwner(void) {
     settled(CGRectNull);
 }
 
+static void checkNativeMode(TrackerNode *bar) {
+    // Native mode: SGRedesignedUI() == NO, so progressStart() does not install Redesign hooks.
+    IMP labelSetTextBefore = class_getMethodImplementation(TrackerLabel.class, @selector(setText:));
+    IMP labelDidMoveBefore = class_getMethodImplementation(TrackerLabel.class, @selector(didMoveToWindow));
+    progressStart();
+    SGLyricsClockHoldInstall(NativeTrackerLink.class);
+    // Label hooks must NOT be installed in Native mode.
+    HARNESS_CHECK(class_getMethodImplementation(TrackerLabel.class, @selector(setText:)) == labelSetTextBefore);
+    HARNESS_CHECK(class_getMethodImplementation(TrackerLabel.class, @selector(didMoveToWindow)) == labelDidMoveBefore);
+    // Shared lyrics clock hold works identically in Native mode.
+    checkLyricsOwnerForClass(NativeTrackerLink.class);
+    // Redesign-only progress/label/visibility behavior must NOT appear in Native mode.
+    NowPlaying_ElementsImpl_TestWeakWrapper *nativeProgress = [NowPlaying_ElementsImpl_TestWeakWrapper new];
+    nativeProgress.slider = railIn(bar);
+    nativeProgress.label = [TrackerLabel new];
+    nativeProgress.label.accessibilityIdentifier = @"now-playing-time-take-label-internal";
+    nativeProgress.remaining = [TrackerLabel new];
+    nativeProgress.remaining.accessibilityIdentifier = @"now-playing-time-remaning-label-internal";
+    TrackerLink *nativeLink = [NativeTrackerLink displayLinkWithTarget:nativeProgress selector:@selector(displayLinkFired:)];
+    CAFrameRateRange own = CAFrameRateRangeMake(16, 30, 20);
+    nativeLink.preferredFrameRateRange = own;
+    settled(surface.bounds);
+    HARNESS_CHECK([nativeLink second] == 20); // never throttled to 10 Hz or paused by Redesign coverage
+    HARNESS_CHECK(objc_getAssociatedObject(nativeProgress.label, &kNotice) == nil);
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+    HARNESS_CHECK([nativeLink second] == 20); // Redesign progress tracker untouched in Native
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    [nativeLink invalidate];
+    settled(CGRectNull);
+}
+
 int main(void) { @autoreleasepool { @try {
-    installProgress(TrackerLink.class);
     cover = CGRectNull;
     surface = [TrackerNode new];
     surface.bounds = CGRectMake(0, 0, 390, 840);
@@ -321,6 +410,9 @@ int main(void) { @autoreleasepool { @try {
     bar.bounds = CGRectMake(8, 720, 360, 30);
     bar.accessibilityIdentifier = @"SPTNowPlayingBar";
     bar.superview = surface;
+    checkNativeMode(bar);
+    SGLyricsClockHoldInstall(TrackerLink.class);
+    installProgress(TrackerLink.class);
     NowPlaying_ElementsImpl_TestWeakWrapper *mini = [NowPlaying_ElementsImpl_TestWeakWrapper new];
     mini.slider = [TrackerSlider new];
     mini.slider.bounds = bar.bounds;
@@ -445,7 +537,7 @@ int main(void) { @autoreleasepool { @try {
     [m invalidate]; [empty invalidate];
     HARNESS_CHECK(m.isPaused && t.isPaused && empty.isPaused);
     checkBindingAndRange(bar);
-    checkLyricsOwner();
-    puts("progress: covered mini 20/0/20 Hz, detached/mounted times 0/20 Hz, unknown 20 Hz, lyrics inactive/reactivate; first reveal and requested pause passed");
+    checkLyricsOwnerForClass(TrackerLink.class);
+    puts("progress: native/redesigned shared lyrics clock hold (main + off-main), covered mini 20/0/20 Hz, detached/mounted times 0/20 Hz, unknown 20 Hz; first reveal and requested pause passed");
     return 0;
 } @catch (NSException *e) { HARNESS_FAIL(@"%@", e); } } }
