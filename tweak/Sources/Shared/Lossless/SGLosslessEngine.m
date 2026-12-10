@@ -190,11 +190,14 @@ static uint64_t sg_reservedEpoch;
 static dispatch_semaphore_t sg_wake;
 static dispatch_group_t sg_writer;
 static BOOL sg_observingSource;
+static BOOL sg_waiting;
+static uint64_t sg_waitingLifetime, sg_waitSerial;
+static BOOL (^sg_waitCallback)(uint64_t lifetime);
 NSNotificationName const SGLosslessWriterFailed = @"spotifyglass.lossless.writerFailed";
 NSNotificationName const SGLosslessSourceDidChange = @"spotifyglass.lossless.sourceChanged";
 
 static dispatch_queue_t queue(void);
-static void retire(BOOL release);
+static void retire(BOOL release, BOOL keepSelector);
 static void sourceInvalidated(void);
 static dispatch_queue_t control(void) {
     static dispatch_queue_t owner;
@@ -204,19 +207,61 @@ static dispatch_queue_t control(void) {
 }
 
 static void syncSourceObserver(void) {
-    BOOL want = sg_reservedEpoch != 0;
+    BOOL want = sg_reservedEpoch != 0 || sg_waiting;
     if (want == sg_observingSource) return;
     sg_observingSource = want;
     SGPlayerSetSourceInvalidatedObserver(want ? sourceInvalidated : NULL);
 }
 
+static void clearWaitLocked(void) {
+    sg_waiting = NO;
+    ++sg_waitSerial;
+    sg_waitingLifetime = 0;
+    sg_waitCallback = nil;
+}
+
 static void sourceInvalidated(void) {
+    __block BOOL (^wake)(uint64_t) = nil;
+    __block uint64_t wakeLife = 0;
+    __block uint64_t wakeSerial = 0;
     dispatch_sync(control(), ^{
         if (sg_reservedEpoch && sg_reservedEpoch != SGPlayerSourceEpoch()) {
-            retire(NO);
-            syncSourceObserver();
+            retire(NO, NO);
         }
+        uint64_t soundedLife = SGPlayerConsumeFirstSounding();
+        if (sg_waiting) {
+            uint64_t curLife = 0;
+            SGPlayerSourceState st = SGPlayerSourceStatus(&curLife);
+            if (sg_waitCallback && soundedLife && soundedLife == sg_waitingLifetime
+                && st == SGPlayerSourceStateSounding && curLife == soundedLife) {
+                wake = sg_waitCallback;
+                wakeLife = soundedLife;
+                wakeSerial = sg_waitSerial;
+                sg_waitCallback = nil;
+            } else if ((curLife >> 1) != (sg_waitingLifetime >> 1)) {
+                clearWaitLocked();
+            } else if (st == SGPlayerSourceStateSilent) {
+                sg_waitingLifetime = curLife;
+                sg_waitCallback = nil;
+            } else if (sg_waitCallback && (st != SGPlayerSourceStateUnknown || curLife != sg_waitingLifetime)) {
+                sg_waitingLifetime = curLife;
+                sg_waitCallback = nil;
+            }
+        }
+        syncSourceObserver();
     });
+    if (wake) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!wake(wakeLife)) {
+                dispatch_sync(control(), ^{
+                    if (sg_waiting && sg_waitSerial == wakeSerial) {
+                        clearWaitLocked();
+                        syncSourceObserver();
+                    }
+                });
+            }
+        });
+    }
 }
 
 BOOL SGLosslessCurrent(uint64_t token, uint64_t epoch) {
@@ -396,7 +441,7 @@ static void fill(Reader reader, uint64_t end, uint64_t token, uint64_t epoch, di
     closeReader(&reader);
     if (status) dispatch_async(control(), ^{
         if (!SGLosslessCurrent(token, epoch)) return;
-        retire(YES);
+        retire(YES, NO);
         syncSourceObserver();
         dispatch_async(dispatch_get_main_queue(), ^{
             [NSNotificationCenter.defaultCenter postNotificationName:SGLosslessWriterFailed object:@(token)];
@@ -415,13 +460,44 @@ static void stopPlaying(void) {
 }
 
 // Control orders invalidation and commit; reclamation is serialized behind any unfinished search.
-static void retire(BOOL release) {
+static void retire(BOOL release, BOOL keepSelector) {
     atomic_store(&sg_anchorEpoch, 0);
     atomic_fetch_add(&sg_generation, 1);
     sg_reservedEpoch = 0;
+    if (!keepSelector) SGPlayerSetSourceSelectorActive(NO);
     if (sg_wake) dispatch_semaphore_signal(sg_wake);
     sg_wake = nil;
     dispatch_async(queue(), ^{ stopPlaying(); if (release) drop(); });
+}
+
+SGPlayerSourceState SGLosslessObserveSource(uint64_t *lifetime, BOOL (^onFirstSounding)(uint64_t lifetime)) {
+    __block SGPlayerSourceState state = SGPlayerSourceStateUnknown;
+    __block uint64_t life = 0;
+    dispatch_sync(control(), ^{
+        sg_waiting = YES;
+        ++sg_waitSerial;
+        sg_waitingLifetime = 0;
+        sg_waitCallback = nil;
+        syncSourceObserver();
+        state = SGPlayerSourceStatus(&life);
+        if (state == SGPlayerSourceStateUnknown) {
+            sg_waitingLifetime = life;
+            sg_waitCallback = [onFirstSounding copy];
+        } else {
+            SGPlayerConsumeFirstSounding();
+            sg_waitingLifetime = life;
+        }
+    });
+    if (lifetime) *lifetime = life;
+    return state;
+}
+
+void SGLosslessStopObservingSource(void) {
+    dispatch_sync(control(), ^{
+        if (!sg_waiting) return;
+        clearWaitLocked();
+        syncSourceObserver();
+    });
 }
 
 uint64_t SGLosslessReserve(uint64_t *epoch) {
@@ -429,7 +505,9 @@ uint64_t SGLosslessReserve(uint64_t *epoch) {
     dispatch_sync(control(), ^{
         static dispatch_once_t once;
         dispatch_once(&once, ^{ SGPlayerSetSourceSelector(selector); });
-        retire(NO);
+        clearWaitLocked();
+        retire(NO, YES);
+        SGPlayerSetSourceSelectorActive(YES);
         token = sg_generation;
         *epoch = sg_reservedEpoch = SGPlayerSourceEpoch();
         syncSourceObserver();
@@ -578,7 +656,8 @@ NSDictionary *SGLosslessCheck(NSString **error) {
 
 void SGLosslessStop(BOOL release) {
     dispatch_sync(control(), ^{
-        retire(release);
+        clearWaitLocked();
+        retire(release, NO);
         syncSourceObserver();
     });
 }
@@ -586,7 +665,7 @@ void SGLosslessStop(BOOL release) {
 void SGLosslessCancel(uint64_t token, BOOL release) {
     dispatch_sync(control(), ^{
         if (token && token == sg_generation) {
-            retire(release);
+            retire(release, NO);
             syncSourceObserver();
         } else if (release && !token && !sg_reservedEpoch) dispatch_async(queue(), ^{ drop(); });
     });
@@ -595,7 +674,7 @@ void SGLosslessCancel(uint64_t token, BOOL release) {
 void SGLosslessSourceChanged(void) {
     dispatch_sync(control(), ^{
         if (sg_reservedEpoch && sg_reservedEpoch != SGPlayerSourceEpoch()) {
-            retire(NO);
+            retire(NO, NO);
             syncSourceObserver();
         }
     });

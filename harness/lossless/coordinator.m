@@ -44,6 +44,14 @@
 @end
 
 static BOOL loaded, sing, sourceSilent, anchorOK, watchArmed = YES, storeWritable = YES;
+static SGPlayerSourceState sourceState = SGPlayerSourceStateUnknown;
+static uint64_t sourceLife = 1;
+static BOOL sourceSawSilence = NO;
+static BOOL autoDeliverAudio = YES;
+static BOOL observingSource;
+static uint64_t waitingLifetime;
+static BOOL (^waitCallback)(uint64_t);
+static NSUInteger observeArmCount, reconcileTimerFires, retryTimerFires;
 static NSInteger cell = 3, wifi = 5;
 static NSUInteger writes, remembered, admissions, playingLogs;
 static double audioPosition = NAN, lastAnchorHint = NAN;
@@ -84,22 +92,72 @@ NSNotificationName const SGPlayerSpeedDidChangeNotification = @"speed";
 NSNotificationName const SGLosslessWriterFailed = @"failure";
 NSNotificationName const SGLosslessSourceDidChange = @"source";
 uint64_t SGPlayerSourceEpoch(void) { return epoch; }
-BOOL SGPlayerSourceSilent(void) { return sourceSilent; }
+static uint64_t sourceTokenLife(void) {
+    return (sourceLife << 1) | (sourceSawSilence ? 1ULL : 0ULL);
+}
+static void maybeResetClassification(void) {
+    if (!observingSource && !reservedEpoch) {
+        sourceState = SGPlayerSourceStateUnknown;
+        sourceSawSilence = NO;
+        ++sourceLife;
+    }
+}
+SGPlayerSourceState SGPlayerSourceStatus(uint64_t *lifetime) {
+    if (lifetime) *lifetime = sourceTokenLife();
+    return sourceState;
+}
+BOOL SGPlayerSourceSilent(void) { return sourceState == SGPlayerSourceStateSilent; }
+SGPlayerSourceState SGLosslessObserveSource(uint64_t *lifetime, BOOL (^onFirstSounding)(uint64_t)) {
+    observingSource = YES;
+    uint64_t tok = sourceTokenLife();
+    if (lifetime) *lifetime = tok;
+    waitingLifetime = tok;
+    if (sourceState == SGPlayerSourceStateUnknown) {
+        ++observeArmCount;
+        waitCallback = [onFirstSounding copy];
+    } else {
+        waitCallback = nil;
+    }
+    return sourceState;
+}
+void SGLosslessStopObservingSource(void) {
+    observingSource = NO;
+    waitingLifetime = 0;
+    waitCallback = nil;
+    maybeResetClassification();
+}
 void SGPlayerInvalidateSource(void) {
     ++epoch;
-    if (reservedEpoch && reservedEpoch != epoch) { currentToken = 0; reservedEpoch = 0; }
+    if (reservedEpoch && reservedEpoch != epoch) {
+        currentToken = 0;
+        reservedEpoch = 0;
+        maybeResetClassification();
+    }
 }
 void SGLosslessSourceChanged(void) {
-    if (reservedEpoch && reservedEpoch != epoch) { currentToken = 0; reservedEpoch = 0; }
+    if (reservedEpoch && reservedEpoch != epoch) {
+        currentToken = 0;
+        reservedEpoch = 0;
+        maybeResetClassification();
+    }
 }
 uint64_t SGLosslessReserve(uint64_t *e) {
     if (onReserveBeforeEpoch) { dispatch_block_t b = onReserveBeforeEpoch; onReserveBeforeEpoch = nil; b(); }
+    observingSource = NO;
+    waitCallback = nil;
+    waitingLifetime = 0;
     *e = reservedEpoch = epoch; ++admissions; uint64_t tok = currentToken = ++serial;
     if (onReserveAfterEpoch) { dispatch_block_t b = onReserveAfterEpoch; onReserveAfterEpoch = nil; b(); }
     return tok;
 }
 BOOL SGLosslessCurrent(uint64_t t, uint64_t e) { return currentToken == t && epoch == e; }
-void SGLosslessCancel(uint64_t t, BOOL release) { if (currentToken == t) { currentToken = 0; reservedEpoch = 0; } }
+void SGLosslessCancel(uint64_t t, BOOL release) {
+    if (currentToken == t) {
+        currentToken = 0;
+        reservedEpoch = 0;
+        maybeResetClassification();
+    }
+}
 NSDictionary *SGLosslessAnchorReserved(uint64_t t, uint64_t e, NSString *path, double hint, NSString **error) {
     lastAnchorHint = hint;
     [anchorHints addObject:@(hint)];
@@ -136,8 +194,16 @@ static void schedule(dispatch_queue_t q, dispatch_block_t b) {
 static void step(NSMutableArray *q) {
     HARNESS_CHECK(q.count); dispatch_block_t b = q.firstObject; [q removeObjectAtIndex:0]; b();
 }
+static void deliverSliceTransition(SGPlayerSourceState toState, BOOL coalescedFollowupSounding);
 static void drain(void) {
-    while (mainQ.count || storeQ.count) step(mainQ.count ? mainQ : storeQ);
+    for (;;) {
+        while (mainQ.count || storeQ.count) step(mainQ.count ? mainQ : storeQ);
+        if (autoDeliverAudio && observingSource && sourceState == SGPlayerSourceStateUnknown) {
+            deliverSliceTransition(sourceSilent ? SGPlayerSourceStateSilent : SGPlayerSourceStateSounding, NO);
+            continue;
+        }
+        break;
+    }
 }
 static double now;
 @interface Clock : NSObject
@@ -167,7 +233,7 @@ static Timer *reconcileTimer, *retryTimer;
         HARNESS_CHECK(!reconcileTimer && t == 1.0);
         reconcileTimer = timer;
     } else {
-        HARNESS_CHECK(!retryTimer && t == 2.0);
+        HARNESS_CHECK(!retryTimer && t >= 0.0 && t <= 2.0);
         retryTimer = timer;
     }
     return timer;
@@ -220,13 +286,15 @@ static void fail(void) { anchorOK = NO; step(workers); drain(); }
 static void fireReconcile(double seconds) {
     now += seconds;
     HARNESS_CHECK(reconcileTimer && reconcileTimer.repeats && reconcileTimer.interval == 1.0);
+    ++reconcileTimerFires;
     Timer *t = reconcileTimer;
     t.block(t);
     drain();
 }
 static void fireRetry(double seconds) {
     now += seconds;
-    HARNESS_CHECK(retryTimer && !retryTimer.repeats && retryTimer.interval == 2.0);
+    HARNESS_CHECK(retryTimer && !retryTimer.repeats && retryTimer.interval >= 0.0 && retryTimer.interval <= 2.0);
+    ++retryTimerFires;
     Timer *t = retryTimer;
     retryTimer = nil;
     t.block(t);
@@ -422,7 +490,7 @@ static void reconciliationAndEvents(void) {
     now += 1.0; state.position = 121.0; report(); drain();
     HARNESS_CHECK(!reconcileTimer && !retryTimer && !currentToken && admissions == prior && !workers.count);
     sourceSilent = NO;
-    SGPlayerInvalidateSource();
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
     drain();
     HARNESS_CHECK(!reconcileTimer && !retryTimer && !currentToken && admissions == prior && !workers.count);
     now += 0.2; state.position = audioPosition = 135.0; report(); drain();
@@ -453,24 +521,32 @@ static void reconciliationAndEvents(void) {
     // 3b. Concurrent bare invalidation interleaved with reservation:
     // (i) silence enters during reserve -> cancelled immediately, no worker, 1 Hz timer stopped.
     prior = admissions;
-    onReserveBeforeEpoch = ^{ sourceSilent = YES; SGPlayerInvalidateSource(); };
+    onReserveBeforeEpoch = ^{ sourceSilent = YES; deliverSliceTransition(SGPlayerSourceStateSilent, NO); };
     SGPlayerInvalidateSource();
     fireReconcile(1.0);
     HARNESS_CHECK(admissions == prior + 1 && !currentToken && !workers.count && !reconcileTimer && !retryTimer);
     sourceSilent = NO;
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
     now += 0.1; state.position = audioPosition = 151.0; report(); drain();
     succeed();
     HARNESS_CHECK(currentToken && reconcileTimer && !workers.count);
 
     // (ii) non-silent bare invalidation right after reserve returns -> cancelled immediately, no doomed worker;
-    // next 1 Hz reconcile recovers cleanly at the newer epoch.
+    // re-arms observation without keeping a timer in Unknown and recovers cleanly on the next sounding slice.
     prior = admissions; beforeEpoch = epoch;
+    autoDeliverAudio = NO;
     onReserveAfterEpoch = ^{ SGPlayerInvalidateSource(); };
     SGPlayerInvalidateSource();
     fireReconcile(1.0);
-    HARNESS_CHECK(epoch == beforeEpoch + 2 && admissions == prior + 1 && !currentToken && !workers.count && reconcileTimer);
-    fireReconcile(1.0);
-    HARNESS_CHECK(admissions == prior + 2 && currentToken && workers.count == 1);
+    HARNESS_CHECK(observingSource && !reconcileTimer && !retryTimer && !workers.count);
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    drain();
+    HARNESS_CHECK(epoch == beforeEpoch + 2 && admissions == prior + 1 && !currentToken && !workers.count
+                  && !reconcileTimer && !retryTimer && observingSource && waitCallback);
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    drain();
+    HARNESS_CHECK(admissions == prior + 2 && currentToken && workers.count == 1 && reconcileTimer);
+    autoDeliverAudio = YES;
     succeed();
     HARNESS_CHECK(currentToken && !workers.count);
 
@@ -515,6 +591,292 @@ static void reconciliationAndEvents(void) {
     sourceEventsObserver = nil;
     file = nil; indexed = nil; member();
     HARNESS_CHECK(!reconcileTimer && !retryTimer);
+}
+
+static void deliverSliceTransition(SGPlayerSourceState toState, BOOL coalescedFollowupSounding) {
+    if (!observingSource && !reservedEpoch) return;
+    SGPlayerSourceState fromState = sourceState;
+    if (fromState == SGPlayerSourceStateUnknown && toState == SGPlayerSourceStateSounding) {
+        sourceState = SGPlayerSourceStateSounding;
+        uint64_t soundedLife = sourceTokenLife();
+        if (observingSource && waitCallback && waitingLifetime == soundedLife) {
+            BOOL (^wake)(uint64_t) = waitCallback;
+            waitCallback = nil;
+            schedule(dispatch_get_main_queue(), ^{
+                if (!wake(soundedLife)) {
+                    observingSource = NO;
+                    waitingLifetime = 0;
+                    maybeResetClassification();
+                }
+            });
+        }
+        return;
+    }
+    if (toState == SGPlayerSourceStateSilent) {
+        sourceState = SGPlayerSourceStateSilent;
+        sourceSawSilence = YES;
+        SGPlayerInvalidateSource();
+        if (coalescedFollowupSounding) {
+            // Silent -> Sounding coalesced before async delivery: first-sounding mark is 0.
+            sourceState = SGPlayerSourceStateSounding;
+            SGPlayerInvalidateSource();
+        }
+        waitCallback = nil;
+        return;
+    }
+    if (fromState == SGPlayerSourceStateSilent && toState == SGPlayerSourceStateSounding) {
+        sourceState = SGPlayerSourceStateSounding;
+        SGPlayerInvalidateSource();
+        waitCallback = nil;
+    }
+}
+
+static void firstSliceClassification(void) {
+    autoDeliverAudio = NO;
+    sourceEventsObserver = [SGSourceEvents new];
+    state.options = [SPTPlayerOptions new];
+    state.isPlaying = YES;
+    state.isPaused = NO;
+    state.playbackSpeed = 1;
+    sing = NO;
+    file = @(__FILE__);
+
+    // 1. Unconfirmed path does NOT arm observation, workers, or timers.
+    sourceState = SGPlayerSourceStateUnknown;
+    sourceSawSilence = NO;
+    ++sourceLife;
+    NSUInteger arms0 = observeArmCount, adm0 = admissions;
+    state.track.URI = indexed = @"l01-cold-silent";
+    state.track.trackTitle = @"L01";
+    state.duration = 200;
+    state.position = audioPosition = 0.0;
+    report();
+    step(mainQ); // reconcile starts async store lookup (_confirmed == NO)
+    HARNESS_CHECK(observeArmCount == arms0 && !observingSource && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+    drain(); // store confirms path -> now arms observation on Unknown
+    HARNESS_CHECK(observeArmCount == arms0 + 1 && observingSource && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+
+    // 2. Cold silent: first slice is Silent -> 0 workers, 0 timers armed/fired; observer stays armed without wake.
+    NSUInteger recFires0 = reconcileTimerFires, retFires0 = retryTimerFires;
+    deliverSliceTransition(SGPlayerSourceStateSilent, NO);
+    drain();
+    HARNESS_CHECK(observingSource && sourceState == SGPlayerSourceStateSilent && !waitCallback
+                  && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+    HARNESS_CHECK(reconcileTimerFires == recFires0 && retryTimerFires == retFires0);
+    // Two ordinary reports during the same silence must keep Silent observed WITHOUT resetting to Unknown or re-arming a wake.
+    now += 0.2; state.position = 0.2; report(); drain();
+    HARNESS_CHECK(observingSource && sourceState == SGPlayerSourceStateSilent && !waitCallback
+                  && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+    now += 0.2; state.position = 0.4; report(); drain();
+    HARNESS_CHECK(observingSource && sourceState == SGPlayerSourceStateSilent && !waitCallback
+                  && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+
+    // 3. Silent -> Sounding before seek report: must NOT schedule reconcile or authorize pre-seek hint.
+    audioPosition = 60.0;
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    drain();
+    HARNESS_CHECK(sourceState == SGPlayerSourceStateSounding && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+    // Once the seek report arrives, anchors once at post-seek hint.
+    now += 0.2; state.position = 60.0; report(); drain();
+    HARNESS_CHECK(admissions == adm0 + 1 && workers.count == 1 && reconcileTimer && !retryTimer);
+    succeed();
+    HARNESS_CHECK(currentToken && !workers.count && fabs(lastAnchorHint - 60.0) < 1e-6);
+
+    // 4. Cold sounding without another report: Unknown -> Sounding schedules one ordinary reconcile and admits 1 worker.
+    SGLosslessCancel(currentToken, NO);
+    adm0 = admissions; arms0 = observeArmCount;
+    state.track.URI = indexed = @"l01-cold-sounding";
+    state.position = audioPosition = 5.0;
+    report(); drain();
+    HARNESS_CHECK(observeArmCount == arms0 + 1 && observingSource && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    drain(); // NO second report()!
+    HARNESS_CHECK(admissions == adm0 + 1 && workers.count == 1 && reconcileTimer && !retryTimer);
+    succeed();
+    HARNESS_CHECK(currentToken && !workers.count && fabs(lastAnchorHint - 5.0) < 1e-6);
+
+    // 5. Async-coalesced Unknown -> Silent -> Sounding before seek report: must NOT authorize pre-seek hint.
+    SGLosslessCancel(currentToken, NO);
+    adm0 = admissions; arms0 = observeArmCount;
+    state.track.URI = indexed = @"l01-coalesced";
+    state.position = 12.0;
+    audioPosition = 95.0;
+    report(); drain();
+    HARNESS_CHECK(observeArmCount == arms0 + 1 && observingSource && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+    deliverSliceTransition(SGPlayerSourceStateSilent, YES);
+    drain();
+    HARNESS_CHECK(!waitCallback && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+    now += 0.2; state.position = 95.0; report(); drain();
+    HARNESS_CHECK(admissions == adm0 + 1 && workers.count == 1 && reconcileTimer && !retryTimer);
+    succeed();
+    HARNESS_CHECK(currentToken && !workers.count && fabs(lastAnchorHint - 95.0) < 1e-6);
+
+    // 6. Obsolete wake after lifetime change: queued Unknown -> Sounding wake must NOT admit work for new source.
+    SGLosslessCancel(currentToken, NO);
+    adm0 = admissions; arms0 = observeArmCount;
+    state.track.URI = indexed = @"l01-obsolete-wake";
+    state.position = audioPosition = 20.0;
+    report(); drain();
+    HARNESS_CHECK(observeArmCount == arms0 + 1 && observingSource && admissions == adm0 && !workers.count);
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    // Before mainQ runs the wake, selected source lifetime changes and resets to Unknown.
+    ++sourceLife;
+    sourceSawSilence = NO;
+    sourceState = SGPlayerSourceStateUnknown;
+    drain();
+    HARNESS_CHECK(!observingSource && admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+
+    // 7 (L01-02). Retry after failure: cancel resets to Unknown -> NEVER arm retryTimer or retain reconcileTimer
+    // while Unknown/Silent; arm backoff timer once Sounding, cap at 3 attempts, and stop all timers on exhaustion.
+    adm0 = admissions;
+    state.track.URI = indexed = @"l01-retry-unknown";
+    state.position = audioPosition = 30.0;
+    report(); drain();
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    HARNESS_CHECK(admissions == adm0 + 1 && workers.count == 1);
+    // Attempt 1 fails -> cancel resets to Unknown: ZERO timers while Unknown, observation re-armed!
+    fail();
+    HARNESS_CHECK(sourceState == SGPlayerSourceStateUnknown);
+    HARNESS_CHECK(!retryTimer && !reconcileTimer && observingSource && waitCallback && !workers.count);
+    // Once first sound arrives, source is Sounding -> 2 s retryTimer arms!
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    HARNESS_CHECK(retryTimer && fabs(retryTimer.interval - 2.0) < 1e-6 && reconcileTimer && !workers.count);
+    // 1 Hz reconcile during backoff must NOT clear _failures or cancel retryTimer!
+    fireReconcile(1.0);
+    HARNESS_CHECK(retryTimer && !workers.count);
+    fireRetry(1.0);
+    HARNESS_CHECK(admissions == adm0 + 2 && workers.count == 1 && !retryTimer);
+    // Attempt 2 fails -> Unknown (ZERO timers); sound arrives 0.5 s later -> 1.5 s remaining backoff.
+    fail();
+    HARNESS_CHECK(sourceState == SGPlayerSourceStateUnknown && !retryTimer && !reconcileTimer && observingSource && waitCallback);
+    now += 0.5;
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    HARNESS_CHECK(retryTimer && fabs(retryTimer.interval - 1.5) < 1e-6 && reconcileTimer && !workers.count);
+    fireRetry(1.5);
+    HARNESS_CHECK(admissions == adm0 + 3 && workers.count == 1 && !retryTimer);
+    // Attempt 3 fails -> retries exhausted: ZERO timers and NO observation in Unknown!
+    uint64_t exhaustedEpoch = epoch;
+    fail();
+    HARNESS_CHECK(sourceState == SGPlayerSourceStateUnknown);
+    HARNESS_CHECK(!retryTimer && !reconcileTimer && !observingSource && !workers.count);
+    // Another report on the same epoch (position advanced with wall clock) must NOT restart timers or observation.
+    state.position = audioPosition = 34.0;
+    report(); drain();
+    HARNESS_CHECK(epoch == exhaustedEpoch && !retryTimer && !reconcileTimer && !observingSource && admissions == adm0 + 3 && !workers.count);
+
+    // 7b (L01-01). Seek / source invalidation while anchored retires reservation & resets to Unknown:
+    // reconcile must retire stale _token AND re-arm observation cleanly so first sound admits without another report.
+    adm0 = admissions;
+    state.track.URI = indexed = @"l01-rearm-after-invalidation";
+    state.position = audioPosition = 40.0;
+    report(); drain();
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    succeed();
+    HARNESS_CHECK(currentToken && reconcileTimer && !retryTimer);
+    // Bare invalidation / route change / seek drops reservation -> resets to Unknown.
+    SGPlayerInvalidateSource();
+    HARNESS_CHECK(!currentToken && sourceState == SGPlayerSourceStateUnknown);
+    notify(SGLosslessSourceDidChange);
+    // Coordinator retired stale _token, re-armed observation in Unknown, and stopped timers.
+    HARNESS_CHECK(observingSource && waitCallback && !reconcileTimer && !retryTimer && !workers.count);
+    // First sound arrives WITHOUT another player report -> admits cleanly!
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    HARNESS_CHECK(admissions == adm0 + 2 && workers.count == 1 && reconcileTimer && !retryTimer);
+    succeed();
+    HARNESS_CHECK(currentToken && !workers.count);
+
+    // 7c (L01-03). First-sounding wake superseded by Silent -> Sounding BEFORE queued reconcile runs on main:
+    // must NOT authorize pre-seek hint without a fresh report.
+    SGLosslessCancel(currentToken, NO);
+    adm0 = admissions;
+    state.track.URI = indexed = @"l01-superseded-wake";
+    state.position = 10.0;
+    audioPosition = 10.0;
+    report(); drain();
+    HARNESS_CHECK(observingSource && waitCallback && !reconcileTimer && !retryTimer);
+    // First sounding slice queues wake(L) on mainQ; step once so wake runs and queues reconcile on mainQ.
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    step(mainQ);
+    HARNESS_CHECK(mainQ.count == 1 && admissions == adm0 && !workers.count);
+    // Before queued reconcile runs, render thread sees Sounding -> Silent -> Sounding at post-seek position!
+    audioPosition = 75.0;
+    deliverSliceTransition(SGPlayerSourceStateSilent, NO);
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    drain(); // Runs the queued first-sound reconcile: MUST reject pre-seek admission!
+    HARNESS_CHECK(admissions == adm0 && !workers.count && !reconcileTimer && !retryTimer);
+    // Post-seek report arrives -> anchors once at 75.0.
+    now += 0.2; state.position = 75.0; report(); drain();
+    if (observingSource && sourceState == SGPlayerSourceStateUnknown) {
+        deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    }
+    HARNESS_CHECK(admissions == adm0 + 1 && workers.count == 1 && reconcileTimer && !retryTimer);
+    succeed();
+    HARNESS_CHECK(currentToken && !workers.count && fabs(lastAnchorHint - 75.0) < 1e-6);
+
+    // 7d (L01-03 retry backoff 1 Hz timer). During first-sound retry backoff, Silent -> Sounding changes epoch+life:
+    // the 1 Hz reconcile timer MUST retain wake authorization and reject admission instead of clearing backoff and reserving pre-seek hint.
+    SGLosslessCancel(currentToken, NO);
+    adm0 = admissions;
+    state.track.URI = indexed = @"l01-backoff-1hz";
+    state.position = audioPosition = 25.0;
+    report(); drain();
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    HARNESS_CHECK(admissions == adm0 + 1 && workers.count == 1);
+    fail();
+    HARNESS_CHECK(sourceState == SGPlayerSourceStateUnknown && !retryTimer && !reconcileTimer && observingSource && waitCallback);
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    HARNESS_CHECK(retryTimer && reconcileTimer && !workers.count && admissions == adm0 + 1);
+    // Silent -> Sounding moves audio to post-seek position before any fresh report arrives.
+    audioPosition = 110.0;
+    deliverSliceTransition(SGPlayerSourceStateSilent, NO);
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    // 1 Hz timer fires first: must reject superseded wake without reserving at stale 25.0 s!
+    fireReconcile(1.0);
+    HARNESS_CHECK(admissions == adm0 + 1 && !workers.count && !reconcileTimer && !retryTimer && !currentToken);
+    // Fresh post-seek report arrives -> admits and anchors at 110.0 s.
+    now += 0.2; state.position = 110.0; report(); drain();
+    if (observingSource && sourceState == SGPlayerSourceStateUnknown) {
+        deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    }
+    HARNESS_CHECK(admissions == adm0 + 2 && workers.count == 1 && reconcileTimer && !retryTimer);
+    succeed();
+    HARNESS_CHECK(currentToken && !workers.count && fabs(lastAnchorHint - 110.0) < 1e-6);
+
+    // 7e (L01-03 post-reserve epoch mismatch). If epoch advances during first-sound SGLosslessReserve,
+    // reject reservation immediately and re-arm Unknown observation instead of committing stale pre-seek hint.
+    SGLosslessCancel(currentToken, NO);
+    adm0 = admissions;
+    state.track.URI = indexed = @"l01-reserve-epoch-mismatch";
+    state.position = audioPosition = 42.0;
+    report(); drain();
+    HARNESS_CHECK(observingSource && waitCallback && !reconcileTimer && !retryTimer);
+    onReserveBeforeEpoch = ^{ SGPlayerInvalidateSource(); };
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    HARNESS_CHECK(admissions == adm0 + 1 && !currentToken && !workers.count && !reconcileTimer && !retryTimer
+                  && observingSource && waitCallback && sourceState == SGPlayerSourceStateUnknown);
+    // Subsequent sounding slice recovers cleanly without an extra report.
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO); drain();
+    HARNESS_CHECK(admissions == adm0 + 2 && currentToken && workers.count == 1 && reconcileTimer && !retryTimer);
+    succeed();
+    HARNESS_CHECK(currentToken && !workers.count);
+
+    // 8. Ineligible (paused / speed / Sing) does not arm observation, and unobserved slices stay Unknown.
+    arms0 = observeArmCount;
+    state.isPaused = YES; report(); drain();
+    HARNESS_CHECK(observeArmCount == arms0 && !observingSource && !reconcileTimer && !retryTimer);
+    deliverSliceTransition(SGPlayerSourceStateSounding, NO);
+    HARNESS_CHECK(sourceState == SGPlayerSourceStateUnknown);
+    state.isPaused = NO; state.playbackSpeed = 1.5; report(); drain();
+    HARNESS_CHECK(observeArmCount == arms0 && !observingSource && !reconcileTimer && !retryTimer);
+    state.playbackSpeed = 1; sing = YES; report(); drain();
+    HARNESS_CHECK(observeArmCount == arms0 && !observingSource && !reconcileTimer && !retryTimer);
+    sing = NO;
+
+    autoDeliverAudio = YES;
+    audioPosition = NAN;
+    sourceEventsObserver = nil;
+    file = nil; indexed = nil; member();
+    HARNESS_CHECK(!observingSource && !reconcileTimer && !retryTimer);
 }
 
 int main(int argc, char **argv) {
@@ -617,20 +979,20 @@ int main(int argc, char **argv) {
         fireRetry(2.0);
         HARNESS_CHECK(workers.count == 1 && !retryTimer && admissions == prior + 2);
         fail();
-        HARNESS_CHECK(!retryTimer && !workers.count && reconcileTimer);
-        fireReconcile(10.0);
+        HARNESS_CHECK(!retryTimer && !reconcileTimer && !observingSource && !workers.count);
         report(); drain();
-        HARNESS_CHECK(admissions == prior + 2 && !workers.count && !retryTimer);
-        // Bare invalidation + 1 Hz reconcile resets budget and recovers.
+        HARNESS_CHECK(admissions == prior + 2 && !workers.count && !retryTimer && !reconcileTimer);
+        // Source invalidation + notification resets budget and recovers cleanly.
         SGPlayerInvalidateSource();
         HARNESS_CHECK(!workers.count && !currentToken);
-        fireReconcile(1.0);
+        notify(SGLosslessSourceDidChange);
         HARNESS_CHECK(admissions == prior + 3 && workers.count == 1 && !retryTimer);
         succeed();
         HARNESS_CHECK(currentToken && !workers.count && reconcileTimer && !retryTimer);
-        // Writer failure schedules the one-shot 2 s retry and recovers.
-        b = currentToken; currentToken = 0;
+        // Writer failure retires reservation to Unknown, re-observes, schedules 2 s retry on sound, and recovers.
+        b = currentToken; currentToken = 0; reservedEpoch = 0; maybeResetClassification();
         [NSNotificationCenter.defaultCenter postNotificationName:SGLosslessWriterFailed object:@(b)];
+        drain();
         HARNESS_CHECK(retryTimer && !retryTimer.repeats && retryTimer.interval == 2.0);
         fireRetry(2.0);
         HARNESS_CHECK(currentToken && currentToken != b && workers.count == 1 && !retryTimer);
@@ -673,6 +1035,7 @@ int main(int argc, char **argv) {
         now += 3; staleTimer.block(staleTimer); drain(); HARNESS_CHECK(!workers.count);
         metadataAndMembership(next);
         reconciliationAndEvents();
+        firstSliceClassification();
         rememberDuringCapture([@(argv[0]) stringByDeletingLastPathComponent]);
         preferences = (id)[WithoutBitrate new];
         NSUInteger previousWrites = writes;
