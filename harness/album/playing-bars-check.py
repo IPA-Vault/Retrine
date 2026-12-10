@@ -56,6 +56,7 @@ def main():
                     ("ordinal-layout", "duplicate-uri", "-spotifyglass.redesign.album.trackNumbers", "YES"),
                     ("ordinal-layout", "two-digits", "emoji-title", "-spotifyglass.redesign.album.trackNumbers", "YES"),
                     ("ordinal-layout", "no-index", "-spotifyglass.redesign.album.trackNumbers", "YES"),
+                    ("ordinal-layout", "indented-title", "-spotifyglass.redesign.album.trackNumbers", "YES"),
                     ("ordinal-layout", "two-digits", "rtl", "-spotifyglass.redesign.album.trackNumbers", "YES",
                      "ordinal-count", "-spotifyglass.redesign.album.playCounts.place", "1")]
                 for options in cases:

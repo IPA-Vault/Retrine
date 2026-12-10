@@ -51,6 +51,27 @@ static CGFloat leadIn(UIView *view, UIView *row) {
     return row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft ? CGRectGetMaxX(frame) : CGRectGetMinX(frame);
 }
 
+// Spotify 9.2.2 leaves the current track's title label where the others are, under its playing indicator, and makes room
+// for the indicator inside it: the text's first line indented by the indicator's width, gone again with the indicator.
+static const CGFloat kIndicatorIndent = 16;
+
+static void indentTitle(UILabel *title, BOOL indicated) {
+    NSMutableAttributedString *text = [title.attributedText mutableCopy];
+    NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
+    style.lineBreakMode = title.lineBreakMode;
+    style.firstLineHeadIndent = indicated ? kIndicatorIndent : 0;
+    [text addAttribute:NSParagraphStyleAttributeName value:style range:NSMakeRange(0, text.length)];
+    title.attributedText = text;
+}
+
+// Where a title's text starts in `row`: its label's leading edge, past the first line's indent.
+static CGFloat textLeadIn(UILabel *title, UIView *row) {
+    NSAttributedString *text = title.attributedText;
+    NSParagraphStyle *style = text.length ? [text attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL] : nil;
+    BOOL rtl = row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    return leadIn(title, row) + (rtl ? -style.firstLineHeadIndent : style.firstLineHeadIndent);
+}
+
 static UIView *byIdentifier(UIView *root, NSString *identifier);
 
 static CALayer *hairlineIn(UIView *row) {
@@ -70,10 +91,16 @@ static const CGFloat kRowMargin = 16, kBarsWidth = 14, kTextGap = 6;
 static void checkTextColumn(NSArray<UICollectionViewCell *> *cells, UICollectionViewCell *emoji, UICollectionViewCell *worded,
                             NSString *state) {
     CGFloat width = kBarsWidth;
+    UIFont *face = nil;
     for (UICollectionViewCell *cell in cells) {
         [cell setNeedsLayout]; [cell layoutIfNeeded];
         UILabel *number = ordinalIn(cell.contentView.subviews.firstObject.subviews.firstObject);
-        if (number.text.length) width = MAX(width, ceil([number.text sizeWithAttributes:@{NSFontAttributeName: number.font}].width));
+        if (!number.text.length) continue;
+        // One face for every number, an emoji-only title's in the same digits as a worded one's.
+        if (face && ![number.font isEqual:face])
+            HARNESS_FAIL(@"%@: number %@ in %@, not %@ like the others", state, number.text, number.font.fontName, face.fontName);
+        face = number.font;
+        width = MAX(width, ceil([number.text sizeWithAttributes:@{NSFontAttributeName: number.font}].width));
     }
     CGFloat column = 0;
     for (UICollectionViewCell *cell in cells) {
@@ -83,8 +110,8 @@ static void checkTextColumn(NSArray<UICollectionViewCell *> *cells, UICollection
         CGFloat W = CGRectGetWidth(row.bounds);
         CGRect gutter = CGRectMake(rtl ? W - kRowMargin - width : kRowMargin, 0, width, 0);
         column = rtl ? CGRectGetMinX(gutter) - kTextGap : CGRectGetMaxX(gutter) + kTextGap;
-        if (fabs(leadIn(title, row) - column) > .01)
-            HARNESS_FAIL(@"%@: \"%@\" starts at %.2f, not the column %.2f", state, title.text, leadIn(title, row), column);
+        if (fabs(textLeadIn(title, row) - column) > .01)
+            HARNESS_FAIL(@"%@: \"%@\" starts at %.2f, not the column %.2f", state, title.text, textLeadIn(title, row), column);
         UIView *artists = byIdentifier(row, @"EncoreConsumerMobile.View.Granular.Subtitle");
         if (artists.alpha > 0) {
             CGFloat lead = leadIn(artists, row);
@@ -888,6 +915,7 @@ static void albumVeilEdges(UIWindow *window, BOOL square) {
             constrainedTitle.alpha = .5625;
             UIView *signal = barsSignal(row, YES);
             signal.frame = place(signal.frame);
+            if ([NSProcessInfo.processInfo.arguments containsObject:@"indented-title"]) indentTitle(constrainedTitle, YES);
         }
         if ([NSProcessInfo.processInfo.arguments containsObject:@"ordinal-layout"]) {
             UIView *owner = constrainedTitle.superview;
@@ -932,12 +960,26 @@ static void albumVeilEdges(UIWindow *window, BOOL square) {
         BOOL resolved = numbers && !noIndex && ![NSProcessInfo.processInfo.arguments containsObject:@"duplicate-uri"];
         // An emoji-only title beside the worded ones, the playing row's own with `emoji-title`; with `two-digits` the
         // first row is track 1 of an album whose playing track is 10.
-        ((UILabel *)byIdentifier(trackCells[3], @"EncoreConsumerMobile.View.Granular.Title-internal")).text = @"🌈🎶";
-        if ([NSProcessInfo.processInfo.arguments containsObject:@"emoji-title"]) title.text = @"🌈🎶";
+        // Spotify sets an emoji-only title in the emoji face it draws it in, so the label's font is that face, not the
+        // text one of the worded titles (Spotify 9.2.2: "🪐" reports AppleColorEmoji where "Higher Power" reports SF).
+        void (^emojiTitle)(UILabel *) = ^(UILabel *label) {
+            UIFont *emoji = [UIFont fontWithName:@"AppleColorEmoji" size:label.font.pointSize];
+            label.attributedText = [[NSAttributedString alloc] initWithString:@"🌈🎶"
+                attributes:@{NSFontAttributeName: emoji, NSForegroundColorAttributeName: label.textColor}];
+            HARNESS_CHECK([label.font.fontName isEqual:@"AppleColorEmoji"]);
+        };
+        emojiTitle((UILabel *)byIdentifier(trackCells[3], @"EncoreConsumerMobile.View.Granular.Title-internal"));
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"emoji-title"]) emojiTitle(title);
         if ([NSProcessInfo.processInfo.arguments containsObject:@"two-digits"])
             byIdentifier(trackCells[0], @"Components.UI.ContextMenuButton-5673WA8EEUSPx1ir26lhGW").accessibilityIdentifier =
                 @"Components.UI.ContextMenuButton-0000000000000000000001";
         SGRFixturePlayingTrack(@"spotify:track:5673WA8EEUSPx1ir26lhGW");
+        BOOL indented = [NSProcessInfo.processInfo.arguments containsObject:@"indented-title"];
+        // Spotify's indicator shown or taken away, with `indented-title` the title's room for it too.
+        void (^indicate)(BOOL) = ^(BOOL shown) {
+            if (indented) indentTitle(title, shown);
+            wrapper.hidden = !shown;
+        };
         void (^inspect)(void) = ^{
             [cell setNeedsLayout]; [cell layoutIfNeeded];
             CGRect baseline = title.bounds;
@@ -958,7 +1000,7 @@ static void albumVeilEdges(UIWindow *window, BOOL square) {
                 HARNESS_CHECK(CGRectGetMinX(line) == kRowMargin && CGRectGetMaxX(line) == CGRectGetWidth(otherRow.bounds) - kRowMargin);
             }
             if (numbers) {
-                wrapper.hidden = YES;
+                indicate(NO);
                 [cell layoutIfNeeded];
                 columnHolds(@"not playing");
             }
@@ -966,9 +1008,8 @@ static void albumVeilEdges(UIWindow *window, BOOL square) {
                 UILabel *number = ordinalIn(row);
                 HARNESS_CHECK(number.text.length && [number.textColor isEqual:SGRSecondary()] && number.alpha == .5625);
                 if ([NSProcessInfo.processInfo.arguments containsObject:@"two-digits"]) HARNESS_CHECK([number.text isEqual:@"10"]);
-                CGRect drawn = [title convertRect:title.bounds toView:row];
                 CGFloat gap = row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft ?
-                    CGRectGetMinX(number.frame) - CGRectGetMaxX(drawn) : CGRectGetMinX(drawn) - CGRectGetMaxX(number.frame);
+                    CGRectGetMinX(number.frame) - textLeadIn(title, row) : textLeadIn(title, row) - CGRectGetMaxX(number.frame);
                 HARNESS_CHECK(fabs(gap - 6) < .1);
                 ColdOrdinalWitness *witness = [ColdOrdinalWitness new];
                 [number addObserver:witness forKeyPath:@"alpha" options:0 context:NULL];
@@ -984,7 +1025,7 @@ static void albumVeilEdges(UIWindow *window, BOOL square) {
                 HARNESS_CHECK(number.alpha == title.alpha);
             }
             if (numbers) {
-                wrapper.hidden = NO;
+                indicate(YES);
                 [cell layoutIfNeeded];
                 [title.superview setNeedsLayout]; [title.superview layoutIfNeeded];
                 HARNESS_CHECK(!numberShown(row) && CGRectEqualToRect(baseline, title.bounds) && CGPointEqualToPoint(center, title.center));
@@ -1017,9 +1058,8 @@ static void albumVeilEdges(UIWindow *window, BOOL square) {
             HARNESS_CHECK(paint.alpha == 0 && (!resolved || number.alpha == 0));
             HARNESS_CHECK(CGColorEqualToColor(bars.layer.sublayers.firstObject.backgroundColor, SGRAccent().CGColor));
             [title.superview setNeedsLayout]; [title.superview layoutIfNeeded];
-            CGRect drawn = [title convertRect:title.bounds toView:row];
             CGFloat gap = row.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft ?
-                CGRectGetMinX(bars.frame) - CGRectGetMaxX(drawn) : CGRectGetMinX(drawn) - CGRectGetMaxX(bars.frame);
+                CGRectGetMinX(bars.frame) - textLeadIn(title, row) : textLeadIn(title, row) - CGRectGetMaxX(bars.frame);
             HARNESS_CHECK(fabs(gap - 6) < .1 && CGRectGetWidth(bars.frame) >= 14);
             if (numbers) {
                 columnHolds(@"bars playing over Spotify's indicator");

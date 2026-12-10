@@ -1030,16 +1030,32 @@ static BOOL drawsInLine(UIView *view) {
     return !view.hidden && !CGRectIsEmpty(view.bounds);
 }
 
+// The numbers' digits, one width each, at the title's size. Not in the title's own face: Spotify sets an emoji-only title
+// in AppleColorEmoji, whose digits are over twice as wide, and that row's column would stand 26pt in from its album's.
+static UIFont *ordinalFont(UILabel *title) {
+    return SGMonospacedDigitsFont([UIFont systemFontOfSize:title.font.pointSize]);
+}
+
 static SGRGutter gutterOf(UIView *page, UIView *row, UILabel *title, BOOL rtl) {
     if (!sg_trackNumbers) return (SGRGutter){0, 0};
     SGRAlbumTrackIndex *index = objc_getAssociatedObject(page, &kTrackIndex);
     CGFloat width = SGRInlineBarsWidth;
     if (index && title.font) {
-        // Digits of one width: the widest number is the one with the most of them.
-        NSDictionary *font = @{NSFontAttributeName: SGMonospacedDigitsFont(title.font)};
+        // The widest number is the one with the most digits.
+        NSDictionary *font = @{NSFontAttributeName: ordinalFont(title)};
         width = MAX(width, ceil([@(index.highestNumber).stringValue sizeWithAttributes:font].width));
     }
     return (SGRGutter){rtl ? CGRectGetWidth(row.bounds) - SGRSideMargin : SGRSideMargin, width};
+}
+
+// How far into its label the title's text starts. Spotify makes room for its playing indicator inside the current track's
+// title, not by moving the label: the label stays under the indicator and its first line is indented by the indicator's
+// width (9.2.2: 16pt), the indent gone again with the indicator.
+static CGFloat titleIndent(UILabel *title) {
+    NSAttributedString *text = title.attributedText;
+    if (!text.length) return 0;
+    NSParagraphStyle *style = [text attribute:NSParagraphStyleAttributeName atIndex:0 effectiveRange:NULL];
+    return style.firstLineHeadIndent;
 }
 
 // Where the text starts after the gutter: an x in the row, its left edge, or right to left its right edge.
@@ -1113,7 +1129,7 @@ static SGROrdinal *applyOrdinal(UIView *cell, UIView *row, UIView *page, BOOL ba
     }
     // Spotify's own playing indicator stands in for the number where the bars do not.
     number.text = indicator && !bars ? nil : position.stringValue;
-    number.font = SGMonospacedDigitsFont(title.font);
+    number.font = ordinalFont(title);
     number.textColor = SGRSecondary();
     if (position) {
         if (SGRHasMountedBars(cell)) SGRApplyOrdinalAlpha(cell, number, title.alpha);
@@ -1125,10 +1141,14 @@ static SGROrdinal *applyOrdinal(UIView *cell, UIView *row, UIView *page, BOOL ba
     CGRect inRow = [title.superview convertRect:frame toView:row];
     CGFloat width, lead, x;
     if (gutter.width) {
-        // The title to the column, from wherever Spotify has it.
+        // The title's text to the column, from wherever Spotify has it; the indicator's room in it now lies over the gutter.
         width = gutter.width;
-        CGFloat column = columnOf(gutter, rtl);
-        lead = rtl ? CGRectGetMaxX(inRow) - column : column - CGRectGetMinX(inRow);
+        CGFloat column = columnOf(gutter, rtl), indent = titleIndent(title);
+        lead = rtl ? CGRectGetMaxX(inRow) - indent - column : column - CGRectGetMinX(inRow) - indent;
+        if (indent) {
+            static dispatch_once_t once;
+            dispatch_once(&once, ^{ SGLog(@"redesign album: the current track's title indented %.0fpt for Spotify's indicator, its text kept on the column", indent); });
+        }
         x = rtl ? gutter.start - width : gutter.start;
     } else {
         // No numbers: the bars before this title alone, in the room a native indicator leaves before it.
