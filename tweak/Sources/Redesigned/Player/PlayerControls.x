@@ -478,7 +478,7 @@ static const NSTimeInterval kSeekLongest = 0.5;
 static const NSInteger kSeekNear = 1500;
 static const NSTimeInterval kSeekHold = 2, kSeekCheck = 1;
 
-static char kSliderKey, kChapterSliderKey, kSeekTapKey, kTakeTimeKey, kRemainingTimeKey, kStepKey;
+static char kSliderKey, kChapterSliderKey, kSeekTapKey, kTakeTimeKey, kRemainingTimeKey, kSegmentTitleKey, kStepKey;
 static __weak UISlider *sg_seekSlider;
 static NSInteger sg_seekTarget;
 static CFTimeInterval sg_seekHeldUntil;
@@ -702,7 +702,7 @@ static const CGFloat kScrubTimeDrop = 3;
 // two animated covers (402 by 874 pt), the digits and the badge stood 1.3 pt higher than its own at 6: 7.3.
 static const CGFloat kTimesDrop = 7.3;
 static const NSUInteger kScrubUnitReach = 6;
-static char kScrubTakeKey, kScrubTakeLabelKey, kScrubRemainingKey, kScrubRemainingLabelKey, kScrubColorKey;
+static char kScrubTakeKey, kScrubTakeLabelKey, kScrubRemainingKey, kScrubRemainingLabelKey, kScrubSegmentTitleKey, kScrubColorKey;
 static __weak UISlider *sg_scrubSlider;
 
 // The view a few levels up the slider that holds the times: the ordinary duration unit's or the AI DJ's.
@@ -1399,11 +1399,24 @@ static void scrubLook(UISlider *slider, BOOL on) {
     brightenTimes(unit, on, YES);
     UIView *take = SGRFindByIdentifier(unit, @"now-playing-time-take-label", &kScrubTakeKey);
     UIView *remaining = SGRFindByIdentifier(unit, @"now-playing-time-remaning-label", &kScrubRemainingKey);
+    UIView *segmentTitle = SGRFindByIdentifier(unit, @"now-playing-segment-title-label", &kScrubSegmentTitleKey);
     CGAffineTransform drop = timesDrop(on);
-    SGRAnimate(SGRMotionPress, ^{
-        take.transform = drop;
-        remaining.transform = drop;
-    }, nil);
+    BOOL takeNeeds = take && !CGAffineTransformEqualToTransform(take.transform, drop);
+    BOOL remainingNeeds = remaining && !CGAffineTransformEqualToTransform(remaining.transform, drop);
+    BOOL segmentNeeds = segmentTitle && !CGAffineTransformEqualToTransform(segmentTitle.transform, drop);
+    if (takeNeeds || remainingNeeds || segmentNeeds) {
+        UIView *host = unit;
+        for (UIView *v = unit; v; v = v.superview) {
+            if (objc_getAssociatedObject(v, &kDurationHostKey)) { host = v; break; }
+        }
+        if (!deferLayout(host)) {
+            SGRAnimate(SGRMotionPress, ^{
+                if (takeNeeds) take.transform = drop;
+                if (remainingNeeds) remaining.transform = drop;
+                if (segmentNeeds) segmentTitle.transform = drop;
+            }, nil);
+        }
+    }
     static dispatch_once_t once;
     dispatch_once(&once, ^{ SGLog(@"redesign player: a scrub thickens the bar, times %@", take ? @"brightened and lowered" : @"not found"); });
 }
@@ -1758,11 +1771,12 @@ static void durationLaidOut(UIViewController *unit) {
     UILabel *taken = monospaced(host, @"now-playing-time-take-label-internal", &kTakeKey);
     monospaced(host, @"now-playing-time-remaning-label-internal", &kRemainingKey);
     keepScrubLook(host);
-    // The times lowered, by a scrub's step more while one goes on here.
+    // The times (and a podcast chapter title between them) lowered, by a scrub's step more while one goes on here.
     UISlider *scrubbed = sg_scrubSlider;
     CGAffineTransform drop = timesDrop(scrubbed && [scrubbed isDescendantOfView:host]);
     for (UIView *time in @[SGRFindByIdentifier(host, @"now-playing-time-take-label", &kTakeTimeKey) ?: NSNull.null,
-                           SGRFindByIdentifier(host, @"now-playing-time-remaning-label", &kRemainingTimeKey) ?: NSNull.null]) {
+                           SGRFindByIdentifier(host, @"now-playing-time-remaning-label", &kRemainingTimeKey) ?: NSNull.null,
+                           SGRFindByIdentifier(host, @"now-playing-segment-title-label", &kSegmentTitleKey) ?: NSNull.null]) {
         if ([time isKindOfClass:UIView.class] && !CGAffineTransformEqualToTransform(time.transform, drop)) time.transform = drop;
     }
     placeBadge(host);
@@ -1780,15 +1794,25 @@ static void durationLaidOut(UIViewController *unit) {
 %end
 
 // On a change of text size the unit is laid out before its times take their new size, and is not laid out again
-// (9.2.0 simulator, 2026-11-18): the elapsed time's own layout places the badge on its baseline again.
+// (9.2.0 simulator, 2026-11-18): the elapsed time's own layout places the badge on its baseline again. A podcast
+// chapter title mounted or laid out after the unit keeps the same drop as the times beside it.
 %hook SPTEncoreLabel
 - (void)layoutSubviews {
     %orig;
     UIView *time = (UIView *)self;
-    if (![time.accessibilityIdentifier isEqualToString:@"now-playing-time-take-label"] || deferLayout(time)) return;
+    NSString *identifier = time.accessibilityIdentifier;
+    BOOL elapsed = [identifier isEqualToString:@"now-playing-time-take-label"];
+    BOOL segment = !elapsed && [identifier isEqualToString:@"now-playing-segment-title-label"];
+    if ((!elapsed && !segment) || deferLayout(time)) return;
     for (UIView *view = time.superview; view; view = view.superview) {
         if (!objc_getAssociatedObject(view, &kDurationHostKey)) continue;
-        placeBadge(view);
+        if (elapsed) {
+            placeBadge(view);
+        } else {
+            UISlider *scrubbed = sg_scrubSlider;
+            CGAffineTransform drop = timesDrop(scrubbed && [scrubbed isDescendantOfView:view]);
+            if (!CGAffineTransformEqualToTransform(time.transform, drop)) time.transform = drop;
+        }
         return;
     }
 }

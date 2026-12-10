@@ -6,9 +6,13 @@ static char kReachKey;
 NSUInteger vp_barRailCreatedCount = 0;
 NSUInteger vp_silenceTrackCount = 0;
 NSUInteger vp_railInvalidatedCount = 0;
+BOOL vp_reduceMotion = NO;
+BOOL vp_deferLayout = NO;
+NSUInteger vp_animateCount = 0;
+UIView *vp_lastDeferredView = nil;
 static BOOL vp_offMainUIKitAccess = NO;
 char kBarKey;
-__weak UISlider *sg_scrubSlider;
+extern void vp_scrubLook(UISlider *slider, BOOL on);
 
 @interface SGRBarRail : UIView
 @property (nonatomic, weak) UIView *host;
@@ -47,6 +51,8 @@ __weak UISlider *sg_scrubSlider;
 @implementation _TtCO17NowPlaying_ECMKit11ProgressBar6Slider @end
 @interface _TtCO17NowPlaying_ECMKit11ProgressBar9AudioView : UIView @end
 @implementation _TtCO17NowPlaying_ECMKit11ProgressBar9AudioView @end
+@interface SPTEncoreLabel : UIView @end
+@implementation SPTEncoreLabel @end
 @interface PlaybackControlsElementsUnit : UIViewController @end
 @implementation PlaybackControlsElementsUnit @end
 
@@ -265,8 +271,77 @@ int main(void) {
         [chapterSlider addSubview:chapterSegmentA];
         [chapterSlider addSubview:chapterSegmentB];
         [durationUnit.view addSubview:chapterSlider];
+
+        // Spotify 9.2.2 PassThroughStackView time row under the chapter slider:
+        // [now-playing-time-take-label, UIView wrapper -> now-playing-segment-title-label, now-playing-time-remaning-label].
+        UIStackView *timeRow = [[UIStackView alloc] initWithFrame:CGRectMake(24, 24, size.width - 48, 16)];
+        timeRow.axis = UILayoutConstraintAxisHorizontal;
+        SPTEncoreLabel *takeLabel = [[SPTEncoreLabel alloc] initWithFrame:CGRectMake(0, 0, 32, 16)];
+        takeLabel.accessibilityIdentifier = @"now-playing-time-take-label";
+        UIView *segmentWrapper = [[UIView alloc] initWithFrame:CGRectMake(48, 0, size.width - 144, 16)];
+        SPTEncoreLabel *segmentTitle = [[SPTEncoreLabel alloc] initWithFrame:segmentWrapper.bounds];
+        segmentTitle.accessibilityIdentifier = @"now-playing-segment-title-label";
+        [segmentWrapper addSubview:segmentTitle];
+        SPTEncoreLabel *remainingLabel = [[SPTEncoreLabel alloc] initWithFrame:CGRectMake(size.width - 80, 0, 32, 16)];
+        remainingLabel.accessibilityIdentifier = @"now-playing-time-remaning-label";
+        [timeRow addArrangedSubview:takeLabel];
+        [timeRow addArrangedSubview:segmentWrapper];
+        [timeRow addArrangedSubview:remainingLabel];
+        [durationUnit.view addSubview:timeRow];
+
         [durationUnit viewDidLayoutSubviews];
         drainQueue();
+
+        // Issue #156: podcast chapter title between the playback times keeps the same vertical drop at rest,
+        // during/after chapter-slider scrubbing, and when a replacement title lays out without a unit layout pass.
+        HARNESS_CHECK(fabs(takeLabel.transform.ty - 7.3) <= 0.01);
+        HARNESS_CHECK(fabs(remainingLabel.transform.ty - takeLabel.transform.ty) <= 0.01);
+        HARNESS_CHECK(fabs(segmentTitle.transform.ty - takeLabel.transform.ty) <= 0.01);
+        HARNESS_CHECK(CGAffineTransformIsIdentity(segmentWrapper.transform));
+
+        vp_scrubLook(chapterSlider, YES);
+        HARNESS_CHECK(fabs(takeLabel.transform.ty - 10.3) <= 0.01);
+        HARNESS_CHECK(fabs(remainingLabel.transform.ty - takeLabel.transform.ty) <= 0.01);
+        HARNESS_CHECK(fabs(segmentTitle.transform.ty - takeLabel.transform.ty) <= 0.01);
+
+        vp_scrubLook(chapterSlider, NO);
+        HARNESS_CHECK(fabs(takeLabel.transform.ty - 7.3) <= 0.01);
+        HARNESS_CHECK(fabs(remainingLabel.transform.ty - takeLabel.transform.ty) <= 0.01);
+        HARNESS_CHECK(fabs(segmentTitle.transform.ty - takeLabel.transform.ty) <= 0.01);
+
+        [segmentTitle removeFromSuperview];
+        SPTEncoreLabel *lateSegmentTitle = [[SPTEncoreLabel alloc] initWithFrame:segmentWrapper.bounds];
+        lateSegmentTitle.accessibilityIdentifier = @"now-playing-segment-title-label";
+        [segmentWrapper addSubview:lateSegmentTitle];
+        [lateSegmentTitle layoutSubviews];
+        HARNESS_CHECK(fabs(lateSegmentTitle.transform.ty - takeLabel.transform.ty) <= 0.01);
+
+        // Reduce Motion: scrubbing keeps all three labels at 7.3 pt without triggering redundant transform animations.
+        vp_reduceMotion = YES;
+        NSUInteger animBeforeReduceMotion = vp_animateCount;
+        vp_scrubLook(chapterSlider, YES);
+        vp_scrubLook(chapterSlider, NO);
+        HARNESS_CHECK(vp_animateCount == animBeforeReduceMotion);
+        HARNESS_CHECK(fabs(takeLabel.transform.ty - 7.3) <= 0.01);
+        HARNESS_CHECK(fabs(remainingLabel.transform.ty - 7.3) <= 0.01);
+        HARNESS_CHECK(fabs(lateSegmentTitle.transform.ty - 7.3) <= 0.01);
+        vp_reduceMotion = NO;
+
+        // Deferred layout: scrub end clears scrub state while deferring label transform writes to duration host layout.
+        vp_scrubLook(chapterSlider, YES);
+        HARNESS_CHECK(fabs(lateSegmentTitle.transform.ty - 10.3) <= 0.01);
+        vp_deferLayout = YES;
+        vp_lastDeferredView = nil;
+        NSUInteger animBeforeDeferred = vp_animateCount;
+        vp_scrubLook(chapterSlider, NO);
+        HARNESS_CHECK(vp_animateCount == animBeforeDeferred);
+        HARNESS_CHECK(vp_lastDeferredView == durationUnit.view);
+        HARNESS_CHECK(fabs(lateSegmentTitle.transform.ty - 10.3) <= 0.01);
+        vp_deferLayout = NO;
+        [durationUnit viewDidLayoutSubviews];
+        HARNESS_CHECK(fabs(takeLabel.transform.ty - 7.3) <= 0.01);
+        HARNESS_CHECK(fabs(remainingLabel.transform.ty - 7.3) <= 0.01);
+        HARNESS_CHECK(fabs(lateSegmentTitle.transform.ty - 7.3) <= 0.01);
 
         // Verify chaptered podcast rhythm settled from ProgressBar.AudioScrubberView.Slider.
         CGFloat artistBottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
