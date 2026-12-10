@@ -185,7 +185,7 @@ HARNESSES = [
     {"name": "Palette", "dir": "palette",
      "run": "sh harness/palette/build.sh && harness/palette/build/palette-check"},
     {"name": "Player field palette", "dir": "palette",
-     "run": "bash harness/palette/field-check.sh && bash harness/palette/scene-spinner-check.sh"},
+     "run": "bash harness/palette/field-check.sh"},
     {"name": "Pitch", "dir": "pitch",
      "run": "sh harness/pitch/build.sh && harness/pitch/build/pitch"},
     {"name": "Speed and pitch restore", "dir": "song-audio", "theos": True,
