@@ -10,14 +10,21 @@ static NSInteger countedLead(NSArray *lines, NSInteger ms) { selections++; retur
 #import "Shared/LyricsPiP/LyricsPiPText.m"
 #undef SGKaraokeLeadLine
 static NSUInteger timebaseTimeSets, timebaseRateSets;
+static BOOL controlledPiPClock;
+static CMTime controlledPiPTime;
+static CMTime countedTimebaseGetTime(CMTimebaseRef tb) {
+    return controlledPiPClock ? controlledPiPTime : CMTimebaseGetTime(tb);
+}
 static OSStatus countedTimebaseSetTime(CMTimebaseRef tb, CMTime time) {
     timebaseTimeSets++;
+    if (controlledPiPClock) controlledPiPTime = time;
     return CMTimebaseSetTime(tb, time);
 }
 static OSStatus countedTimebaseSetRate(CMTimebaseRef tb, Float64 rate) {
     timebaseRateSets++;
     return CMTimebaseSetRate(tb, rate);
 }
+#define CMTimebaseGetTime countedTimebaseGetTime
 #define CMTimebaseSetTime countedTimebaseSetTime
 #define CMTimebaseSetRate countedTimebaseSetRate
 #define dispatch_time HarnessTime
@@ -27,6 +34,7 @@ static OSStatus countedTimebaseSetRate(CMTimebaseRef tb, Float64 rate) {
 #undef dispatch_time
 #undef CMTimebaseSetRate
 #undef CMTimebaseSetTime
+#undef CMTimebaseGetTime
 
 static NSTimer *boundaryTimer;
 static double wallSeconds, nextFire, repeatSeconds;
@@ -442,6 +450,54 @@ void SGTestLifecycle(void) {
     testSpeed = 1;
     [engine playerStateDidReport:SGPlayerState()];
     SGTestAssert(SGTestPump(^BOOL { return CMTimebaseGetRate(engine.clock) == 1; }), @"rate restore updates PiP timebase");
+    // B1/B2/B5 under a controlled PiP timebase: intro stays unbounded below, exact +/-50 ms
+    // in-interval jitter stays quiet, >50 ms rearms, and forward/backward boundary crossings update.
+    controlledPiPClock = YES;
+    position = 20;
+    [engine refresh];
+    SGTestAssert(SGTestPump(^BOOL { return [engine.shown[0] isEqual:@"Instrumental"] && [engine.shown[1] isEqual:@"Original"]; }),
+                 @"B1 PiP setup displays instrumental intro before first lyric at 1000 ms");
+    tbSets = timebaseTimeSets; arms = boundaryArms; selBefore = selections;
+    position = 0; // backward report to 0 ms stays in the unbounded instrumental intro
+    [engine playerStateDidReport:SGPlayerState()];
+    {
+        __block BOOL drained = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ drained = YES; });
+        SGTestAssert(SGTestPump(^BOOL { return drained; }) &&
+                     timebaseTimeSets == tbSets && boundaryArms == arms && selections == selBefore &&
+                     [engine.shown[0] isEqual:@"Instrumental"],
+                     @"B1: intro jitter back to 0 ms stays quiet without timebase reset or rearm");
+    }
+    position = 4000;
+    [engine refresh];
+    SGTestAssert(SGTestPump(^BOOL { return [engine.shown[0] isEqual:@"Original"] && [engine.shown[1] isEqual:@"Later"]; }),
+                 @"B2 PiP setup displays first line well inside [1000, 9000)");
+    tbSets = timebaseTimeSets; arms = boundaryArms; selBefore = selections;
+    for (NSNumber *sample in @[@4050, @3950]) {
+        position = sample.integerValue; // exact +/-50 ms jitter well inside the displayed interval
+        [engine playerStateDidReport:SGPlayerState()];
+        __block BOOL drained = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ drained = YES; });
+        SGTestAssert(SGTestPump(^BOOL { return drained; }), @"B2 quiet-jitter report drained");
+    }
+    SGTestAssert(timebaseTimeSets == tbSets && boundaryArms == arms && selections == selBefore &&
+                 [engine.shown[0] isEqual:@"Original"],
+                 @"B2: exact +/-50 ms jitter inside PiP displayed interval causes no timebase reset or rearm");
+    position = 4051; // +51 ms exceeds the 50 ms jitter endpoint
+    [engine playerStateDidReport:SGPlayerState()];
+    SGTestAssert(SGTestPump(^BOOL { return timebaseTimeSets == tbSets + 1 && boundaryArms == arms + 1; }),
+                 @"B2: 51 ms drift still updates PiP timebase and deadline");
+    position = 8985;
+    [engine refresh];
+    position = 9010; // +25 ms forward crossing past 9000 ms boundary
+    [engine playerStateDidReport:SGPlayerState()];
+    SGTestAssert(SGTestPump(^BOOL { return [engine.shown[0] isEqual:@"Later"]; }),
+                 @"B5: forward boundary crossing within 50 ms updates PiP displayed line");
+    position = 8985; // -25 ms backward crossing back below 9000 ms boundary
+    [engine playerStateDidReport:SGPlayerState()];
+    SGTestAssert(SGTestPump(^BOOL { return [engine.shown[0] isEqual:@"Original"]; }),
+                 @"B5: backward boundary crossing within 50 ms reverts PiP displayed line");
+    controlledPiPClock = NO;
     position = 1500;
     [engine refresh];
     advanceBoundary(7.25);

@@ -307,12 +307,40 @@ static void checkPagedMarquee(BOOL reduced) {
         HARNESS_CHECK([standaloneLayer animationForKey:@"sg.marquee"] && standaloneLayer.speed == 1);
         standalone.scrollingPaused = YES;
         HARNESS_CHECK(standaloneLayer.speed == 0);
+        // Simulate 3 s spent paused so resuming an existing scroll shifts layer.beginTime forward.
+        standaloneLayer.timeOffset -= 3.0;
         [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
         [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
         HARNESS_CHECK(standalone.scrollingPaused && standaloneLayer.speed == 0);
         standalone.scrollingPaused = NO;
         [standalone layoutIfNeeded];
-        HARNESS_CHECK(!standalone.scrollingPaused && [standaloneLayer animationForKey:@"sg.marquee"] && standaloneLayer.speed == 1);
+        HARNESS_CHECK(!standalone.scrollingPaused && [standaloneLayer animationForKey:@"sg.marquee"] &&
+                      standaloneLayer.speed == 1 && standaloneLayer.beginTime > 2.5);
+
+        // New text after a previous pause/resume resets layer.beginTime so it begins from its kRest wait.
+        standalone.text = @"A second standalone long marquee title that must start fresh from rest";
+        [standalone layoutIfNeeded];
+        HARNESS_CHECK([standaloneLayer animationForKey:@"sg.marquee"] && standaloneLayer.speed == 1 &&
+                      standaloneLayer.beginTime == 0 && standaloneLayer.timeOffset == 0);
+
+        // setText: before layout while old kScroll is still attached, then pause and immediate resume,
+        // must install the new title from its kRest phase with beginTime == 0.
+        standalone.text = @"A third standalone long marquee title replaced before pause while old scroll is attached";
+        standalone.scrollingPaused = YES;
+        standaloneLayer.timeOffset -= 3.0;
+        standalone.scrollingPaused = NO;
+        [standalone layoutIfNeeded];
+        HARNESS_CHECK([standaloneLayer animationForKey:@"sg.marquee"] && standaloneLayer.speed == 1 &&
+                      standaloneLayer.beginTime == 0 && standaloneLayer.timeOffset == 0);
+
+        // setText: while paused followed by immediate resume must also start from rest with beginTime == 0.
+        standalone.scrollingPaused = YES;
+        standaloneLayer.timeOffset -= 3.0;
+        standalone.text = @"A fourth standalone long marquee title replaced while paused before resume";
+        standalone.scrollingPaused = NO;
+        [standalone layoutIfNeeded];
+        HARNESS_CHECK([standaloneLayer animationForKey:@"sg.marquee"] && standaloneLayer.speed == 1 &&
+                      standaloneLayer.beginTime == 0 && standaloneLayer.timeOffset == 0);
         [standalone removeFromSuperview];
     }
     sg_checks++;

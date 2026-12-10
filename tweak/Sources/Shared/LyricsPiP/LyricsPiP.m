@@ -25,6 +25,7 @@
 
 NSNotificationName const SGLyricsPiPDidChangeNotification = @"spotifyglass.lyrics.pip.didChange";
 static const double kPiPClockDriftSeconds = 0.05;
+static const double kPiPClockDriftEpsilonSeconds = 1e-9; // absorbs IEEE-754 rounding at 50 ms
 static BOOL sg_enabled;
 static void *kPossibleContext = &kPossibleContext;
 
@@ -63,7 +64,7 @@ static void *kPossibleContext = &kPossibleContext;
 @property (nonatomic) BOOL linesDirty;
 @property (nonatomic, copy) NSArray *linePreferences;
 @property (nonatomic, copy) NSArray<NSString *> *armedMetadata;
-@property (nonatomic) NSInteger armedDelayMs, armedBoundaryMs;
+@property (nonatomic) NSInteger armedDelayMs, armedStartMs, armedBoundaryMs;
 @property (nonatomic) BOOL armedLoadFailed, reportOnly;
 @property (nonatomic, copy) void (^seekCompletion)(void);
 @property (nonatomic, copy) NSString *seekTrack;
@@ -176,6 +177,7 @@ extern NSNotificationName const SGKaraokeLookupReadyNotification;
     _refreshPending = NO;
     _reportOnly = NO;
     _armedMetadata = nil;
+    _armedStartMs = NSIntegerMin;
     _armedBoundaryMs = NSIntegerMax;
     _armedLoadFailed = NO;
     [self cancelFrame];
@@ -429,10 +431,12 @@ static NSArray *stylePreferences(void) {
     double position = MAX(0, positionMs) / 1000.0;
     if (!playing) return position == _position;
     double clock = CMTimeGetSeconds(CMTimebaseGetTime(_timebase));
-    if (!isfinite(clock) || fabs(clock - position) >= kPiPClockDriftSeconds) return NO;
+    if (!isfinite(clock) || fabs(clock - position) > kPiPClockDriftSeconds + kPiPClockDriftEpsilonSeconds) return NO;
+    NSInteger lyricsMs = positionMs - delayMs;
+    if (lyricsMs < _armedStartMs) return NO;
     if (_armedBoundaryMs != NSIntegerMax) {
-        if ((positionMs - delayMs) >= _armedBoundaryMs) return NO;
-        if (_active && (!_timer || !_timer.valid)) return NO;
+        if (lyricsMs >= _armedBoundaryMs) return NO;
+        if (_active && (!_timer || !_timer.valid || clock * 1000.0 - delayMs >= _armedBoundaryMs)) return NO;
     }
     return YES;
 }
@@ -590,9 +594,10 @@ static NSArray *stylePreferences(void) {
     NSInteger delayMs = SGKaraokeDelayMs();
     NSInteger lyricsMs = positionMs - delayMs;
     SGKaraokeLine *selected;
-    NSInteger boundary;
-    SGLyricsPiPTextKind kind = SGLyricsPiPTextFor(lines, lyricsMs, &current, &next, &selected, &boundary);
+    NSInteger startBoundary, boundary;
+    SGLyricsPiPTextKind kind = SGLyricsPiPTextFor(lines, lyricsMs, &current, &next, &selected, &startBoundary, &boundary);
     _armedDelayMs = delayMs;
+    _armedStartMs = startBoundary;
     _armedBoundaryMs = boundary;
     if (_active && _playing && !_seekCompletion && boundary != NSIntegerMax) {
         __weak SGLyricsPiPEngine *weakSelf = self;

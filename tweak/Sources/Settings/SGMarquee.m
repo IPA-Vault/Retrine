@@ -108,7 +108,7 @@ static void ensureMarqueeActivityObserver(void) {
     if (_layerPaused == paused) return;
     _layerPaused = paused;
     CALayer *layer = _label.layer;
-    BOOL hasAnimation = [layer animationForKey:kScroll] != nil;
+    BOOL hasAnimation = [layer animationForKey:kScroll] != nil && !isnan(_scrolled);
     CFTimeInterval offset = [layer convertTime:CACurrentMediaTime() fromLayer:nil];
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -192,11 +192,25 @@ static void ensureMarqueeActivityObserver(void) {
     if (travel == _scrolled && [_label.layer animationForKey:kScroll]) return;
     if ([self effectivelyPaused] || !scrolls) {
         [_label.layer removeAnimationForKey:kScroll];
+        if (![self effectivelyPaused] && (_label.layer.beginTime != 0 || _label.layer.timeOffset != 0)) {
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            _label.layer.beginTime = 0;
+            _label.layer.timeOffset = 0;
+            [CATransaction commit];
+        }
         _scrolled = scrolls ? NAN : 0;
         return;
     }
     _scrolled = travel;
     [_label.layer removeAnimationForKey:kScroll];
+    if (_label.layer.beginTime != 0 || _label.layer.timeOffset != 0) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        _label.layer.beginTime = 0;
+        _label.layer.timeOffset = 0;
+        [CATransaction commit];
+    }
     CFTimeInterval glide = fabs(travel) / kSpeed, total = 2 * (kRest + glide);
     CAKeyframeAnimation *scroll = [CAKeyframeAnimation animationWithKeyPath:@"transform.translation.x"];
     scroll.values = @[@0, @0, @(travel), @(travel), @0];

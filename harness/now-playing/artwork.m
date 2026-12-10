@@ -617,6 +617,47 @@ static void playerDeadlines(void) {
     reportOnly();
     check(harnessArmedArt && !dispatch_source_testcancel(harnessArmedArt) && (!getenv("LSL") || HarnessRowArmed()),
           @"resume re-arms both row and artwork timers");
+    if (getenv("LSL")) {
+        // B2/B5: <=50 ms jitter (including exact +/-50 ms) inside the displayed interval stays quiet,
+        // while >50 ms drift, any boundary crossing, or an expired deadline updates immediately.
+        harnessRate = 1;
+        harnessExtrasNow = 2000;
+        position = 10000;
+        MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = @{MPMediaItemPropertyTitle:@"Song",
+            MPMediaItemPropertyArtist:@"Artist", MPNowPlayingInfoPropertyElapsedPlaybackTime:@10, MPNowPlayingInfoPropertyPlaybackRate:@1};
+        reportOnly();
+        check([harnessSystem()[MPMediaItemPropertyArtist] isEqual:@"first"], @"B5 setup displays first line before boundary");
+        rowArms = harnessRowArms;
+        position = 10050; // exact +50 ms jitter well inside [0, 24000)
+        reportOnly();
+        position = 9950; // exact -50 ms jitter well inside [0, 24000)
+        reportOnly();
+        check(harnessRowArms == rowArms && [harnessSystem()[MPMediaItemPropertyArtist] isEqual:@"first"],
+              @"B2/B5: exact +/-50 ms jitter inside displayed interval causes no row rearm or republish");
+        position = 10051; // +51 ms drift exceeds 50 ms tolerance
+        reportOnly();
+        check(harnessRowArms == rowArms + 1, @"B2: 51 ms drift rearms lock screen row deadline");
+        position = 23980;
+        MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = @{MPMediaItemPropertyTitle:@"Song",
+            MPMediaItemPropertyArtist:@"Artist", MPNowPlayingInfoPropertyElapsedPlaybackTime:@23.98, MPNowPlayingInfoPropertyPlaybackRate:@1};
+        reportOnly();
+        rowArms = harnessRowArms;
+        position = 24020; // +40 ms forward crossing past 24000 ms while old timer is not due
+        reportOnly();
+        check(harnessRowArms == rowArms + 1 && [harnessSystem()[MPMediaItemPropertyArtist] isEqual:@"second"],
+              @"B5: forward boundary crossing within 50 ms updates lock screen line immediately");
+        rowArms = harnessRowArms;
+        position = 23980; // -40 ms backward crossing back below 24000 ms
+        reportOnly();
+        check(harnessRowArms == rowArms + 1 && [harnessSystem()[MPMediaItemPropertyArtist] isEqual:@"first"],
+              @"B5: backward boundary crossing within 50 ms reverts lock screen line immediately");
+        rowArms = harnessRowArms;
+        harnessExtrasNow = 2000.05; // past armed deadline (24001 ms at 2000.021)
+        position = 23990; // still inside [0, 24000) and within 50 ms of elapsedAt (24030), but deadline expired
+        reportOnly();
+        check(harnessRowArms == rowArms + 1,
+              @"B5: expired row deadline still rearms even for an in-interval report within 50 ms");
+    }
     harnessExtrasNow = 0;
     position = 25000;
     reportOnly();
