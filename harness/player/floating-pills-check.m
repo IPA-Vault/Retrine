@@ -173,8 +173,23 @@ void SGRequireClasses(NSArray<NSString *> *names) {}
 @interface _TtC22Lyrics_NPVContainerKit19LyricsContainerView : UIView @end
 @implementation _TtC22Lyrics_NPVContainerKit19LyricsContainerView @end
 
-@interface _TtC19NowPlaying_ViewImpl24NowPlayingViewController : UIViewController @end
-@implementation _TtC19NowPlaying_ViewImpl24NowPlayingViewController @end
+@interface _TtC19NowPlaying_ViewImpl24NowPlayingViewController : UIViewController
+@property (nonatomic) NSUInteger willAppearCount;
+@end
+@implementation _TtC19NowPlaying_ViewImpl24NowPlayingViewController
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    self.willAppearCount++;
+}
+@end
+
+@interface _TtC21NowPlaying_ScrollImpl23NPVScrollViewController : UIViewController @end
+@implementation _TtC21NowPlaying_ScrollImpl23NPVScrollViewController @end
+
+@interface FPManualContainerVC : UIViewController @end
+@implementation FPManualContainerVC
+- (BOOL)shouldAutomaticallyForwardAppearanceMethods { return NO; }
+@end
 
 @interface _TtC20NowPlaying_ModesImpl20FloatingElementsUnit : UIViewController
 @property (nonatomic) NSUInteger layoutCount;
@@ -1551,6 +1566,246 @@ static void runChecks(void) {
     [revVideoSurface removeFromSuperview];
     [revAudioStack removeFromSuperview];
     fp_publishTrackURI(nil);
+
+    // 18. Container-hierarchy covered-host lifecycle: NPVScrollViewController + headerA/headerB re-parenting
+    // of the same NowPlayingViewController, genuine cover + owner-only recovery, delayed attachment fallback,
+    // unknown owner fallback, and cancelled dismissal ordering.
+    {
+        [npv.view removeFromSuperview];
+        window.hidden = YES;
+
+        UIWindow *containerWindow = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+        FPManualContainerVC *containerRoot = [FPManualContainerVC new];
+        containerRoot.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+        containerWindow.rootViewController = containerRoot;
+        containerWindow.traitOverrides.userInterfaceIdiom = UIUserInterfaceIdiomPhone;
+        containerWindow.hidden = NO;
+
+        _TtC21NowPlaying_ScrollImpl23NPVScrollViewController *owner = [_TtC21NowPlaying_ScrollImpl23NPVScrollViewController new];
+        owner.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+        [containerRoot addChildViewController:owner];
+        [containerRoot.view addSubview:owner.view];
+        [owner didMoveToParentViewController:containerRoot];
+
+        FPManualContainerVC *headerA = [FPManualContainerVC new];
+        headerA.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+        FPManualContainerVC *headerB = [FPManualContainerVC new];
+        headerB.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+        [owner addChildViewController:headerA];
+        [owner.view addSubview:headerA.view];
+        [headerA didMoveToParentViewController:owner];
+
+        _TtC19NowPlaying_ViewImpl24NowPlayingViewController *containedNpv = [_TtC19NowPlaying_ViewImpl24NowPlayingViewController new];
+        containedNpv.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+        containedNpv.view.traitOverrides.userInterfaceIdiom = UIUserInterfaceIdiomPhone;
+        [headerA addChildViewController:containedNpv];
+        [headerA.view addSubview:containedNpv.view];
+        [containedNpv didMoveToParentViewController:headerA];
+
+        UIView *containedStack = [[UIView alloc] initWithFrame:CGRectMake(0, 480, 393, 300)];
+        containedStack.accessibilityIdentifier = @"npv.bottomStackView";
+        [containedNpv.view addSubview:containedStack];
+
+        _TtC20NowPlaying_ModesImpl20FloatingElementsUnit *containedFloating = [_TtC20NowPlaying_ModesImpl20FloatingElementsUnit new];
+        containedFloating.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 36)];
+        [containedStack addSubview:containedFloating.view];
+
+        UIStackView *containedRow = nil;
+        UIView *containedElement = nil;
+        UIButton *containedMore = nil;
+        _TtC20NowPlaying_ModesImpl23InformationElementsUnit *containedInfo =
+            makeInfoUnit(@"Contained Audio/Video Track", &containedRow, &containedElement, &containedMore);
+        containedInfo.view.frame = CGRectMake(0, 40, 393, 64);
+        [containedStack addSubview:containedInfo.view];
+
+        _TtCCO22NowPlaying_ElementsKit10NowPlaying6Button7Primary *containedSwitch =
+            [[_TtCCO22NowPlaying_ElementsKit10NowPlaying6Button7Primary alloc] initWithFrame:CGRectMake(24, 2, 132, 32)];
+        containedSwitch.accessibilityIdentifier = SGVideoSwitchIdentifier;
+        containedSwitch.accessibilityLabel = @"비디오로 전환";
+        [containedFloating.view addSubview:containedSwitch];
+
+        [containedNpv viewDidLayoutSubviews];
+        [containedInfo viewDidLayoutSubviews];
+        [containedFloating viewDidLayoutSubviews];
+        pumpRunLoop(0.05);
+
+        UIView *(^findLyricLine)(void) = ^UIView *{
+            for (UIView *sub in containedNpv.view.subviews) {
+                if ([NSStringFromClass(sub.class) isEqualToString:@"SGRLyricLineView"]) return sub;
+            }
+            return nil;
+        };
+
+        UIView *containedLine = findLyricLine();
+        check(titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(containedSwitch)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container setup: contained NPV mounts 1 title button, masks switch, and lyric line is uncovered");
+
+        // Unknown/unset owner visibility (before owner viewWillAppear:) falls back to cover path.
+        [containedNpv viewDidDisappear:NO];
+        [containedNpv viewDidLayoutSubviews];
+        pumpRunLoop(0.05);
+        check(isRestoredFromMask(containedSwitch) && titleVideoButtonsIn(containedRow).count == 0
+              && (!wantLyricLine || [[containedLine valueForKey:@"playerCovered"] boolValue]),
+              @"container unknown owner: unset owner visibility falls back to cover bookkeeping");
+
+        // Establish positive owner visibility and recover via owner viewWillAppear: alone.
+        [owner viewWillAppear:NO];
+        [owner viewDidAppear:NO];
+        pumpRunLoop(0.05);
+        check(titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(containedSwitch)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container owner appear: establishes positive owner visibility and recovers covered host");
+
+        // Audio -> Music Video (headerA -> headerB) with late [containedNpv viewDidDisappear:NO] after reattachment.
+        [owner addChildViewController:headerB];
+        [owner.view addSubview:headerB.view];
+        [headerB didMoveToParentViewController:owner];
+        [containedNpv willMoveToParentViewController:nil];
+        [containedNpv.view removeFromSuperview];
+        [containedNpv removeFromParentViewController];
+        [headerB addChildViewController:containedNpv];
+        [headerB.view addSubview:containedNpv.view];
+        [containedNpv didMoveToParentViewController:headerB];
+        [headerA willMoveToParentViewController:nil];
+        [headerA.view removeFromSuperview];
+        [headerA removeFromParentViewController];
+        [containedNpv viewDidDisappear:NO];
+        pumpRunLoop(0.05);
+        containedLine = findLyricLine();
+        check(titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(containedSwitch)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container swap (headerA -> headerB): late child viewDidDisappear: under visible owner keeps button mounted, switch masked, and playerCovered=NO");
+
+        // Music Video -> Audio (headerB -> headerA) with late [containedNpv viewDidDisappear:NO] after reattachment.
+        [owner addChildViewController:headerA];
+        [owner.view addSubview:headerA.view];
+        [headerA didMoveToParentViewController:owner];
+        [containedNpv willMoveToParentViewController:nil];
+        [containedNpv.view removeFromSuperview];
+        [containedNpv removeFromParentViewController];
+        [headerA addChildViewController:containedNpv];
+        [headerA.view addSubview:containedNpv.view];
+        [containedNpv didMoveToParentViewController:headerA];
+        [headerB willMoveToParentViewController:nil];
+        [headerB.view removeFromSuperview];
+        [headerB removeFromParentViewController];
+        [containedNpv viewDidDisappear:NO];
+        pumpRunLoop(0.05);
+        containedLine = findLyricLine();
+        check(titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(containedSwitch)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container swap (headerB -> headerA): late child viewDidDisappear: under visible owner keeps button mounted, switch masked, and playerCovered=NO");
+
+        // Genuine cover: owner viewWillDisappear: -> child viewDidDisappear: -> intervening layout ->
+        // newly attached Primary stays unmasked/unmounted, then owner viewWillAppear: alone recovers without child callback or layout.
+        [containedSwitch removeFromSuperview];
+        pumpRunLoop(0.05);
+        [owner viewWillDisappear:NO];
+        [containedNpv viewDidDisappear:NO];
+        [containedNpv viewDidLayoutSubviews];
+        _TtCCO22NowPlaying_ElementsKit10NowPlaying6Button7Primary *waitingPrimary =
+            [[_TtCCO22NowPlaying_ElementsKit10NowPlaying6Button7Primary alloc] initWithFrame:CGRectMake(24, 2, 132, 32)];
+        waitingPrimary.accessibilityIdentifier = SGVideoSwitchIdentifier;
+        waitingPrimary.accessibilityLabel = @"오디오로 전환";
+        [containedFloating.view addSubview:waitingPrimary];
+        pumpRunLoop(0.05);
+        check(isRestoredFromMask(waitingPrimary) && titleVideoButtonsIn(containedRow).count == 0
+              && (!wantLyricLine || [[containedLine valueForKey:@"playerCovered"] boolValue]),
+              @"container genuine cover: owner viewWillDisappear + child viewDidDisappear + layout leaves newly attached Primary unmasked and unmounted");
+
+        NSUInteger layoutsBeforeOwnerReturn = containedFloating.layoutCount;
+        NSUInteger childWillAppearsBeforeOwnerReturn = containedNpv.willAppearCount;
+        [owner viewWillAppear:NO];
+        pumpRunLoop(0.05);
+        check(containedFloating.layoutCount == layoutsBeforeOwnerReturn
+              && containedNpv.willAppearCount == childWillAppearsBeforeOwnerReturn
+              && titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(waitingPrimary)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container genuine cover recovery: owner viewWillAppear: alone reconciles waiting Primary and clears playerCovered with 0 child viewWillAppear/layouts");
+
+        // Delayed attachment fallback (no intervening layout, so lyricLine=0 keeps sg_host == nil):
+        // owner viewWillAppear: runs before window reattachment, then viewDidAppear: recovers via sg_coveredHost/sg_host.
+        [owner viewWillDisappear:NO];
+        [containedNpv viewDidDisappear:NO];
+        pumpRunLoop(0.05);
+        check(wantLyricLine
+              ? [[containedLine valueForKey:@"playerCovered"] boolValue]
+              : (isRestoredFromMask(waitingPrimary) && titleVideoButtonsIn(containedRow).count == 0),
+              @"container delayed-attach cover: genuine cover latches covered state");
+        [owner.view removeFromSuperview];
+        [owner viewWillAppear:NO];
+        [containerRoot.view addSubview:owner.view];
+        pumpRunLoop(0.05);
+        check(isRestoredFromMask(waitingPrimary) && titleVideoButtonsIn(containedRow).count == 0
+              && (!wantLyricLine || [[containedLine valueForKey:@"playerCovered"] boolValue]),
+              @"container delayed-attach pre-didAppear: host stays covered across detached viewWillAppear: until viewDidAppear:");
+        NSUInteger layoutsBeforeDidAppear = containedFloating.layoutCount;
+        NSUInteger childWillAppearsBeforeDidAppear = containedNpv.willAppearCount;
+        [owner viewDidAppear:NO];
+        pumpRunLoop(0.05);
+        check(containedFloating.layoutCount == layoutsBeforeDidAppear
+              && containedNpv.willAppearCount == childWillAppearsBeforeDidAppear
+              && titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(waitingPrimary)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container delayed-attach recovery: owner viewDidAppear: reconciles covered descendant after reattachment with 0 child viewWillAppear/layouts");
+
+        // Detach BEFORE child viewDidDisappear: (e.g. fullscreen cover / tab switch removing host from window first):
+        // owner-only return must recover the reattached host in both orderings (viewWillAppear: after attach,
+        // and viewWillAppear: before attach + viewDidAppear: after attach) without child appearance or layout.
+        [owner viewWillDisappear:NO];
+        [owner.view removeFromSuperview];
+        [containedNpv viewDidDisappear:NO];
+        [containerRoot.view addSubview:owner.view];
+        pumpRunLoop(0.05);
+        check(isRestoredFromMask(waitingPrimary) && titleVideoButtonsIn(containedRow).count == 0
+              && (!wantLyricLine || [[containedLine valueForKey:@"playerCovered"] boolValue]),
+              @"container detach-before-disappear pre-return: reattached host stays uncovered-pending until owner appears");
+        NSUInteger layoutsBeforeDetachedWillAppear = containedFloating.layoutCount;
+        NSUInteger childWillAppearsBeforeDetachedWillAppear = containedNpv.willAppearCount;
+        [owner viewWillAppear:NO];
+        pumpRunLoop(0.05);
+        check(containedFloating.layoutCount == layoutsBeforeDetachedWillAppear
+              && containedNpv.willAppearCount == childWillAppearsBeforeDetachedWillAppear
+              && titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(waitingPrimary)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container detach-before-disappear recovery (owner viewWillAppear:): mounts title button and masks Primary with 0 child viewWillAppear/layouts");
+
+        [owner viewWillDisappear:NO];
+        [owner.view removeFromSuperview];
+        [containedNpv viewDidDisappear:NO];
+        [owner viewWillAppear:NO];
+        [containerRoot.view addSubview:owner.view];
+        pumpRunLoop(0.05);
+        check(isRestoredFromMask(waitingPrimary) && titleVideoButtonsIn(containedRow).count == 0
+              && (!wantLyricLine || [[containedLine valueForKey:@"playerCovered"] boolValue]),
+              @"container detach-before-disappear pre-didAppear: host stays unrecovered across detached viewWillAppear: until viewDidAppear:");
+        NSUInteger layoutsBeforeDetachedDidAppear = containedFloating.layoutCount;
+        NSUInteger childWillAppearsBeforeDetachedDidAppear = containedNpv.willAppearCount;
+        [owner viewDidAppear:NO];
+        pumpRunLoop(0.05);
+        check(containedFloating.layoutCount == layoutsBeforeDetachedDidAppear
+              && containedNpv.willAppearCount == childWillAppearsBeforeDetachedDidAppear
+              && titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(waitingPrimary)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container detach-before-disappear recovery (owner viewDidAppear:): mounts title button and masks Primary with 0 child viewWillAppear/layouts");
+
+        // Cancelled dismissal ordering: owner viewWillDisappear: -> owner viewWillAppear:/viewDidAppear:
+        // without completed disappearance; subsequent stale child viewDidDisappear: while attached must NOT latch cover.
+        [owner viewWillDisappear:NO];
+        [owner viewWillAppear:NO];
+        [owner viewDidAppear:NO];
+        [containedNpv viewDidDisappear:NO];
+        pumpRunLoop(0.05);
+        check(titleVideoButtonsIn(containedRow).count == 1 && isSuppressedByMask(waitingPrimary)
+              && (!wantLyricLine || (containedLine != nil && ![[containedLine valueForKey:@"playerCovered"] boolValue])),
+              @"container cancelled dismissal: stale child viewDidDisappear: after owner return does not latch cover");
+
+        [owner willMoveToParentViewController:nil];
+        [owner.view removeFromSuperview];
+        [owner removeFromParentViewController];
+        containerWindow.hidden = YES;
+    }
 
     printf("floating-pills checks (lyricLine=%d): %d of %d right -- %s\n", wantLyricLine, checked - failed, checked, failed ? "FAIL" : "PASS");
     fflush(stdout);

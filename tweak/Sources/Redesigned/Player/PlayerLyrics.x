@@ -104,6 +104,7 @@ static BOOL sg_open;
 static BOOL sg_queuePage;
 static __weak UIView *sg_dismissingPage;
 static BOOL sg_moving;                      // the transition is in flight, so no layout pass may re-place it
+static BOOL sg_preparingFade;               // setOpen has not yet entered its fade block
 static NSUInteger sg_openGeneration;        // only the latest accepted transition may settle
 static __weak UIView *sg_host;              // SPTNowPlayingView
 static __weak UIViewController *sg_info, *sg_duration, *sg_floating, *sg_header;
@@ -1379,6 +1380,7 @@ static void setOpen(BOOL open, BOOL animated) {
     CGFloat riding = pageShift();
     stopRiding();
     sg_moving = YES;
+    sg_preparingFade = YES;
     sg_open = open;
     SGRPlayerLyricsChanged();
 
@@ -1416,6 +1418,7 @@ static void setOpen(BOOL open, BOOL animated) {
         placeTitleRow(l);
     };
     void (^fade)(void) = ^{
+        sg_preparingFade = NO;
         overlay.thumb.alpha = !open && fades ? 0 : 1;
         fadeFloating(open);
     };
@@ -1428,7 +1431,10 @@ static void setOpen(BOOL open, BOOL animated) {
         sg_moving = NO;
         // The stage faded in by its alpha, which can leave the corner buttons' glass undrawn (SGRRefreshGlass).
         if (sg_open && !sg_queuePage) [overlay.madeLyrics refreshGlass];
-        if (sg_open) return;   // opened again while it was going away
+        if (sg_open) {
+            fadeFloating(!sg_wide);
+            return;   // opened again while it was going away
+        }
         replaceCoverList(NO);
         // The queue page leaves the stage with the page, and the next one opens on the lines unless it is asked for.
         UIViewController *queuePage = objc_getAssociatedObject(overlay, &kQueuePageKey);
@@ -1455,6 +1461,7 @@ static void setOpen(BOOL open, BOOL animated) {
         };
         SGRAnimateLayout(host, move, done);
         SGRAnimate(SGRMotionFade, fade, done);
+        sg_preparingFade = NO;
         // The lines come in behind the cover leaving, and go before it comes back.
         [UIView animateWithDuration:open ? kLyricsIn : kLyricsOut delay:open ? kLyricsInDelay : 0
                             options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState
@@ -2074,20 +2081,15 @@ static void fadeFloating(BOOL faded) {
         }
     }
     if (unit != sg_fadedFloating) {
-        sg_fadedFloating.alpha = 1;
+        if (sg_fadedFloating && sg_fadedFloating.alpha != 1) sg_fadedFloating.alpha = 1;
         sg_fadedFloating = unit;
     }
-    if (unit) unit.alpha = 0;
+    if (unit && unit.alpha != 0) unit.alpha = 0;
 }
 
 static void syncFadedFloating(void) {
-    if (!sg_host) {
-        fadeFloating(NO);
-        return;
-    }
-    if (sg_fadedFloating && (!sg_open || sg_wide || !unitAttachedToLivePlayer(sg_floating) || sg_floating.viewIfLoaded != sg_fadedFloating)) {
-        fadeFloating(sg_open && !sg_wide);
-    }
+    if (sg_preparingFade) return;
+    fadeFloating(sg_host && sg_open && !sg_wide);
 }
 
 // The ordinary player's ⋯ beside its title (PlayerMenu.m); the AI DJ's keeps its own in its header.

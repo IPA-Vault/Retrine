@@ -941,8 +941,35 @@ static BOOL floatingControlAlphaLive(CGFloat alpha, NSString *identifier) {
     return alpha > kFloatingMinVisibleAlpha;
 }
 
+static char kScrollOwnerVisibleKey;
 static __weak UIView *sg_coveredHost;
 static __weak UIWindow *sg_coveredWindow;
+static __weak UIView *sg_detachedHost;
+
+static Class scrollOwnerClass(void) {
+    static Class cls;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cls = NSClassFromString(@"_TtC21NowPlaying_ScrollImpl23NPVScrollViewController"); });
+    return cls;
+}
+
+static BOOL hostHasVisibleScrollOwner(UIView *host) {
+    UIWindow *window = host.window;
+    Class ownerClass = scrollOwnerClass();
+    if (!host || !window || !ownerClass) return NO;
+    for (UIView *v = host.superview; v; v = v.superview) {
+        UIResponder *next = v.nextResponder;
+        if ([next isKindOfClass:ownerClass]) {
+            UIViewController *owner = (UIViewController *)next;
+            UIView *ownerView = owner.viewIfLoaded;
+            if (ownerView == v && ownerView.window == window && [host isDescendantOfView:ownerView]) {
+                NSNumber *visible = objc_getAssociatedObject(owner, &kScrollOwnerVisibleKey);
+                return visible != nil && visible.boolValue;
+            }
+        }
+    }
+    return NO;
+}
 
 static BOOL playerHostCovered(UIView *host) {
     if (!host) return NO;
@@ -950,6 +977,41 @@ static BOOL playerHostCovered(UIView *host) {
     if (!SGRPlayerLyricLineOn()) return NO;
     SGRLyricLineView *line = objc_getAssociatedObject(host, &kLineKey);
     return line.playerCovered;
+}
+
+static void uncoverPlayerHost(UIView *host) {
+    if (!host) return;
+    if (host == sg_coveredHost) {
+        sg_coveredHost = nil;
+        sg_coveredWindow = nil;
+    }
+    if (host == sg_detachedHost) sg_detachedHost = nil;
+    [objc_getAssociatedObject(host, &kLineKey) setPlayerCovered:NO];
+    if (host.window) {
+        sg_host = host;
+        refreshFloatingHost();
+    }
+}
+
+static void reconcileCoveredDescendantInOwner(UIViewController *owner) {
+    UIView *ownerView = owner.viewIfLoaded;
+    UIWindow *window = ownerView.window;
+    if (!ownerView || !window) return;
+    UIView *candidates[3] = { sg_coveredHost, sg_host, sg_detachedHost };
+    for (size_t i = 0; i < 3; i++) {
+        UIView *host = candidates[i];
+        if (!host) continue;
+        BOOL seen = NO;
+        for (size_t j = 0; j < i; j++) {
+            if (candidates[j] == host) { seen = YES; break; }
+        }
+        if (seen) continue;
+        if (host.window != window || ![host isDescendantOfView:ownerView]) continue;
+        if (playerHostCovered(host) || (host == sg_detachedHost && !sg_host)) {
+            uncoverPlayerHost(host);
+            return;
+        }
+    }
 }
 
 @interface SGRFloatingSuppressedState : NSObject
@@ -1785,22 +1847,14 @@ static void watchPreviewTaps(UIView *preview) {
 %hook _TtC19NowPlaying_ViewImpl24NowPlayingViewController
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
-    UIView *host = ((UIViewController *)self).viewIfLoaded;
-    if (host && host == sg_coveredHost) {
-        sg_coveredHost = nil;
-        sg_coveredWindow = nil;
-    }
-    [objc_getAssociatedObject(host, &kLineKey) setPlayerCovered:NO];
-    if (host.window) {
-        sg_host = host;
-        refreshFloatingHost();
-    }
+    uncoverPlayerHost(((UIViewController *)self).viewIfLoaded);
 }
 - (void)viewDidDisappear:(BOOL)animated {
     UIView *host = ((UIViewController *)self).viewIfLoaded;
-    if (host && host == sg_host) {
+    if (host && host == sg_host && !hostHasVisibleScrollOwner(host)) {
         sg_coveredHost = host.window ? host : nil;
         sg_coveredWindow = host.window;
+        sg_detachedHost = host.window ? nil : host;
         if (SGRPlayerLyricLineOn()) {
             [objc_getAssociatedObject(sg_host, &kLineKey) setPlayerCovered:YES];
             watchLineChip(nil);
@@ -1819,10 +1873,31 @@ static void watchPreviewTaps(UIView *preview) {
         sg_coveredHost = nil;
         sg_coveredWindow = nil;
     }
+    sg_detachedHost = nil;
     if (sg_host != host && SGRPlayerLyricLineOn()) flushChip(YES);
     sg_host = host;
     if (SGRPlayerLyricLineOn()) placeLine(); else refreshEmptyStrip(host);
 }
+%end
+
+// Track the enclosing scroll container's visibility so Audio <-> Music Video header swaps inside a visible player
+// do not latch NowPlayingViewController as covered when a late child viewDidDisappear: fires after re-parenting.
+%group SGRLyricLineScrollOwnerHook
+%hook _TtC21NowPlaying_ScrollImpl23NPVScrollViewController
+- (void)viewWillDisappear:(BOOL)animated {
+    objc_setAssociatedObject(self, &kScrollOwnerVisibleKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    %orig;
+}
+- (void)viewWillAppear:(BOOL)animated {
+    objc_setAssociatedObject(self, &kScrollOwnerVisibleKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    %orig;
+    reconcileCoveredDescendantInOwner((UIViewController *)self);
+}
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    reconcileCoveredDescendantInOwner((UIViewController *)self);
+}
+%end
 %end
 
 static BOOL floatingUnitWindowLive(UIViewController *unit) {
@@ -2261,6 +2336,9 @@ static void installPrimarySwitchHooks(void) {
     }
     %init;
     installPrimarySwitchHooks();
+    if (NSClassFromString(@"_TtC21NowPlaying_ScrollImpl23NPVScrollViewController")) {
+        %init(SGRLyricLineScrollOwnerHook);
+    }
     Class surfaceClass = NSClassFromString(@"SPTVideoSurfaceImpl");
     if (surfaceClass) {
         %init(SGRLyricLineVideoSurfaceHooks);
