@@ -4,8 +4,12 @@
 #import "Core/SGCore.h"
 #import "LyricsSources.h"
 #import "Shared/AdBlock/Protobuf.h"
+#import "Shared/LiveActivity/LiveActivity.h"
+#import "Shared/LyricsPiP/LyricsPiP.h"
 #import "Headers/SPTPlayer.h"
+#import <objc/message.h>
 #import <os/lock.h>
+#import <stdatomic.h>
 
 // Its lyrics are offered wherever Spotify offers lyrics at all.
 static NSString *const kDonorTrack = @"0VjIjW4GlUZAMYd2vXMi3b";
@@ -21,7 +25,6 @@ typedef void (^SGDisposition)(NSURLSessionResponseDisposition disposition);
 typedef void (^SGForwardResponse)(NSURLResponse *response, SGDisposition handler);
 typedef void (^SGForwardEnd)(NSError *error);
 
-extern BOOL SGLyricsMayStartRequest(void);
 @class SGLyricsInterest;
 extern SGLyricsInterest *SGLyricsNewInterest(NSString *, id, BOOL (^)(void));
 extern SGLyricsInterest *SGKaraokeAssignedInterest(NSString *);
@@ -80,6 +83,74 @@ static char kStateKey, kAnswerKey;
 static BOOL sg_everyTrack; // Read once at launch.
 static NSData *sg_sectionTemplate;
 static os_unfair_lock sg_templateLock = OS_UNFAIR_LOCK_INIT;
+static atomic_bool sg_appBackground;
+static atomic_bool sg_bgDemandSnapshot;
+
+static void refreshEveryTrackStateOnMain(void) {
+    UIApplication *app = UIApplication.sharedApplication;
+    BOOL inBackground = app ? (app.applicationState == UIApplicationStateBackground) : atomic_load(&sg_appBackground);
+    BOOL bgNeeded = SGLyricsBackgroundNeeded();
+    atomic_store(&sg_appBackground, inBackground);
+    atomic_store(&sg_bgDemandSnapshot, bgNeeded);
+}
+
+// Lock-free on all threads: hot metadata/network callers never acquire preference locks or touch UIKit off main;
+// lifecycle, PiP, Live Activity, and defaults observers keep the atomic snapshot current on main.
+static BOOL everyTrackActiveNow(void) {
+    if (NSThread.isMainThread) {
+        UIApplication *app = UIApplication.sharedApplication;
+        BOOL inBackground = app ? (app.applicationState == UIApplicationStateBackground) : atomic_load(&sg_appBackground);
+        if (!inBackground) return YES;
+        return atomic_load(&sg_bgDemandSnapshot);
+    }
+    return !atomic_load(&sg_appBackground) || atomic_load(&sg_bgDemandSnapshot);
+}
+
+static void installEveryTrackObservers(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        dispatch_block_t init = ^{
+            if (@available(iOS 17.0, *)) {
+                Class bridge = objc_getClass("SGLiveActivityBridge");
+                SEL enable = NSSelectorFromString(@"enableStateObservation");
+                if (bridge && [bridge respondsToSelector:enable]) ((void (*)(id, SEL))objc_msgSend)(bridge, enable);
+            }
+            refreshEveryTrackStateOnMain();
+        };
+        if (NSThread.isMainThread) init();
+        else dispatch_async(dispatch_get_main_queue(), init);
+        NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+        NSArray<NSNotificationName> *events = @[
+            UIApplicationDidEnterBackgroundNotification,
+            UIApplicationWillEnterForegroundNotification,
+            UIApplicationDidBecomeActiveNotification,
+            UIApplicationDidFinishLaunchingNotification,
+            NSUserDefaultsDidChangeNotification,
+            SGLyricsPiPDidChangeNotification,
+            SGLiveActivityDidChangeNotification,
+        ];
+        for (NSNotificationName event in events) {
+            [center addObserverForName:event object:nil queue:nil usingBlock:^(NSNotification *note) {
+                NSNotificationName name = note.name;
+                dispatch_block_t apply = ^{
+                    if ([name isEqual:UIApplicationDidEnterBackgroundNotification]) {
+                        atomic_store(&sg_appBackground, true);
+                        atomic_store(&sg_bgDemandSnapshot, SGLyricsBackgroundNeeded());
+                    } else if ([name isEqual:UIApplicationWillEnterForegroundNotification] ||
+                               [name isEqual:UIApplicationDidBecomeActiveNotification]) {
+                        atomic_store(&sg_appBackground, false);
+                        atomic_store(&sg_bgDemandSnapshot, SGLyricsBackgroundNeeded());
+                    } else {
+                        if ([name isEqual:NSUserDefaultsDidChangeNotification]) SGPrefsChanged();
+                        refreshEveryTrackStateOnMain();
+                    }
+                };
+                if (NSThread.isMainThread) apply();
+                else dispatch_async(dispatch_get_main_queue(), apply);
+            }];
+        }
+    });
+}
 
 #pragma mark - reading requests
 
@@ -139,7 +210,7 @@ static NSURLRequest *lyricsRequestFor(NSURLRequest *request) {
     NSMutableURLRequest *marked = [request mutableCopy];
     if (![NSURLProtocol propertyForKey:kPinGenerationKey inRequest:marked])
         [NSURLProtocol setProperty:SGLyricsPinGeneration(track) forKey:kPinGenerationKey inRequest:marked];
-    return sg_everyTrack ? (donorRequestFor(marked) ?: marked) : marked;
+    return (sg_everyTrack && everyTrackActiveNow()) ? (donorRequestFor(marked) ?: marked) : marked;
 }
 
 static BOOL currentChoice(SGLyricsTaskState *state) {
@@ -260,7 +331,7 @@ static NSData *amendedCardList(NSData *body, NSString *track) {
         sectionTemplate(section.payload);
         return body;
     }
-    if (!sg_everyTrack || !SGLyricsMayHave(track)) return body;
+    if (!sg_everyTrack || !everyTrackActiveNow() || !SGLyricsMayHave(track)) return body;
     NSMutableData *amended = [SGPBSerialize(@[SGPBBytes(1, lyricsSection(track))]) mutableCopy];
     [amended appendData:structure.payload];
     structure.payload = amended;
@@ -324,7 +395,7 @@ static SGLyricsTaskState *classify(NSURLSessionTask *task, NSURLResponse *respon
     state.status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
     NSString *cardTrack = cards ? cardListTrack(urlOf(task)) : nil;
     if (cardTrack) {
-        if (state.status != 200 || !sg_everyTrack) return nil;
+        if (state.status != 200 || !sg_everyTrack || !everyTrackActiveNow()) return nil;
         state.kind = SGLyricsTaskCardList;
         state.track = cardTrack;
         state.body = [NSMutableData data];
@@ -589,6 +660,30 @@ static void completed(id delegate, NSURLSession *session, NSURLSessionTask *task
     }
 }
 
+// Spotify's own verdict is noted before it is overridden, for the donor to go by. The getter runs for
+// every track in every list many times a second, so it skips all work when inactive with no background reader.
+static NSDictionary *forcedTrackMetadata(SPTPlayerTrack *trackObject, NSDictionary *metadata) {
+    if (!sg_everyTrack || !everyTrackActiveNow()) return metadata;
+    NSString *track = trackOf(trackObject);
+    if (!track) return metadata;
+    BOOL has = [@"true" isEqual:metadata[@"has_lyrics"]];
+    SGLyricsNoteSpotifyHas(track, has);
+    SGKaraokeRememberTrack(trackObject, track);
+    if (has || !SGLyricsMayHave(track)) return metadata;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ SGLog(@"lyrics: has_lyrics forced on, first for spotify:track:%@", track); });
+    // The track keeps its metadata, so its forced copy is made once and kept beside the dictionary it copies.
+    static char kForcedKey;
+    NSArray *kept = metadata ? objc_getAssociatedObject(trackObject, &kForcedKey) : nil;
+    if (kept && kept.firstObject == metadata) return kept.lastObject;
+    NSMutableDictionary *forced = metadata ? [metadata mutableCopy] : [NSMutableDictionary dictionary];
+    forced[@"has_lyrics"] = @"true";
+    if (!metadata) return forced;
+    NSDictionary *shared = [forced copy];   // handed out again, so as unchangeable as the one Spotify hands out
+    objc_setAssociatedObject(trackObject, &kForcedKey, @[metadata, shared], OBJC_ASSOCIATION_RETAIN);
+    return shared;
+}
+
 #pragma mark - hooks
 
 %group SGLyricsReplies
@@ -629,29 +724,10 @@ static void completed(id delegate, NSURLSession *session, NSURLSessionTask *task
 
 %group SGLyricsEveryTrack
 
-// Spotify's own verdict is noted before it is overridden, for the donor to go by. The getter runs for
-// every track in every list many times a second, so it does a few lookups and nothing more.
 %hook SPTPlayerTrack
 - (NSDictionary *)metadata {
     NSDictionary *metadata = %orig;
-    NSString *track = trackOf(self);
-    if (!track) return metadata;
-    BOOL has = [@"true" isEqual:metadata[@"has_lyrics"]];
-    SGLyricsNoteSpotifyHas(track, has);
-    SGKaraokeRememberTrack(self, track);
-    if (has || !SGLyricsMayHave(track)) return metadata;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ SGLog(@"lyrics: has_lyrics forced on, first for spotify:track:%@", track); });
-    // The track keeps its metadata, so its forced copy is made once and kept beside the dictionary it copies.
-    static char kForcedKey;
-    NSArray *kept = metadata ? objc_getAssociatedObject(self, &kForcedKey) : nil;
-    if (kept && kept.firstObject == metadata) return kept.lastObject;
-    NSMutableDictionary *forced = metadata ? [metadata mutableCopy] : [NSMutableDictionary dictionary];
-    forced[@"has_lyrics"] = @"true";
-    if (!metadata) return forced;
-    NSDictionary *shared = [forced copy];   // handed out again, so as unchangeable as the one Spotify hands out
-    objc_setAssociatedObject(self, &kForcedKey, @[metadata, shared], OBJC_ASSOCIATION_RETAIN);
-    return shared;
+    return forcedTrackMetadata(self, metadata);
 }
 %end
 
@@ -682,7 +758,10 @@ static void completed(id delegate, NSURLSession *session, NSURLSessionTask *task
     if (!SGLyricsEnabled()) return;
     %init(SGLyricsReplies);
     BOOL everyTrack = sg_everyTrack = SGEnabled(SGKeyLyricsAllTracks);
-    if (everyTrack) { %init(SGLyricsEveryTrack); }
+    if (everyTrack) {
+        installEveryTrackObservers();
+        %init(SGLyricsEveryTrack);
+    }
     {
         // The generator gives a class that only inherits the method an override of its own, which would
         // put a second hook in front of NSURLSession's.

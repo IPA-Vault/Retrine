@@ -183,9 +183,11 @@ static NSTimeInterval send(NSString *shown, BOOL quiet, BOOL (^show)(NSTimeInter
         if (background) {
             static NSUInteger told;
             if (told++ < 5) SGLog(@"live activity: none showing, not sent in the background");
+            BOOL wasAbsent = sg_absentInBackground;
             sg_absentInBackground = YES;
             sg_shown = nil;
             sg_sentQuiet = NO;
+            if (!wasAbsent) [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
             return INFINITY;
         }
         if (sg_lastStart && -sg_lastStart.timeIntervalSinceNow < kStartRetry)
@@ -812,6 +814,7 @@ void SGSetLiveActivityEnabled(BOOL on) {
         // with the card off, and a card switched back on shows it from its first tick.
         if (!on || !SGLiveActivityAllowedByInstall() || SGLyricsPiPActive()) {
             [SGLiveActivityBridge end];
+            [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
             SGLog(@"live activity: off");
             return;
         }
@@ -893,6 +896,7 @@ void SGSetLiveActivityEnabled(BOOL on) {
         dispatch_resume(sg_timer);
         sg_activityPrefs = activityPreferences();
         tick();
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
         SGLog(@"live activity: on");
     }
 }

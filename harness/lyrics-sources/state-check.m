@@ -4897,8 +4897,9 @@ static void checkIssue151Gates(void) {
     Method taskMethod = class_getInstanceMethod(NSURLSession.class, @selector(dataTaskWithRequest:completionHandler:));
     IMP originalTask = method_setImplementation(taskMethod, (IMP)spotifyMiss);
 
-    // Gate 1: Same-track return & AllTracks switch independence.
+    // Gate 1: AllTracks background gating (no reader -> dormant) & foreground/reader recovery.
     {
+        installEveryTrackObservers();
         NSString *trackA = fixtureTrackID(), *trackB = fixtureTrackID();
         SGLyricsNoteSpotifyHas(trackA, YES);
         SGLyricsNoteSpotifyHas(trackB, NO);
@@ -4906,19 +4907,125 @@ static void checkIssue151Gates(void) {
         sg_backgroundConsumer = NO;
         [defaults setBool:NO forKey:SGKeyLockScreenLyrics];
 
-        // AllTracks ON: availability (donor rewrite + card-list section) is lifecycle-independent.
+        // AllTracks ON in background with no background reader: metadata, donor rewrite, and scrollsita stay dormant.
         sg_everyTrack = YES;
         sg_testApplication.applicationState = UIApplicationStateBackground;
+        [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+        HarnessLyricsTrack *trB = [HarnessLyricsTrack new];
+        trB.URI = [@"spotify:track:" stringByAppendingString:trackB];
+        NSDictionary *rawMeta = @{@"title": @"Track B", @"has_lyrics": @"false"};
+        CHECK(forcedTrackMetadata((id)trB, rawMeta) == rawMeta);
         NSURL *bURL = [NSURL URLWithString:[NSString stringWithFormat:@"https://spclient.wg.spotify.com/color-lyrics/v2/track/%@", trackB]];
-        NSURLRequest *rewritten = lyricsRequestFor([NSURLRequest requestWithURL:bURL]);
-        CHECK([donorFor(rewritten) isEqual:trackB] && [SGLyricsTrackInURL(rewritten.URL) isEqual:kDonorTrack]);
+        NSURLRequest *bgReq = lyricsRequestFor([NSURLRequest requestWithURL:bURL]);
+        CHECK(!donorFor(bgReq) && [SGLyricsTrackInURL(bgReq.URL) isEqual:trackB]);
         NSData *plainCards = cardListBody(NO, trackB);
-        NSData *withSynthetic = amendedCardList(plainCards, trackB);
-        CHECK(cardListHasLyricsSection(withSynthetic));
+        CHECK([amendedCardList(plainCards, trackB) isEqual:plainCards] && !cardListHasLyricsSection(amendedCardList(plainCards, trackB)));
+        HarnessTask *bgCardTask = [HarnessTask new];
+        NSURL *bCardURL = [NSURL URLWithString:[NSString stringWithFormat:@"https://spclient.wg.spotify.com/scrollsita/v1/spotify:track:%@", trackB]];
+        bgCardTask.originalRequest = bgCardTask.currentRequest = [NSURLRequest requestWithURL:bCardURL];
+        NSHTTPURLResponse *bCard200 = [[NSHTTPURLResponse alloc] initWithURL:bCardURL statusCode:200 HTTPVersion:@"HTTP/2" headerFields:nil];
+        CHECK(classify((id)bgCardTask, bCard200) == nil);
 
-        // Seed track A lines, then unlock and resolve B's held donor response -> B gets B's lines, never donor or A's.
+        // Confirmed non-main worker helper (dispatch_sync on global queues can run inline on main).
+        BOOL (^runOffMain)(BOOL (^)(void)) = ^BOOL(BOOL (^probe)(void)) {
+            dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+            __block BOOL onWorker = NO, ok = NO;
+            dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+                onWorker = !NSThread.isMainThread;
+                ok = probe();
+                dispatch_semaphore_signal(sem);
+            });
+            dispatch_semaphore_wait(sem, DISPATCH_TIME_FOREVER);
+            return onWorker && ok;
+        };
+
+        // B1: Dormant main-thread metadata read uses only the lock-free snapshot (never polls SGLyricsBackgroundNeeded).
+        sg_backgroundConsumer = YES;
+        CHECK(forcedTrackMetadata((id)trB, rawMeta) == rawMeta);
+        sg_backgroundConsumer = NO;
+
+        // Off-main-thread callers observe observer-driven lifecycle transitions without touching UIKit.
+        sg_testApplication.applicationState = UIApplicationStateActive;
+        [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        CHECK(runOffMain(^BOOL {
+            return [@"true" isEqual:forcedTrackMetadata((id)trB, rawMeta)[@"has_lyrics"]] &&
+                [donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL])) isEqual:trackB] &&
+                classify((id)bgCardTask, bCard200).kind == SGLyricsTaskCardList;
+        }));
+
+        sg_testApplication.applicationState = UIApplicationStateBackground;
+        [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+        CHECK(runOffMain(^BOOL {
+            return forcedTrackMetadata((id)trB, rawMeta) == rawMeta &&
+                !donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL])) &&
+                classify((id)bgCardTask, bCard200) == nil;
+        }));
+
+        // Background PiP notification flips off-main snapshot active -> dormant while still in background.
+        sg_pipActive = YES;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsPiPDidChangeNotification object:nil];
+        CHECK(runOffMain(^BOOL {
+            return [@"true" isEqual:forcedTrackMetadata((id)trB, rawMeta)[@"has_lyrics"]] &&
+                [donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL])) isEqual:trackB];
+        }));
+        sg_pipActive = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsPiPDidChangeNotification object:nil];
+        CHECK(runOffMain(^BOOL {
+            return forcedTrackMetadata((id)trB, rawMeta) == rawMeta &&
+                !donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL]));
+        }));
+
+        // B2: Live Activity visibility change publishes to the snapshot on dismiss without requiring foreground.
+        sg_backgroundConsumer = YES;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
+        CHECK(runOffMain(^BOOL {
+            return [@"true" isEqual:forcedTrackMetadata((id)trB, rawMeta)[@"has_lyrics"]] &&
+                [donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL])) isEqual:trackB] &&
+                classify((id)bgCardTask, bCard200).kind == SGLyricsTaskCardList;
+        }));
+        sg_backgroundConsumer = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
+        CHECK(runOffMain(^BOOL {
+            return forcedTrackMetadata((id)trB, rawMeta) == rawMeta &&
+                !donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL])) &&
+                classify((id)bgCardTask, bCard200) == nil;
+        }));
+
+        // B3: Defaults change invalidates SGPrefs memo before sampling demand (bypassing SGSetEnabled to keep memo stale).
+        CHECK(!SGFlag(SGKeyLockScreenLyrics, NO));
+        [defaults setBool:YES forKey:SGKeyLockScreenLyrics];
+        [NSNotificationCenter.defaultCenter postNotificationName:NSUserDefaultsDidChangeNotification object:nil];
+        CHECK(runOffMain(^BOOL {
+            return [@"true" isEqual:forcedTrackMetadata((id)trB, rawMeta)[@"has_lyrics"]] &&
+                [donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL])) isEqual:trackB];
+        }));
+        [defaults setBool:NO forKey:SGKeyLockScreenLyrics];
+        [NSNotificationCenter.defaultCenter postNotificationName:NSUserDefaultsDidChangeNotification object:nil];
+        CHECK(runOffMain(^BOOL {
+            return forcedTrackMetadata((id)trB, rawMeta) == rawMeta &&
+                !donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL]));
+        }));
+
+        // Real background reader enabled: AllTracks activates even while backgrounded.
+        sg_backgroundConsumer = YES;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
+        NSDictionary *bgReaderMeta = forcedTrackMetadata((id)trB, rawMeta);
+        CHECK([@"true" isEqual:bgReaderMeta[@"has_lyrics"]]);
+        NSURLRequest *bgReaderRewritten = lyricsRequestFor([NSURLRequest requestWithURL:bURL]);
+        CHECK([donorFor(bgReaderRewritten) isEqual:trackB] && [SGLyricsTrackInURL(bgReaderRewritten.URL) isEqual:kDonorTrack]);
+        CHECK(classify((id)bgCardTask, bCard200).kind == SGLyricsTaskCardList);
+        CHECK(cardListHasLyricsSection(amendedCardList(plainCards, trackB)));
+        sg_backgroundConsumer = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
+
+        // Seed track A lines, then unlock and resolve B's foreground donor response -> B gets B's lines, never donor or A's.
         SGKaraokeKeepLines(trackA, madeUpLyrics(@"Track A lines", SGKaraokeTimingLine).karaokeLines);
         sg_testApplication.applicationState = UIApplicationStateActive;
+        NSDictionary *fgMeta = forcedTrackMetadata((id)trB, rawMeta);
+        CHECK([@"true" isEqual:fgMeta[@"has_lyrics"]]);
+        NSURLRequest *rewritten = lyricsRequestFor([NSURLRequest requestWithURL:bURL]);
+        CHECK([donorFor(rewritten) isEqual:trackB] && [SGLyricsTrackInURL(rewritten.URL) isEqual:kDonorTrack]);
+        CHECK(cardListHasLyricsSection(amendedCardList(plainCards, trackB)));
         __block SGLyricsResult *bLyrics = madeUpLyrics(@"Track B lines", SGKaraokeTimingLine);
         mxm.ask = ^(SGLyricsQuery *query, void (^done)(SGLyricsResult *)) {
             done([query.trackID isEqual:trackB] ? bLyrics : nil);
@@ -5033,10 +5140,11 @@ static void checkIssue151Gates(void) {
         CHECK(walks == 0 && nativeDel.deliveries == 1 && [nativeDel.lastBody isEqual:nativeBody]);
         CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(trackNative).firstObject) isEqual:@"Native timed"]);
 
-        // Real background reader (Lock Screen Lyrics ON): held donor request survives in background.
+        // Real background reader (Live Activity ON): held donor request survives in background.
         NSString *trackBgReader = fixtureTrackID();
         SGLyricsNoteSpotifyHas(trackBgReader, NO);
         sg_backgroundConsumer = YES;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
         NSURL *rURL = [NSURL URLWithString:[NSString stringWithFormat:@"https://spclient.wg.spotify.com/color-lyrics/v2/track/%@", trackBgReader]];
         NSURLRequest *rDonor = lyricsRequestFor([NSURLRequest requestWithURL:rURL]);
         HarnessTask *rTask = [HarnessTask new];
@@ -5055,6 +5163,7 @@ static void checkIssue151Gates(void) {
         pumpUntil(^BOOL { return rDispCount == 1; });
         CHECK(rDisp == NSURLSessionResponseAllow && walks == 1);
         sg_backgroundConsumer = NO;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGLiveActivityDidChangeNotification object:nil];
     }
 
     // Gate 3: Durability unchanged (eligible background native 200 writes to store; offline off / changed pin do not).

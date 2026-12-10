@@ -24,6 +24,43 @@ public final class SGLiveActivityBridge: NSObject {
     // Ended by end() but maybe not yet by ActivityKit, which goes one change at a time: not showing from the call on,
     // so a fresh one can be asked for at once.
     private static let ending = OSAllocatedUnfairLock(initialState: Set<String>())
+    private static let observation = OSAllocatedUnfairLock(initialState: (enabled: false, ids: Set<String>()))
+    private static let stateDidChangeNotification = Notification.Name("spotifyglass.liveActivity.didChange")
+
+    private static func notifyStateChanged() {
+        NotificationCenter.default.post(name: stateDidChangeNotification, object: nil)
+    }
+
+    @objc public static func enableStateObservation() {
+        observation.withLock { $0.enabled = true }
+        watchActive()
+    }
+
+    private static func watchState<A: ActivityAttributes>(_ activity: Activity<A>) {
+        let id = activity.id
+        let shouldWatch = observation.withLock { state -> Bool in
+            guard state.enabled else { return false }
+            return state.ids.insert(id).inserted
+        }
+        guard shouldWatch else { return }
+        Task.detached {
+            for await state in activity.activityStateUpdates {
+                if state != .active && state != .stale { break }
+            }
+            observation.withLock { _ = $0.ids.remove(id) }
+            notifyStateChanged()
+        }
+    }
+
+    private static func watchActive() {
+        guard observation.withLock({ $0.enabled }) else { return }
+        for activity in Activity<SGLyricsAttributes>.activities where activity.activityState == .active || activity.activityState == .stale {
+            watchState(activity)
+        }
+        for activity in Activity<SGLyricsWatchAttributes>.activities where activity.activityState == .active || activity.activityState == .stale {
+            watchState(activity)
+        }
+    }
 
     private static var showing: [String] {
         let gone = ending.withLock { $0 }
@@ -31,7 +68,11 @@ public final class SGLiveActivityBridge: NSObject {
             .filter { !gone.contains($0) }
     }
 
-    @objc public static var isShowing: Bool { !showing.isEmpty }
+    @objc public static var isShowing: Bool {
+        let active = !showing.isEmpty
+        if active { watchActive() }
+        return active
+    }
 
     // When the one showing was asked for, kept across launches so one kept from a launch in the background is aged
     // too. Nil when unknown.
@@ -343,12 +384,17 @@ public final class SGLiveActivityBridge: NSObject {
         do {
             let id: String
             if #available(iOS 18.0, *) {
-                id = try Activity.request(attributes: SGLyricsWatchAttributes(), content: content, pushType: nil).id
+                let activity = try Activity.request(attributes: SGLyricsWatchAttributes(), content: content, pushType: nil)
+                id = activity.id
+                watchState(activity)
             } else {
-                id = try Activity.request(attributes: SGLyricsAttributes(), content: content, pushType: nil).id
+                let activity = try Activity.request(attributes: SGLyricsAttributes(), content: content, pushType: nil)
+                id = activity.id
+                watchState(activity)
             }
             lastSent.withLock { $0 = (state, effectiveStaleAfter > Self.staleAfter) }
             UserDefaults.standard.set(["id": id, "at": Date()], forKey: startedKey)
+            notifyStateChanged()
             log.notice("[spotifyglass] live activity: started \(id, privacy: .public)")
             return true
         } catch {
@@ -366,6 +412,7 @@ public final class SGLiveActivityBridge: NSObject {
             return ids
         }
         guard !ids.isEmpty else { return }
+        notifyStateChanged()
         queue(.end(ids, background: inBackground))
     }
 
