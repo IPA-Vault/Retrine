@@ -1672,6 +1672,7 @@
 "settings.lyricslook.title" = "모양 조정";
 "settings.lyricslook.wave.title" = "파동";
 
+"settings.lyricssources.alsong.subtitle" = "줄 단위 싱크, 발음·한국어 번역 포함 가능";
 "settings.lyricssources.binilyrics.subtitle" = "Apple Music 단어 단위 싱크";
 "settings.lyricssources.bugs.subtitle" = "줄 단위 싱크, 국내 음원";
 "settings.lyricssources.deezer.action.cancel" = "취소";
@@ -1793,7 +1794,7 @@
 "settings.lyricstools.menu.translation.show" = "번역 보기";
 "settings.lyricstools.notes.failed" = "설명 없음";
 "settings.lyricstools.player.search" = "가사 검색";
-"settings.lyricstools.player.search.none" = "아직 찾지 못함, LRCLIB에서";
+"settings.lyricstools.player.search.none" = "아직 찾지 못함, LRCLIB·알송에서";
 "settings.lyricstools.pronounce.failed" = "발음 없음";
 "settings.lyricstools.search.action" = "검색";
 "settings.lyricstools.search.automatic.footer" = "가사 설정의 가사 출처가 다시 고릅니다.";
@@ -1803,13 +1804,18 @@
 "settings.lyricstools.search.field.artist" = "아티스트";
 "settings.lyricstools.search.field.title" = "제목";
 "settings.lyricstools.search.footer" = "LRCLIB는 누구나 쓸 수 있는 가사 모음입니다. 고른 가사는 자동을 선택할 때까지 이 곡에 고정됩니다.";
+"settings.lyricstools.search.footer.alsong" = "알송 가사에는 발음과 한국어 번역이 포함될 수 있습니다. 고른 가사는 자동을 선택할 때까지 이 곡에 고정됩니다.";
 "settings.lyricstools.search.found.format" = "결과 %lu개";
+"settings.lyricstools.search.id.format" = "ID: %@";
 "settings.lyricstools.search.kind.instrumental" = "연주곡";
 "settings.lyricstools.search.kind.plain" = "일반";
 "settings.lyricstools.search.kind.synced" = "싱크";
 "settings.lyricstools.search.results.header" = "결과";
 "settings.lyricstools.search.searching" = "검색 중";
+"settings.lyricstools.search.source.alsong" = "알송";
+"settings.lyricstools.search.source.lrclib" = "LRCLIB";
 "settings.lyricstools.search.title" = "LRCLIB 검색";
+"settings.lyricstools.search.title.alsong" = "알송 검색";
 "settings.lyricstools.search.unusable.message" = "이 가사는 비어 있습니다. 다른 결과를 고르세요.";
 "settings.lyricstools.search.unusable.title" = "표시할 줄이 없음";
 "settings.lyricstools.status.count" = " · %lu/%lu";

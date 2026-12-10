@@ -67,8 +67,10 @@ BOOL SGLyricsSkipRateLimitedHost(SGLyricsRequestContext *context, NSURL *url);
 void SGLyricsResetHostRateLimits(void);
 BOOL SGLyricsRemotePathBlocked(void);
 
-// A manual LRCLIB choice, kept by track id across launches. At most 500 pins.
+// A manual LRCLIB choice, kept by track id across launches. Shared 500-pin cap with ALSong pins.
 #define SGKeyLyricsPins @"spotifyglass.lyrics.pins"
+// A manual ALSong choice, kept by track id across launches as a track-to-id dictionary.
+#define SGKeyLyricsAlsongPins @"spotifyglass.lyrics.alsongPins"
 // Main queue, object the track id, after the pinned lines are kept or the pin is removed.
 extern NSNotificationName const SGLyricsPinDidChangeNotification;
 // Each record has id (NSNumber), title, artist, album (NSString, maybe empty), seconds (NSNumber),
@@ -85,6 +87,11 @@ void SGLyricsInvalidateDelivery(NSString *trackID);
 // remain current. A newer pick supersedes this one. done(NO) also covers an unusable/cancelled pick.
 // current and done run on main; current may be nil for a choice without a presenting controller.
 void SGLyricsPickRecord(NSString *trackID, NSDictionary *record, BOOL (^current)(void), void (^done)(BOOL pinned));
+// The same for an ALSong result (its decimal id): the sheet is fetched, then pinned like an LRCLIB
+// record, so the track plays it again on later launches. done(NO) when it has no lines. Main queue.
+void SGLyricsPickAlsong(NSString *trackID, NSString *identifier, BOOL (^current)(void), void (^done)(BOOL pinned));
+// Whether the track's pin (SGLyricsPinnedID) names an ALSong sheet rather than an LRCLIB record.
+BOOL SGLyricsPinIsAlsong(NSString *trackID);
 // Drops the pin, the walk's answer and missing mark, and KaraokeSource's lines, requests and losses;
 // announces it and asks for the track again. Main queue.
 void SGLyricsUnpin(NSString *trackID);
@@ -355,6 +362,20 @@ extern SGLyricsAsk SGQQMusicAsk;
 extern SGLyricsAsk SGKuGouAsk;
 extern SGLyricsAsk SGBugsAsk;
 extern SGLyricsAsk SGGenieAsk;
+// Alsong.m. ALSong's catalog, over plain HTTP. Its LRC stacks the original, a pronunciation and a
+// Korean translation on a stamp; the sheet's lines carry the other two. nil when nothing is sung.
+extern SGLyricsAsk SGAlsongAsk;
+SGLyricsResult *SGAlsongResult(NSString *lrc);
+// The manual search: matches as records best first, each id, title, artist, album (NSString, maybe
+// empty); at most 30, title alone when title and artist find none. Main queue; empty on failure.
+// Cancel the returned context to abort an in-flight search.
+SGLyricsRequestContext *SGAlsongSearch(NSString *title, NSString *artist, NSInteger seconds, void (^done)(NSArray<NSDictionary *> *records));
+// A track title as ALSong is asked it, and the search field starts from: guests ("(feat. X)", "feat.X",
+// full-width brackets) and a Latin gloss after an original-script title (" - Mikansei Time") left off.
+NSString *SGAlsongSearchTitle(NSString *title);
+// One sheet by its ALSong id (decimal string), nil when it holds no timed line. Main queue.
+void SGAlsongGetID(NSString *identifier, void (^done)(SGLyricsResult *result));
+void SGAlsongSheetIn(SGLyricsRequestContext *context, NSString *identifier, void (^done)(SGLyricsResult *result));
 extern SGLyricsAsk SGPetitLyricsAsk;
 extern SGLyricsAsk SGLyricsPlusAsk;
 extern SGLyricsAsk SGDeezerAsk;
