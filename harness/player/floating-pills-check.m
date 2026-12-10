@@ -146,6 +146,7 @@ void SGRPlayerReserveCover(UIView *tilt, CGFloat reserve) {
     sg_reservedTilt = tilt;
     sg_reservedSide = reserve;
 }
+BOOL SGRPlayerReservingCover(void) { return NO; }
 void SGRPlayerToggleLyrics(void) {}
 void SGRPlayerLyricsChanged(void) {}
 BOOL SGRPlayerMenuAvailableIn(UIWindow *window) { return sg_menuAvailable && window != nil; }

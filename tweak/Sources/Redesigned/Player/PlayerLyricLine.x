@@ -1609,7 +1609,7 @@ static void keepRoomUnderCover(UIView *host) {
 // A cover or a preview in the player laid out: the line follows the cover, or the cover keeps its room.
 static void coverLaidOut(UIView *view) {
     UIView *host = sg_host;
-    if (!host || !lineActive() || ![view isDescendantOfView:host]) return;
+    if (!host || !lineActive() || SGRPlayerReservingCover() || ![view isDescendantOfView:host]) return;
     if (SGRPlayerLyricLineOn()) placeLine();
     else keepRoomUnderCover(host);
 }

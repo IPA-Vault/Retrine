@@ -40,6 +40,7 @@ static const CGFloat kCoverTopUnderSafeArea = 33;
 static char kPlateKey;
 static __weak UIView *sg_reservedTilt;
 static CGFloat sg_reservedSide;
+static BOOL sg_reservingCover;
 static __weak UIView *sg_emptyStripHost;
 static char kStripFillKey;
 static NSHashTable<UIView *> *sg_tilts;
@@ -262,6 +263,8 @@ BOOL SGRPlayerPagerMoving(UIScrollView *pager) {
     return visible && visible.bounds.origin.x != pager.bounds.origin.x;
 }
 
+BOOL SGRPlayerReservingCover(void) { return sg_reservingCover; }
+
 void SGRPlayerReserveCover(UIView *tilt, CGFloat side) {
     static NSString *track;
     NSString *playing = SGKaraokePlayingTrack();
@@ -279,10 +282,13 @@ void SGRPlayerReserveCover(UIView *tilt, CGFloat side) {
     UIView *prior = sg_reservedTilt;
     sg_reservedTilt = tilt;
     sg_reservedSide = side;
+    BOOL wasReserving = sg_reservingCover;
+    sg_reservingCover = YES;
     SGRAnimate(SGRMotionLayout, ^{
         if (prior != tilt) { [prior setNeedsLayout]; [prior layoutIfNeeded]; }
         [tilt setNeedsLayout]; [tilt layoutIfNeeded];
     }, nil);
+    sg_reservingCover = wasReserving;
 }
 
 // A view in a live row's player, from the player's top to the row's bottom. Spotify 9.2.0 moves the row by its top
