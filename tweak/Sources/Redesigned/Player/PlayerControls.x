@@ -1657,6 +1657,7 @@ static void silenceConfiguredTrack(UISlider *slider, BOOL minimum) {
 // a fixed 17/255 fill stood at 189 (+5) and the box all but vanished. Taken again at each new reading of the backdrop.
 static const CGFloat kBadgeLightInk = 0.6;
 static void inkBadge(UIView *host) {
+    if (deferLayout(host)) return;
     UIView *badge = SGAudioQualityShownBadge(host);
     if (!badge) return;
     // In the backdrop's hue (SGRBackdropInk.h), as the Music app's badge is over a colored cover.

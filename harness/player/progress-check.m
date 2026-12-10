@@ -102,9 +102,28 @@ static void settled(CGRect rect) {
     _remaining.text = @(position).stringValue;
 }
 @end
+@interface _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler : NSObject
+@property NSUInteger fires;
+@property NSUInteger lastPosition;
+@property (nonatomic, copy) dispatch_block_t onFire;
+@end
+@implementation _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler
+- (void)onDisplayLink {
+    ++_fires;
+    _lastPosition = position;
+    if (_onFire) _onFire();
+}
+@end
+@interface _TtC28NowPlaying_PublishersKitImplP33_511666F69F010A0FB8E91DF20F9CD1E911WeakWrapper : NSObject
+@property NSUInteger fires;
+@end
+@implementation _TtC28NowPlaying_PublishersKitImplP33_511666F69F010A0FB8E91DF20F9CD1E911WeakWrapper
+- (void)displayLinkFired:(id)link { ++_fires; }
+@end
 @interface TrackerLink : NSObject
 @property (getter=isPaused) BOOL paused;
-@property NowPlaying_ElementsImpl_TestWeakWrapper *target;
+@property id target;
+@property SEL selector;
 @property BOOL invalidatedOnWorker;
 @property CAFrameRateRange preferredFrameRateRange;
 @end
@@ -113,15 +132,19 @@ static void settled(CGRect rect) {
     _preferredFrameRateRange = CAFrameRateRangeMake(fps, fps, fps);
 }
 + (instancetype)displayLinkWithTarget:(id)owner selector:(SEL)selector {
-    TrackerLink *link = [self new]; link.target = owner;
+    TrackerLink *link = [self new]; link.target = owner; link.selector = selector;
     link.preferredFrameRateRange = CAFrameRateRangeMake(20, 20, 20);
     return link;
 }
 - (NSUInteger)second {
-    NSUInteger before = _target.fires;
+    NSUInteger before = ((NSNumber *)[_target valueForKey:@"fires"]).unsignedIntegerValue;
     int opportunities = _preferredFrameRateRange.preferred;
-    for (int i = 0; i < opportunities; ++i) if (!_paused) [_target displayLinkFired:self];
-    return _target.fires - before;
+    for (int i = 0; i < opportunities; ++i) {
+        if (_paused || !_target) continue;
+        if (_selector == @selector(onDisplayLink)) ((void (*)(id, SEL))objc_msgSend)(_target, _selector);
+        else ((void (*)(id, SEL, id))objc_msgSend)(_target, _selector, self);
+    }
+    return ((NSNumber *)[_target valueForKey:@"fires"]).unsignedIntegerValue - before;
 }
 - (void)invalidate { _paused = YES; _target = nil; _invalidatedOnWorker = !NSThread.isMainThread; }
 @end
@@ -197,6 +220,96 @@ static void checkBindingAndRange(TrackerNode *bar) {
         [failed addObject:@"range after invalidation"];
     [clock invalidate];
     if (failed.count) HARNESS_FAIL(@"%@", [failed componentsJoinedByString:@"; "]);
+}
+
+static void checkLyricsOwner(void) {
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *handler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *link = [TrackerLink displayLinkWithTarget:handler selector:@selector(onDisplayLink)];
+    CAFrameRateRange own = CAFrameRateRangeMake(15, 60, 30);
+    link.preferredFrameRateRange = own;
+    position = 200;
+    // Foreground cadence and covered player state never pause or throttle the lyrics owner.
+    settled(surface.bounds);
+    HARNESS_CHECK([link second] == 30 && CAFrameRateRangeIsEqualToRange(link.preferredFrameRateRange, own));
+    HARNESS_CHECK(handler.lastPosition == 200);
+    // Unproven PublishersKit WeakWrapper must remain untouched while inactive.
+    _TtC28NowPlaying_PublishersKitImplP33_511666F69F010A0FB8E91DF20F9CD1E911WeakWrapper *pub = [_TtC28NowPlaying_PublishersKitImplP33_511666F69F010A0FB8E91DF20F9CD1E911WeakWrapper new];
+    TrackerLink *pubLink = [TrackerLink displayLinkWithTarget:pub selector:@selector(displayLinkFired:)];
+    // Resign pauses the lyrics owner physically while preserving Spotify's requested pause = NO.
+    [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+    position = 245;
+    HARNESS_CHECK(!link.isPaused && [link second] == 0 && handler.lastPosition == 200);
+    HARNESS_CHECK([pubLink second] == 20);
+    // Cold creation while inactive starts paused; Spotify setting paused = YES is preserved across activation.
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *coldHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *cold = [TrackerLink displayLinkWithTarget:coldHandler selector:@selector(onDisplayLink)];
+    HARNESS_CHECK([cold second] == 0);
+    cold.paused = YES;
+    // Activation reconciles immediately without waiting for another tick and restores foreground range.
+    [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    HARNESS_CHECK(handler.lastPosition == 245 && [link second] == 30);
+    HARNESS_CHECK(CAFrameRateRangeIsEqualToRange(link.preferredFrameRateRange, own));
+    HARNESS_CHECK(cold.isPaused && [cold second] == 0 && coldHandler.fires == 0);
+    // Worker-thread invalidation preserves requested range and detaches cleanly.
+    invalidateOnWorker(link);
+    HARNESS_CHECK(link.isPaused && CAFrameRateRangeIsEqualToRange(link.preferredFrameRateRange, own));
+    [cold invalidate];
+    [pubLink invalidate];
+
+    // Worker invalidation racing lyrics reveal: once invalidate returns, no reveal or unpause may land after it.
+    dispatch_queue_t worker = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
+    for (int i = 0; i < 200; i++) {
+        _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *raceHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+        TrackerLink *raceLink = [TrackerLink displayLinkWithTarget:raceHandler selector:@selector(onDisplayLink)];
+        raceLink.preferredFrameRateRange = own;
+        [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+        position = 300 + (NSUInteger)i;
+        __block atomic_bool invalidDone = NO;
+        __block atomic_bool firedAfterInvalid = NO;
+        raceHandler.onFire = ^{
+            if (atomic_load(&invalidDone)) atomic_store(&firedAfterInvalid, YES);
+        };
+        dispatch_semaphore_t ready = dispatch_semaphore_create(0);
+        dispatch_semaphore_t done = dispatch_semaphore_create(0);
+        dispatch_async(worker, ^{
+            dispatch_semaphore_wait(ready, DISPATCH_TIME_FOREVER);
+            [raceLink invalidate];
+            atomic_store(&invalidDone, YES);
+            dispatch_semaphore_signal(done);
+        });
+        dispatch_semaphore_signal(ready);
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        HARNESS_CHECK(!dispatch_semaphore_wait(done, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC)));
+        HARNESS_CHECK(!atomic_load(&firedAfterInvalid));
+        HARNESS_CHECK(raceLink.isPaused && CAFrameRateRangeIsEqualToRange(raceLink.preferredFrameRateRange, own));
+    }
+
+    // Worker setPaused:YES before reveal wins over activation reveal even before main queue drains.
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *pauseHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *pauseLink = [TrackerLink displayLinkWithTarget:pauseHandler selector:@selector(onDisplayLink)];
+    [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+    position = 510;
+    dispatch_group_t pauseGroup = dispatch_group_create();
+    dispatch_group_async(pauseGroup, worker, ^{ pauseLink.paused = YES; });
+    HARNESS_CHECK(!dispatch_group_wait(pauseGroup, dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC)));
+    [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    HARNESS_CHECK(pauseLink.isPaused && [pauseLink second] == 0 && pauseHandler.fires == 0);
+    [pauseLink invalidate];
+
+    // Re-entrant invalidation inside onDisplayLink during reveal completes without deadlock.
+    _TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler *reentrantHandler = [_TtC22Lyrics_TextElementImpl27UpdateProgressEffectHandler new];
+    TrackerLink *reentrantLink = [TrackerLink displayLinkWithTarget:reentrantHandler selector:@selector(onDisplayLink)];
+    reentrantLink.preferredFrameRateRange = own;
+    __weak TrackerLink *weakReentrant = reentrantLink;
+    reentrantHandler.onFire = ^{ [weakReentrant invalidate]; };
+    [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+    position = 520;
+    [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+    HARNESS_CHECK(reentrantHandler.fires == 1 && reentrantLink.isPaused &&
+                  CAFrameRateRangeIsEqualToRange(reentrantLink.preferredFrameRateRange, own));
+
+    settled(CGRectNull);
 }
 
 int main(void) { @autoreleasepool { @try {
@@ -332,6 +445,7 @@ int main(void) { @autoreleasepool { @try {
     [m invalidate]; [empty invalidate];
     HARNESS_CHECK(m.isPaused && t.isPaused && empty.isPaused);
     checkBindingAndRange(bar);
-    puts("progress: covered mini 20/0/20 Hz, detached/mounted times 0/20 Hz, unknown 20 Hz; first reveal and requested pause passed");
+    checkLyricsOwner();
+    puts("progress: covered mini 20/0/20 Hz, detached/mounted times 0/20 Hz, unknown 20 Hz, lyrics inactive/reactivate; first reveal and requested pause passed");
     return 0;
 } @catch (NSException *e) { HARNESS_FAIL(@"%@", e); } } }

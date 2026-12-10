@@ -244,9 +244,76 @@ static void checkPagedMarquee(BOOL reduced) {
         [center postNotificationName:event object:nil];
         [text layoutSubviews];
         HARNESS_CHECK(text.title.scrollingPaused && text.artists.scrollingPaused);
+        // Changing Spotify's text while inactive defers custom scanning and installs no marquee animation until activation.
+        NSUInteger readsBefore = sg_titleReads;
+        UIView *unit = page.subviews.firstObject;
+        NSString *newTitle = [event isEqualToString:UIApplicationWillResignActiveNotification]
+            ? @"A brand new long track title updated while resigned in the background"
+            : @"Another long track title updated while backgrounded with screen off";
+        NSString *newArtist = [event isEqualToString:UIApplicationWillResignActiveNotification] ? @"Resigned Artist" : @"Background Artist";
+        ((UILabel *)unit.subviews[0].subviews.firstObject).text = newTitle;
+        ((UILabel *)unit.subviews[1].subviews.firstObject).text = newArtist;
+        placeText(page);
+        [text.title layoutSubviews];
+        HARNESS_CHECK(sg_titleReads == readsBefore);
+        HARNESS_CHECK(![text.title.text isEqualToString:newTitle]);
+        HARNESS_CHECK(![label animationForKey:@"sg.marquee"] || label.speed == 0);
         [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        [text.title layoutIfNeeded];
+        HARNESS_CHECK([text.title.text isEqualToString:newTitle] && [text.artists.text isEqualToString:newArtist]);
         HARNESS_CHECK(!text.title.scrollingPaused && !text.artists.scrollingPaused);
         HARNESS_CHECK(reduced ? ![label animationForKey:@"sg.marquee"] : [label animationForKey:@"sg.marquee"] && label.speed == 1);
+    }
+    // Scene-only backgrounding pauses bar marquees and defers placeText while the app remains active.
+    UIWindowScene *scene = text.window.windowScene;
+    HARNESS_CHECK(scene != nil);
+    [center postNotificationName:UISceneDidEnterBackgroundNotification object:scene];
+    [text layoutSubviews];
+    HARNESS_CHECK(text.title.scrollingPaused && text.artists.scrollingPaused);
+    HARNESS_CHECK(![label animationForKey:@"sg.marquee"] || label.speed == 0);
+    NSUInteger readsBeforeScene = sg_titleReads;
+    UIView *sceneUnit = page.subviews.firstObject;
+    NSString *sceneTitle = @"A long track title delivered while only the phone scene was backgrounded";
+    ((UILabel *)sceneUnit.subviews[0].subviews.firstObject).text = sceneTitle;
+    ((UILabel *)sceneUnit.subviews[1].subviews.firstObject).text = @"Scene Artist";
+    placeText(page);
+    [text.title layoutSubviews];
+    HARNESS_CHECK(sg_titleReads == readsBeforeScene && ![text.title.text isEqualToString:sceneTitle]);
+    HARNESS_CHECK(![label animationForKey:@"sg.marquee"] || label.speed == 0);
+    [center postNotificationName:UISceneDidActivateNotification object:scene];
+    [text.title layoutIfNeeded];
+    HARNESS_CHECK([text.title.text isEqualToString:sceneTitle] && [text.artists.text isEqualToString:@"Scene Artist"]);
+    HARNESS_CHECK(!text.title.scrollingPaused && !text.artists.scrollingPaused);
+    HARNESS_CHECK(reduced ? ![label animationForKey:@"sg.marquee"] : [label animationForKey:@"sg.marquee"] && label.speed == 1);
+    // Owner coverage pause (scrollingPaused = YES) must survive app resignation and activation intact.
+    if (!reduced) {
+        pager.hidden = YES;
+        [text updateScrolling];
+        HARNESS_CHECK(text.title.scrollingPaused && label.speed == 0);
+        [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        HARNESS_CHECK(text.title.scrollingPaused && label.speed == 0);
+        pager.hidden = NO;
+        [text updateScrolling];
+        [text.title layoutIfNeeded];
+        HARNESS_CHECK(!text.title.scrollingPaused && [label animationForKey:@"sg.marquee"] && label.speed == 1);
+
+        SGMarqueeLabel *standalone = [[SGMarqueeLabel alloc] initWithFrame:CGRectMake(0, 0, 120, 20)];
+        standalone.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
+        standalone.text = @"A standalone marquee label whose owner holds scrollingPaused across resign";
+        [host addSubview:standalone];
+        [standalone layoutIfNeeded];
+        CALayer *standaloneLayer = standalone.subviews.firstObject.layer;
+        HARNESS_CHECK([standaloneLayer animationForKey:@"sg.marquee"] && standaloneLayer.speed == 1);
+        standalone.scrollingPaused = YES;
+        HARNESS_CHECK(standaloneLayer.speed == 0);
+        [center postNotificationName:UIApplicationWillResignActiveNotification object:nil];
+        [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+        HARNESS_CHECK(standalone.scrollingPaused && standaloneLayer.speed == 0);
+        standalone.scrollingPaused = NO;
+        [standalone layoutIfNeeded];
+        HARNESS_CHECK(!standalone.scrollingPaused && [standaloneLayer animationForKey:@"sg.marquee"] && standaloneLayer.speed == 1);
+        [standalone removeFromSuperview];
     }
     sg_checks++;
     [pager removeFromSuperview];
@@ -991,13 +1058,20 @@ static void runDisabled(void) {
     self.window = [[UIWindow alloc] initWithFrame:getenv("HARNESS_CAPSULE") ? UIScreen.mainScreen.bounds : CGRectMake(0, 0, 390, 844)];
     self.window.rootViewController = [UIViewController new];
     // The capsule follows the window's size class, and the bar's controllers lay out (checkShownTitle), only once
-    // SGRHarnessScene has put the window in its scene and made it key; a loaded machine connects the scene later than
-    // any fixed delay after launch.
-    __block id key = [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification
-        object:self.window queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-        [NSNotificationCenter.defaultCenter removeObserver:key];
+    // SGRHarnessScene has put the window in its scene, made it key, and the app is active.
+    __block BOOL started = NO;
+    __block id key = nil, activeObs = nil;
+    void (^maybeRun)(void) = ^{
+        if (started || !self.window.isKeyWindow || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
+        started = YES;
+        if (key) [NSNotificationCenter.defaultCenter removeObserver:key];
+        if (activeObs) [NSNotificationCenter.defaultCenter removeObserver:activeObs];
         run();
-    }];
+    };
+    key = [NSNotificationCenter.defaultCenter addObserverForName:UIWindowDidBecomeKeyNotification
+        object:self.window queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { maybeRun(); }];
+    activeObs = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification
+        object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { maybeRun(); }];
     return YES;
 }
 @end

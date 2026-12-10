@@ -32,7 +32,23 @@ static void interleaveSkip(void);
 
 static _Atomic uint64_t sourceEpoch = 1;
 static SGPlayerSourceSelector installedSelector;
-void SGPlayerSetSourceSelector(SGPlayerSourceSelector select) { atomic_fetch_add(&sourceEpoch, 1); installedSelector = select; }
+static _Atomic(SGPlayerSourceInvalidated) installedObserver;
+static dispatch_queue_t invalidationQueue(void) {
+    static dispatch_queue_t q;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ q = dispatch_queue_create("fixture.sourceInvalidated", DISPATCH_QUEUE_SERIAL); });
+    return q;
+}
+void SGPlayerInvalidateSource(void) {
+    atomic_fetch_add(&sourceEpoch, 1);
+    SGPlayerSourceInvalidated obs = atomic_load(&installedObserver);
+    if (obs) dispatch_async(invalidationQueue(), ^{
+        SGPlayerSourceInvalidated current = atomic_load(&installedObserver);
+        if (current) current();
+    });
+}
+void SGPlayerSetSourceSelector(SGPlayerSourceSelector select) { SGPlayerInvalidateSource(); installedSelector = select; }
+void SGPlayerSetSourceInvalidatedObserver(SGPlayerSourceInvalidated observer) { atomic_store(&installedObserver, observer); }
 uint64_t SGPlayerSourceEpoch(void) { return atomic_load(&sourceEpoch); }
 
 static int failures;

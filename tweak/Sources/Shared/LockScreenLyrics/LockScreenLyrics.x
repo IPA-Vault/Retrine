@@ -8,6 +8,7 @@
 #import "Core/SGCore.h"
 #import "LockScreenLyrics.h"
 #import "Shared/Lyrics/KaraokeTiming.h"
+#import "Shared/Player/NowPlayingExtras.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
@@ -15,6 +16,8 @@
 
 // About what the lock screen's artist row fits before it cuts the text off.
 static const NSUInteger kMaxChars = 30;
+// Periodic playback reports within this drift keep the armed row timer; small seeks exceed it.
+static const double kRowClockDriftSeconds = 0.05;
 
 // Spotify may set the info from any thread; the timer reads it on the main one.
 static NSObject *sg_lock;
@@ -23,11 +26,18 @@ static NSDictionary *sg_spotifyInfo;
 // from the dictionary the Spotify-facing getter must return unchanged.
 typedef struct { double seconds, rate; CFAbsoluteTime at; } SGRowClock;
 static SGRowClock sg_clock;
+static NSUInteger sg_infoRevision; // under sg_lock; incremented on every genuine Spotify setter
 static BOOL sg_refreshPending; // under sg_lock; a background setter burst needs one main refresh
 static NSString *sg_shownLine;
 static _Thread_local BOOL sg_resending;
 static dispatch_source_t sg_timer;
 static CFAbsoluteTime sg_due;
+// Main-thread snapshot of the state last evaluated by tick() or main-thread setNowPlayingInfo:.
+static BOOL sg_rowArmed;
+static NSUInteger sg_armedInfoRevision;
+static NSString *sg_armedTrack;
+static NSArray<SGKaraokeLine *> *sg_armedLines;
+static NSInteger sg_armedDelayMs;
 static void tick(BOOL force);
 
 // Main-thread publication cache, separate from Romanise's worker-only preparation cache.
@@ -301,12 +311,25 @@ static void lookIn(NSTimeInterval wait, double rate) {
     dispatch_source_set_timer(sg_timer, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), DISPATCH_TIME_FOREVER, 10 * NSEC_PER_MSEC);
 }
 
+static void recordRowArmed(NSDictionary *info, NSUInteger infoRevision) {
+    SPTPlayerState *state = [(id<SPTPlayer>)SGKaraokePlayer() state];
+    BOOL matched = info[MPNowPlayingInfoPropertyElapsedPlaybackTime] != nil &&
+        [state.track.trackTitle isEqualToString:info[MPMediaItemPropertyTitle]];
+    sg_rowArmed = matched;
+    sg_armedInfoRevision = infoRevision;
+    sg_armedTrack = matched ? SGKaraokePlayingTrack() : nil;
+    sg_armedLines = sg_armedTrack ? SGKaraokeLinesForTrack(sg_armedTrack) : nil;
+    sg_armedDelayMs = SGKaraokeDelayMs();
+}
+
 static void tick(BOOL force) {
     NSDictionary *info;
     SGRowClock clock;
+    NSUInteger infoRevision;
     @synchronized (sg_lock) {
         info = sg_spotifyInfo;
         clock = sg_clock;
+        infoRevision = sg_infoRevision;
     }
     double elapsed = 0;
     NSString *line = nil;
@@ -318,11 +341,14 @@ static void tick(BOOL force) {
     // A queued setter must restore its latest snapshot even when the line is unchanged
     // (including nil), but refreshing a paused or empty snapshot never starts a timer.
     lookIn(wait, clock.rate);
+    recordRowArmed(info, infoRevision);
     if (!force && (line == sg_shownLine || [line isEqualToString:sg_shownLine])) return;
     NSDictionary *shown = info[MPNowPlayingInfoPropertyElapsedPlaybackTime] ? withLine(info, line, elapsed, clock.rate) : info;
     sg_shownLine = line;
     sg_resending = YES;
-    MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = shown;
+    SGNowPlayingSuppressInfoChange(^{
+        MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo = shown;
+    });
     sg_resending = NO;
 }
 
@@ -346,9 +372,11 @@ static void lookNow(void) {
     SGRowClock clock = {[info[MPNowPlayingInfoPropertyElapsedPlaybackTime] doubleValue], rate ? rate.doubleValue : 1, now};
     BOOL needsRefresh = !NSThread.isMainThread || !info[MPNowPlayingInfoPropertyElapsedPlaybackTime];
     BOOL enqueueRefresh = NO;
+    NSUInteger infoRevision;
     @synchronized (sg_lock) {
         sg_spotifyInfo = info;
         sg_clock = clock;
+        infoRevision = ++sg_infoRevision;
         if (needsRefresh && !sg_refreshPending) {
             sg_refreshPending = YES;
             enqueueRefresh = YES;
@@ -368,6 +396,7 @@ static void lookNow(void) {
     NSTimeInterval wait;
     NSString *line = lineFor(info, elapsed, &wait);
     lookIn(wait, clock.rate);
+    recordRowArmed(info, infoRevision);
     sg_shownLine = line;
     %orig(withLine(info, line, elapsed, clock.rate));
 }
@@ -388,24 +417,27 @@ static void lookNow(void) {
 - (void)playerStateDidReport:(SPTPlayerState *)state {
     NSString *title = state.track.trackTitle;
     BOOL paused = state.isPaused;
-    SGRowClock clock = {paused ? state.positionAsOfTimestamp : state.position, paused ? 0 : state.playbackSpeed, CFAbsoluteTimeGetCurrent()};
-    static NSDictionary *pausedInfo;
-    static NSArray *pausedLines;
-    static NSString *pausedTrack;
-    NSString *track = paused ? SGKaraokePlayingTrack() : nil;
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    SGRowClock clock = {paused ? state.positionAsOfTimestamp : state.position, paused ? 0 : state.playbackSpeed, now};
+    NSString *track = SGKaraokePlayingTrack();
     NSArray *lines = track ? SGKaraokeLinesForTrack(track) : nil;
+    NSInteger delayMs = SGKaraokeDelayMs();
     @synchronized (sg_lock) {
         if (!sg_spotifyInfo[MPNowPlayingInfoPropertyElapsedPlaybackTime]) return;
         if ([title isEqual:sg_spotifyInfo[MPMediaItemPropertyTitle]] && isfinite(clock.seconds) && clock.seconds >= 0 &&
             isfinite(clock.rate) && clock.rate >= 0) {
-            BOOL unchanged = paused && pausedInfo == sg_spotifyInfo && pausedLines == lines &&
-                [pausedTrack isEqual:track] && sg_clock.rate == 0 && sg_clock.seconds == clock.seconds;
+            BOOL sameSnapshot = sg_rowArmed && sg_armedInfoRevision == sg_infoRevision && sg_armedLines == lines &&
+                (sg_armedTrack == track || [sg_armedTrack isEqualToString:track]) && sg_armedDelayMs == delayMs;
+            if (sameSnapshot) {
+                if (paused && sg_clock.rate == 0 && sg_clock.seconds == clock.seconds) return;
+                if (!paused && clock.rate > 0 && sg_clock.rate == clock.rate &&
+                    fabs(clock.seconds - elapsedAt(sg_clock, now)) < kRowClockDriftSeconds &&
+                    !(sg_timer && now >= sg_due)) return;
+            }
             sg_clock = clock;
-            if (unchanged) return;
-            pausedInfo = paused ? sg_spotifyInfo : nil;
-            pausedLines = lines;
-            pausedTrack = track;
-        } else pausedInfo = nil;
+        } else {
+            sg_rowArmed = NO;
+        }
     }
     tick(NO);
 }

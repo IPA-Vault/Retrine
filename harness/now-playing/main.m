@@ -51,6 +51,10 @@ BOOL SGFlag(NSString *key, BOOL fallback) {
     if ([key isEqual:SGKeyArtistBlock]) return artistBlockOn;
     if ([key isEqual:SGKeyArtistBlockFeatured]) return featured;
     if ([key isEqual:SGKeyLiveActivity]) return harnessActivityOn;
+    if ([key isEqual:SGKeyLiveActivityArtwork]) {
+        id value = [NSUserDefaults.standardUserDefaults objectForKey:key];
+        return value ? [value boolValue] : fallback;
+    }
     if ([key isEqual:SGKeyLockScreenKeepWidgetCover] || [key isEqual:SGKeyLockScreenTranslation]
         || [key isEqual:SGKeyLiveActivityTranslation] || [key isEqual:SGKeyLiveActivityExplicitBadge])
         return [NSUserDefaults.standardUserDefaults boolForKey:key];
@@ -76,8 +80,16 @@ BOOL SGEnabled(NSString *key) { return SGFlag(key, YES); }
 BOOL harnessPlaying;
 BOOL harnessBuffering;
 BOOL harnessRepeatContext, harnessRepeatTrack;
+NSArray *harnessFutureTracks;
 double harnessRate = 1;
 double harnessDuration;
+SPTPlayerTrack *harnessTrack(NSString *uri, NSString *title) {
+    SPTPlayerTrack *track = [SPTPlayerTrack new];
+    track->_uri = uri;
+    track->_title = title;
+    track->_uid = uri;
+    return track;
+}
 @implementation SPTPlayerOptions
 - (BOOL)shufflingContext { return NO; }
 - (BOOL)repeatingContext { return harnessRepeatContext; }
@@ -100,7 +112,7 @@ static SPTPlayerOptions *harnessOptions;
 - (SPTPlayerOptions *)options { return harnessOptions ?: (harnessOptions = [SPTPlayerOptions new]); }
 - (double)position { return SGKaraokePositionMs() / 1000.; }
 - (double)positionAsOfTimestamp { return self.position; }
-- (NSArray *)future { return nil; }
+- (NSArray *)future { return harnessFutureTracks; }
 - (double)playbackSpeed { return harnessRate; }
 - (double)duration { return harnessDuration; }
 @end
@@ -194,7 +206,8 @@ NSInteger SGKaraokeDelayMs(void) { return harnessTrackOffset + [NSUserDefaults.s
 // Only the translation check selects the translated artist row.
 static BOOL sg_showTranslation;
 NSInteger SGInt(NSString *key, NSInteger fallback) {
-    if ([key isEqual:SGKeyLiveActivityView] || [key isEqual:SGKeyLockScreenLyricsStyle] || [key isEqual:SGKeyLockScreenLyricsSize]) {
+    if ([key isEqual:SGKeyLiveActivityView] || [key isEqual:SGKeyLiveActivityColors]
+        || [key isEqual:SGKeyLockScreenLyricsStyle] || [key isEqual:SGKeyLockScreenLyricsSize]) {
         id value = [NSUserDefaults.standardUserDefaults objectForKey:key];
         return value ? [value integerValue] : fallback;
     }
@@ -554,20 +567,29 @@ static void progressBar(void) {
     harnessManualRow = YES;
     CFAbsoluteTime setAt = harnessExtrasNow = 1000;
     center.nowPlayingInfo = spotifyInfo(@"Song", 0, rate);
+    drainMain();
+    __block NSUInteger infoNotices = 0;
+    id noticeToken = [NSNotificationCenter.defaultCenter addObserverForName:SGNowPlayingInfoDidChangeNotification object:nil queue:nil
+        usingBlock:^(NSNotification *note) { infoNotices++; }];
     check([sg_system[MPMediaItemPropertyArtist] isEqual:@"Hello"], @"the line sung shows in place of the artist");
     check(harnessRowDelay > 0 && harnessRowDelay < 1.6 * NSEC_PER_SEC, @"row armed for the line break");
     harnessExtrasNow += 1.6;
     check(HarnessFireRow(), @"armed row timer delivers the break");
+    drainMain();
     double expected = rate * (harnessExtrasNow - setAt);
     check([sg_system[MPMediaItemPropertyArtist] isEqual:@"Artist"], @"the artist comes back in the break");
+    check(infoNotices == 0, @"artist-row tick advances at MediaPlayer with zero native-change notices");
     // The line is let go 4 s past its end at 0.1 s, so the info that lets it go is from 4.1 s on.
     check(systemElapsed() > 4.1 && systemElapsed() <= expected,
           [NSString stringWithFormat:@"the break's info is at %.2f s, not Spotify's 0", systemElapsed()]);
     harnessExtrasNow += 0.25;
     SGNowPlayingSetExtras(@"haptics", @{MPNowPlayingInfoPropertyInternationalStandardRecordingCode: @"ISRC"}, @"Song");
+    drainMain();
+    check(infoNotices == 0, @"extras resend still emits zero native-change notices");
     expected = rate * (harnessExtrasNow - setAt);
     check(fabs(systemElapsed() - expected) < 1.5,
           [NSString stringWithFormat:@"an extra's resend is at %.2f s (expected about %.2f)", systemElapsed(), expected]);
+    [NSNotificationCenter.defaultCenter removeObserver:noticeToken];
     SGNowPlayingSetExtras(@"haptics", nil, nil);
     center.nowPlayingInfo = spotifyInfo(@"Song", 0, 0);
     harnessManualRow = NO;
@@ -681,13 +703,21 @@ static void pausedTrackDuringTick(void) {
     NSArray *saved = sg_lines;
     sg_lines = @[lineOf(@"A before", 0, 1000)];
     center.nowPlayingInfo = spotifyInfo(@"Song", 0, 1);
+    drainMain();
+    __block NSUInteger interleavedNotices = 0;
+    id noticeToken = [NSNotificationCenter.defaultCenter addObserverForName:SGNowPlayingInfoDidChangeNotification object:nil queue:nil
+        usingBlock:^(NSNotification *note) { interleavedNotices++; }];
+    MPMediaItemArtwork *nativeArt = [[MPMediaItemArtwork alloc] initWithBoundsSize:CGSizeMake(32, 32)
+        requestHandler:^UIImage *(CGSize size) { return nil; }];
     sg_lines = @[lineOf(@"A after", 0, 1000)];
     __block BOOL gated = NO;
     sg_afterTickSnapshot = ^{
         gated = YES;
         dispatch_semaphore_t published = dispatch_semaphore_create(0);
         dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-            center.nowPlayingInfo = spotifyInfo(@"Paused B", 7, 0);
+            NSMutableDictionary *pausedB = [spotifyInfo(@"Paused B", 7, 0) mutableCopy];
+            pausedB[MPMediaItemPropertyArtwork] = nativeArt;
+            center.nowPlayingInfo = pausedB;
             dispatch_semaphore_signal(published);
         });
         check(dispatch_semaphore_wait(published, dispatch_time(DISPATCH_TIME_NOW, HarnessWaitSeconds * (int64_t)NSEC_PER_SEC)) == 0,
@@ -696,9 +726,13 @@ static void pausedTrackDuringTick(void) {
     [NSNotificationCenter.defaultCenter postNotificationName:SGKaraokeLinesKeptNotification object:nil];
     check(gated, @"the production lyric tick reaches the snapshot gate");
     HARNESS_AWAIT([sg_system[MPMediaItemPropertyTitle] isEqual:@"Paused B"]);
+    drainMain();
     check([sg_system[MPMediaItemPropertyTitle] isEqual:@"Paused B"] && systemElapsed() == 7
-          && [sg_system[MPNowPlayingInfoPropertyPlaybackRate] doubleValue] == 0,
-          @"draining main restores paused B after A's stale resend");
+          && [sg_system[MPNowPlayingInfoPropertyPlaybackRate] doubleValue] == 0
+          && sg_system[MPMediaItemPropertyArtwork] == nativeArt
+          && interleavedNotices == 1,
+          @"interleaved genuine setter emits one coalesced notice without rewinding elapsed time or losing native art");
+    [NSNotificationCenter.defaultCenter removeObserver:noticeToken];
     NSUInteger reads = sg_lyricReads;
     drainMain();
     check(!HarnessRowArmed() && sg_lyricReads == reads, @"paused B leaves no timer polling the lyric player");

@@ -37,7 +37,6 @@ static os_log_t sLog;
 static NSArray<NSString *> *sEntitled;
 static os_unfair_lock sContainerCacheLock = OS_UNFAIR_LOCK_INIT;
 static NSMutableDictionary<NSString *, NSURL *> *sContainerCache;
-static NSMutableSet<NSString *> *sStandInGroups;
 static NSURL *(*sOrigContainerURL)(id, SEL, NSString *);
 static id (*sOrigInitWithSuiteName)(id __attribute__((ns_consumed)), SEL, NSString *) NS_RETURNS_RETAINED;
 
@@ -57,11 +56,11 @@ static NSArray<NSString *> *EntitledGroups(CFStringRef entitlement) {
   return [groups sortedArrayUsingSelector:@selector(compare:)];
 }
 
-static void EnsurePreferencesDirectory(NSURL *container) {
+static BOOL EnsurePreferencesDirectory(NSURL *container) {
   NSURL *prefs = [container URLByAppendingPathComponent:@"Library/Preferences" isDirectory:YES];
   struct stat st;
-  if (stat(prefs.fileSystemRepresentation, &st) == 0 && S_ISDIR(st.st_mode)) return;
-  [NSFileManager.defaultManager createDirectoryAtURL:prefs
+  if (stat(prefs.fileSystemRepresentation, &st) == 0) return S_ISDIR(st.st_mode);
+  return [NSFileManager.defaultManager createDirectoryAtURL:prefs
       withIntermediateDirectories:YES attributes:nil error:NULL];
 }
 
@@ -72,12 +71,8 @@ static NSURL *RedirectedContainer(NSString *group) {
   if ([sEntitled containsObject:group]) return nil;
   os_unfair_lock_lock(&sContainerCacheLock);
   NSURL *cached = sContainerCache[group];
-  BOOL standIn = cached ? [sStandInGroups containsObject:group] : NO;
   os_unfair_lock_unlock(&sContainerCacheLock);
-  if (cached) {
-    if (standIn) EnsurePreferencesDirectory(cached);
-    return cached;
-  }
+  if (cached) return cached;
   NSFileManager *fm = NSFileManager.defaultManager;
   // AltStore and SideStore register the original group with the team appended, which is the
   // real thing already.
@@ -97,11 +92,11 @@ static NSURL *RedirectedContainer(NSString *group) {
     NSURL *host = sOrigContainerURL(fm, @selector(containerURLForSecurityApplicationGroupIdentifier:), entitled);
     if (!host) continue;
     NSURL *url = [host URLByAppendingPathComponent:group isDirectory:YES];
-    os_unfair_lock_lock(&sContainerCacheLock);
-    sContainerCache[group] = url;
-    [sStandInGroups addObject:group];
-    os_unfair_lock_unlock(&sContainerCacheLock);
-    EnsurePreferencesDirectory(url);
+    if (EnsurePreferencesDirectory(url)) {
+      os_unfair_lock_lock(&sContainerCacheLock);
+      sContainerCache[group] = url;
+      os_unfair_lock_unlock(&sContainerCacheLock);
+    }
     return url;
   }
   return nil;
@@ -168,7 +163,6 @@ static void InstallAppGroups(void) {
   sEntitled = EntitledGroups(CFSTR("com.apple.security.application-groups"));
   if (sEntitled.count == 0) return;
   sContainerCache = [NSMutableDictionary dictionary];
-  sStandInGroups = [NSMutableSet set];
 
   Method m = class_getInstanceMethod(NSFileManager.class, @selector(containerURLForSecurityApplicationGroupIdentifier:));
   sOrigContainerURL = (void *)method_setImplementation(m, (IMP)SGContainerURL);

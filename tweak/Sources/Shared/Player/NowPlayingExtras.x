@@ -15,9 +15,20 @@ static CFAbsoluteTime sg_clockAt;
 NSNotificationName const SGNowPlayingInfoDidChangeNotification = @"spotifyglass.nowPlayingInfoDidChange";
 static BOOL sg_notificationPending;   // under sg_lock
 static _Thread_local BOOL sg_resendingExtras;
+static _Thread_local NSUInteger sg_suppressInfoChange;
 // A newer player clock wins over the last MediaPlayer setter. Read its live position
 // only on an actual resend, not on every report when nobody needs metadata.
 static atomic_bool sg_playerClockNewer;
+
+void SGNowPlayingSuppressInfoChange(void (^work)(void)) {
+    if (!work) return;
+    sg_suppressInfoChange++;
+    @try {
+        work();
+    } @finally {
+        sg_suppressInfoChange--;
+    }
+}
 
 @interface SGExtrasClockObserver : NSObject <SGPlayerStateObserver>
 @end
@@ -27,7 +38,7 @@ static atomic_bool sg_playerClockNewer;
 @end
 
 static void infoChanged(void) {
-    if (sg_resendingExtras) return;
+    if (sg_resendingExtras || sg_suppressInfoChange > 0) return;
     @synchronized (sg_lock) {
         if (sg_notificationPending) return;
         sg_notificationPending = YES;
@@ -96,7 +107,7 @@ void SGNowPlayingSetExtras(NSString *owner, NSDictionary *extras, NSString *titl
     NSMutableDictionary *added = nil;
     @synchronized (sg_lock) {
         if (info[MPNowPlayingInfoPropertyElapsedPlaybackTime]) {
-            if (!sg_resendingExtras) atomic_store(&sg_playerClockNewer, false);
+            if (!sg_resendingExtras && !sg_suppressInfoChange) atomic_store(&sg_playerClockNewer, false);
             sg_elapsed = [info[MPNowPlayingInfoPropertyElapsedPlaybackTime] doubleValue];
             // A rate left out runs at 1, as LockScreenLyrics.x reads it.
             NSNumber *rate = info[MPNowPlayingInfoPropertyPlaybackRate];

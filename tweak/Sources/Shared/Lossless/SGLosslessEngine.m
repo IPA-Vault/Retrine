@@ -189,15 +189,34 @@ static _Atomic uint64_t sg_generation;
 static uint64_t sg_reservedEpoch;
 static dispatch_semaphore_t sg_wake;
 static dispatch_group_t sg_writer;
+static BOOL sg_observingSource;
 NSNotificationName const SGLosslessWriterFailed = @"spotifyglass.lossless.writerFailed";
 NSNotificationName const SGLosslessSourceDidChange = @"spotifyglass.lossless.sourceChanged";
 
 static dispatch_queue_t queue(void);
+static void retire(BOOL release);
+static void sourceInvalidated(void);
 static dispatch_queue_t control(void) {
     static dispatch_queue_t owner;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ owner = dispatch_queue_create("spotifyglass.lossless.control", DISPATCH_QUEUE_SERIAL); });
     return owner;
+}
+
+static void syncSourceObserver(void) {
+    BOOL want = sg_reservedEpoch != 0;
+    if (want == sg_observingSource) return;
+    sg_observingSource = want;
+    SGPlayerSetSourceInvalidatedObserver(want ? sourceInvalidated : NULL);
+}
+
+static void sourceInvalidated(void) {
+    dispatch_sync(control(), ^{
+        if (sg_reservedEpoch && sg_reservedEpoch != SGPlayerSourceEpoch()) {
+            retire(NO);
+            syncSourceObserver();
+        }
+    });
 }
 
 BOOL SGLosslessCurrent(uint64_t token, uint64_t epoch) {
@@ -342,8 +361,6 @@ static OSStatus append(Reader *reader, uint64_t *end, BOOL seek, float *l, float
     return noErr;
 }
 
-static void retire(BOOL release);
-
 static void fill(Reader reader, uint64_t end, uint64_t token, uint64_t epoch, dispatch_semaphore_t wake, float *l, float *r) {
     BOOL seek = NO, parked = NO;
     OSStatus status = noErr;
@@ -361,11 +378,10 @@ static void fill(Reader reader, uint64_t end, uint64_t token, uint64_t epoch, di
         }
         if (end + kChunk > reading + kRing - kChunk) parked = YES;
         uint64_t buffered = end > reading ? end - reading : 0;
-        // Half a ring remains for burst pulls, scheduling and decode. Bare epoch changes cannot signal us.
+        // Half a ring remains for burst pulls, scheduling and decode; source invalidations signal wake via retire().
         const uint64_t lowWater = kRing / 2;
-        const double maxParkSeconds = 0.5;
         if (parked && buffered > lowWater) {
-            double seconds = MIN(maxParkSeconds, (buffered - lowWater) / rate);
+            double seconds = (buffered - lowWater) / rate;
             dispatch_semaphore_wait(wake, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)));
             continue;
         }
@@ -381,6 +397,7 @@ static void fill(Reader reader, uint64_t end, uint64_t token, uint64_t epoch, di
     if (status) dispatch_async(control(), ^{
         if (!SGLosslessCurrent(token, epoch)) return;
         retire(YES);
+        syncSourceObserver();
         dispatch_async(dispatch_get_main_queue(), ^{
             [NSNotificationCenter.defaultCenter postNotificationName:SGLosslessWriterFailed object:@(token)];
         });
@@ -415,6 +432,7 @@ uint64_t SGLosslessReserve(uint64_t *epoch) {
         retire(NO);
         token = sg_generation;
         *epoch = sg_reservedEpoch = SGPlayerSourceEpoch();
+        syncSourceObserver();
     });
     return token;
 }
@@ -559,19 +577,27 @@ NSDictionary *SGLosslessCheck(NSString **error) {
 }
 
 void SGLosslessStop(BOOL release) {
-    dispatch_sync(control(), ^{ retire(release); });
+    dispatch_sync(control(), ^{
+        retire(release);
+        syncSourceObserver();
+    });
 }
 
 void SGLosslessCancel(uint64_t token, BOOL release) {
     dispatch_sync(control(), ^{
-        if (token && token == sg_generation) retire(release);
-        else if (release && !token && !sg_reservedEpoch) dispatch_async(queue(), ^{ drop(); });
+        if (token && token == sg_generation) {
+            retire(release);
+            syncSourceObserver();
+        } else if (release && !token && !sg_reservedEpoch) dispatch_async(queue(), ^{ drop(); });
     });
 }
 
 void SGLosslessSourceChanged(void) {
     dispatch_sync(control(), ^{
-        if (sg_reservedEpoch && sg_reservedEpoch != SGPlayerSourceEpoch()) retire(NO);
+        if (sg_reservedEpoch && sg_reservedEpoch != SGPlayerSourceEpoch()) {
+            retire(NO);
+            syncSourceObserver();
+        }
     });
 }
 

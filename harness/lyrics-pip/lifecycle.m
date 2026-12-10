@@ -1,5 +1,6 @@
 // Compile the real engine, replacing only its system PiP transport. No real PiP/audio session starts.
 #import "tests.h"
+#import <CoreMedia/CoreMedia.h>
 #import <objc/runtime.h>
 #import "../dispatch-clock.h"
 #import "Shared/LyricsPiP/LyricsPiPText.h"
@@ -8,20 +9,34 @@ static NSInteger countedLead(NSArray *lines, NSInteger ms) { selections++; retur
 #define SGKaraokeLeadLine countedLead
 #import "Shared/LyricsPiP/LyricsPiPText.m"
 #undef SGKaraokeLeadLine
+static NSUInteger timebaseTimeSets, timebaseRateSets;
+static OSStatus countedTimebaseSetTime(CMTimebaseRef tb, CMTime time) {
+    timebaseTimeSets++;
+    return CMTimebaseSetTime(tb, time);
+}
+static OSStatus countedTimebaseSetRate(CMTimebaseRef tb, Float64 rate) {
+    timebaseRateSets++;
+    return CMTimebaseSetRate(tb, rate);
+}
+#define CMTimebaseSetTime countedTimebaseSetTime
+#define CMTimebaseSetRate countedTimebaseSetRate
 #define dispatch_time HarnessTime
 #define dispatch_after HarnessAfter
 #import "../../tweak/Sources/Shared/LyricsPiP/LyricsPiP.m"
 #undef dispatch_after
 #undef dispatch_time
+#undef CMTimebaseSetRate
+#undef CMTimebaseSetTime
 
 static NSTimer *boundaryTimer;
 static double wallSeconds, nextFire, repeatSeconds;
-static NSUInteger boundaryFires;
+static NSUInteger boundaryFires, boundaryArms;
 static IMP makeTimer;
 static NSTimer *drivenTimer(id cls, SEL cmd, double interval, BOOL repeats, void (^block)(NSTimer *)) {
     NSTimer *timer = ((id (*)(id,SEL,double,BOOL,id))makeTimer)(cls,cmd,interval,repeats,block);
     timer.fireDate = NSDate.distantFuture;
     boundaryTimer = timer;
+    boundaryArms++;
     nextFire = wallSeconds + interval;
     repeatSeconds = repeats ? interval : 0;
     return timer;
@@ -36,6 +51,7 @@ static void advanceBoundary(double seconds) {
 }
 
 static BOOL paused = YES, loading;
+static double testSpeed = 1;
 static BOOL loadFailed;
 static NSString *retriedTrack;
 BOOL SGLyricsLoadFailed(NSString *track) { return loadFailed; }
@@ -60,7 +76,7 @@ static BOOL rulePresent, ruleTranslation, rulePronunciation;
 - (BOOL)isPaused { return paused; }
 - (BOOL)isLoading { return loading; }
 - (double)duration { return 180; }
-- (double)playbackSpeed { return 1; }
+- (double)playbackSpeed { return testSpeed; }
 @end
 @interface TestPlayer : NSObject
 @property (nonatomic) NSUInteger pauses, resumes;
@@ -85,7 +101,9 @@ NSInteger SGKaraokePositionMs(void) { clockReads++; return position; }
 NSInteger SGKaraokeDelayMs(void) { return 0; }
 void SGKaraokeSeek(NSInteger ms) { requestedSeek = ms; loading = YES; }
 NSArray *SGKaraokeLinesForTrack(NSString *track) { return testLines; }
-void SGKaraokeRequestLyrics(NSString *track) {}
+static NSUInteger lyricsRequests;
+static NSString *lastRequestedTrack;
+void SGKaraokeRequestLyrics(NSString *track) { lyricsRequests++; lastRequestedTrack = track; }
 static NSString *translationLanguage = @"en";
 NSString *SGLyricsGeminiLanguage(void) { return translationLanguage; }
 void SGLyricsSyncSavedTranslation(NSString *track, NSString *language, NSArray<SGKaraokeLine *> *lines) {
@@ -119,6 +137,7 @@ NSString *SGLyricsCreditFor(NSString *track) { return credit; }
 NSArray *SGLyricsCreditLinks(NSString *text) { return @[]; }
 void SGLyricsOpenCreditLinks(NSArray *links, UIView *from) {}
 NSNotificationName const SGKaraokeLinesKeptNotification = @"test.lines";
+NSNotificationName const SGKaraokeLookupReadyNotification = @"test.lookupReady";
 NSNotificationName const SGLyricsOffsetsDidChangeNotification = @"test.offset";
 NSNotificationName const SGLyricsDidReloadNotification = @"test.reload";
 NSNotificationName const SGNowPlayingInfoDidChangeNotification = @"test.artwork";
@@ -394,6 +413,37 @@ void SGTestLifecycle(void) {
     testLines = @[line,later];
     [engine refresh];
     SGTestAssert(SGTestPump(^BOOL { return [engine.shown[1] isEqual:@"Later"]; }), @"next line arrives");
+    // Ordinary periodic reports within drift must not reset timebase or re-arm the boundary timer.
+    NSUInteger tbSets = timebaseTimeSets, tbRates = timebaseRateSets, arms = boundaryArms, selBefore = selections;
+    for (int i = 0; i < 5; i++) {
+        position = (NSInteger)llround(CMTimeGetSeconds(CMTimebaseGetTime(engine.clock)) * 1000.0);
+        [engine playerStateDidReport:SGPlayerState()];
+        __block BOOL drained = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ drained = YES; });
+        SGTestAssert(SGTestPump(^BOOL { return drained; }), @"periodic report drained");
+    }
+    SGTestAssert(timebaseTimeSets == tbSets && timebaseRateSets == tbRates && boundaryArms == arms && selections == selBefore,
+                 @"ordinary PiP playback reports do not reset timebase, boundary timer or selection");
+    // Small forward and backward seeks, speed change, pause/resume and late lyrics update promptly.
+    position = (NSInteger)llround(CMTimeGetSeconds(CMTimebaseGetTime(engine.clock)) * 1000.0) + 150;
+    [engine playerStateDidReport:SGPlayerState()];
+    SGTestAssert(SGTestPump(^BOOL { return timebaseTimeSets == tbSets + 1 && boundaryArms == arms + 1; }),
+                 @"small forward seek updates PiP timebase and deadline");
+    tbSets = timebaseTimeSets; arms = boundaryArms;
+    position = (NSInteger)llround(CMTimeGetSeconds(CMTimebaseGetTime(engine.clock)) * 1000.0) - 150;
+    [engine playerStateDidReport:SGPlayerState()];
+    SGTestAssert(SGTestPump(^BOOL { return timebaseTimeSets == tbSets + 1 && boundaryArms == arms + 1; }),
+                 @"small backward seek updates PiP timebase and deadline");
+    tbSets = timebaseTimeSets; arms = boundaryArms;
+    testSpeed = 2;
+    [engine playerStateDidReport:SGPlayerState()];
+    SGTestAssert(SGTestPump(^BOOL { return timebaseTimeSets == tbSets + 1 && boundaryArms == arms + 1 && CMTimebaseGetRate(engine.clock) == 2; }),
+                 @"rate change updates PiP timebase rate and deadline");
+    testSpeed = 1;
+    [engine playerStateDidReport:SGPlayerState()];
+    SGTestAssert(SGTestPump(^BOOL { return CMTimebaseGetRate(engine.clock) == 1; }), @"rate restore updates PiP timebase");
+    position = 1500;
+    [engine refresh];
     advanceBoundary(7.25);
     SGTestAssert(!boundaryFires, @"long line has no 250 ms callbacks before its successor");
     position = 9000;
@@ -440,11 +490,13 @@ void SGTestLifecycle(void) {
     heldTranslationLoads = [NSMutableArray array];
     frames = engine.testLayer.frames;
     NSData *translatedPixels = engine.testLayer.pixels;
+    NSUInteger tbBeforeDefaults = timebaseTimeSets, selBeforeDefaults = selections;
     [engine backgroundChanged:[NSNotification notificationWithName:NSUserDefaultsDidChangeNotification object:nil]];
     __block BOOL refreshed = NO;
     dispatch_async(dispatch_get_main_queue(), ^{ refreshed = YES; });
-    SGTestAssert(SGTestPump(^BOOL { return refreshed; }) && !heldTranslationLoads.count,
-        @"unrelated defaults changes keep prepared lines");
+    SGTestAssert(SGTestPump(^BOOL { return refreshed; }) && !heldTranslationLoads.count
+                 && timebaseTimeSets == tbBeforeDefaults && selections == selBeforeDefaults,
+        @"unrelated defaults changes keep prepared lines and skip refresh");
     translationLanguage = @"ko";
     [engine backgroundChanged:[NSNotification notificationWithName:NSUserDefaultsDidChangeNotification object:nil]];
     SGTestAssert(SGTestPump(^BOOL { return heldTranslationLoads.count == 1; }), @"defaults refresh reaches the held saved-translation read");
@@ -473,6 +525,41 @@ void SGTestLifecycle(void) {
     [engine lyricsChanged:[NSNotification notificationWithName:SGKaraokeLinesKeptNotification object:nil]];
     SGTestAssert(SGTestPump(^BOOL { return [engine.shown[0] isEqual:@"No lyrics available"]; }) &&
         ![engine.shown[3] length] && ![engine.shown[4] length], @"nil lyrics clear stale supplements and use honest no-lyrics state");
+
+    // B1: transient lookup failure leaves PiP with no boundary timer and unchanged reports stay quiet,
+    // while SGKaraokeLookupReadyNotification for the current track re-requests lyrics and recovers.
+    paused = NO; loading = NO; position = 1500;
+    SGTestSetTrack(@"spotify:track:pip-b1", nil);
+    testLines = nil;
+    loadFailed = YES;
+    [engine refresh];
+    SGTestAssert(SGTestPump(^BOOL { return [engine.shown[0] isEqual:@"Couldn't load lyrics · Retry"]; }),
+        @"B1: transient failure displays retry state without lyrics");
+    NSUInteger reqBefore = lyricsRequests, tbBefore = timebaseTimeSets;
+    [engine playerStateDidReport:SGPlayerState()];
+    SGTestAssert(SGTestPump(^BOOL { return YES; }) && lyricsRequests == reqBefore && timebaseTimeSets == tbBefore,
+        @"B1: unchanged report after lookup failure does not re-request or reset timebase");
+    [NSNotificationCenter.defaultCenter postNotificationName:SGKaraokeLookupReadyNotification object:@"other-track"];
+    {
+        __block BOOL drained = NO;
+        dispatch_async(dispatch_get_main_queue(), ^{ drained = YES; });
+        SGTestAssert(SGTestPump(^BOOL { return drained; }) && lyricsRequests == reqBefore,
+            @"B1: lookup-ready notification for another track does not re-request current track");
+    }
+    [NSNotificationCenter.defaultCenter postNotificationName:SGKaraokeLookupReadyNotification object:@"pip-b1"];
+    SGTestAssert(SGTestPump(^BOOL { return lyricsRequests == reqBefore + 1; }) && [lastRequestedTrack isEqual:@"pip-b1"],
+        @"B1: lookup-ready notification for current track re-requests lyrics");
+    loadFailed = NO;
+    SGKaraokeWord *recoveredWord = [SGKaraokeWord new]; recoveredWord.text = @"Recovered PiP line";
+    SGKaraokeLine *recoveredLine = [SGKaraokeLine new]; recoveredLine.words = @[recoveredWord];
+    recoveredLine.start = 1000; recoveredLine.end = 5000; recoveredLine.timing = SGKaraokeTimingLine;
+    testLines = @[recoveredLine];
+    [NSNotificationCenter.defaultCenter postNotificationName:SGKaraokeLinesKeptNotification object:@"pip-b1"];
+    SGTestAssert(SGTestPump(^BOOL { return [engine.shown[0] isEqual:@"Recovered PiP line"]; }),
+        @"B1: PiP renders recovered lyrics after lookup-ready retry completes");
+    testLines = nil;
+    SGTestSetTrack(@"spotify:track:A", nil);
+    [engine refresh];
 
     // Invoke real delegate interactions. Only Spotify's asynchronous transport is simulated.
     paused = NO; loading = NO; position = 30000; [engine refresh];

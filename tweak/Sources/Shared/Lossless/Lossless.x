@@ -31,9 +31,9 @@ static NSString *resolveCurrent(NSArray *request) {
     uint64_t _epoch, _token, _revision;
     int _failures;
     double _retryAt;
-    BOOL _eligible, _storeUnavailable, _confirmed;
+    BOOL _eligible, _storeUnavailable, _confirmed, _reconcileScheduled, _pendingRefresh;
     NSNumber *_lower;
-    NSTimer *_epochCheck;
+    NSTimer *_epochCheck, *_retryTimer;
 }
 
 - (void)lower:(BOOL)lower {
@@ -42,11 +42,37 @@ static NSString *resolveCurrent(NSArray *request) {
     SGLosslessLowerQuality(lower);
 }
 
+- (void)cancelRetry {
+    [_retryTimer invalidate];
+    _retryTimer = nil;
+    _retryAt = 0;
+}
+
+- (void)stopReconcileTimer {
+    [_epochCheck invalidate];
+    _epochCheck = nil;
+}
+
+- (void)scheduleReconcile:(BOOL)refresh {
+    if (refresh) _pendingRefresh = YES;
+    if (_reconcileScheduled) return;
+    _reconcileScheduled = YES;
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        SGLosslessCoordinator *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        BOOL doRefresh = strongSelf->_pendingRefresh;
+        strongSelf->_reconcileScheduled = NO;
+        strongSelf->_pendingRefresh = NO;
+        [strongSelf reconcile:SGPlayerState() refresh:doRefresh];
+    });
+}
+
 - (void)reset:(BOOL)release {
     if (_token || release) SGLosslessCancel(_token, release);
     _token = 0;
     _failures = 0;
-    _retryAt = 0;
+    [self cancelRetry];
 }
 
 - (void)failed:(uint64_t)token {
@@ -54,26 +80,59 @@ static NSString *resolveCurrent(NSArray *request) {
     SGLosslessCancel(token, YES);
     _token = 0;
     ++_failures;
+    [self cancelRetry];
+    if (!_eligible || !_path || _failures >= kTries || SGPlayerSourceSilent()) return;
     _retryAt = NSProcessInfo.processInfo.systemUptime + kRetrySeconds;
+    uint64_t retryEpoch = _epoch;
+    NSString *retryPath = _path;
+    NSArray *retryGeneration = _generation;
+    __weak typeof(self) weakSelf = self;
+    _retryTimer = [NSTimer scheduledTimerWithTimeInterval:kRetrySeconds repeats:NO block:^(NSTimer *timer) {
+        SGLosslessCoordinator *strongSelf = weakSelf;
+        if (!strongSelf || strongSelf->_retryTimer != timer) return;
+        strongSelf->_retryTimer = nil;
+        strongSelf->_retryAt = 0;
+        if (!strongSelf->_eligible || strongSelf->_epoch != retryEpoch
+            || !same(strongSelf->_path, retryPath) || !same(strongSelf->_generation, retryGeneration)) return;
+        [strongSelf scheduleReconcile:NO];
+    }];
 }
 
 - (void)play:(SPTPlayerState *)state {
     uint64_t epoch = SGPlayerSourceEpoch();
-    BOOL eligible = _path && state.isPlaying && !state.isPaused && fabs(state.playbackSpeed - 1) <= 0.001 && !SGSingOn();
+    BOOL eligible = _path && state.isPlaying && !state.isPaused && fabs(state.playbackSpeed - 1) <= 0.001
+        && !SGSingOn() && !SGPlayerSourceSilent();
     if (_eligible != eligible || _epoch != epoch) {
         [self reset:NO];
         _eligible = eligible;
         _epoch = epoch;
     }
-    if (!eligible) { [_epochCheck invalidate]; _epochCheck = nil; return; }
+    if (!eligible) { [self stopReconcileTimer]; return; }
     if (!_epochCheck) {
-        _epochCheck = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) { [self play:SGPlayerState()]; }];
+        __weak typeof(self) weakSelf = self;
+        _epochCheck = [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *timer) {
+            SGLosslessCoordinator *strongSelf = weakSelf;
+            if (!strongSelf || strongSelf->_epochCheck != timer) return;
+            [strongSelf scheduleReconcile:NO];
+        }];
     }
     if (!_confirmed || _token || _failures >= kTries || NSProcessInfo.processInfo.systemUptime < _retryAt) return;
+    [self cancelRetry];
     uint64_t token = SGLosslessReserve(&epoch);
     if (_epoch != epoch) [self reset:NO];
-    _token = token;
     _epoch = epoch;
+    if (SGPlayerSourceSilent()) {
+        SGLosslessCancel(token, NO);
+        [self reset:NO];
+        _eligible = NO;
+        [self stopReconcileTimer];
+        return;
+    }
+    if (!SGLosslessCurrent(token, epoch)) {
+        SGLosslessCancel(token, NO);
+        return;
+    }
+    _token = token;
     NSString *path = _path;
     NSArray *generation = _generation;
     NSString *track = _current[0];
@@ -121,7 +180,7 @@ static NSString *resolveCurrent(NSArray *request) {
         if (refresh || n) _next = next;
         dispatch_async(sg_storeQueue, ^{
             if (refresh || c) self->_storeCurrent = current;
-            BOOL ready = SGLosslessStoreObserve(sg_storeQueue, ^{ [self reconcile:SGPlayerState() refresh:NO]; });
+            BOOL ready = SGLosslessStoreObserve(sg_storeQueue, ^{ [self scheduleReconcile:NO]; });
             NSString *path = (refresh || c) ? resolveCurrent(self->_storeCurrent) : nil;
             NSArray *generation = path ? SGLosslessFileGeneration(path) : nil;
             if (!generation) path = nil;
@@ -134,7 +193,7 @@ static NSString *resolveCurrent(NSArray *request) {
                     if (!same(self->_path, path) || !same(self->_generation, generation)) {
                         [self reset:YES]; self->_path = path; self->_generation = generation;
                     }
-                    [self play:SGPlayerState()];
+                    [self scheduleReconcile:NO];
                 }
                 if ((refresh || n) && self->_next == next) [self lower:has];
             });
@@ -143,25 +202,30 @@ static NSString *resolveCurrent(NSArray *request) {
     [self play:state];
 }
 
+// Reconcile after all PlayerState observers finish, because publish iterates an unordered weak hash table.
 - (void)playerStateDidChange:(SPTPlayerState *)state {
-    if (_storeUnavailable) [self reconcile:state refresh:YES];
+    if (_storeUnavailable) [self scheduleReconcile:YES];
 }
-- (void)playerStateDidReport:(SPTPlayerState *)state { [self reconcile:state refresh:NO]; }
+- (void)playerStateDidReport:(SPTPlayerState *)state { [self scheduleReconcile:NO]; }
 
 - (void)start {
     SGAddPlayerStateObserver(self);
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     for (NSString *name in @[SGLosslessSourceDidChange, SGPlayerSpeedDidChangeNotification, UIApplicationWillEnterForegroundNotification]) {
         [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
-            dispatch_async(dispatch_get_main_queue(), ^{
-                [self reconcile:SGPlayerState() refresh:self->_storeUnavailable || [name isEqual:UIApplicationWillEnterForegroundNotification]];
+            BOOL foreground = [name isEqual:UIApplicationWillEnterForegroundNotification];
+            if (NSThread.isMainThread) [self scheduleReconcile:self->_storeUnavailable || foreground];
+            else dispatch_async(dispatch_get_main_queue(), ^{
+                [self scheduleReconcile:self->_storeUnavailable || foreground];
             });
         }];
     }
     [center addObserverForName:SGLosslessWriterFailed object:nil queue:nil usingBlock:^(NSNotification *note) {
-        [self failed:[note.object unsignedLongLongValue]];
+        uint64_t token = [note.object unsignedLongLongValue];
+        if (NSThread.isMainThread) [self failed:token];
+        else dispatch_async(dispatch_get_main_queue(), ^{ [self failed:token]; });
     }];
-    [self reconcile:SGPlayerState() refresh:YES];
+    [self scheduleReconcile:YES];
 }
 @end
 

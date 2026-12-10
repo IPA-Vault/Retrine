@@ -213,15 +213,56 @@ static PitchRoute sg_bound;
 static PitchTuple sg_verified;
 static BOOL sg_verifiedVarispeed;
 static uint64_t sg_revision;
+enum { kSourceInterestSelector = 1, kSourceInterestObserver = 2 };
 static _Atomic(SGPlayerStage) sg_stage;
 static _Atomic(SGPlayerSourceSelector) sg_sourceSelector;
+static _Atomic(SGPlayerSourceInvalidated) sg_sourceObserver;
+static _Atomic(void *) sg_sourceSignal;
+static atomic_uint sg_sourceInterests;
 static atomic_uint_fast64_t sg_sourceEpoch = 1;
+static atomic_bool sg_sourceSilent;
+
+static void ensureSourceSignal(void) {
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        dispatch_queue_t q = dispatch_queue_create("spotifyglass.player.sourceInvalidated",
+            dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INITIATED, 0));
+        dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_DATA_OR, 0, 0, q);
+        dispatch_source_set_event_handler(source, ^{
+            SGPlayerSourceInvalidated observer = atomic_load(&sg_sourceObserver);
+            if (observer) observer();
+        });
+        dispatch_resume(source);
+        // Retained for process lifetime so render threads read a raw pointer without ARC retain/release.
+        atomic_store_explicit(&sg_sourceSignal, (__bridge_retained void *)source, memory_order_release);
+    });
+}
+
+static void notifySourceInvalidated(void) {
+    atomic_fetch_add_explicit(&sg_sourceEpoch, 1, memory_order_seq_cst);
+    if (!atomic_load_explicit(&sg_sourceObserver, memory_order_seq_cst)) return;
+    void *signal = atomic_load_explicit(&sg_sourceSignal, memory_order_acquire);
+    if (signal) dispatch_source_merge_data((__bridge dispatch_source_t)signal, 1);
+}
 
 uint64_t SGPlayerSourceEpoch(void) { return atomic_load(&sg_sourceEpoch); }
-void SGPlayerInvalidateSource(void) { atomic_fetch_add(&sg_sourceEpoch, 1); }
+BOOL SGPlayerSourceSilent(void) { return atomic_load_explicit(&sg_sourceSilent, memory_order_seq_cst); }
+void SGPlayerInvalidateSource(void) { notifySourceInvalidated(); }
 void SGPlayerSetSourceSelector(SGPlayerSourceSelector selector) {
     SGPlayerInvalidateSource();
     atomic_store(&sg_sourceSelector, selector);
+    if (selector) atomic_fetch_or_explicit(&sg_sourceInterests, kSourceInterestSelector, memory_order_seq_cst);
+    else atomic_fetch_and_explicit(&sg_sourceInterests, ~kSourceInterestSelector, memory_order_seq_cst);
+}
+void SGPlayerSetSourceInvalidatedObserver(SGPlayerSourceInvalidated observer) {
+    if (observer) {
+        ensureSourceSignal();
+        atomic_store_explicit(&sg_sourceObserver, observer, memory_order_seq_cst);
+        atomic_fetch_or_explicit(&sg_sourceInterests, kSourceInterestObserver, memory_order_seq_cst);
+    } else {
+        atomic_fetch_and_explicit(&sg_sourceInterests, ~kSourceInterestObserver, memory_order_seq_cst);
+        atomic_store_explicit(&sg_sourceObserver, NULL, memory_order_seq_cst);
+    }
 }
 
 static double sg_secondsPerTick;
@@ -478,12 +519,24 @@ static OSStatus pullSource(Output *output, AudioUnit source, const AudioTimeStam
         // This counter advances through silent/error pulls, whereas the recording may not. Once a
         // native stall occurs, a future playback owner must establish a fresh recording/frame anchor.
         // Conservatively invalidate even natural silence; never resume an external cursor by guessing.
-        BOOL observesSource = atomic_load(&sg_sourceSelector) != NULL;
+        // Edge-trigger on silence entry and sound return so sustained silence neither plays stale PCM
+        // nor wakes observers per slice.
+        BOOL observesSource = atomic_load_explicit(&sg_sourceInterests, memory_order_acquire) != 0;
         #if SG_DRIVER
         observesSource = YES;
         #endif
-        if ((status != noErr || (flags & kAudioUnitRenderAction_OutputIsSilence))
-            && observesSource && output == music()) SGPlayerInvalidateSource();
+        if (observesSource && output == music()) {
+            if (status != noErr || (flags & kAudioUnitRenderAction_OutputIsSilence)) {
+                if (!atomic_load_explicit(&sg_sourceSilent, memory_order_acquire)) {
+                    atomic_store_explicit(&sg_sourceSilent, true, memory_order_seq_cst);
+                    notifySourceInvalidated();
+                }
+            } else if (atomic_load_explicit(&sg_sourceSilent, memory_order_acquire)) {
+                atomic_store_explicit(&sg_sourceSilent, false, memory_order_seq_cst);
+                notifySourceInvalidated();
+                epoch = SGPlayerSourceEpoch();
+            }
+        }
         #if SG_DRIVER
         if (processing) {
             // Silent as flagged, or as heard: every sample of the first channel under -80 dBFS.

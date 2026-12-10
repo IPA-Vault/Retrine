@@ -13,3 +13,8 @@ void SGNowPlayingSetExtras(NSString *owner, NSDictionary *extras, NSString *titl
 // Coalesced after now-playing setters finish, on main, even for paused tracks. An extras resend does
 // not emit this notification: consumers may publish recovered artwork without a setter/resend loop.
 FOUNDATION_EXPORT NSNotificationName const SGNowPlayingInfoDidChangeNotification;
+
+// Runs `work` on the current thread while suppressing SGNowPlayingInfoDidChangeNotification for
+// self-originated now-playing resends. Clock tracking, extras injection and concurrent setters on
+// other threads are unaffected.
+void SGNowPlayingSuppressInfoChange(void (^work)(void));

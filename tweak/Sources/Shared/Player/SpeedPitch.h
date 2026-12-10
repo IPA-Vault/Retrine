@@ -107,6 +107,12 @@ uint64_t SGPlayerSourceEpoch(void);
 // Any thread, including render. Invalidate on every seek/skip/recording occurrence/policy cancellation.
 // Audio-output lifecycle changes also invalidate internally. An already admitted render may finish.
 void SGPlayerInvalidateSource(void);
+// Coalesced off-render callback after SGPlayerInvalidateSource(); NULL disables observer work.
+// Callback code must live for the process lifetime.
+typedef void (*SGPlayerSourceInvalidated)(void);
+void SGPlayerSetSourceInvalidatedObserver(SGPlayerSourceInvalidated observer);
+// Whether the music output is currently in a silent/error pull run.
+BOOL SGPlayerSourceSilent(void);
 
 // The music's output: of the RemoteIO units Spotify runs at once (a chain per sample rate, and voice search's),
 // the one that carries every processor of its sound (speed and pitch, Sing's stage, the audio effects, Music
