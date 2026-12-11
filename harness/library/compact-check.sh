@@ -38,6 +38,8 @@ if [ "${1:-}" = playing-colour ]; then exit 0; fi
 run "PASS all off" check
 run "PASS all off" check wrapped
 run "PASS all compact" check compact late
+run "PASS all compact" check compact samesize
+run "PASS all earlyfold" check compact earlyfold
 run "PASS all compact" check compact
 run "PASS all nosort" check compact nosort
 run "PASS all noclear" check compact noclear
