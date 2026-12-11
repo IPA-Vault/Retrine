@@ -293,6 +293,8 @@ HARNESSES = [
      "run": "sh harness/update/offline-check.sh"},
     {"name": "Visualizer", "dir": "visualiser",
      "run": "sh harness/visualiser/build.sh && harness/visualiser/build/spectrum"},
+    {"name": "Plan label", "dir": "plan-label", "theos": True,
+     "run": "bash harness/plan-label/check.sh"},
 ]
 
 SOURCE_SUFFIXES = {".m", ".mm", ".h", ".x", ".inc", ".c", ".cc", ".cpp"}

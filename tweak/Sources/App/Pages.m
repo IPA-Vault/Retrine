@@ -3,6 +3,7 @@
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Shared/AppIcon/AppIcon.h"
 #import "Shared/Fonts/Fonts.h"
+#import "Shared/PlanLabel/PlanLabel.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Redesigned/Player/Player.h"
 #import "Settings/SGModPage.h"
@@ -125,6 +126,20 @@ UIViewController *SGAppearancePage(void) {
     NSMutableArray *sections = [(SGRedesignedUIStored() ? SGRAppearanceSections() : SGNativeAppearanceSections()) mutableCopy];
     for (SGModSection *section in sections)
         foundBy(section.rows, SGL(@"settings.search.appearance.look.keywords", @"theme colour color accent typeface amoled black dark"));
+    NSString *pagesHeader = SGL(@"settings.appearance.pages.header", @"Pages & badges");
+    SGModRow *planLabel = SGPlanLabelRow();
+    SGModSection *pagesSection = nil;
+    for (SGModSection *section in sections) {
+        if ([section.title isEqualToString:pagesHeader]) {
+            pagesSection = section;
+            break;
+        }
+    }
+    if (pagesSection) {
+        pagesSection.rows = [pagesSection.rows arrayByAddingObject:planLabel];
+    } else {
+        [sections addObject:SGSection(pagesHeader, @[planLabel])];
+    }
     foundBy(everywhere, SGL(@"settings.search.appearance.everywhere.keywords", @"typeface font app icon"));
     [sections addObject:SGSection(SGL(@"settings.appearance.font_icon.header", @"Font & app icon"), everywhere)];
     return [[SGModPage alloc] initWithTitle:SGL(@"settings.appearance.title", @"Appearance")
