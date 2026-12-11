@@ -347,11 +347,12 @@ static UIColor *lit(UIColor *color, CGFloat luminance, CGFloat saturationFloor) 
     [center addObserver:self selector:@selector(tellCover) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [center addObserver:self selector:@selector(becomeActive) name:UIApplicationDidBecomeActiveNotification object:nil];
     [center addObserver:self selector:@selector(updateMotion) name:SGRPlayerVisibilityDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(updateMotion) name:SGPlayerTransitionNotification object:nil];
+    [center addObserver:self selector:@selector(updateMotion) name:SGPlayerTransitionEndedNotification object:nil];
     [center addObserver:self selector:@selector(artworkChanged) name:SGRNowPlayingArtworkDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(styleChanged) name:SGRVisualiserStyleDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(nebulaParamsChanged) name:SGRVisualiserParamsDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(lyricsKept:) name:SGKaraokeLinesKeptNotification object:nil];
-    SGRObservePlayerTransition(self, ^(id owner) { [owner updateMotion]; });
     SGAddPlayerStateObserver(self);
     [self styleChanged];
     [self artworkChanged];
@@ -837,7 +838,8 @@ static UIColor *lit(UIColor *color, CGFloat luminance, CGFloat saturationFloor) 
 
 // The power state is reported off the main thread.
 - (void)updateMotionSoon {
-    dispatch_async(dispatch_get_main_queue(), ^{ [self updateMotion]; });
+    __weak SGRVisualiserView *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateMotion]; });
 }
 
 - (void)resignActive {

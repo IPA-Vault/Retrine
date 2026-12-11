@@ -4500,8 +4500,16 @@ static void installSettingsWorkProbes(void) {
         [center postNotificationName:name object:UIApplication.sharedApplication];
     };
     step(0, ^{
-        closedDecoder = motionOn();
-        activity(UIApplicationWillResignActiveNotification);
+        __weak UIView *stoppedMotion;
+        @autoreleasepool {
+            UIView *probe = [[NSClassFromString(@"SGRPlayerMotionView") alloc] initWithFrame:CGRectZero];
+            stoppedMotion = probe;
+            closedDecoder = motionOn();
+            activity(UIApplicationWillResignActiveNotification);
+            [probe performSelector:@selector(stop)];
+        }
+        [self expect:!stoppedMotion step:@"a stopped motion view is not retained by activity notifications"
+              detail:stoppedMotion ? @"still retained" : @"released"];
         [self expect:!motionOn() && !hillsOn() step:@"resigning active removes motion from the visible card" detail:cardState()];
         [nav pushViewController:[UIViewController new] animated:NO];
         [NSUserDefaults.standardUserDefaults setBool:YES forKey:SGRKeyPlayerAnimatedStill];

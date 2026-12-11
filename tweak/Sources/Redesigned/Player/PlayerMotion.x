@@ -71,6 +71,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRMotionBudget.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/Player/PlayerEvents.h"
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/SGLastTrack.h"
 #import "Shared/Player/SpeedPitch.h"
@@ -592,7 +593,10 @@ static SGRPlayerMotionView *sg_motion;
     CGFloat _aspect;
     NSTimer *_firstFrameDeadline;
     BOOL _checking;   // a failure's pass is on its way, so the item and the looper are read once for it
+    BOOL _stopped;
     BOOL _drawWatched;   // the layer's readiness is observed, so it comes off once
+    BOOL _playerWatched;
+    BOOL _looperWatched;
     AVPlayerItem *_watchedItem;   // the item the player has, watched for failing
 }
 
@@ -765,8 +769,9 @@ static CAReplicatorLayer *softCopy(void) {
     }
     [center addObserver:self selector:@selector(updateDim) name:UIAccessibilityDarkerSystemColorsStatusDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(updateMotion) name:SGRPlayerVisibilityDidChangeNotification object:nil];
+    [center addObserver:self selector:@selector(updateMotion) name:SGPlayerTransitionNotification object:nil];
+    [center addObserver:self selector:@selector(updateMotion) name:SGPlayerTransitionEndedNotification object:nil];
     [center addObserver:self selector:@selector(updateDim) name:UIAccessibilityReduceTransparencyStatusDidChangeNotification object:nil];
-    SGRObservePlayerTransition(self, ^(id owner) { [owner updateMotion]; });
     SGAddPlayerStateObserver(self);
     return self;
 }
@@ -791,7 +796,16 @@ static CAReplicatorLayer *softCopy(void) {
 // A clip that is leaving the player plays nothing more, and no failure of it is played again: the owner is
 // taking it off, and a rebuild would only be taken off with it.
 - (void)stop {
+    _stopped = YES;
     SGRPlayerMotionRecoveryCancel(&_recovery);
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+    [self unwatch];
+    [self dropLive];
+    [_firstFrameDeadline invalidate];
+    _firstFrameDeadline = nil;
+    [_player pause];
+    [_looper disableLooping];
+    [self updateInkMotion];
 }
 
 - (void)handover {
@@ -1048,8 +1062,10 @@ static CAReplicatorLayer *softCopy(void) {
     [_player addObserver:self forKeyPath:@"currentItem" options:NSKeyValueObservingOptionInitial | NSKeyValueObservingOptionNew
                  context:&SGRPlayerMotionPlayerContext];
     [_player addObserver:self forKeyPath:@"timeControlStatus" options:0 context:&SGRPlayerMotionPlayerContext];
+    _playerWatched = YES;
     _looper = [AVPlayerLooper playerLooperWithPlayer:_player templateItem:[AVPlayerItem playerItemWithURL:_file]];
     [_looper addObserver:self forKeyPath:@"status" options:0 context:&SGRPlayerMotionLooperContext];
+    _looperWatched = YES;
     _clip.player = _player;
     [self setNeedsLayout];
     // The layer's readiness belongs to the item it has now, and goes back to NO for every one the looper swaps
@@ -1072,11 +1088,15 @@ static CAReplicatorLayer *softCopy(void) {
         [_clip removeObserver:self forKeyPath:@"readyForDisplay" context:&SGRPlayerMotionDrewContext];
         _drawWatched = NO;
     }
-    if (_player) {
+    if (_playerWatched) {
         [_player removeObserver:self forKeyPath:@"currentItem" context:&SGRPlayerMotionPlayerContext];
         [_player removeObserver:self forKeyPath:@"timeControlStatus" context:&SGRPlayerMotionPlayerContext];
+        _playerWatched = NO;
     }
-    if (_looper) [_looper removeObserver:self forKeyPath:@"status" context:&SGRPlayerMotionLooperContext];
+    if (_looperWatched) {
+        [_looper removeObserver:self forKeyPath:@"status" context:&SGRPlayerMotionLooperContext];
+        _looperWatched = NO;
+    }
 }
 
 // The player changed item: watch the one it has now, and let go of the one it had.
@@ -1096,6 +1116,7 @@ static CAReplicatorLayer *softCopy(void) {
 // Whoever reports it must still be the one this view plays with, so a callback from a player that a rebuild
 // replaced says nothing about the new one.
 - (void)mediaChanged:(id)object context:(void *)context {
+    if (_stopped) return;
     if (context == &SGRPlayerMotionPlayerContext) {
         if (object != _player) return;
         [self watchItem:_player.currentItem];
@@ -1315,7 +1336,8 @@ static CAReplicatorLayer *softCopy(void) {
 
 // The power state is reported off the main thread.
 - (void)updateMotionSoon {
-    dispatch_async(dispatch_get_main_queue(), ^{ [self updateMotion]; });
+    __weak SGRPlayerMotionView *weakSelf = self;
+    dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf updateMotion]; });
 }
 
 // Whether the clip plays: in a window with the app in front, the player not opening or closing, no stand-down
@@ -1323,12 +1345,12 @@ static CAReplicatorLayer *softCopy(void) {
 // being in one. A failure is rebuilt only while this holds, so a pause, a detachment or a stand-down cancels
 // the recovery it would have had.
 - (BOOL)mayPlay {
-    return seen(self) && !SGRPlayerIsTransitioning() && !SGRReduceMotion() && !SGRMotionHeldForPowerOrHeat()
+    return !_stopped && seen(self) && !SGRPlayerIsTransitioning() && !SGRReduceMotion() && !SGRMotionHeldForPowerOrHeat()
         && !SGPlayerState().isPaused;
 }
 
 - (void)updateInkMotion {
-    BOOL inkMoving = sg_motion == self && _clip.readyForDisplay && _player.timeControlStatus == AVPlayerTimeControlStatusPlaying;
+    BOOL inkMoving = !_stopped && sg_motion == self && _clip.readyForDisplay && _player.timeControlStatus == AVPlayerTimeControlStatusPlaying;
     if (_inkMoving != inkMoving) {
         _inkMoving = inkMoving;
         SGRPlayerHoldField();
@@ -1350,7 +1372,7 @@ static CAReplicatorLayer *softCopy(void) {
         if (_watchedItem.status == AVPlayerItemStatusFailed || _looper.status == AVPlayerLooperStatusFailed) [self recover];
     }
     // A paused player still draws the clip's first frame, so the count runs whenever it is on screen in front.
-    if (!_player || !seen(self) || _clip.readyForDisplay) {
+    if (_stopped || !_player || !seen(self) || _clip.readyForDisplay) {
         [_firstFrameDeadline invalidate];
         _firstFrameDeadline = nil;
     } else if (!_firstFrameDeadline) {
@@ -1553,6 +1575,7 @@ static UIView *previewOf(NSURL *file, UIImage *poster) {
         [preview appear:NO then:^{}];
         return preview;
     }
+    [sg_previewView stop];
     [sg_previewView removeFromSuperview];
     SGRPlayerMotionView *preview = [[SGRPlayerMotionView alloc] initWithFrame:CGRectZero];
     [preview playFile:file poster:poster];
