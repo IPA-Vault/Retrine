@@ -8,6 +8,14 @@
 * 영상 전환 중 플레이어 종료 방지 ([#149](https://github.com/oneulddu/Retrine/issues/149)) ([b7ecd82](https://github.com/oneulddu/Retrine/commit/b7ecd82fe89e18de63a370fa8eb0bca61dffc55d))
 * 재생 모드 전환 시 커버와 컨트롤 위치 유지 ([#149](https://github.com/oneulddu/Retrine/issues/149)) ([43602c1](https://github.com/oneulddu/Retrine/commit/43602c170e03ad744c29c3d872407612bd2521d6))
 
+<!-- en -->
+**English**
+
+### Fixes
+
+* Prevent player from closing during video transitions ([#149](https://github.com/oneulddu/Retrine/issues/149)) ([b7ecd82](https://github.com/oneulddu/Retrine/commit/b7ecd82fe89e18de63a370fa8eb0bca61dffc55d))
+* Maintain cover and control positions when switching playback modes ([#149](https://github.com/oneulddu/Retrine/issues/149)) ([43602c1](https://github.com/oneulddu/Retrine/commit/43602c170e03ad744c29c3d872407612bd2521d6))
+
 ## [1.0.1](https://github.com/oneulddu/Retrine/compare/v1.0.0...v1.0.1) (2026-12-11)
 
 
