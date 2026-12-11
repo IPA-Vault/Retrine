@@ -55,6 +55,10 @@ static int checked, failed;
 
 extern UIViewController *fp_lyricsInfo(void);
 extern UIViewController *fp_lyricsFloating(void);
+static BOOL fp_removingUnit, fp_placedLyricsDuringRemoval;
+void fp_lyricsReplace(void) {
+    if (fp_removingUnit) fp_placedLyricsDuringRemoval = YES;
+}
 
 static BOOL harnessLyricLineEnv(void) {
     const char *v = getenv("HARNESS_LYRIC_LINE");
@@ -298,12 +302,24 @@ static void pumpRunLoop(NSTimeInterval seconds) {
     }
 }
 
+@interface FPTitleRow : UIStackView
+@property (nonatomic) BOOL removingVideoStack;
+@property (nonatomic) BOOL laidOutDuringRemoval;
+@end
+
+@implementation FPTitleRow
+- (void)layoutIfNeeded {
+    if (self.removingVideoStack) self.laidOutDuringRemoval = YES;
+    [super layoutIfNeeded];
+}
+@end
+
 static _TtC20NowPlaying_ModesImpl23InformationElementsUnit *makeInfoUnit(
     NSString *titleText, UIStackView **rowOut, UIView **elementOut, UIButton **moreOut) {
     _TtC20NowPlaying_ModesImpl23InformationElementsUnit *info = [_TtC20NowPlaying_ModesImpl23InformationElementsUnit new];
     info.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 64)];
 
-    UIStackView *row = [[UIStackView alloc] initWithFrame:CGRectMake(32, 8, 329, 48)];
+    UIStackView *row = [[FPTitleRow alloc] initWithFrame:CGRectMake(32, 8, 329, 48)];
     row.spacing = 12;
     UIView *element = [UIView new];
     [element setContentHuggingPriority:UILayoutPriorityDefaultLow - 1 forAxis:UILayoutConstraintAxisHorizontal];
@@ -1148,12 +1164,21 @@ static void runChecks(void) {
     [modeContainerE addSubview:infoE.view];
 
     [npv.view addSubview:modeContainerE];
-    NSUInteger floatingELayoutsBeforeDetach = floatingE.layoutCount;
+    [window layoutIfNeeded];
     // Old D lays out LAST while still attached in window!
     [infoD viewDidLayoutSubviews];
     [floatingD viewDidLayoutSubviews];
     // Now animated swap completes and old D detaches (retained in memory), with NO subsequent layout on E.
+    NSUInteger floatingELayoutsBeforeDetach = floatingE.layoutCount;
+    fp_removingUnit = YES;
     [modeContainerD removeFromSuperview];
+    fp_removingUnit = NO;
+    check(!fp_placedLyricsDuringRemoval, @"removing outgoing units does not enter lyrics layout inside UIKit removal");
+    __block BOOL removalReconciled = NO;
+    dispatch_async(dispatch_get_main_queue(), ^{ removalReconciled = YES; });
+    NSDate *deadline = [NSDate dateWithTimeIntervalSinceNow:1];
+    while (!removalReconciled && deadline.timeIntervalSinceNow > 0)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:deadline];
     check(floatingE.layoutCount == floatingELayoutsBeforeDetach,
           @"HR-1b: incoming E had 0 post-detach floating layouts");
     check(fp_lyricsInfo() == infoE && fp_lyricsFloating() == floatingE && sg_menuTitleRow == elementE,
@@ -1322,7 +1347,7 @@ static void runChecks(void) {
     revVideoSurface.isAttached = YES;
 
     [revAudioStack removeFromSuperview];
-    [npv.view addSubview:revVideoSurface];
+    [revVideoStack insertSubview:revVideoSurface atIndex:0];
     [npv.view addSubview:revVideoStack];
     fp_publishTrackURI(@"spotify:track:music-video-0");
     [revVideoInfo viewDidLayoutSubviews];
@@ -1427,9 +1452,11 @@ static void runChecks(void) {
         pumpRunLoop(0.05);
 
         revAudioSwitch.enabled = NO;
-        revVideoSurface.hidden = YES;
-        revVideoSurface.isAttached = NO;
+        FPTitleRow *outgoingRow = (FPTitleRow *)revVideoRow;
+        outgoingRow.removingVideoStack = YES;
         [revVideoStack removeFromSuperview];
+        outgoingRow.removingVideoStack = NO;
+        check(!outgoingRow.laidOutDuringRemoval, @"removing active video stack does not force title layout inside UIKit removal");
         [npv.view addSubview:revAudioStack];
         NSUInteger layoutsBefore = revAudioFloating.layoutCount;
         NSUInteger infoLayoutsBefore = revAudioInfo.layoutCount;

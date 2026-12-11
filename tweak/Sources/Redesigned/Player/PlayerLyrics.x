@@ -2008,7 +2008,9 @@ static void lyricsUnitDidMoveToWindow(UIViewController *unit, BOOL isFloating) {
         }
         return;
     }
-    resolveOutgoingLyricsUnit(unit, isFloating);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!unitAttachedToLivePlayer(unit)) resolveOutgoingLyricsUnit(unit, isFloating);
+    });
 }
 
 static void lyricsUnitDidDisappear(UIViewController *unit, BOOL isFloating) {

@@ -78,6 +78,9 @@ static __weak UIStackView *sg_auxRow;
 static SGRTitleAuxKind sg_auxKind;
 static BOOL sg_auxValid;
 static BOOL sg_clearingAux;
+static __weak UIControl *sg_videoSwitchControl;
+static BOOL (^sg_videoTap)(void);
+static void placeSoon(void);
 
 // Icon-only video/audio switch button hosted in the single title-row auxiliary slot.
 @interface SGRTitleAuxButton : UIButton
@@ -100,7 +103,16 @@ static SGRTitleAuxButton *sg_videoButton;
 }
 - (void)didMoveToWindow {
     [super didMoveToWindow];
-    if (!self.window && !sg_clearingAux && self.onVisibilityLoss) self.onVisibilityLoss();
+    if (!self.window && !sg_clearingAux && !sg_placing && self == sg_videoButton) {
+        UIControl *control = sg_videoSwitchControl;
+        sg_videoSwitchControl = nil;
+        sg_videoTap = nil;
+        self.onTap = nil;
+        if (control) {
+            [NSNotificationCenter.defaultCenter postNotificationName:@"SGRTitleVideoSwitchDidLeaveWindow" object:control];
+        }
+        placeSoon();
+    }
 }
 - (void)setHidden:(BOOL)hidden {
     BOOL was = self.hidden;
@@ -159,9 +171,7 @@ static CGRect sg_auxFrame = {{0, 0}, {0, 0}};
 static SGRTitleDJBridge *sg_djBridge;
 static __weak UIView *sg_djFooter, *sg_djHolder;
 static void (^sg_djPlace)(void);
-static __weak UIControl *sg_videoSwitchControl;
 static BOOL sg_videoActive;
-static BOOL (^sg_videoTap)(void);
 static void (^sg_floatingObserver)(void);
 static BOOL sg_inDJBind, sg_inVideoSet, sg_inFloatingNotify;
 static BOOL sg_pendingFloatingNotify, sg_pendingPageClosing, sg_floatingFollowUpScheduled;

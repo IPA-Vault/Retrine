@@ -1501,7 +1501,8 @@ static void refreshVideoSurfaceHost(void) {
 
 static void refreshVideoSurfaceFor(UIView *surface) {
     if (!videoSurfaceHasContentCellID(surface)) return;
-    refreshVideoSurfaceHost();
+    if (!surface.window) scheduleFloatingHostRefresh();
+    else refreshVideoSurfaceHost();
 }
 
 static CALayer *floatingWatchRootFor(UIView *host) {
@@ -1999,8 +2000,8 @@ static void floatingUnitDidMoveToWindow(UIViewController *unit) {
         return;
     }
     if (sg_floating == unit) sg_floating = nil;
-    resolveLiveFloatingUnit(sg_host);
-    refreshFloatingHost();
+    // UIKit may still be removing the stack from its constraint engine.
+    scheduleFloatingHostRefresh();
 }
 
 static void floatingUnitDidDisappear(UIViewController *unit) {
@@ -2391,6 +2392,10 @@ static void installPrimarySwitchHooks(void) {
     sg_floatingTrackObserver = [SGRFloatingTrackObserver new];
     SGAddPlayerStateObserver(sg_floatingTrackObserver);
     SGRPlayerTitleSetFloatingObserver(^{ refreshFloatingHost(); });
+    [NSNotificationCenter.defaultCenter addObserverForName:@"SGRTitleVideoSwitchDidLeaveWindow" object:nil queue:nil usingBlock:^(NSNotification *note) {
+        restoreFloatingView(note.object);
+        scheduleFloatingHostRefresh();
+    }];
     SGRPlayerMenuSetChaptersProvider(^UIControl *{ return liveChaptersControl(); }, ^BOOL { return fireLiveChapters(); });
     [NSNotificationCenter.defaultCenter addObserverForName:SGRPlayerTitleMenuDidUpdateNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
         refreshFloatingHost();
