@@ -129,6 +129,8 @@ static inline void SGRPlayerNoteRhythmLeaf(UIView *unit, SGRRhythmLeaf role, UIV
 // (PlayerFooter.x) and the volume row stands this far over the footer where the room allows (PlayerVolume.m).
 static const CGFloat SGRPlayerVolumeToRow = 50;
 
+CGFloat SGRPlayerPlayingSlotY(UIView *player);
+
 #pragma mark - the cover (PlayerArtwork.x)
 
 #define SGRKeyPlayerCoverCD @"spotifyglass.redesign.player.coverCD"

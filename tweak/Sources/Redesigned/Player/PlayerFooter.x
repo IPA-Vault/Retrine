@@ -1631,10 +1631,70 @@ static BOOL videoSurfaceActive(UIView *view) {
     return imp ? ((BOOL (*)(id, SEL))imp)(view, sel) : NO;
 }
 
-static void scanVideoBottom(UIView *root, UIView *player, UIView *skip, CGFloat baseStackTop, CGFloat *surfaceBottom) {
+static void refreshVideoRhythmForSurface(UIView *surface);
+
+@interface SGRInlinePlacement : NSObject
+@property(nonatomic, weak) UIView *container;
+@property(nonatomic, strong) CALayer *layer;
+@property(nonatomic) CGAffineTransform native, applied;
+@end
+@implementation SGRInlinePlacement
+- (void)setContainer:(UIView *)container {
+    if (_layer == container.layer) return;
+    [_layer removeObserver:self forKeyPath:@"position"];
+    _container = container;
+    _layer = container.layer;
+    [_layer addObserver:self forKeyPath:@"position" options:0 context:NULL];
+}
+- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
+    refreshVideoRhythmForSurface(_container);
+}
+- (void)dealloc {
+    [_layer removeObserver:self forKeyPath:@"position"];
+}
+@end
+static char kInlinePlacement;
+
+static void placeInlineContainer(UIView *player, UIView *container, CGFloat delta) {
+    SGRInlinePlacement *placement = objc_getAssociatedObject(player, &kInlinePlacement);
+    UIView *old = placement.container;
+    BOOL owns = old && CGAffineTransformEqualToTransform(old.transform, placement.applied);
+    if (old != container && owns) old.transform = placement.native;
+    if (!container) {
+        if (placement) objc_setAssociatedObject(player, &kInlinePlacement, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (!placement) {
+        placement = [SGRInlinePlacement new];
+        objc_setAssociatedObject(player, &kInlinePlacement, placement, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (old != container || !owns) placement.native = container.transform;
+    placement.container = container;
+    CGAffineTransform target = container.transform;
+    target.ty += delta;
+    placement.applied = target;
+    if (!CGAffineTransformEqualToTransform(container.transform, target)) container.transform = target;
+}
+
+typedef struct {
+    __unsafe_unretained UIView *surface, *cell;
+    CGFloat otherBottom;
+    BOOL horizontalPage, ordinaryPage;
+} SGRVideoGeometry;
+
+static void scanVideoBottom(UIView *root, UIView *player, UIView *skip, UIView *cell, CGFloat stackTop, SGRVideoGeometry *video) {
     if (!root || root == skip || root.hidden || root.alpha <= 0.01) return;
     NSString *name = NSStringFromClass(root.class);
     if ([name containsString:@"VerticalVideoCellImplementation"]) return;
+    BOOL horizontal = [name containsString:@"HorizontalVideoCellImpl"];
+    if (horizontal) cell = root;
+    if (horizontal || [name containsString:@"CoverArtCellImpl"]) {
+        CGRect visible = CGRectIntersection([root convertRect:root.bounds toView:player], player.bounds);
+        if (!CGRectIsEmpty(visible) && CGRectContainsPoint(visible, CGPointMake(CGRectGetMidX(player.bounds), CGRectGetMidY(visible)))) {
+            if (horizontal) video->horizontalPage = YES;
+            else video->ordinaryPage = YES;
+        }
+    }
     if ([name containsString:@"SPTVideoSurfaceImpl"]) {
         if (videoSurfaceActive(root)) {
             CGRect rect = [root convertRect:root.bounds toView:player];
@@ -1643,26 +1703,40 @@ static void scanVideoBottom(UIView *root, UIView *player, UIView *skip, CGFloat 
                 CGFloat top = CGRectGetMinY(visible);
                 CGFloat bottom = CGRectGetMaxY(visible);
                 // Full-bleed background/vertical surfaces sit behind the stack and cannot be cleared by removing spacing.
-                if (!(top <= 1 && bottom > baseStackTop)) *surfaceBottom = MAX(*surfaceBottom, bottom);
+                if (!(top <= 1 && bottom > stackTop)) {
+                    if (!video->surface && cell && rect.size.width > rect.size.height &&
+                        player.window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPhone &&
+                        CGRectContainsPoint(visible, CGPointMake(CGRectGetMidX(player.bounds), CGRectGetMidY(visible)))) {
+                        video->surface = root;
+                        video->cell = cell;
+                    } else video->otherBottom = MAX(video->otherBottom, bottom);
+                }
             }
         }
         return;
     }
     for (UIView *child in root.subviews) {
-        scanVideoBottom(child, player, skip, baseStackTop, surfaceBottom);
+        scanVideoBottom(child, player, skip, cell, stackTop, video);
     }
 }
 
-static BOOL visibleVideoBottomIn(UIView *player, UIView *skip, CGFloat baseStackTop, CGFloat *videoBottom) {
-    CGFloat surfaceBottom = -CGFLOAT_MAX;
-    for (UIView *child in player.subviews) {
-        scanVideoBottom(child, player, skip, baseStackTop, &surfaceBottom);
-    }
-    if (surfaceBottom > -CGFLOAT_MAX) {
-        *videoBottom = surfaceBottom;
-        return YES;
-    }
-    return NO;
+static CGFloat placeInlineVideo(UIView *player, SGRVideoGeometry video, CGFloat baseStackTop, CGFloat controlsExtra) {
+    UIView *surface = video.surface, *cell = video.cell;
+    CGFloat surfaceBottom = video.otherBottom;
+    if (cell) {
+        // The page is inside a clipped collection. Move its enclosing player layer, including Spotify's overlays.
+        UIView *container = cell;
+        while (container.superview != player) container = container.superview;
+        CGRect rect = [surface convertRect:surface.bounds toView:player];
+        CGFloat top = MAX(player.window.safeAreaInsets.top, SGRPlayerLiveRowBottomIn(player));
+        CGFloat mid = MAX(top + rect.size.height / 2, MIN(SGRPlayerPlayingSlotY(player),
+                          baseStackTop - controlsExtra - rect.size.height / 2));
+        if (container.bounds.size.width > container.bounds.size.height)
+            placeInlineContainer(player, container, mid - CGRectGetMidY(rect));
+        else placeInlineContainer(player, nil, 0);
+        surfaceBottom = MAX(surfaceBottom, CGRectGetMaxY([surface convertRect:surface.bounds toView:player]));
+    } else placeInlineContainer(player, nil, 0);
+    return surfaceBottom;
 }
 
 // Where `y` of `view` is in `player`, its arranged view's transform left out.
@@ -1708,7 +1782,7 @@ static SGRRhythmGap measureGap(UIStackView *stack, UIView *view, CGFloat gap, CG
     return (SGRRhythmGap){ view, laidOut, MAX(0, desired - stack.spacing), YES };
 }
 
-static void clampGapsForVideo(UIStackView *stack, UIView *player, SGRRhythmGap *gaps, NSUInteger count) {
+static void clampGapsForVideo(UIStackView *stack, UIView *player, SGRRhythmGap *gaps, NSUInteger count, SGRVideoGeometry video) {
     CGFloat currentStackTop = CGRectGetMinY([stack convertRect:stack.bounds toView:player]);
     CGFloat baseStackTop = currentStackTop;
     CGFloat idealTotal = 0;
@@ -1717,16 +1791,20 @@ static void clampGapsForVideo(UIStackView *stack, UIView *player, SGRRhythmGap *
         baseStackTop += gaps[i].laidOut - stack.spacing;
         idealTotal += gaps[i].extra;
     }
-    CGFloat videoBottom = 0;
-    if (!visibleVideoBottomIn(player, stack, baseStackTop, &videoBottom)) return;
+    CGFloat videoBottom = placeInlineVideo(player, video, baseStackTop, gaps[count - 1].extra);
+    if (videoBottom == -CGFLOAT_MAX) return;
     CGFloat maxExtra = MAX(0, floor(baseStackTop - videoBottom));
     if (idealTotal <= maxExtra) return;
     if (maxExtra <= 0) {
         for (NSUInteger i = 0; i < count; i++) gaps[i].extra = 0;
         return;
     }
-    CGFloat scale = maxExtra / idealTotal;
-    for (NSUInteger i = 0; i < count; i++) {
+    // Spend clearance above transport first; volume and transport share the footer's audio anchor.
+    NSUInteger controls = count - 1;
+    CGFloat upper = idealTotal - gaps[controls].extra;
+    gaps[controls].extra = MIN(gaps[controls].extra, maxExtra);
+    CGFloat scale = upper > 0 ? (maxExtra - gaps[controls].extra) / upper : 0;
+    for (NSUInteger i = 0; i < controls; i++) {
         if (gaps[i].valid) gaps[i].extra = floor(gaps[i].extra * scale);
     }
 }
@@ -1788,14 +1866,16 @@ static BOOL controlsRhythmReady(UIStackView *stack, UIView *row, SGRRhythmUnits 
 
 // Which rhythm holds the stack: `rowMiddle` is where the footer row's middle ends up in `player`. `respaced`
 // says whether a spacing changed, which moves the stack's views only once the player lays the stack out again.
-static SGRRhythmState keepRhythm(UIStackView *stack, UIView *player, UIView *row, CGFloat rowMiddle, BOOL wanted, SGRRhythmUnits u, BOOL *respaced) {
+static SGRRhythmState keepRhythm(UIStackView *stack, UIView *player, UIView *row, CGFloat rowMiddle, BOOL wanted, SGRRhythmUnits u, SGRVideoGeometry video, BOOL *respaced) {
     *respaced = NO;
+    BOOL full = wanted && rhythmReady(stack, &u);
+    SGRPlayerStackWithoutVolume(player, full && !SGRPlayerVolumeOn());
     if (!wanted) {
         *respaced = dropRhythm(stack);
         return SGRRhythmNone;
     }
     CGFloat toRow = kPlayToVolume + (SGRPlayerVolumeOn() ? SGRPlayerVolumeToRow : 0);
-    if (rhythmReady(stack, &u)) {
+    if (full) {
         CGFloat artistBottom = untransformedY(stack, u.info, u.artist, CGRectGetMaxY(u.artist.bounds), player);
         CGFloat bar = untransformedY(stack, u.duration, u.slider, CGRectGetMidY(u.slider.bounds), player);
         CGFloat playMiddle = untransformedY(stack, u.controls, u.play, CGRectGetMidY(u.play.bounds), player);
@@ -1804,7 +1884,7 @@ static SGRRhythmState keepRhythm(UIStackView *stack, UIView *player, UIView *row
             measureGap(stack, u.duration, playMiddle - bar, kBarToPlay),
             measureGap(stack, u.controls, rowMiddle - playMiddle, toRow),
         };
-        clampGapsForVideo(stack, player, gaps, 3);
+        clampGapsForVideo(stack, player, gaps, 3, video);
         BOOL afterInfo = applyGap(stack, gaps[0]);
         BOOL afterBar = applyGap(stack, gaps[1]);
         BOOL afterControls = applyGap(stack, gaps[2]);
@@ -1820,7 +1900,7 @@ static SGRRhythmState keepRhythm(UIStackView *stack, UIView *player, UIView *row
         BOOL cleared = dropSpacingExcept(stack, u.controls);
         CGFloat playMiddle = untransformedY(stack, u.controls, u.play, CGRectGetMidY(u.play.bounds), player);
         SGRRhythmGap gap = measureGap(stack, u.controls, rowMiddle - playMiddle, toRow);
-        clampGapsForVideo(stack, player, &gap, 1);
+        clampGapsForVideo(stack, player, &gap, 1, video);
         BOOL afterControls = applyGap(stack, gap);
         *respaced = cleared || afterControls;
         return SGRRhythmControls;
@@ -1832,8 +1912,8 @@ static SGRRhythmState keepRhythm(UIStackView *stack, UIView *player, UIView *row
 // The stack moves its views for new spacing only when the player lays it out, a pass the footer's own is part of and
 // must not run again from inside: measured before it, the volume row stood against the controls' old place, over them,
 // and nothing laid the footer out again (its size had not changed). So one pass of the player's, out of every layout, on
-// the next turn of the run loop, and the footer placed after it against where the controls are then. That pass asks for
-// none of its own (sg_rhythmSettling), whatever it finds; one is pending per player at a time.
+// the next turn of the run loop. A native mode switch can also move the bottom pin during that pass. Measure again
+// outside layout so newly changed spacing is applied; callbacks during layout cannot start a competing pass.
 static char kRhythmPendingKey, kVideoRefreshPendingKey;
 static BOOL sg_rhythmSettling;
 static NSMapTable<UIView *, UIView *> *sg_playerRows;
@@ -1850,8 +1930,8 @@ static void settleRhythm(UIView *player, UIView *row) {
         sg_rhythmSettling = YES;
         [settledPlayer setNeedsLayout];
         [settledPlayer layoutIfNeeded];
-        SGRPlayerLowerRow(settledRow);
         sg_rhythmSettling = NO;
+        SGRPlayerLowerRow(settledRow);
     });
 }
 
@@ -1969,6 +2049,15 @@ static BOOL wantsRhythm(UIView *player, BOOL columns) {
 }
 @end
 
+@interface SGRRowReference : NSObject
+@property(nonatomic) CGFloat fromBottom;
+@property(nonatomic) CGSize viewport;
+@property(nonatomic) UIEdgeInsets insets;
+@end
+@implementation SGRRowReference
+@end
+static char kRowReference;
+
 void SGRPlayerLowerRow(UIView *row) {
     UIView *stack = row.superview, *player = stack.superview;
     UIWindow *window = row.window;
@@ -1980,13 +2069,35 @@ void SGRPlayerLowerRow(UIView *row) {
     CGFloat height = player.bounds.size.height;
     CGFloat target = height - MAX(window.safeAreaInsets.bottom + kRowAboveSafeArea, kRowMinBottom);
     BOOL columns = SGRPlayerTwoColumns();
+    BOOL wanted = wantsRhythm(player, columns);
+    CGFloat stackTop = CGRectGetMinY([stack convertRect:stack.bounds toView:player]);
+    SGRVideoGeometry video = {nil, nil, -CGFLOAT_MAX};
+    if (wanted) scanVideoBottom(player, player, stack, nil, stackTop, &video);
+    BOOL portrait = wanted && window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    BOOL alternate = portrait && (video.horizontalPage || video.cell || isDJPlayer(row, rowAbove(row)));
+    BOOL anchored = alternate;
+    if (portrait) {
+        CGRect viewport = player.bounds;
+        SGRRowReference *ref = objc_getAssociatedObject(player, &kRowReference);
+        if (ref && CGSizeEqualToSize(ref.viewport, viewport.size) && UIEdgeInsetsEqualToEdgeInsets(ref.insets, window.safeAreaInsets)) {
+            target = CGRectGetMaxY(viewport) - ref.fromBottom;
+            anchored = YES;
+        } else if (!alternate && (video.ordinaryPage || middle <= target) && !CGRectIsEmpty(row.bounds) && !CGRectIsEmpty(stack.bounds)) {
+            if (!ref) {
+                ref = [SGRRowReference new];
+                objc_setAssociatedObject(player, &kRowReference, ref, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            ref.viewport = viewport.size;
+            ref.insets = window.safeAreaInsets;
+            ref.fromBottom = CGRectGetMaxY(viewport) - MAX(middle, target);
+        }
+    }
     if (columns) target = CGRectGetMaxY(SGRPlayerVisibleSafeArea(player)) - row.bounds.size.height / 2 - kRowAboveSafeArea;
     CGFloat move = round(target - middle);
-    if (!columns) move = MAX(0, move);
+    if (!columns && !anchored) move = MAX(0, move);
     CGAffineTransform down = CGAffineTransformMakeTranslation(0, move);
     if (!CGAffineTransformEqualToTransform(row.transform, down)) row.transform = down;
     BOOL respaced;
-    BOOL wanted = wantsRhythm(player, columns);
     SGRPendingRhythm *pending = objc_getAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:));
     SGRRhythmUnits u = {};
     if (wanted) {
@@ -1994,8 +2105,9 @@ void SGRPlayerLowerRow(UIView *row) {
         u.slider = rhythmSliderIn((UIStackView *)stack);
         u.play = SGRFindByIdentifier(stack, @"SPTNowPlayingPlayButton", &kPlayKey);
     }
-    SGRRhythmState state = keepRhythm((UIStackView *)stack, player, row, middle + move, wanted, u, &respaced);
+    SGRRhythmState state = keepRhythm((UIStackView *)stack, player, row, middle + move, wanted, u, video, &respaced);
     BOOL rhythm = state != SGRRhythmNone;
+    if (!rhythm) placeInlineVideo(player, video, stackTop, 0);
     if (wanted && state != SGRRhythmFull) {
         if (pending.row != row) {
             pending = [SGRPendingRhythm new];
@@ -2011,7 +2123,6 @@ void SGRPlayerLowerRow(UIView *row) {
         objc_setAssociatedObject(stack, @selector(sgr_noteRhythmLeaf:role:inStack:), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (respaced) settleRhythm(player, row);
-    SGRPlayerStackWithoutVolume(player, state == SGRRhythmFull && !SGRPlayerVolumeOn());
 
     // Only the controls, and only straight above: a volume row between them keeps its place and theirs.
     UIView *above = rowAbove(row);

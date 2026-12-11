@@ -139,6 +139,7 @@ BOOL SGRPlayerTwoColumns(void) { return vp_twoColumns; }
 static void SGRPlayerPaintCover(UIView *stack) {}
 static BOOL SGRPlayerPlaceVolume(UIView *stack, UIView *controls, UIView *row, CGFloat margin, BOOL rhythm) { return YES; }
 void SGRPlayerLowerRow(UIView *row);
+CGFloat SGRPlayerLiveRowBottomIn(UIView *view);
 void SGRPlayerStackWithoutVolume(UIView *player, BOOL without);
 CGRect SGRPlayerNormalCover(UIView *host, UIView *tilt, CGFloat maxSide);
 void SGRPlayerEmptyStripIn(UIView *host);
@@ -191,15 +192,26 @@ int main(void) {
     @autoreleasepool {
       @try {
         vp_queue = [NSMutableArray new];
-        CGSize size = CGSizeMake(375, 667);
+        CGSize size = CGSizeMake(390, 844);
         vp_screen = [[VPWindow alloc] initWithFrame:(CGRect){CGPointZero, size}];
         VPPhoneView *player = [[VPPhoneView alloc] initWithFrame:(CGRect){CGPointZero, size}];
+        [vp_screen addSubview:player];
+
+        UIView *audioPage = [[_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl alloc] initWithFrame:player.bounds];
+        [player insertSubview:audioPage atIndex:0];
+        UIView *audioColumn = [[UIView alloc] initWithFrame:CGRectMake(24, 103, 342, 342)];
+        UIView *audioTilt = [[_TtC35CreativeWorkCommons_CoverArtTiltKit16CoverArtTiltView alloc]
+                              initWithFrame:CGRectMake(15.5, 0, 311, 311)];
+        UIView *audioCover = [[UIView alloc] initWithFrame:audioTilt.bounds];
+        [audioTilt addSubview:audioCover];
+        [audioColumn addSubview:audioTilt];
+        [audioPage addSubview:audioColumn];
 
         // 1. Placeholder cover cell for video-capable podcast in audio mode.
         _TtC28NowPlaying_ContentLayersImpl39VideoFirstPlaceholderCellImplementation *placeholderCell =
             [[_TtC28NowPlaying_ContentLayersImpl39VideoFirstPlaceholderCellImplementation alloc] initWithFrame:player.bounds];
         [player addSubview:placeholderCell];
-        // Column width = 375 - 6 * 8 = 327; tilt shrunk to 240x240 by empty lyric/caption strip.
+        // Spotify shrinks the tilt for the empty caption strip.
         CGFloat normalSide = size.width - 6 * 8;
         UIView *column = [[UIView alloc] initWithFrame:CGRectMake(24, 140, normalSide, normalSide)];
         [placeholderCell addSubview:column];
@@ -218,15 +230,16 @@ int main(void) {
         [tilt addSubview:cover];
         [column addSubview:tilt];
 
-        // Bottom stack pinned at bottom - 44 on short portrait phone.
+        // Native bottom pin changes between audio and video without moving the player itself.
         UIStackView *stack = [UIStackView new];
         stack.axis = UILayoutConstraintAxisVertical;
         stack.translatesAutoresizingMaskIntoConstraints = NO;
         [player addSubview:stack];
+        NSLayoutConstraint *bottomPin = [stack.bottomAnchor constraintEqualToAnchor:player.bottomAnchor constant:-61];
         [NSLayoutConstraint activateConstraints:@[
             [stack.leadingAnchor constraintEqualToAnchor:player.leadingAnchor],
             [stack.trailingAnchor constraintEqualToAnchor:player.trailingAnchor],
-            [stack.bottomAnchor constraintEqualToAnchor:player.bottomAnchor constant:-44],
+            bottomPin,
         ]];
         arrangedRow(stack, [UIView new], 36); // floating strip
         UIView *info = arrangedRow(stack, [UIView new], 64);
@@ -393,6 +406,8 @@ int main(void) {
         [tilt layoutIfNeeded];
         HARNESS_CHECK(fabs(cover.bounds.size.width - normalSide) < 0.5 && fabs(cover.bounds.size.height - normalSide) < 0.5);
         CGRect coverInPlayer = [cover convertRect:cover.bounds toView:player];
+        CGFloat audioPlay = CGRectGetMidY([play convertRect:play.bounds toView:vp_screen]);
+        CGFloat audioFooter = CGRectGetMidY([footer convertRect:footer.bounds toView:vp_screen]);
         HARNESS_CHECK(fabs(CGRectGetMinY(coverInPlayer) - (47 + 33)) < 0.5);
 
         // Verify HorizontalVideoCellImpl and VerticalVideoCellImplementation stay excluded from placeholder cover geometry.
@@ -485,15 +500,55 @@ int main(void) {
         vp_twoColumns = NO;
 
         // A1 + A5: Late video surface attach & detach WITHOUT calling SGRPlayerLowerRow manually.
+        [audioTilt setNeedsLayout];
+        [audioTilt layoutIfNeeded];
+        CGRect rendered = [audioCover convertRect:audioCover.bounds toView:vp_screen];
+        HARNESS_CHECK(CGRectEqualToRect(rendered, CGRectMake(24, 80, 342, 342)));
+        CGFloat audioCenter = CGRectGetMidY(rendered);
+        vp_previewShown = YES;
+        [audioTilt setNeedsLayout];
+        [audioTilt layoutIfNeeded];
+        HARNESS_CHECK(audioCover.bounds.size.width == 311);
+        [audioPage removeFromSuperview];
+        vp_previewShown = NO;
+        [tilt setNeedsLayout];
+        [tilt layoutIfNeeded];
         [placeholderCell removeFromSuperview];
+        bottomPin.constant = -4;
+        [player layoutIfNeeded];
+        SGRPlayerLowerRow(footer);
+        drainQueue();
+        HARNESS_CHECK(fabs(CGRectGetMidY([footer convertRect:footer.bounds toView:vp_screen]) - audioFooter) <= 0.5);
+        UIView *videoLayer = [[UIView alloc] initWithFrame:CGRectMake(0, 95, size.width, size.width * 9 / 16)];
+        UIView *pager = [[UIView alloc] initWithFrame:videoLayer.bounds];
+        pager.clipsToBounds = YES;
+        [videoLayer addSubview:pager];
         _TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl *videoCell =
-            [[_TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl alloc] initWithFrame:player.bounds];
-        SPTVideoSurfaceImpl *surface = [[SPTVideoSurfaceImpl alloc] initWithFrame:CGRectMake(0, 100, size.width, 220)];
+            [[_TtC28NowPlaying_ContentLayersImpl23HorizontalVideoCellImpl alloc] initWithFrame:pager.bounds];
+        [pager addSubview:videoCell];
+        SPTVideoSurfaceImpl *surface = [[SPTVideoSurfaceImpl alloc] initWithFrame:videoCell.bounds];
         surface.isAttached = NO;
         [videoCell addSubview:surface];
-        [player insertSubview:videoCell atIndex:0];
+        [player insertSubview:videoLayer atIndex:0];
         // Late attach on mounted surface triggers hook automatically.
+        UIControl *videoControl = [[UIControl alloc] initWithFrame:CGRectMake(0, videoLayer.bounds.size.height - 44, 44, 44)];
+        [videoLayer addSubview:videoControl];
+        SGRPlayerLowerRow(footer);
+        drainQueue();
         surface.isAttached = YES;
+        drainQueue();
+        HARNESS_CHECK(fabs(CGRectGetMidY([surface convertRect:surface.bounds toView:vp_screen]) - audioCenter) <= 0.5);
+        CGRect inlineFrame = [surface convertRect:surface.bounds toView:vp_screen];
+        HARNESS_CHECK(CGRectEqualToRect(inlineFrame, [pager convertRect:pager.bounds toView:vp_screen]));
+        HARNESS_CHECK([vp_screen hitTest:CGPointMake(22, CGRectGetMaxY(inlineFrame) - 22) withEvent:nil] == videoControl);
+        HARNESS_CHECK(fabs(CGRectGetMidY([play convertRect:play.bounds toView:vp_screen]) - audioPlay) <= 0.5);
+        HARNESS_CHECK(fabs(CGRectGetMidY([footer convertRect:footer.bounds toView:vp_screen]) - audioFooter) <= 0.5);
+        videoLayer.center = CGPointMake(videoLayer.center.x, videoLayer.center.y + 19);
+        drainQueue();
+        HARNESS_CHECK(fabs(CGRectGetMidY([surface convertRect:surface.bounds toView:vp_screen]) - audioCenter) <= 0.5);
+        bottomPin.constant = -61;
+        [player layoutIfNeeded];
+        [videoCell layoutSubviews];
         drainQueue();
         CGFloat videoBottom = CGRectGetMaxY([surface convertRect:surface.bounds toView:player]);
         CGFloat stackTop = CGRectGetMinY([stack convertRect:stack.bounds toView:player]);
@@ -504,6 +559,9 @@ int main(void) {
         // audio rhythm automatically (no manual SGRPlayerLowerRow call).
         surface.isAttached = NO;
         drainQueue();
+        HARNESS_CHECK(CGAffineTransformIsIdentity(videoLayer.transform));
+        HARNESS_CHECK(fabs(CGRectGetMidY([play convertRect:play.bounds toView:vp_screen]) - audioPlay) <= 0.5);
+        HARNESS_CHECK(fabs(CGRectGetMidY([footer convertRect:footer.bounds toView:vp_screen]) - audioFooter) <= 0.5);
         artistBottom = CGRectGetMaxY([artist convertRect:artist.bounds toView:player]);
         barMid = CGRectGetMidY([chapterSlider convertRect:chapterSlider.bounds toView:player]);
         playMid = CGRectGetMidY([play convertRect:play.bounds toView:player]);
@@ -563,7 +621,7 @@ int main(void) {
         HARNESS_CHECK(stackTop >= videoBottom - 0.5);
 
         // Return to audio cover placeholder and verify cover geometry restores cleanly.
-        [videoCell removeFromSuperview];
+        [videoLayer removeFromSuperview];
         cover.bounds = CGRectMake(0, 0, 240, 240);
         cover.center = CGPointMake(120, 120);
         [player insertSubview:placeholderCell atIndex:0];
@@ -572,6 +630,17 @@ int main(void) {
         HARNESS_CHECK(fabs(cover.bounds.size.width - normalSide) < 0.5 && fabs(cover.bounds.size.height - normalSide) < 0.5);
         coverInPlayer = [cover convertRect:cover.bounds toView:player];
         HARNESS_CHECK(fabs(CGRectGetMinY(coverInPlayer) - (47 + 33)) < 0.5);
+
+        UIView *coldPlayer = [[VPPhoneView alloc] initWithFrame:player.bounds];
+        [vp_screen addSubview:coldPlayer];
+        [coldPlayer addSubview:videoLayer];
+        UIStackView *coldStack = [[UIStackView alloc] initWithFrame:CGRectMake(0, 700, size.width, 44)];
+        [coldPlayer addSubview:coldStack];
+        UIView *coldFooter = arrangedRow(coldStack, [VPPhoneView new], 44);
+        [coldPlayer layoutIfNeeded];
+        SGRPlayerLowerRow(coldFooter);
+        drainQueue();
+        HARNESS_CHECK(fabs(CGRectGetMidY([surface convertRect:surface.bounds toView:vp_screen]) - audioCenter) <= 0.5);
 
         vp_onScreen = NO;
         puts("PASS: chaptered video podcast audio->video->audio rhythm, unmasked chapters, placeholder square cover, and short-viewport video clamp");

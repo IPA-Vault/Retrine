@@ -176,6 +176,22 @@ CGFloat SGRPlayerLiveRowBottomIn(UIView *view) {
     return bottom;
 }
 
+static CGFloat fullCoverSide(UIView *host) {
+    return host.bounds.size.width - 6 * SGRGrid;
+}
+
+static CGFloat coverTop(UIView *view, BOOL preview) {
+    CGFloat top = MAX(view.window.safeAreaInsets.top + kCoverTopUnderSafeArea, SGRPlayerLiveRowBottomIn(view));
+    if (!preview) for (UIView *player in sg_stacksWithoutVolume) {
+        if ([view isDescendantOfView:player]) return top + SGRPlayerVolumeToRow / 2;
+    }
+    return top;
+}
+
+CGFloat SGRPlayerPlayingSlotY(UIView *player) {
+    return coverTop(player, NO) + fullCoverSide(player) / 2;
+}
+
 void SGRPlayerStackWithoutVolume(UIView *player, BOOL without) {
     if (!sg_stacksWithoutVolume) sg_stacksWithoutVolume = [NSHashTable weakObjectsHashTable];
     if (!player || [sg_stacksWithoutVolume containsObject:player] == without) return;
@@ -206,16 +222,9 @@ static CGFloat coverLift(UIView *tilt, UIView *cell) {
     for (UIView *view = tilt; view && view != cell; view = view.superview) {
         top += view.center.y - view.bounds.size.height / 2 - view.superview.bounds.origin.y;
     }
-    CGFloat highest = MAX(window.safeAreaInsets.top + kCoverTopUnderSafeArea, SGRPlayerLiveRowBottomIn(cell));
     BOOL preview = NO;
     SGRPlayerPreviewLayers(tilt.superview, &preview);
-    for (UIView *player in sg_stacksWithoutVolume) {
-        if (!preview && [cell isDescendantOfView:player]) {
-            highest += SGRPlayerVolumeToRow / 2;
-            break;
-        }
-    }
-    return MAX(0, top - highest);
+    return MAX(0, top - coverTop(cell, preview));
 }
 
 static void layOutCoversIn(UIWindow *window) {
@@ -1384,7 +1393,7 @@ static void retirePlaceholderTilt(UIView *tilt) {
         BOOL stripFill = NO;
         CGRect normal = CGRectNull;
         if (host && tilt.bounds.size.width < tilt.superview.bounds.size.width)
-            normal = SGRPlayerNormalCover(host, tilt, host.bounds.size.width - 6 * SGRGrid);
+            normal = SGRPlayerNormalCover(host, tilt, fullCoverSide(host));
         if ([watch stripOnlyIn:tilt.superview] && !CGRectIsNull(normal)) {
             CGFloat side = normal.size.width;
             middle.y += (side - bounds.size.height) / 2;
@@ -1443,7 +1452,7 @@ static void retirePlaceholderTilt(UIView *tilt) {
     BOOL stripFill = NO;
     CGRect normal = CGRectNull;
     if (!side && host && tilt.bounds.size.width < tilt.superview.bounds.size.width)
-        normal = SGRPlayerNormalCover(host, tilt, host.bounds.size.width - 6 * SGRGrid);
+        normal = SGRPlayerNormalCover(host, tilt, fullCoverSide(host));
     // Watched whatever the strip: the preview coming or going moves the cover too (coverLift).
     if ([watch stripOnlyIn:tilt.superview] && !CGRectIsNull(normal)) {
         side = normal.size.width;
