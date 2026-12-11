@@ -964,6 +964,25 @@ static void runSplits(void) {
     expect(@"plain, device line and artists", makePage(@"Stay High • Juice WRLD", @"Juice WRLD", YES, nil), @"Stay High", @"Juice WRLD");
     expect(@"plain, no device line", makePage(@"Stay High", nil, NO, @"Juice WRLD"), @"Stay High", @"Juice WRLD");
 
+    // Inline badge NSTextAttachment placeholders (queue, recommendation) do not leave leading whitespace or break splits.
+    expect(@"inline queued badge, hidden artists", makePage(@"Stay High • \uFFFC Juice WRLD", @"Juice WRLD", YES, nil), @"Stay High", @"Juice WRLD");
+    expect(@"inline queued + recommendation badges", makePage(@"Stay High • \uFFFC \uFFFC Juice WRLD", @"Juice WRLD", YES, nil), @"Stay High", @"Juice WRLD");
+    expect(@"inline queued badge, dotted title", makePage(@"Rock • Roll • \uFFFC The Band", @"The Band", YES, nil), @"Rock • Roll", @"The Band");
+    expect(@"inline queued badge, unknown track", makePage(@"ØWAY CYPHER PT. 1 • \uFFFC Underground Sound, billi0n, Shawty", @"Underground Sound, billi0n, Shawty", YES, nil), @"ØWAY CYPHER PT. 1", @"Underground Sound, billi0n, Shawty");
+    [defaults setInteger:SGRBarArtistsMain forKey:SGRKeyBarArtists];
+    SPTPlayerState *savedState = sg_state;
+    sg_state = [SPTPlayerState new];
+    sg_state.track = makeTrack(@"Duet", @"Lead");
+    sg_state.track.URI = @"spotify:track:duet";
+    expect(@"inline queued badge, main artist", makePage(@"Duet • \uFFFC Lead, Guest", @"Lead, Guest", YES, nil), @"Duet", @"Lead");
+    [defaults removeObjectForKey:SGRKeyBarArtists];
+    sg_state = savedState;
+
+    // Lossless unit identifier variant ("Components.UI.PageInformationUnitNowPlayingBar.Lossless") is still matched.
+    UIView *losslessPage = makePage(@"Stay High • \uFFFC Juice WRLD • Lossless", @"Juice WRLD • Lossless", YES, nil);
+    losslessPage.subviews.firstObject.accessibilityIdentifier = @"Components.UI.PageInformationUnitNowPlayingBar.Lossless";
+    expect(@"lossless unit, inline queued badge", losslessPage, @"Stay High", @"Juice WRLD • Lossless");
+
     // A title with the bullet, the current track.
     expect(@"dotted, device line, hidden artists empty", makePage(@"Rock • Roll • The Band", @"", YES, nil), @"Rock • Roll", @"The Band");
     expect(@"dotted, device line, hidden artists", makePage(@"Rock • Roll • The Band", @"The Band", YES, nil), @"Rock • Roll", @"The Band");

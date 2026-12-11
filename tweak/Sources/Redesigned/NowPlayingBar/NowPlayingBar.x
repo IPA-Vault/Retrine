@@ -1009,6 +1009,7 @@ static CGRect capsuleIn(UIView *page) {
 // so the text is read from them and drawn over them page by page. The page reads its own VoiceOver label.
 static NSString *const kPageId = @"now-playing-bar-page";
 static NSString *const kUnitId = @"Components.UI.PageInformationUnitNowPlayingBar";
+static NSString *const kUnitIdPrefix = @"Components.UI.PageInformationUnitNowPlayingBar.";
 static NSString *const kDeviceLineId = @"now-plaging-bar-connect-content";   // Spotify's spelling
 static NSString *const kBullet = @" • ";
 static char kTextKey;
@@ -1241,6 +1242,37 @@ static NSString *knownTitleOf(NSString *line, NSString *visibleArtist, SPTPlayer
     return (*match).trackTitle;
 }
 
+static BOOL isBarInfoUnit(UIView *view) {
+    NSString *name = view.accessibilityIdentifier;
+    return [name isEqualToString:kUnitId] || [name hasPrefix:kUnitIdPrefix];
+}
+
+// Inline mode puts badge NSTextAttachments (queue, recommendation, video) as U+FFFC + space into label.text;
+// strip those placeholders so plain-text rendering never leaves a blank glyph before the artist line.
+static NSString *stripInlineAttachments(NSString *text) {
+    if (!text.length) return text;
+    static NSString *const kAttachment = @"\uFFFC";
+    if ([text rangeOfString:kAttachment].location == NSNotFound) return text;
+    NSUInteger length = text.length;
+    NSMutableString *clean = [NSMutableString stringWithCapacity:length];
+    NSUInteger i = 0;
+    while (i < length) {
+        if ([text characterAtIndex:i] == 0xFFFC) {
+            i++;
+            while (i < length) {
+                unichar next = [text characterAtIndex:i];
+                if (next == ' ' || next == 0x00A0) i++;
+                else break;
+            }
+            continue;
+        }
+        NSUInteger start = i;
+        while (i < length && [text characterAtIndex:i] != 0xFFFC) i++;
+        [clean appendString:[text substringWithRange:NSMakeRange(start, i - start)]];
+    }
+    return clean;
+}
+
 static void placeText(UIView *page) {
     ensureBarActivityObserver();
     if (!barIsActiveForView(page)) {
@@ -1253,7 +1285,7 @@ static void placeText(UIView *page) {
     [page layoutIfNeeded];
     __block UIView *unit = nil;
     SGForEachView(page, ^(UIView *v) {
-        if (!unit && [v.accessibilityIdentifier isEqualToString:kUnitId]) unit = v;
+        if (!unit && isBarInfoUnit(v)) unit = v;
     });
     // Spotify lays a page out two ways. With a device line under it, the unit's first marquee is "title • artists"
     // and a later one, hidden, holds the artists alone. Without one, the first is the title and the next one in
@@ -1263,7 +1295,7 @@ static void placeText(UIView *page) {
     if (unit) SGForEachView(unit, ^(UIView *v) {
         if (![v.accessibilityIdentifier isEqualToString:@"Encore.MarqueeLabel"]) return;
         UILabel *label = marqueeLabel(v);
-        NSString *text = label.text;
+        NSString *text = stripInlineAttachments(label.text);
         if (!line) {
             titleLabel = label;
             line = text;
