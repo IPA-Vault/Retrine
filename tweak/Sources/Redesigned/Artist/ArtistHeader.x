@@ -54,6 +54,7 @@ static char kPageHeaderKey;
 
 @interface SGRArtistHeaderReference : NSObject
 @property (nonatomic, weak) UIView *header;
+@property (nonatomic, copy) NSString *artist;   // what the last pass found, for SGRArtistPageArtistDidChange
 @end
 @implementation SGRArtistHeaderReference @end
 
@@ -333,6 +334,14 @@ static UIView *keepBar(UIView *header) {
     return foreground;
 }
 
+NSString *SGRArtistPageArtist(UIView *page, NSString **name) {
+    UIView *header = ((SGRArtistHeaderReference *)objc_getAssociatedObject(page, &kPageHeaderKey)).header;
+    if (!page || !header || SGRArtistPageOf(header) != page) return nil;
+    UIView *more = SGRFindByIdentifier(header, @"Components.UI.ContextMenuButton*", &kMoreKey);
+    if (name) *name = SGRFirstLabelText(SGRFindByIdentifier(header, @"Encore.AdaptiveTitle", &kTitleKey)) ?: SGRFirstLabelText(keepBar(header));
+    return SGRArtistURI(page, more.accessibilityIdentifier);
+}
+
 // `full` NO is the header's own pass: a step of the collapse (its height changed, its width did not) then only
 // moves and fades, unless the name or the listeners changed; any other pass and the row's take everything again.
 static void applyHeader(UIView *header, BOOL full) {
@@ -411,7 +420,12 @@ static void applyHeader(UIView *header, BOOL full) {
         objc_setAssociatedObject(header, &kLogoBindingKey, binding, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     UIView *button = SGRFindByIdentifier(header, @"Components.UI.ContextMenuButton*", &kMoreKey);
-    [binding bindURI:header.window ? SGRArtistURI(page, button.accessibilityIdentifier) : nil name:name];
+    NSString *pageArtist = SGRArtistURI(page, button.accessibilityIdentifier);
+    [binding bindURI:header.window ? pageArtist : nil name:name];
+    if (pageArtist != reference.artist && ![pageArtist isEqual:reference.artist]) {
+        reference.artist = pageArtist;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRArtistPageArtistDidChange object:page];
+    }
     // Play's glyph and word are drawn in the field's color, which lands whenever the photo's has been read.
     UIColor *fieldColor = SGRArtistFieldColor(container);
     full |= ![fieldColor isEqual:info.handedPlayColor];
@@ -470,10 +484,7 @@ static void applyContent(UIView *header, UIView *container, SGRHeaderInfo *info,
     if (!about) {
         __weak UIView *weakPage = page;
         about = [UIButton buttonWithType:UIButtonTypeSystem primaryAction:[UIAction actionWithHandler:^(UIAction *action) {
-            UIView *live = ((SGRArtistHeaderReference *)objc_getAssociatedObject(weakPage, &kPageHeaderKey)).header;
-            if (!live || SGRArtistPageOf(live) != weakPage) return;
-            UIView *source = SGRFindByIdentifier(live, @"Components.UI.ContextMenuButton*", &kMoreKey);
-            NSString *uri = SGRArtistURI(weakPage, source.accessibilityIdentifier);
+            NSString *uri = SGRArtistPageArtist(weakPage, NULL);
             if (uri) SGOpenSpotifyURI([NSURL URLWithString:[uri stringByAppendingString:@":about"]]);
         }]];
         about.accessibilityLabel = SGL(@"settings.artist.hide.about.title", @"About");

@@ -296,6 +296,35 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     [store removePersistentDomainForName:suite];
 }
 
+// Releases hidden from an artist's page travel with the settings as they are; a file with any other shape for them
+// leaves the install's list alone while the rest of the file is still applied, and a file without them shows them all.
+static void checkHiddenReleaseBackups(NSUserDefaults *store, NSString *suite) {
+    NSString *key = @"spotifyglass.redesign.artist.hiddenReleases";
+    NSString *artist = @"spotify:artist:1dfeR4HaWDbWqFHLkxsg1d", *album = @"spotify:album:6i6folBtxKV28WX3msQ4FE";
+    NSDictionary *hidden = @{artist: @{album: @[@"Live Killers", @"Queen"]}};
+    NSDictionary *local = @{key: hidden, SGKeySponsorBlock: @YES};
+    NSDictionary *exported = exportSettings(local);
+    HARNESS_CHECK([exported isEqual:local]);
+    NSData *document = [NSJSONSerialization dataWithJSONObject:@{@"settings": exported} options:0 error:nil];
+    [store removePersistentDomainForName:suite];
+    importSettings([NSJSONSerialization JSONObjectWithData:document options:0 error:nil][@"settings"], store, @{});
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:local]);
+    NSArray *invalid = @[@[], @{@"spotify:artist:short": @{album: @[@"Live Killers", @"Queen"]}}, @{artist: @{}},
+                         @{artist: @{album: @[@"Live Killers"]}}, @{artist: @{@"spotify:track:6i6folBtxKV28WX3msQ4FE": @[@"Live Killers", @"Queen"]}},
+                         @{artist: @{album: @[@1, @"Queen"]}}, @{artist: @[album]}];
+    for (id value in invalid) {
+        [store setPersistentDomain:local forName:suite];
+        importSettings(@{key: value, SGKeySponsorBlock: @NO}, store, local);
+        HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:(@{key: hidden, SGKeySponsorBlock: @NO})]);
+        HARNESS_CHECK(!exportSettings(@{key: value})[key]);
+    }
+    [store setPersistentDomain:local forName:suite];
+    importSettings(@{SGKeySponsorBlock: @YES}, store, local);
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:@{SGKeySponsorBlock: @YES}]);
+    [store removePersistentDomainForName:suite];
+    puts("backup: hidden releases round-trip; a malformed list is skipped alone");
+}
+
 void SGRRefreshTabBar(void) {}
 
 static void checkMovingCustomTab(NSDictionary *entry, NSString *main, NSString *apart, NSString *legacy) {
@@ -383,6 +412,7 @@ static void runChecks(void) {
         [store setObject:@[search, search] forKey:apart];
         HARNESS_CHECK(([SGRReadNavbarGroups(store, @[@"Library"]) isEqual:@[@[home, own, @{@"id":@"Library", @"title":@"Library"}], @[search]]]));
         checkPresetBackups(store, suite);
+        checkHiddenReleaseBackups(store, suite);
         NSDictionary *switches = @{@"spotifyglass.speed.remember":@NO, @"spotifyglass.redesign.player.litDevice":@NO,
                                    SGKeyDJQueue:@YES, SGKeyDJQueuePickButton:@NO, SGKeyDJQueueSetMode:@1};
         NSDictionary *sliders = @{@"spotifyglass.speed.savedRate":@1.75, @"spotifyglass.speed.savedPitch":@3,

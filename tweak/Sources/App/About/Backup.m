@@ -14,6 +14,7 @@
 #import "About.h"
 #import "SGDiagnosticRedaction.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Artist/ArtistHiddenReleases.h"
 #import "Shared/Player/DJQueue.h"
 
 // Install-local state must survive replacement as well as stay out of the exported document.
@@ -254,7 +255,7 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
     if ([numberLists containsObject:name] || [stringLists containsObject:name] ||
         [@[@"artistBlock.list", @"navbar.layout", @"redesign.navbar.layout", @"redesign.navbar.apart"] containsObject:name]) return NSArray.class;
     if ([@[@"lyrics.sourceTypes", @"lyrics.trackLanguages", @"lyrics.trackOffsets", @"lyrics.routeOffsets",
-           @"gestures.zones", @"blockedSongs", @"lyrics.languageRules"] containsObject:name]) return NSDictionary.class;
+           @"gestures.zones", @"blockedSongs", @"lyrics.languageRules", @"redesign.artist.hiddenReleases"] containsObject:name]) return NSDictionary.class;
     if ([numbers containsObject:name] || [name hasPrefix:@"hide."] || [name hasPrefix:@"sponsorblock.behavior."] ||
         [name hasPrefix:@"sponsorblock.category."] || ([name hasPrefix:@"redesign."] && [name containsString:@".hide."])) return NSNumber.class;
     return Nil;
@@ -299,6 +300,8 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         for (id artist in value)
             if (![artist isKindOfClass:NSDictionary.class] || ![artist[@"uri"] isKindOfClass:NSString.class] ||
                 ![artist[@"name"] isKindOfClass:NSString.class]) return NO;
+    } else if ([key isEqual:SGRKeyArtistHiddenReleases]) {
+        if (!SGRArtistHiddenReleasesValid(value)) return NO;
     } else if ([key hasSuffix:@".navbar.layout"] || [key isEqual:@"spotifyglass.redesign.navbar.apart"]) {
         if (!listOf(value, NSDictionary.class)) return NO;
         for (NSDictionary *tab in value) {

@@ -407,6 +407,13 @@
 "settings.artist.cut_out_play.footer" = "재생 기호 모양으로 버튼을 뚫어 뒤 배경이 비칩니다.";
 "settings.artist.cut_out_play.title" = "뚫린 재생 버튼";
 "settings.artist.header.header" = "헤더";
+"settings.artist.hidden_releases.empty" = "숨긴 릴리스 없음";
+"settings.artist.hidden_releases.footer" = "아티스트 페이지나 모두 보기 목록에서 릴리스를 길게 누르면 그곳에서 숨길 수 있습니다. 여기서 쓸어넘기면 다시 표시됩니다.";
+"settings.artist.hidden_releases.hide.action" = "릴리스 숨기기";
+"settings.artist.hidden_releases.hide.message" = "이 아티스트의 페이지와 모두 보기 목록에서만 숨겨집니다. 화면 › 아티스트 › 숨긴 릴리스에서 다시 표시할 수 있습니다.";
+"settings.artist.hidden_releases.note" = "아티스트 페이지에서 릴리스를 길게 누르면 그 아티스트의 페이지와 모두 보기 목록에서 숨겨집니다. Spotify 자체는 바뀌지 않습니다.";
+"settings.artist.hidden_releases.show" = "표시";
+"settings.artist.hidden_releases.title" = "숨긴 릴리스";
 "settings.artist.hide.about.title" = "정보";
 "settings.artist.hide.appears_on.title" = "수록 앨범";
 "settings.artist.hide.countdown.subtitle" = "예정된 발매작의 프리세이브";
@@ -439,6 +446,7 @@
 "settings.artist.logos.subtitle" = "아티스트의 이름이나 로고를 길게 눌러 원하는 로고를 선택하세요.";
 "settings.artist.logos.title" = "Apple Music 로고 사용";
 "settings.artist.preview.logos" = "아티스트 로고";
+"settings.artist.releases.header" = "릴리스";
 "settings.artist.logo.choose" = "로고 선택";
 "settings.artist.logo.edit" = "로고 편집";
 "settings.artist.logo.automatic" = "자동 선택 사용";
