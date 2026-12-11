@@ -3494,9 +3494,10 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
     void (^when)(id, dispatch_block_t) = ^(id ready, dispatch_block_t action) {
         [script addObject:@[ready, action]];
     };
-    if (!mirrorOnly) when(PLAYER_GATE(self.window.isKeyWindow && SGPlayerState()), ^{
+    if (!mirrorOnly) when(PLAYER_GATE(self.window.isKeyWindow && UIApplication.sharedApplication.applicationState == UIApplicationStateActive && SGPlayerState()), ^{
         [self expect:!SGRPlayerMotionShowing() && !SGRPlayerField() && sg_canvasServed == 0 step:@"before the player opened"
               detail:[NSString stringWithFormat:@"clips served %lu, field %@", (unsigned long)sg_canvasServed, SGRPlayerField() ? @"made" : @"not made"]];
+        [self->_tilt setNeedsLayout];
         [self->_tilt layoutIfNeeded];
         _TtCE15Encore_MediaKitO16EncoreFoundation6Encore9ImageView *holder = (id)self->_cover.superview;
         holder->image = markedCover();
