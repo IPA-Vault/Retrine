@@ -308,8 +308,14 @@ void SGRHarnessRunShare(UIWindow *window, BOOL systemOnly);
     // The motion scenario's clip, at once, or HARNESS_CANVAS_DELAY seconds late.
     if ([self.request.URL.host isEqualToString:@"canvas.harness"]) {
         const char *file = getenv("HARNESS_CANVAS_FILE"), *delay = getenv("HARNESS_CANVAS_DELAY");
-        if ([self.request.URL.path hasPrefix:@"/square-"]) file = getenv("HARNESS_SQUARE_FILE");
-        NSData *data = file ? [NSData dataWithContentsOfFile:@(file)] : nil;
+        NSData *data = nil;
+        if ([self.request.URL.path hasPrefix:@"/badposter-"]) {
+            static const uint8_t kEmptyFtyp[] = {0, 0, 0, 16, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 0, 0};
+            data = [NSData dataWithBytes:kEmptyFtyp length:sizeof kEmptyFtyp];
+        } else {
+            if ([self.request.URL.path hasPrefix:@"/square-"]) file = getenv("HARNESS_SQUARE_FILE");
+            data = file ? [NSData dataWithContentsOfFile:@(file)] : nil;
+        }
         // HARNESS_CANVAS_FAILS=n: the first n requests for it fail on the way, as a download iOS canceled.
         static int failing = -1;
         if (failing < 0) failing = getenv("HARNESS_CANVAS_FAILS") ? atoi(getenv("HARNESS_CANVAS_FAILS")) : 0;
@@ -3876,8 +3882,14 @@ static NSString *stillName(void) {
         SGRSelectPlayerBackground(kind, nil, nil);
     };
     BOOL (^ordinary)(void) = ^BOOL { return !SGRPlayerMotionShowing() && !self->_covers.layer.mask; };
+    BOOL (^artworkFor)(NSString *) = ^BOOL(NSString *track) {
+        NSString *uri = nil;
+        SGRNowPlayingArtwork(&uri, NULL);
+        return [uri isEqualToString:track];
+    };
     __block UIView *first = nil;
-    __block BOOL lowPower = NO;
+    __block BOOL lowPower = NO, powerHandled = NO;
+    __block NSUInteger ticketsStarted = 0, ticketsBefore = 0;
     __block SGRHarnessPicture *lateB, *lateC, *lateE;
     UIImage *green = solidPixels(UIColor.greenColor, 600), *blue = solidPixels(UIColor.blueColor, 600),
             *yellow = solidPixels(UIColor.yellowColor, 299), *thumb = solidPixels(UIColor.magentaColor, 120),
@@ -4020,25 +4032,116 @@ static NSString *stillName(void) {
         }],
         @[PLAYER_GATE([stillName() isEqualToString:@"cyan 600 px"]), ^{
             [self expect:[stillName() isEqualToString:@"cyan 600 px"] step:@"back from the Visualizer" detail:stillName()];
-            // Low Power Mode, which the process is made to report (Reduce Motion takes the same path, motionAllowed).
+            // Low Power Mode, which the process is made to report (Reduce Motion and serious heat take the same path,
+            // motionAllowed): video clips are held off, while the static full-screen still stays shown.
             Class info = object_getClass(NSProcessInfo.processInfo);
             for (NSString *name in @[@"isLowPowerModeEnabled", @"lowPowerModeEnabled"]) {
                 Method method = class_getInstanceMethod(info, NSSelectorFromString(name));
                 if (method) method_setImplementation(method, imp_implementationWithBlock(^BOOL(id process) { return lowPower; }));
             }
+            // Observe synchronous SGMotionTicket creation to assert lookup initiation directly at transition boundaries.
+            Class ticketClass = NSClassFromString(@"SGMotionTicket");
+            id (*origTicketInit)(id, SEL) = (id (*)(id, SEL))class_getMethodImplementation(NSObject.class, @selector(init));
+            class_addMethod(ticketClass, @selector(init), imp_implementationWithBlock(^id(id self_) {
+                ticketsStarted++;
+                return origTicketInit(self_, @selector(init));
+            }), "@@:");
             lowPower = YES;
+            powerHandled = NO;
+            ticketsBefore = ticketsStarted;
+            setenv("HARNESS_CANVAS", [NSString stringWithFormat:@"https://canvas.harness/lpm-%d.mp4", getpid()].UTF8String, 1);
             [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoPowerStateDidChangeNotification object:nil];
+            dispatch_async(dispatch_get_main_queue(), ^{ powerHandled = YES; });
         }],
-        @[PLAYER_GATE(ordinary()), ^{
-            [self expect:ordinary() step:@"Low Power Mode keeps the cover" detail:ordinary() ? @"the ordinary cover" : stillName()];
-            // The Kit telling of a cover meanwhile does not bring the still back either.
-            [NSNotificationCenter.defaultCenter postNotificationName:SGRNowPlayingArtworkDidChangeNotification object:nil];
-            [self expect:ordinary() step:@"a cover in under Low Power Mode" detail:ordinary() ? @"the ordinary cover" : stillName()];
+        @[PLAYER_GATE(powerHandled), ^{
+            [self expect:stillView() && [stillName() isEqualToString:@"cyan 600 px"] && self->_covers.layer.mask != nil && ticketsStarted == ticketsBefore
+                    step:@"Low Power Mode keeps the full-screen still and starts no clip lookup"
+                  detail:[NSString stringWithFormat:@"%@, tickets %lu", stillName(), (unsigned long)(ticketsStarted - ticketsBefore)]];
+            // A fresh track skip under Low Power Mode also declines clip lookup synchronously while keeping stills active.
+            [self playTrack:@"spotify:track:harnessLPM" image:imageURI(@"ffff")];
+            [self expect:ticketsStarted == ticketsBefore
+                    step:@"Low Power Mode declines clip lookup on track skip"
+                  detail:[NSString stringWithFormat:@"tickets %lu", (unsigned long)(ticketsStarted - ticketsBefore)]];
+        }],
+        @[PLAYER_GATE(artworkFor(@"spotify:track:harnessLPM") && stillView() && [stillName() isEqualToString:@"cyan 600 px"]), ^{
+            [self expect:stillView() && [stillName() isEqualToString:@"cyan 600 px"] && ticketsStarted == ticketsBefore
+                    step:@"Low Power Mode shows new track still with zero clip lookups started"
+                  detail:[NSString stringWithFormat:@"%@, tickets %lu", stillName(), (unsigned long)(ticketsStarted - ticketsBefore)]];
             lowPower = NO;
             [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoPowerStateDidChangeNotification object:nil];
         }],
-        @[PLAYER_GATE([stillName() hasPrefix:@"cyan"]), ^{
-            [self expect:[stillName() hasPrefix:@"cyan"] step:@"Low Power Mode off" detail:stillName()];
+        @[PLAYER_GATE(ticketsStarted > ticketsBefore && SGRPlayerMotionShowing() && [motionView() valueForKey:@"_player"] && !stillView()), ^{
+            [self expect:ticketsStarted > ticketsBefore && SGRPlayerMotionShowing() && [motionView() valueForKey:@"_player"] && !stillView()
+                    step:@"Low Power Mode off starts lookup and lets the clip replace the still"
+                  detail:[NSString stringWithFormat:@"tickets %lu, %@", (unsigned long)(ticketsStarted - ticketsBefore),
+                          [motionView() valueForKey:@"_player"] ? @"clip playing" : stillName()]];
+            // Turning Low Power Mode back on replaces an active video clip with the static full-screen still without starting a lookup.
+            ticketsBefore = ticketsStarted;
+            lowPower = YES;
+            [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoPowerStateDidChangeNotification object:nil];
+        }],
+        @[PLAYER_GATE(stillView() && [stillName() isEqualToString:@"cyan 600 px"]), ^{
+            [self expect:stillView() && [stillName() isEqualToString:@"cyan 600 px"] && ![motionView() valueForKey:@"_player"] && ticketsStarted == ticketsBefore
+                    step:@"Low Power Mode replaces an active clip with the full-screen still"
+                  detail:[NSString stringWithFormat:@"%@, tickets %lu", stillName(), (unsigned long)(ticketsStarted - ticketsBefore)]];
+            setStill(NO);
+        }],
+        @[PLAYER_GATE(ordinary() && !scrimShown()), ^{
+            // With the still switch off, Low Power Mode reverts to the ordinary cover.
+            [self expect:ordinary() && !scrimShown() step:@"switched off under Low Power Mode"
+                  detail:[NSString stringWithFormat:@"%@, scrim %@", ordinary() ? @"the ordinary cover" : stillName(), scrimShown() ?: @"none"]];
+            unsetenv("HARNESS_CANVAS");
+            lowPower = NO;
+            [NSNotificationCenter.defaultCenter postNotificationName:NSProcessInfoPowerStateDidChangeNotification object:nil];
+            // Square 1:1 clip plays full-screen (>= 4:3, cover hidden, no scrim) when still switch is on,
+            // and moves cleanly back to inCover when toggled off.
+            serve(imageURI(@"1111"), cyan, 0, NO);
+            setenv("HARNESS_CANVAS", [NSString stringWithFormat:@"https://canvas.harness/square-still-%d.mp4", getpid()].UTF8String, 1);
+            setStill(YES);
+            [self playTrack:@"spotify:track:harnessSquare" image:imageURI(@"1111")];
+        }],
+        @[PLAYER_GATE(SGRPlayerMotionShowing() && [motionView() valueForKey:@"_player"] && !stillView() && SGRNowPlayingArtwork(NULL, NULL)), ^{
+            UIView *motion = motionView();
+            [motion layoutIfNeeded];
+            CALayer *picture = [motion valueForKey:@"_still"];
+            CGFloat width = picture.bounds.size.width, tall = picture.bounds.size.height;
+            [self expect:SGRPlayerMotionShowing() && ![[motion valueForKey:@"inCover"] boolValue] && self->_covers.layer.mask != nil &&
+                         fabs(tall - round(width * 4 / 3)) < 1 && !scrimShown()
+                    step:@"square 1:1 clip plays full-screen when still switch is on"
+                  detail:[NSString stringWithFormat:@"picture %.0fx%.0f, cover %@, scrim %@", width, tall,
+                          self->_covers.layer.mask ? @"hidden" : @"shown", scrimShown() ?: @"none"]];
+            setStill(NO);
+        }],
+        @[PLAYER_GATE(!SGRPlayerMotionShowing() && !motionView() && !self->_covers.layer.mask &&
+                      [[firstOfClass(self->_covers, @"SGRPlayerMotionView") valueForKey:@"inCover"] boolValue]), ^{
+            UIView *coverClip = firstOfClass(self->_covers, @"SGRPlayerMotionView");
+            [self expect:!SGRPlayerMotionShowing() && !self->_covers.layer.mask && [[coverClip valueForKey:@"inCover"] boolValue]
+                    step:@"toggling still switch off returns square clip to cover"
+                  detail:coverClip ? @"inCover" : @"missing"];
+            setStill(YES);
+        }],
+        @[PLAYER_GATE(SGRPlayerMotionShowing() && [motionView() valueForKey:@"_player"] && ![[motionView() valueForKey:@"inCover"] boolValue] &&
+                      self->_covers.layer.mask != nil && !firstOfClass(self->_covers, @"SGRPlayerMotionView")), ^{
+            [self expect:SGRPlayerMotionShowing() && ![[motionView() valueForKey:@"inCover"] boolValue] && self->_covers.layer.mask != nil
+                    step:@"toggling still switch on returns square clip to full-screen"
+                  detail:@"full-screen"];
+            // Clip gaveUp falls back to the full-screen still instead of reverting to the small square cover.
+            void (^gaveUp)(NSString *) = [motionView() valueForKey:@"gaveUp"];
+            HARNESS_CHECK(gaveUp != nil);
+            gaveUp(@"harness failure");
+        }],
+        @[PLAYER_GATE(stillView() && [stillName() isEqualToString:@"cyan 600 px"] && SGRPlayerTrackHasNoClip()), ^{
+            [self expect:stillView() && [stillName() isEqualToString:@"cyan 600 px"] && SGRPlayerTrackHasNoClip()
+                    step:@"clip gaveUp falls back to full-screen still" detail:stillName()];
+            // Poster extraction failure also falls back to the full-screen still.
+            serve(imageURI(@"2222"), green, 0, NO);
+            setenv("HARNESS_CANVAS", [NSString stringWithFormat:@"https://canvas.harness/badposter-%d.mp4", getpid()].UTF8String, 1);
+            [self playTrack:@"spotify:track:harnessBadPoster" image:imageURI(@"2222")];
+        }],
+        @[PLAYER_GATE(stillView() && [stillName() isEqualToString:@"green 600 px"] && SGRPlayerTrackHasNoClip()), ^{
+            [self expect:stillView() && [stillName() isEqualToString:@"green 600 px"] && SGRPlayerTrackHasNoClip()
+                    step:@"clip poster failure falls back to full-screen still" detail:stillName()];
+            unsetenv("HARNESS_CANVAS");
             setStill(NO);
         }],
         @[PLAYER_GATE(ordinary() && !scrimShown()), ^{
