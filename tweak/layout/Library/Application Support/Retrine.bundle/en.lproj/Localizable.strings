@@ -1477,6 +1477,11 @@
 "settings.lyrics.hold.card.line" = "Share as card";
 "settings.lyrics.hold.copy" = "Copy";
 "settings.lyrics.hold.copy.line" = "Copy line";
+"settings.lyrics.hold.edit" = "Edit";
+"settings.lyrics.hold.edit.line" = "Edit line";
+"settings.lyrics.hold.edit.message" = "Changes how this line shows here, for this song only. The lyrics and their files stay as they came.";
+"settings.lyrics.hold.edit.restore" = "Restore Original";
+"settings.lyrics.hold.edit.title" = "Edit Line";
 "settings.lyrics.hold.meaning" = "Meaning";
 "settings.lyrics.hold.share" = "Share";
 "settings.lyrics.hold.share.line" = "Share line";

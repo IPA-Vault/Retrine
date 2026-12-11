@@ -343,3 +343,14 @@ void SGViewFlushPendingRefresh(UIView *host, const void *key) {
     }
     refresh(host);
 }
+
+static char kRedactsDiagnosticTextKey;
+
+void SGViewSetRedactsDiagnosticText(UIView *view, BOOL redact) {
+    if (!view) return;
+    objc_setAssociatedObject(view, &kRedactsDiagnosticTextKey, redact ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
+BOOL SGViewRedactsDiagnosticText(UIView *view) {
+    return view ? [objc_getAssociatedObject(view, &kRedactsDiagnosticTextKey) boolValue] : NO;
+}

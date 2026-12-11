@@ -1524,6 +1524,11 @@
 "settings.lyrics.hold.card.line" = "카드로 공유";
 "settings.lyrics.hold.copy" = "복사";
 "settings.lyrics.hold.copy.line" = "가사 줄 복사";
+"settings.lyrics.hold.edit" = "편집";
+"settings.lyrics.hold.edit.line" = "가사 줄 편집";
+"settings.lyrics.hold.edit.message" = "이 곡에서 이 줄이 여기에 보이는 방식만 바꿉니다. 가사와 가사 파일은 받은 그대로 유지됩니다.";
+"settings.lyrics.hold.edit.restore" = "원래대로 복원";
+"settings.lyrics.hold.edit.title" = "가사 줄 편집";
 "settings.lyrics.hold.meaning" = "의미";
 "settings.lyrics.hold.share" = "공유";
 "settings.lyrics.hold.share.line" = "가사 줄 공유";

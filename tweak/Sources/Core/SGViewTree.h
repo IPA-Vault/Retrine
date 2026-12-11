@@ -51,3 +51,7 @@ BOOL SGViewForegroundActive(UIView *view);
 void SGViewDeferRefresh(UIView *host, const void *key, void (^refresh)(UIView *host));
 void SGViewClearPendingRefresh(UIView *host, const void *key);
 void SGViewFlushPendingRefresh(UIView *host, const void *key);
+// Marks `view` (and its subtree) so diagnostic screen dumps redact its text and accessibility labels
+// without altering live UIKit or VoiceOver values.
+void SGViewSetRedactsDiagnosticText(UIView *view, BOOL redact);
+BOOL SGViewRedactsDiagnosticText(UIView *view);

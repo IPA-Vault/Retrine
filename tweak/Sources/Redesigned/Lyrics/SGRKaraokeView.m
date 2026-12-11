@@ -168,12 +168,18 @@ static BOOL alignsRight(SGKaraokeLine *line) {
     return (line.align == SGKaraokeAlignTrailing) != readsRightToLeft(SGKaraokeLineText(line));
 }
 
-// A line's text as holding it offers it, nil for a line there is nothing to offer for: an empty one, or one
-// holding only a break's mark, as an instrumental break's does.
-static NSString *heldLineText(SGKaraokeLine *line) {
-    NSString *text = SGKaraokeLineText(line);
+// A text as holding a line offers it, nil for one there is nothing to offer for: an empty one, or one holding only a
+// break's mark, as an instrumental break's does.
+static NSString *holdableText(NSString *text) {
     return [text rangeOfCharacterFromSet:NSCharacterSet.alphanumericCharacterSet].location == NSNotFound ? nil : text;
 }
+
+static NSString *heldLineText(SGKaraokeLine *line) {
+    return holdableText(SGKaraokeLineText(line));
+}
+
+// Posted on main, with the track, as a song's line corrections change: every page showing that song shows them.
+static NSNotificationName const SGRLineCorrectionsDidChangeNotification = @"SGRLineCorrectionsDidChange";
 
 static UILabel *wordLabel(NSString *text, UIFont *font, UIColor *color, CGRect frame, BOOL rightToLeft) {
     UILabel *label = [[UILabel alloc] initWithFrame:frame];
@@ -1090,24 +1096,32 @@ static BOOL translationsDiffer(NSArray<SGKaraokeLine *> *before, NSArray<SGKarao
     return NO;
 }
 
-static BOOL samePresentedLine(SGKaraokeLine *a, SGKaraokeLine *b) {
+static BOOL sameLineContent(SGKaraokeLine *a, SGKaraokeLine *b, BOOL includeExtras) {
     if (a == b) return YES;
     if (!a || !b || a.start != b.start || a.end != b.end || a.timing != b.timing ||
-        a.align != b.align || a.translationMade != b.translationMade || a.pronunciationMade != b.pronunciationMade ||
+        a.align != b.align || a.words.count != b.words.count) return NO;
+    if (includeExtras && (a.translationMade != b.translationMade || a.pronunciationMade != b.pronunciationMade ||
         ![(a.translation ?: @"") isEqualToString:b.translation ?: @""] ||
         ![(a.translationLanguage ?: @"") isEqualToString:b.translationLanguage ?: @""] ||
-        ![(a.note ?: @"") isEqualToString:b.note ?: @""] || a.words.count != b.words.count) return NO;
+        ![(a.note ?: @"") isEqualToString:b.note ?: @""])) return NO;
     for (NSUInteger i = 0; i < a.words.count; i++) {
         SGKaraokeWord *left = a.words[i], *right = b.words[i];
         if (left.start != right.start || left.end != right.end || left.joined != right.joined ||
             ![(left.text ?: @"") isEqualToString:right.text ?: @""]) return NO;
     }
-    return samePresentedLine(a.backing, b.backing) && samePresentedLine(a.pronunciation, b.pronunciation);
+    return sameLineContent(a.backing, b.backing, includeExtras)
+        && (!includeExtras || sameLineContent(a.pronunciation, b.pronunciation, YES));
 }
 
 static BOOL samePresentedLines(NSArray<SGKaraokeLine *> *a, NSArray<SGKaraokeLine *> *b) {
     if (a.count != b.count) return NO;
-    for (NSUInteger i = 0; i < a.count; i++) if (!samePresentedLine(a[i], b[i])) return NO;
+    for (NSUInteger i = 0; i < a.count; i++) if (!sameLineContent(a[i], b[i], YES)) return NO;
+    return YES;
+}
+
+static BOOL sameSourceLines(NSArray<SGKaraokeLine *> *a, NSArray<SGKaraokeLine *> *b) {
+    if (a.count != b.count) return NO;
+    for (NSUInteger i = 0; i < a.count; i++) if (!sameLineContent(a[i], b[i], NO)) return NO;
     return YES;
 }
 
@@ -1257,11 +1271,17 @@ static double secant(SGSweepKnot *knots, NSUInteger i) {
 @property (nonatomic, readonly) BOOL right;
 @property (nonatomic) BOOL active;
 @property (nonatomic, copy) BOOL (^activate)(void);
-// What holding the line offers, as VoiceOver's own actions: Copy line, Share line and Share as card, and Meaning
-// where the page found one. Nil until the page hands them over; a backing row, and a preview, get none.
+// What holding the line offers, as VoiceOver's own actions: Copy line, Share line, Share as card and Edit line, and
+// Meaning where the page found one. Nil until the page hands them over; a backing row, and a preview, get none.
 @property (nonatomic, copy) BOOL (^copyText)(void);
 @property (nonatomic, copy) BOOL (^shareText)(void);
 @property (nonatomic, copy) BOOL (^shareCard)(void);
+@property (nonatomic, copy) BOOL (^editText)(void);
+// Source identity captured when this row was built, so editing never re-indexes into a newer sheet.
+@property (nonatomic, copy) NSString *sourceTrack;
+@property (nonatomic, copy) NSString *correctionKey;
+@property (nonatomic, copy) NSString *sourceText;
+@property (nonatomic) BOOL corrected;
 @property (nonatomic) CGFloat blur;
 // under: the line a backing row hangs under, nil for a line of its own. sweepsEstimates: the words of a
 // line timed only by the line are swept on their estimated times, rather than lit whole.
@@ -1296,8 +1316,8 @@ static double secant(SGSweepKnot *knots, NSUInteger i) {
     NSUInteger _blurTurn;     // counts the blur's changes, so a sharpening cut short leaves the filter on
 }
 
-// VoiceOver's actions on the line: Meaning first where it has one, then Copy line, Share line and Share as card,
-// each the menu's own item. A line with nothing to copy, and a backing row, offer none.
+// VoiceOver's actions on the line: Meaning first where it has one, then Copy line, Share line, Share as card and Edit
+// line, each the menu's own item. A line with nothing to copy, and a backing row, offer none.
 - (void)buildActions {
     NSString *text = heldLineText(self.line);
     if (!text.length || !self.copyText || !self.isAccessibilityElement) {
@@ -1321,6 +1341,11 @@ static double secant(SGSweepKnot *knots, NSUInteger i) {
         initWithName:SGL(@"settings.lyrics.hold.card.line", @"Share as card") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
             SGRKaraokeLineView *line = weakSelf;
             return line.shareCard ? line.shareCard() : NO;
+        }]];
+    [actions addObject:[[UIAccessibilityCustomAction alloc]
+        initWithName:SGL(@"settings.lyrics.hold.edit.line", @"Edit line") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+            SGRKaraokeLineView *line = weakSelf;
+            return line.editText ? line.editText() : NO;
         }]];
     self.accessibilityCustomActions = actions;
 }
@@ -1643,9 +1668,10 @@ static const NSUInteger kLinesPerFrame = 4;
 - (void)markMeaning:(NSArray<SGLyricsMeaning *> *)meanings {
     // VoiceOver's Meaning comes before Copy and Share, as it does in the menu; without one the line offers the two.
     NSString *text = heldLineText(self.line);
+    BOOL redact = self.corrected;
     _meaningActions = meanings.count && text.length ? @[[[UIAccessibilityCustomAction alloc]
         initWithName:SGL(@"settings.lyrics.hold.meaning", @"Meaning") actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
-            SGRShowMeanings(text, meanings);
+            SGRShowMeaningsRedactingQuote(text, meanings, redact);
             return YES;
         }]] : nil;
     [self buildActions];
@@ -2045,6 +2071,14 @@ typedef struct {
     NSString *_coverKey;
     SGRKaraokeLineView *_heldLine;   // the line the menu that is up was opened on
     id<NSCopying> _heldKey;   // that menu's configuration's identifier: its dismissal is the one that lets the line go
+    // The stored corrections of _correctionsTrack's lines, by line, read for _correctionsOf (corrections).
+    NSArray<SGKaraokeLine *> *_correctionsOf;
+    NSString *_correctionsTrack;
+    NSArray<NSString *> *_correctionKeys;
+    NSDictionary<NSNumber *, NSString *> *_corrections;
+    // The words made for each corrected line, by line and correction, so every copy of it shares the words the
+    // layout's extras are kept under (line:correctedTo:).
+    NSMapTable<SGKaraokeLine *, NSDictionary<NSString *, SGKaraokeLine *> *> *_correctedRuns;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -2060,6 +2094,8 @@ typedef struct {
     _sightArrangement = NSUIntegerMax;
     SGAddPlayerStateObserver(self);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sheetChanged:) name:SGKaraokeLinesKeptNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(correctionsChanged:) name:SGRLineCorrectionsDidChangeNotification object:nil];
+    _correctedRuns = [NSMapTable weakToStrongObjectsMapTable];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(awakeSettingChanged) name:SGRKeyLyricsKeepAwake object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(frameRateChanged) name:SGRKeyLyricsFullRate object:nil];
     _fade = [CAGradientLayer layer];
@@ -2410,7 +2446,7 @@ static BOOL cornerControlShown(UIView *view) {
     NSArray<SGLyricsMeaning *> *meanings = [self meaningsOf:view];
     if (!meanings.count) return;
     SGPlayFeedback(SGFeedbackSkip);
-    SGRShowMeanings(SGKaraokeLineText(view.line), meanings);
+    SGRShowMeaningsRedactingQuote(SGKaraokeLineText(view.line), meanings, view.corrected);
 }
 
 #pragma mark - the held line's menu
@@ -2427,8 +2463,8 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
     return [lines componentsJoinedByString:@"\n"];
 }
 
-// Copy, Share, Share as Card and, where the line has one already, Meaning: the system's edit menu on the held line,
-// and the same as VoiceOver's actions on the line (markMeaning:). Nothing here asks any source for anything.
+// Copy, Share, Share as Card, Edit and, where the line has one already, Meaning: the system's edit menu on the held
+// line, and the same as VoiceOver's actions on the line (markMeaning:). Nothing here asks any source for anything.
 - (UIMenu *)editMenuInteraction:(UIEditMenuInteraction *)interaction menuForConfiguration:(UIEditMenuConfiguration *)configuration
                 suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions {
     SGRKaraokeLineView *view = [self lineOfConfiguration:configuration];
@@ -2437,17 +2473,19 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
     NSMutableArray<UIMenuElement *> *items = [NSMutableArray array];
     NSArray<SGLyricsMeaning *> *meanings = [self meaningsOf:view];
     if (meanings.count) {
+        BOOL redact = view.corrected;
         [items addObject:[UIAction actionWithTitle:SGL(@"settings.lyrics.hold.meaning", @"Meaning") image:nil identifier:nil
-                                           handler:^(UIAction *action) { SGRShowMeanings(text, meanings); }]];
+                                           handler:^(UIAction *action) { SGRShowMeaningsRedactingQuote(text, meanings, redact); }]];
     }
     [items addObject:[UIAction actionWithTitle:SGL(@"settings.lyrics.hold.copy", @"Copy") image:nil identifier:nil
                                        handler:^(UIAction *action) { [self copyLine:text]; }]];
     __weak SGRKaraokeView *weakSelf = self;
     [items addObject:[UIAction actionWithTitle:SGL(@"settings.lyrics.hold.share", @"Share") image:nil identifier:nil
                                        handler:^(UIAction *action) { [weakSelf shareLine:text from:view]; }]];
-    SGKaraokeLine *line = view.line;
     [items addObject:[UIAction actionWithTitle:SGL(@"settings.lyrics.hold.card", @"Share as Card") image:nil identifier:nil
-                                       handler:^(UIAction *action) { [weakSelf shareCardFrom:line]; }]];
+                                       handler:^(UIAction *action) { [weakSelf shareCardFrom:view]; }]];
+    [items addObject:[UIAction actionWithTitle:SGL(@"settings.lyrics.hold.edit", @"Edit") image:nil identifier:nil
+                                       handler:^(UIAction *action) { [weakSelf editLine:view]; }]];
     return [UIMenu menuWithChildren:items];
 }
 
@@ -2510,10 +2548,12 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
 // (LyricCardPicker.h) with the side it reads from and its pronunciation, the source's or else the reading in the
 // alphabet the Lyrics page chose, whether or not the page shows it now. Readings are made off the main thread, as
 // the layout's are; the card starts with them shown while the page shows them.
-- (void)shareCardFrom:(SGKaraokeLine *)held {
-    if (!_lines.count || !heldLineText(held).length) return;
-    NSUInteger heldIndex = [_lines indexOfObjectIdenticalTo:held];
-    NSArray<SGKaraokeLine *> *lines = layoutSnapshots(_lines);
+- (void)shareCardFrom:(SGRKaraokeLineView *)view {
+    NSNumber *index = view ? [_shown allKeysForObject:view].firstObject : nil;
+    if (!index || !heldLineText(view.line).length) return;
+    NSUInteger heldIndex = index.unsignedIntegerValue;
+    NSDictionary<NSNumber *, NSString *> *corrections = [[self corrections] copy];
+    NSArray<SGKaraokeLine *> *lines = layoutSnapshots([self shownLines]);
     NSString *track = _track;
     BOOL japanese = [[self songLanguage] isEqual:@"ja"];
     BOOL hangul = SGFlag(SGKeyLyricsPronunciationHangul, NO), hiragana = SGFlag(SGKeyLyricsJapaneseKana, NO);
@@ -2532,6 +2572,7 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
             card.text = text;
             card.pronunciation = reading.length && ![SGLyricsBareText(reading) isEqualToString:SGLyricsBareText(text)] ? reading : nil;
             card.rightToLeft = readsRightToLeft(text);
+            card.redactsDiagnosticText = corrections[@(i)] != nil;
             [cards addObject:card];
         }
         dispatch_async(dispatch_get_main_queue(), ^{
@@ -2540,6 +2581,160 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
         });
     });
 }
+
+#pragma mark - lines corrected by hand
+
+// Which line of a song a correction is for: its start, its words as the source has them, and how many lines before it
+// share both, so a line repeated in lyrics with no timing, where every start is 0, is told apart from its repeats.
+static NSArray<NSString *> *correctionKeys(NSArray<SGKaraokeLine *> *lines) {
+    NSCountedSet<NSString *> *seen = [NSCountedSet set];
+    NSMutableArray<NSString *> *keys = [NSMutableArray arrayWithCapacity:lines.count];
+    for (SGKaraokeLine *line in lines) {
+        NSString *said = [NSString stringWithFormat:@"%ld|%@", (long)line.start, SGKaraokeLineText(line) ?: @""];
+        [keys addObject:[NSString stringWithFormat:@"%@|%lu", said, (unsigned long)[seen countForObject:said]]];
+        [seen addObject:said];
+    }
+    return keys;
+}
+
+static NSDictionary<NSString *, NSString *> *storedCorrections(NSString *track) {
+    if (!track.length) return nil;
+    id stored = [NSUserDefaults.standardUserDefaults dictionaryForKey:SGRKeyLyricsLineCorrections][track];
+    return [stored isKindOfClass:NSDictionary.class] ? stored : nil;
+}
+
+// What a typed correction keeps: the text without the space around it; nil where nothing in it could be held, as an
+// empty line or a break's mark cannot, since a line showing that would offer no Edit to take it back.
+static NSString *correctionText(NSString *typed) {
+    return holdableText([typed stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]);
+}
+
+// Shows `text` in place of the words of the line `key` names in `track`'s lyrics; nil, or the line's own words, takes
+// the correction away.
+static void storeCorrection(NSString *track, NSString *key, NSString *original, NSString *text) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSMutableDictionary *all = [[defaults dictionaryForKey:SGRKeyLyricsLineCorrections] mutableCopy] ?: [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *, NSString *> *song = [storedCorrections(track) mutableCopy] ?: [NSMutableDictionary dictionary];
+    if (text && ![text isEqualToString:original]) song[key] = text;
+    else [song removeObjectForKey:key];
+    if (song.count) all[track] = song;
+    else [all removeObjectForKey:track];
+    if (all.count) [defaults setObject:all forKey:SGRKeyLyricsLineCorrections];
+    else [defaults removeObjectForKey:SGRKeyLyricsLineCorrections];
+    [NSNotificationCenter.defaultCenter postNotificationName:SGRLineCorrectionsDidChangeNotification object:track];
+}
+
+// A correction's words at the line's own times: estimated across the line where it is timed, as a line timed only by
+// its start is (KaraokeTiming.m), and untimed where it is not.
+static SGKaraokeLine *correctedRun(SGKaraokeLine *line, NSString *text) {
+    if (line.timing == SGKaraokeTimingNone) return SGKaraokeStaticLines(@[text]).firstObject;
+    return SGKaraokeEstimatedLines(@[@(line.start), @(MAX(line.end, line.start))], @[text, @""]).firstObject;
+}
+
+// The stored corrections of the song's lines, by line; nil without any, and for a preview.
+- (NSDictionary<NSNumber *, NSString *> *)corrections {
+    if (_sample || !_lines) return nil;
+    if (_correctionsOf != _lines || !(_correctionsTrack == _track || [_correctionsTrack isEqualToString:_track])) {
+        _correctionsOf = _lines;
+        _correctionsTrack = _track;
+        _correctionKeys = nil;
+        NSDictionary<NSString *, NSString *> *stored = storedCorrections(_track);
+        NSMutableDictionary<NSNumber *, NSString *> *byLine = stored.count ? [NSMutableDictionary dictionary] : nil;
+        NSArray<NSString *> *keys = stored.count ? (_correctionKeys = correctionKeys(_lines)) : nil;
+        for (NSUInteger i = 0; i < keys.count; i++) {
+            NSString *text = stored[keys[i]];
+            if ([text isKindOfClass:NSString.class] && correctionText(text)) byLine[@(i)] = text;
+        }
+        _corrections = byLine;
+    }
+    return _corrections;
+}
+
+- (NSArray<NSString *> *)correctionKeys {
+    if (_sample || !_lines) return nil;
+    [self corrections];
+    if (!_correctionKeys) _correctionKeys = correctionKeys(_lines);
+    return _correctionKeys;
+}
+
+// A line as the page shows it: a copy in its correction's words at its own start and end, without the pronunciation
+// the source gave its own words; its translation, note and backing stay. A new copy each time, so a translation set
+// on the line since is in it, sharing the words made for the correction the first time.
+- (SGKaraokeLine *)line:(SGKaraokeLine *)line correctedTo:(NSString *)text {
+    SGKaraokeLine *run = [_correctedRuns objectForKey:line][text];
+    if (!run) {
+        run = correctedRun(line, text);
+        [_correctedRuns setObject:@{text: run} forKey:line];
+    }
+    SGKaraokeLine *copy = [line copy];
+    copy.words = run.words;
+    copy.timing = run.timing;
+    copy.pronunciation = nil;
+    copy.pronunciationMade = NO;
+    return copy;
+}
+
+- (SGKaraokeLine *)shownLine:(NSUInteger)index {
+    NSString *text = [self corrections][@(index)];
+    return text ? [self line:_lines[index] correctedTo:text] : _lines[index];
+}
+
+// _lines as the page lays them out and shows them, each corrected line in its correction's words. Everything that
+// leaves the page (translators, Genius, the lyrics kept) is given _lines.
+- (NSArray<SGKaraokeLine *> *)shownLines {
+    NSDictionary<NSNumber *, NSString *> *corrections = [self corrections];
+    if (!corrections.count) return _lines;
+    NSMutableArray<SGKaraokeLine *> *shown = [_lines mutableCopy];
+    for (NSNumber *index in corrections) shown[index.unsignedIntegerValue] = [self shownLine:index.unsignedIntegerValue];
+    return shown;
+}
+
+// The held line's words to correct, as the page shows them. The song and the line are settled as the editor opens, so
+// a save after the page has moved on still corrects that line of that song and no other.
+- (BOOL)editLine:(SGRKaraokeLineView *)view {
+    UIViewController *top = SGTopController();
+    if (_sample || !view || ![_shown.allValues containsObject:view] || !view.sourceTrack.length ||
+        !view.correctionKey.length || !heldLineText(view.line).length || !top) return NO;
+    NSString *track = view.sourceTrack, *key = view.correctionKey, *original = view.sourceText;
+    NSString *shown = SGKaraokeLineText(view.line);
+    BOOL corrected = view.corrected;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"settings.lyrics.hold.edit.title", @"Edit Line")
+        message:SGL(@"settings.lyrics.hold.edit.message", @"Changes how this line shows here, for this song only. The lyrics and their files stay as they came.")
+        preferredStyle:UIAlertControllerStyleAlert];
+    SGPresentDark(alert);
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.text = shown;
+        field.clearButtonMode = UITextFieldViewModeWhileEditing;
+        SGViewSetRedactsDiagnosticText(field, YES);
+    }];
+    __weak UITextField *field = alert.textFields.firstObject;
+    UIAlertAction *save = [UIAlertAction actionWithTitle:SGL(@"common.save", @"Save") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        NSString *text = correctionText(field.text);
+        if (text) storeCorrection(track, key, original, text);
+    }];
+    __weak UIAlertAction *weakSave = save;
+    [field addAction:[UIAction actionWithHandler:^(UIAction *action) { weakSave.enabled = correctionText(field.text) != nil; }]
+    forControlEvents:UIControlEventEditingChanged];
+    [alert addAction:[UIAlertAction actionWithTitle:SGL(@"common.cancel", @"Cancel") style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:save];
+    if (corrected) {
+        [alert addAction:[UIAlertAction actionWithTitle:SGL(@"settings.lyrics.hold.edit.restore", @"Restore Original")
+                                                  style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+            storeCorrection(track, key, original, nil);
+        }]];
+    }
+    alert.preferredAction = save;
+    [top presentViewController:alert animated:YES completion:nil];
+    return YES;
+}
+
+- (void)correctionsChanged:(NSNotification *)note {
+    if (_sample || ![note.object isEqual:_track]) return;
+    _correctionsOf = nil;
+    if (_lines) [self restyle];
+}
+
+#pragma mark - Genius's meanings
 
 // Genius is asked once the song's lines are in; lines that change under it are matched again.
 - (void)askMeanings {
@@ -2741,7 +2936,7 @@ NSString *SGRLyricsShareText(NSString *line, NSString *title, NSString *artist, 
     [super didMoveToWindow];
     if (!self.window) {
         NSNumber *anchor = [self browseAnchorAt:&_detachedAnchorY];
-        _detachedAnchor = anchor ? _shown[anchor].line : nil;
+        _detachedAnchor = anchor ? _lines[anchor.unsignedIntegerValue] : nil;
         _detached = YES;
         [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(followSong) object:nil];
         [self leaveTranslationPage];
@@ -3180,7 +3375,7 @@ static NSArray<SGKaraokeLine *> *withoutMade(NSArray<SGKaraokeLine *> *lines) {
     if (width <= 0) return;
     _font = [UIFont systemFontOfSize:_fontSize weight:UIFontWeightBold];
     SGRKaraokeStyle *style = _style = [self styleNow];
-    NSArray<SGKaraokeLine *> *lines = layoutSnapshots(_lines);
+    NSArray<SGKaraokeLine *> *lines = layoutSnapshots([self shownLines]);
     CGFloat gap = _lineGap;
     NSUInteger build = _build;
     BOOL progressive = _progressiveBacking && !_plain;
@@ -3238,7 +3433,7 @@ static NSArray<SGKaraokeLine *> *withoutMade(NSArray<SGKaraokeLine *> *lines) {
         return;
     }
     SGRKaraokeStyle *style = [self styleNow];
-    NSArray<SGKaraokeLine *> *lines = layoutSnapshots(_lines);
+    NSArray<SGKaraokeLine *> *lines = layoutSnapshots([self shownLines]);
     CGFloat width = [self lineWidth], gap = _lineGap;
     CGFloat builtWidth = self.bounds.size.width;
     NSUInteger build = ++_build;
@@ -4088,13 +4283,22 @@ static char kTranslationCoverContext;
     if (view || _detached || !_tops || index < 0 || index >= (NSInteger)_tops.count) return view;
     // Made where it belongs even inside an animation of the page's (a new height), not flown in from the corner.
     [UIView performWithoutAnimation:^{
-        view = [[SGRKaraokeLineView alloc] initWithLine:self->_lines[index] width:[self lineWidth] style:self->_style under:nil
+        BOOL corrected = !self->_sample && [self corrections][@(index)] != nil;
+        view = [[SGRKaraokeLineView alloc] initWithLine:[self shownLine:(NSUInteger)index] width:[self lineWidth] style:self->_style under:nil
                                                 blurred:self->_maxBlur > 0 && !self->_plain sweepsEstimates:self->_sweepsEstimates];
         __weak SGRKaraokeView *page = self;
-        SGKaraokeLine *line = view.line;
+        __weak SGRKaraokeLineView *weakView = view;
+        SGKaraokeLine *line = view.line, *source = self->_lines[index];
+        if (!self->_sample) {
+            view.sourceTrack = self->_track;
+            view.correctionKey = [self correctionKeys][(NSUInteger)index];
+            view.sourceText = SGKaraokeLineText(source);
+            view.corrected = corrected;
+            if (corrected) SGViewSetRedactsDiagnosticText(view, YES);
+        }
         view.activate = ^BOOL {
             SGRKaraokeView *owner = page;
-            if (!owner || owner->_plain || ![owner->_lines containsObject:line]) return NO;
+            if (!owner || owner->_plain || ![owner->_lines containsObject:source]) return NO;
             [owner seekToLine:line];
             return YES;
         };
@@ -4117,8 +4321,11 @@ static char kTranslationCoverContext;
             view.shareCard = ^BOOL {
                 SGRKaraokeView *owner = page;
                 if (!owner || !heldLineText(line).length) return NO;
-                [owner shareCardFrom:line];
+                [owner shareCardFrom:weakView];
                 return YES;
+            };
+            view.editText = ^BOOL {
+                return [page editLine:weakView];
             };
         }
         if (self->_plain) [view showPlain];
@@ -4524,8 +4731,7 @@ static SPTPlayerState *lyricsPlayerState(void) {
             // Pending analysis, prepared extras and row actions belong to this snapshot's object identities.
             _reconciled = kept;
             [self creditTo:SGLyricsCreditFor(track)];
-        } else if (kept.count == _lines.count && SGKaraokeLinesTiming(kept) == SGKaraokeLinesTiming(_lines)
-            && translationsDiffer(_lines, kept)) {
+        } else if (sameSourceLines(_lines, kept) && translationsDiffer(_lines, kept)) {
             // The keeper replaces provider translations on a target change. Adopt removals and
             // replacements through the same in-place restyle as the first community reply.
             SGLog(@"karaoke: translations of %@ changed", track);
