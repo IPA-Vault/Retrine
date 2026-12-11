@@ -1090,12 +1090,14 @@ static NSURL *writeBandedMovie(NSURL *url, size_t width, size_t height, CGAffine
         for (size_t y = 0; y < height; y++) {
             uint8_t *row = base + y * stride;
             for (size_t x = 0; x < width; x++) {
-                // In display coordinates (96x128): top 24px red, middle 72px green, bottom 32px blue.
+                // In display coordinates: top 3/16 red, middle green, bottom 1/4 blue (96x128: 24/72/32; 96x96: 18/54/24).
                 // When rotated 90° clockwise (b=1, c=-1), display y maps to stored x.
+                size_t dh = sideways ? width : height;
+                size_t topBand = dh * 3 / 16, bottomBand = dh * 3 / 4;
                 size_t dy = sideways ? x : y;
-                uint8_t b = dy >= 96 ? 230 : 20;
-                uint8_t g = (dy >= 24 && dy < 96) ? 210 : 20;
-                uint8_t r = dy < 24 ? 230 : 20;
+                uint8_t b = dy >= bottomBand ? 230 : 20;
+                uint8_t g = (dy >= topBand && dy < bottomBand) ? 210 : 20;
+                uint8_t r = dy < topBand ? 230 : 20;
                 row[x * 4 + 0] = b; row[x * 4 + 1] = g; row[x * 4 + 2] = r; row[x * 4 + 3] = 255;
             }
         }
