@@ -14,6 +14,7 @@
 #import "Shared/Player/SGLastTrack.h"
 #import "Shared/LyricsSources/LyricsSources.h"
 #import "Shared/Player/PlayerState.h"
+#import "Shared/Player/SpeedPitch.h"
 #import "Shared/Player/NowPlayingExtras.h"
 #import <AVKit/AVKit.h>
 #import <AVFoundation/AVFoundation.h>
@@ -129,6 +130,7 @@ extern NSNotificationName const SGKaraokeLookupReadyNotification;
     [center addObserver:self selector:@selector(lyricsChanged:) name:SGKaraokeLookupReadyNotification object:nil];
     [center addObserver:self selector:@selector(lyricsChanged:) name:SGLyricsOffsetsDidChangeNotification object:nil];
     [center addObserver:self selector:@selector(lyricsChanged:) name:SGLyricsDidReloadNotification object:nil];
+    [center addObserver:self selector:@selector(clockAdvanced:) name:SGPlayerSilenceTrimmedNotification object:nil];
     for (NSString *name in @[SGLyricsTranslationSavedNotification, SGLyricsTranslationsDidChangeNotification,
         SGLyricsAIResultDidChangeNotification, SGLyricsLanguageDidChangeNotification])
         [center addObserver:self selector:@selector(lyricsChanged:) name:name object:nil];
@@ -398,6 +400,7 @@ static NSArray *stylePreferences(void) {
 
 - (void)playerStateDidChange:(SPTPlayerState *)state { [self scheduleRefresh]; }
 - (void)playerStateDidReport:(SPTPlayerState *)state { [self scheduleReportRefresh]; }
+- (void)clockAdvanced:(NSNotification *)note { [self scheduleReportRefresh]; }
 
 - (NSArray<NSString *> *)metadataSnapshotForTrack:(NSString *)artworkTrack {
     SGShownTrack *metadata = SGShownTrackNow();

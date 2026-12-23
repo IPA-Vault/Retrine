@@ -28,6 +28,11 @@ double SGPlayerSpeed(void);
 // Whether speed can apply: Spotify's output was taken over when it wired it.
 BOOL SGPlayerSpeedAllowed(void);
 void SGSetPlayerSpeed(double speed);
+// Main thread. An item boundary drains PCM already consumed by this mixer.
+BOOL SGPlayerSetTrimsSilence(BOOL on, BOOL itemChanged);
+#define SGPlayerSilenceTrimmedNotification @"spotifyglass.player.silenceTrimmed"
+double SGPlayerTrimmedSeconds(void);
+double SGPlayerTrimTimeSaved(void);
 // Main thread, after an admitted effective speed change (manual or per-song restore).
 FOUNDATION_EXPORT NSNotificationName const SGPlayerSpeedDidChangeNotification;
 // Semitones Spotify's output is moved by, 0 when it is not.
@@ -145,7 +150,7 @@ void SGPlayerEndProcessing(void);
 typedef void (*SGPlayerOutputProcessor)(AudioUnitRenderActionFlags *flags, UInt32 frames, AudioBufferList *data);
 // Effects receive normalized float lanes, with headroom preserved until output
 // control and final quantization. False leaves the lanes unchanged.
-typedef BOOL (*SGPlayerOutputEffects)(float *left, float *right, UInt32 frames, double sampleRate);
+typedef BOOL (*SGPlayerOutputEffects)(float *left, float *right, UInt32 frames, double sampleRate, uint64_t hostTime);
 void SGPlayerSetOutputProcessing(SGPlayerOutputEffects effects, SGPlayerOutputProcessor reader);
 void SGPlayerSetOutputEffects(SGPlayerOutputEffects effects);
 void SGPlayerSetOutputReader(SGPlayerOutputProcessor reader);

@@ -160,6 +160,7 @@ NSDictionary<NSString *, NSArray<NSString *> *> *SGBlockedSongs(void) { return @
 void SGSetSongBlocked(NSString *uri, NSString *title, NSString *artist, BOOL blocked) {}
 
 NSString *SGDSPSummary(void) { return @"Off"; }
+NSArray<NSString *> *SGDSPAmbientSoundNames(void) { return @[@"Rain"]; }
 NSString *SGLiveActivitySummary(void) { return @"Off"; }
 NSString *SGListeningStatsSummary(void) { return @"On"; }
 BOOL SGMusicHapticsOn(void) { return NO; }

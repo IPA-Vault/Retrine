@@ -20,7 +20,77 @@ static OSStatus pullMixer(void *context, UInt32 frames, AudioBufferList *data, U
     return pullSource(mixer->output, mixer->source, mixer->time, frames, data, sounding, YES, direct ? mixer->flags : NULL, mixer->pullWork);
 }
 
-// The music's mixer's sound, through the stage when one is set.
+static OSStatus pullTrimmed(void *context, UInt32 frames, AudioBufferList *data, UInt32 *sounding) {
+    MixerPull *mixer = context;
+    SGTrimSilence *trim = sg_trim;
+    TrimProgress progress = atomic_load(&sg_trimProgress);
+    double rate = SGTrimSilenceRate(trim);
+    if (sg_appliedTrimEpoch != progress.epoch) {
+        SGTrimSilenceReset(trim);
+        SGTrimSilenceSetOn(trim, atomic_load(&sg_trims));
+        sg_finishSpan = NO;
+        sg_trimRemainderUS = 0;
+        sg_appliedTrimEpoch = progress.epoch;
+    }
+    if (atomic_load(&sg_trimSuspended)) {
+        silence(data);
+        if (sounding) *sounding = 0;
+        else if (mixer->flags) *mixer->flags |= kAudioUnitRenderAction_OutputIsSilence;
+        return noErr;
+    }
+    double native = atomic_load(&sg_episodeSpeed);
+    double clientRate = rateOf(&mixer->output->client);
+    BOOL pending = atomic_load(&mixer->output->formatVerified) != atomic_load(&mixer->output->formatIngress);
+    if (pending || rate != clientRate || SGTrimSilenceChannels(trim) != data->mNumberBuffers) {
+        if (pending) clientRate = atomic_load(&mixer->output->pendingClientRate) ?: clientRate;
+        UInt32 got = 0;
+        OSStatus status = pullMixer(context, frames, data, &got);
+        if (status) got = 0;
+        if (got && clientRate > 0) {
+            TrimProgress next = progress;
+            next.playedUS += (uint64_t)llround(got * native * 1e6 / clientRate);
+            atomic_compare_exchange_strong(&sg_trimProgress, &progress, next);
+        }
+        if (sounding) *sounding = got;
+        else if (!got && mixer->flags) *mixer->flags |= kAudioUnitRenderAction_OutputIsSilence;
+        return status;
+    }
+    float speed = loadFloat(&sg_speedBits);
+    double held = SGTrimSilenceHeld(trim);
+    if (held && sg_trimHeldSpeed != native) sg_finishSpan = YES;
+    if (sg_finishSpan) SGTrimSilenceSetOn(trim, false);
+    SGTrimSilenceSetPullRatio(trim, kMostPull / speed);
+    double before = SGTrimSilenceCut(trim);
+    UInt32 got = 0;
+    OSStatus status = SGTrimSilencePull(trim, frames, data, &got, pullMixer, mixer);
+    double cut = SGTrimSilenceCut(trim) - before;
+    double remaining = SGTrimSilenceHeld(trim);
+    // A drain can end in the middle of a slice: only its prefix has the old speed.
+    double prefix = sg_finishSpan ? held - remaining : 0;
+    double advance = prefix * sg_trimHeldSpeed + (got / rate - prefix + cut) * native;
+    if (sg_finishSpan && !remaining) {
+        sg_finishSpan = NO;
+        SGTrimSilenceReset(trim);
+        SGTrimSilenceSetOn(trim, atomic_load(&sg_trims));
+    }
+    if (!sg_finishSpan) sg_trimHeldSpeed = native;
+    double us = advance * 1e6 + sg_trimRemainderUS;
+    TrimProgress next = {progress.playedUS + (uint64_t)us,
+                         (uint32_t)llround(remaining * sg_trimHeldSpeed * 1e6), progress.epoch};
+    if (atomic_compare_exchange_strong(&sg_trimProgress, &progress, next)) {
+        sg_trimRemainderUS = us - (uint64_t)us;
+        if (cut > 0) {
+            atomic_fetch_add(&sg_trimmedUS, (uint64_t)llround(cut * 1e6 * native));
+            atomic_fetch_add(&sg_savedUS, (uint64_t)llround(cut * 1e6 / speed));
+        }
+        if (!SGTrimSilenceNeeded(trim)) releaseTrim();
+    }
+    if (sounding) *sounding = got;
+    else if (!got && mixer->flags && data == mixer->destination) *mixer->flags |= kAudioUnitRenderAction_OutputIsSilence;
+    return got ? noErr : status;
+}
+
+// The music's mixer through the silence trimmer, then Sing, then the time/pitch unit.
 static OSStatus pullChain(Output *output, AudioUnit source, const AudioTimeStamp *time, UInt32 frames, AudioBufferList *data, AudioUnitRenderActionFlags *flags, uint32_t pullWork) {
     SGPlayerStage stage = (pullWork & kWorkStage) ? atomic_load_explicit(&sg_stage, memory_order_acquire) : NULL;
     if (stage) {
@@ -28,11 +98,14 @@ static OSStatus pullChain(Output *output, AudioUnit source, const AudioTimeStamp
         if (generation != atomic_load(&output->formatVerified) || generation != atomic_load(&output->formatIngress)
             || !atomic_load(&output->taken)) stage = NULL;
     }
-    if (!stage) return pullSource(output, source, time, frames, data, NULL, YES, flags, pullWork);
+    BOOL trim = (pullWork & kWorkTrim) && sg_trim && atomic_load(&output->taken);
+    if (!trim) pullWork &= ~kWorkTrim;
+    if (!stage && !trim) return pullSource(output, source, time, frames, data, NULL, YES, flags, pullWork);
     MixerPull mixer = {output, source, time, data, frames, flags, pullWork & ~kWorkStage};
+    if (!stage) return pullTrimmed(&mixer, frames, data, NULL);
     bool gap = output->stageGap;
     output->stageGap = false;
-    return stage(frames, data, pullMixer, &mixer, gap);
+    return stage(frames, data, trim ? pullTrimmed : pullMixer, &mixer, gap);
 }
 
 // Whether the time and pitch unit pulled the mixer during the render under way. The music's render thread only.
@@ -125,7 +198,7 @@ static OSStatus feed(void *refCon, AudioUnitRenderActionFlags *flags, const Audi
                 *flags |= kAudioUnitRenderAction_OutputIsSilence;
                 status = noErr;
             } else if (status != noErr) {
-                if (work & kWorkStage) status = pullChain(output, source, timestamp, frames, data, flags, work);
+                if (work & (kWorkStage | kWorkTrim)) status = pullChain(output, source, timestamp, frames, data, flags, work);
                 else status = pullSource(output, source, timestamp, frames, data, NULL, YES, flags, work);
             }
             SGPlayerEndProcessing();
@@ -224,7 +297,7 @@ static void scaleSample(void *data, UInt32 at, UInt32 bytes, BOOL isFloat, float
 // Envelopes are per-output. Only admitted effects use the shared scratch lanes;
 // their float headroom survives mandatory control and is quantized at the end.
 static void applyOutputControl(Output *output, AudioUnitRenderActionFlags *flags, UInt32 frames, AudioBufferList *data,
-                               BOOL musicBuffer, SGPlayerOutputEffects effects) {
+                               BOOL musicBuffer, SGPlayerOutputEffects effects, const AudioTimeStamp *timestamp) {
     uint64_t genBefore = atomic_load_explicit(&sg_controlGen, memory_order_acquire);
     Format *hardware = &output->hardware;
     UInt32 bytes = atomic_load_explicit(&hardware->bytes, memory_order_relaxed);
@@ -296,7 +369,7 @@ static void applyOutputControl(Output *output, AudioUnitRenderActionFlags *flags
                     right[j] = channels < 2 ? left[j] : silent ? 0
                         : SGPCMReadSample(data->mBuffers[split ? 1 : 0].mData, split ? done + j : at + 1, bytes, isFloat, fraction);
                 }
-                processed = effects(left, right, count, rate);
+                processed = effects(left, right, count, rate, timestamp->mHostTime);
             }
             if (neutral && (!processed || (direct && !silent))) {
                 done += count;
@@ -357,7 +430,7 @@ static void applyOutputControl(Output *output, AudioUnitRenderActionFlags *flags
 
 // On every started output, `refCon` its Output: notes when it has sound, and shifts the pitch on the music's
 // when it is not fed by the callback.
-static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags, UInt32 frames, AudioBufferList *data) {
+static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags, UInt32 frames, AudioBufferList *data, const AudioTimeStamp *timestamp) {
     if (*flags & kAudioUnitRenderAction_PreRender) {
         output->bufferBalance = atomic_load_explicit(&sg_balanceTarget, memory_order_relaxed);
         output->musicBuffer = output == atomic_load_explicit(&sg_music, memory_order_relaxed);
@@ -370,7 +443,7 @@ static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags
     uint64_t controlGen = atomic_load_explicit(&sg_controlGen, memory_order_acquire);
     BOOL controlSettled = (output->settledControlGen == controlGen) && (output->settledMusic == musicBuffer);
     if (!(work & kWorkPostMask) && controlSettled) return;
-    if (!(work & (kWorkPostMask & ~kWorkClock)) && controlSettled
+    if (!(work & (kWorkPostMask & ~kWorkTiming)) && controlSettled
         && atomic_load_explicit(&output->taken, memory_order_acquire)) return;
     if ((work & kWorkMetering)
         && atomic_load_explicit(&output->running, memory_order_relaxed)
@@ -383,11 +456,11 @@ static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags
             atomic_store_explicit(&output->loudAt, mach_absolute_time(), memory_order_relaxed);
     }
     BOOL needAdmission = (work & kWorkPostGateMask) != 0
-                         || ((work & kWorkClock) && !atomic_load_explicit(&output->taken, memory_order_acquire));
+                         || ((work & kWorkTiming) && !atomic_load_explicit(&output->taken, memory_order_acquire));
     BOOL admitted = needAdmission && SGPlayerBeginProcessing(atomic_load(&output->unit));
     musicBuffer = output->musicBuffer || output == music() || admitted;
     if (admitted && !atomic_load(&output->taken)) {
-        if ((work & kWorkClock) && !(*flags & kAudioUnitRenderAction_OutputIsSilence))
+        if ((work & kWorkTiming) && !(*flags & kAudioUnitRenderAction_OutputIsSilence))
             atomic_fetch_add(&output->nativeFrames, frames);
         if ((work & kWorkPostPitch) && SGRenderGateEnter(&sg_dspGate)) {
             if (sg_dspUnit && !sg_bound.pull && sg_bound.output == output && verifiedFormat(output))
@@ -398,7 +471,7 @@ static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags
     SGPlayerOutputEffects effects = (admitted && (work & kWorkEffects))
         ? atomic_load_explicit(&sg_outputEffects, memory_order_acquire) : NULL;
     if (!controlSettled || effects || output->settledMusic != musicBuffer)
-        applyOutputControl(output, flags, frames, data, musicBuffer, effects);
+        applyOutputControl(output, flags, frames, data, musicBuffer, effects, timestamp);
     work = atomic_load_explicit(&sg_workMask, memory_order_acquire);
     BOOL muted = (work & kWorkHoldMute) && atomic_load_explicit(&sg_holdMuted, memory_order_acquire);
     if (work & kWorkDJMute) {
@@ -430,7 +503,7 @@ static OSStatus rendered(void *refCon, AudioUnitRenderActionFlags *flags, const 
     Output *output = refCon;
     if (bus != 0) return noErr;
     if (enterRender(output)) {
-        renderNotification(output, flags, frames, data);
+        renderNotification(output, flags, frames, data, timestamp);
         atomic_store_explicit(&output->renderOwner, NULL, memory_order_release);
     } else if ((*flags & kAudioUnitRenderAction_PostRender) && data) {
         // Never deliver uncontrolled audio during a route change.

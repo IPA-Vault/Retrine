@@ -38,6 +38,7 @@ static void recordRestart(void) { restartCount++; }
 #define SGRestartSpotify recordRestart
 #define OSLogStore BackupLogStore
 #import "App/About/Backup.m"
+#import "Shared/AudioEffects/AudioEffects.h"
 #undef OSLogStore
 #import "App/About/AboutSettings.m"
 #undef SGRestartSpotify
@@ -400,6 +401,14 @@ static void checkPresetBackups(NSUserDefaults *store, NSString *suite) {
     }
     NSDictionary *foreign = @{@"foreign": @{@"preset": @"Bass boost", @"path": @"foreign/hp", @"nodes": @"GraphicEQ: 100 -3"}};
     NSDictionary *catalog = @{@"Bass boost": @{gain: @4}};
+    NSDictionary *audio = @{SGKeyTrimSilence: @YES, SGKeyDSPAmbient: @YES, SGKeyDSPAmbientSound: @3, SGKeyDSPAmbientLevel: @39};
+    NSMutableDictionary *localAudio = [audio mutableCopy];
+    localAudio[SGKeyTrimSilenceSaved] = @45;
+    HARNESS_CHECK([exportSettings(localAudio) isEqual:audio]);
+    NSDictionary *counter = @{SGKeyTrimSilenceSaved: @45};
+    [store setPersistentDomain:counter forName:suite];
+    importSettings(audio, store, counter);
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:localAudio]);
     NSDictionary *exported = exportSettings(@{key: catalog, SGKeyDSPOutputs: foreign});
     HARNESS_CHECK(([exported isEqual:@{key: catalog}]));
     NSDictionary *bindings = @{@"local1": @{@"preset": @{@"factory": @"bass_boost"}, @"path": @"local/hp", @"nodes": @"GraphicEQ: 70 4"},

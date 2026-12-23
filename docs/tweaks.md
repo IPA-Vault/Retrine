@@ -71,7 +71,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `ArtistBlock/` | Blocked artists and individual songs. Track sheets and the player toggle a song by track URI, independent of the artist switch. Playback settings list both with swipe-to-unblock. `ArtistSkip.x` checks each playback occurrence, including manual picks, and limits skips to five in ten seconds. |
 | `ArtistProfile/` | Custom artist profile headers/avatars/animated clips, identity resolution, storage (`SGArtistProfileStore`), and profile menu hooks. |
 | `ArtworkManager/` | Local custom cover inventory, library/folder artwork binding (`SGArtworkItems`, `SGFolderCovers`), rendering, and studio backend. |
-| `AudioEffects/` | Real-time audio DSP engine (`SGDSPEngine`): graphic EQ, AutoEq, Convolver (IR), reverb, crossfeed (`libbs2b`), Liveprog (EEL2), and presets. |
+| `AudioEffects/` | Real-time audio DSP engine (`SGDSPEngine`): graphic EQ, AutoEq, Convolver (IR), reverb, crossfeed (`libbs2b`), Liveprog (EEL2), and presets. The Ambient sound card mixes generated rain, waves, wind or white/pink/brown noise at its own level after the music-only haptics tap and before balance, limiting and the sleep fade. |
 | `AutoMix/` | Unified settings and bridge for Spotify Automix and crossfade controls. |
 | `Connect/` | Local-network Spotify Connect device discovery workaround for re-signed IPAs. |
 | `ContextMenu/` | Parsing, hiding, and reordering Spotify `⋯` context menu rows. |
@@ -99,7 +99,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `Navigation/` | Custom tab-bar "Add a Tab" configuration shared across UI modes, the bar's tabs by identity (`BarTabs.m`), taps passed on to Spotify's items (`TabRoute.m`), and the Start page (`StartPage.x`): the picked tab is tapped once the bar has it, first page of a launch only. A link, notification, activity or shortcut drops it, so does the first touch or page opened, and a tab that is not on the bar within 5 s or opens no page. |
 | `Pixie/` | Bridge between Pixie native offline downloads and automatic offline lyrics persistence. |
 | `PlanLabel/` | Cosmetic customization of the Account settings plan label. |
-| `Player/` | Shared player state observer (`PlayerState`), playback speed/pitch engine (`SpeedPitch`), audio quality badge, DJ queue controls, sleep timer, and track metadata hooks. |
+| `Player/` | Shared player state observer (`PlayerState`), playback speed/pitch engine (`SpeedPitch`), audio quality badge, DJ queue controls, sleep timer, and track metadata hooks. Premium, ads & privacy → Podcasts → Trim silence (off by default) shortens long pauses in local podcast and audiobook playback. `SGTrimSilence` reads ahead only in quiet passages, backs off on short pulls, and reports delivered plus cut frames to the playback clock, not buffered frames. Listening time saved stays on the device. |
 | `Privacy/` | Telemetry endpoint blocking (`Privacy.x`) and share-link tracking parameter stripping. |
 | `ShaderPort/` | Metal/WGSL shader runtime (`SGShaderPortEngine`), WGSL draft compiler bridge (`Draft.m`), store/import, native Core Graphics/Core Text Lock Screen lyric cards (480×640, bundled designs and basic CSS hints for imports), 6-second shader clips, and thermal/low-power throttling. |
 | `Sing/` | On-device karaoke vocal reduction (`SGSingEngine`, CoreML Mel-Band RoFormer separator, model loader, playback command queue). |

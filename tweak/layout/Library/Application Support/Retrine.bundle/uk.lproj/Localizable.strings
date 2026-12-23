@@ -792,6 +792,16 @@
 "settings.artwork_clear.title" = "Очистити завантажені обкладинки та фото виконавців";
 "settings.audioeffects.amount.title" = "Ступінь";
 "settings.audioeffects.analogmodeling.subtitle" = "Теплота лампового підсилювача";
+"settings.audioeffects.ambient.title" = "Фонові звуки";
+"settings.audioeffects.ambient.subtitle" = "Дощ, хвилі, вітер або шум на тлі музики";
+"settings.audioeffects.ambient.sound" = "Звук";
+"settings.audioeffects.ambient.level" = "Гучність";
+"settings.audioeffects.ambient.rain" = "Дощ";
+"settings.audioeffects.ambient.waves" = "Хвилі";
+"settings.audioeffects.ambient.wind" = "Вітер";
+"settings.audioeffects.ambient.white" = "Білий шум";
+"settings.audioeffects.ambient.pink" = "Рожевий шум";
+"settings.audioeffects.ambient.brown" = "Коричневий шум";
 "settings.audioeffects.analogmodeling.title" = "Аналогове моделювання";
 "settings.audioeffects.autoeq.error.cache_read" = "Не вдалося прочитати збережений список";
 "settings.audioeffects.autoeq.error.empty_list" = "У списку AutoEq немає навушників";
@@ -3775,6 +3785,10 @@
 "settings.sponsorblock.respect_note" = "Питати перед пропуском, коли ви перемотуєте або відновлюєте всередині сегмента.";
 "settings.sponsorblock.rules" = "Правила відтворення";
 "settings.sponsorblock.saved" = "Збережено часу";
+"settings.trim_silence.section" = "Подкасти";
+"settings.trim_silence.title" = "Скорочувати паузи";
+"settings.trim_silence.subtitle" = "Скорочує довгі паузи в подкастах і аудіокнижках. На музику не впливає.";
+"settings.trim_silence.saved" = "Заощаджено на паузах";
 "settings.sponsorblock.seconds" = "%.0f с";
 "settings.sponsorblock.selfpromo" = "Самопромо";
 "settings.sponsorblock.server" = "Сервер SponsorBlock";

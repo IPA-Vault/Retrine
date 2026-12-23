@@ -791,6 +791,16 @@
 
 "settings.audioeffects.amount.title" = "Интенсивность";
 "settings.audioeffects.analogmodeling.subtitle" = "Тёплое звучание лампового усилителя";
+"settings.audioeffects.ambient.title" = "Фоновые звуки";
+"settings.audioeffects.ambient.subtitle" = "Дождь, волны, ветер или шум на фоне музыки";
+"settings.audioeffects.ambient.sound" = "Звук";
+"settings.audioeffects.ambient.level" = "Громкость";
+"settings.audioeffects.ambient.rain" = "Дождь";
+"settings.audioeffects.ambient.waves" = "Волны";
+"settings.audioeffects.ambient.wind" = "Ветер";
+"settings.audioeffects.ambient.white" = "Белый шум";
+"settings.audioeffects.ambient.pink" = "Розовый шум";
+"settings.audioeffects.ambient.brown" = "Коричневый шум";
 "settings.audioeffects.analogmodeling.title" = "Аналоговое моделирование";
 "settings.audioeffects.autoeq.error.cache_read" = "Не удалось прочитать сохранённый список";
 "settings.audioeffects.autoeq.error.empty_list" = "В списке AutoEq нет наушников";
@@ -3834,6 +3844,10 @@
 "settings.sponsorblock.respect_note" = "Спрашивать перед пропуском, если вы сами перемотали внутрь фрагмента или возобновили в нём воспроизведение.";
 "settings.sponsorblock.rules" = "Правила воспроизведения";
 "settings.sponsorblock.saved" = "Сэкономлено времени";
+"settings.trim_silence.section" = "Подкасты";
+"settings.trim_silence.title" = "Сокращать паузы";
+"settings.trim_silence.subtitle" = "Сокращает длинные паузы в подкастах и аудиокнигах. На музыку не влияет.";
+"settings.trim_silence.saved" = "Сэкономлено на паузах";
 "settings.sponsorblock.seconds" = "%.0f с";
 "settings.sponsorblock.selfpromo" = "Самореклама";
 "settings.sponsorblock.server" = "Сервер SponsorBlock";

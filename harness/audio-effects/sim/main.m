@@ -18,6 +18,7 @@
 #import "../../harness-wait.h"
 #import "Shared/AudioEffects/AudioEffects.h"
 #import "Shared/AudioEffects/AudioEffectsPresets.h"
+#import "Shared/Player/SpeedPitch.h"
 
 // No songs are kept here: exercise the real audio chain without the per-song persistence owner.
 void SGSpeedPitchSongValuesChanged(NSString *control) {}
@@ -62,6 +63,7 @@ static ProbeCall sg_calls[2][kProbeCalls];
 static atomic_uint sg_callCount[2];
 static atomic_uint_fast64_t sg_outputFrames[2], sg_tailFrame;
 static atomic_int sg_tailResult;
+static atomic_int sg_musicAlone;
 
 static OSStatus probe(void *refCon, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *timestamp, UInt32 bus,
                       UInt32 frames, AudioBufferList *data) {
@@ -86,6 +88,15 @@ static OSStatus probe(void *refCon, AudioUnitRenderActionFlags *flags, const Aud
         BOOL ringing = (prev.left + left / frames) / 2 > 1e-8 || (prev.right + right / frames) / 2 > 1e-8;
         atomic_store(&sg_tailResult, ringing ? 1 : -1);
     }
+    if (!which && SGPlayerBeginProcessing(SGPlayerMusicOutput())) {
+        static float alone[4096];
+        BOOL given = frames <= 4096 && SGAudioMusicAlone(timestamp->mHostTime, alone, frames);
+        float most = 0;
+        for (UInt32 i = 0; given && i < frames; i++) most = fmaxf(most, fabsf(alone[i]));
+        atomic_store(&sg_musicAlone, !given ? -1 : most > 0 ? 1 : 0);
+        SGPlayerEndProcessing();
+    }
+    for (UInt32 b = 0; b < data->mNumberBuffers; b++) memset(data->mBuffers[b].mData, 0, data->mBuffers[b].mDataByteSize);
     return noErr;
 }
 
@@ -149,7 +160,8 @@ static void reportReader(double wantLeft, double wantRight) {
     unsigned n = atomic_load(&sg_readerCalls), count = 0;
     double sum = 0;
     for (unsigned i = 0; i < 8 && i < n; i++, count++) sum += sg_readerLevels[(n - 1 - i) % kProbeCalls];
-    double got = count ? 10 * log10(sum / count + 1e-20) : -200, want = MAX(wantLeft, wantRight) - 6.02;
+    double got = count ? 10 * log10(sum / count + 1e-20) : -200;
+    double want = 10 * log10((pow(10, wantLeft / 10) + pow(10, wantRight / 10)) / 4);
     BOOL ok = count && (want < -150 ? got < -150 : fabs(got - want) < 0.6);
     if (!ok) sg_failures++;
     NSLog(@"[harness] %@        the reader: %6.1f dB (want %.1f) at %llu Hz, %u calls", ok ? @"  ok  " : @"FAILED", got, want,
@@ -170,7 +182,7 @@ static AudioUnit make(OSType type, OSType subType) {
 }
 
 static void check(OSStatus status, const char *what) {
-    if (status) NSLog(@"[harness] %s failed: %d", what, (int)status);
+    if (status) HARNESS_FAIL(@"%s failed: %d", what, (int)status);
 }
 
 @interface SGDSPHarnessDelegate : UIResponder <UIApplicationDelegate>
@@ -203,8 +215,10 @@ static void check(OSStatus status, const char *what) {
     AudioUnit units[] = {_converter, _mixer, _output};
     for (int i = 0; i < 3; i++) check(AudioUnitSetProperty(units[i], kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &slice, sizeof slice), "slice");
     for (int i = 0; i < 3; i++) check(AudioUnitInitialize(units[i]), "initialize");
+    atomic_store(&sg_mute, true);
     check(AudioOutputUnitStart(_output), "start");
     check(AudioUnitAddRenderNotify(_output, probe, (void *)0), "probe");
+    atomic_store(&sg_mute, false);
     [self logScopes];
 }
 
@@ -228,8 +242,10 @@ static void check(OSStatus status, const char *what) {
     UInt32 slice = 4096;
     for (int i = 0; i < 3; i++) check(AudioUnitSetProperty(units[i], kAudioUnitProperty_MaximumFramesPerSlice, kAudioUnitScope_Global, 0, &slice, sizeof slice), "slice");
     for (int i = 0; i < 3; i++) check(AudioUnitInitialize(units[i]), "initialize");
+    atomic_store(&sg_mute, true);
     check(AudioOutputUnitStart(_secondOutput), "start");
     check(AudioUnitAddRenderNotify(_secondOutput, probe, (void *)1), "probe");
+    atomic_store(&sg_mute, false);
 }
 
 // What the client format is and what the notify gets: the output scope, the hardware's.
@@ -270,8 +286,10 @@ static void check(OSStatus status, const char *what) {
     check(AudioUnitSetProperty(_output, kAudioUnitProperty_MakeConnection, kAudioUnitScope_Input, 0, &toOutput, sizeof toOutput), "connect output");
     check(AudioUnitInitialize(_converter), "initialize converter");
     check(AudioUnitInitialize(_output), "initialize output");
+    atomic_store(&sg_mute, true);
     check(AudioOutputUnitStart(_output), "start");
     check(AudioUnitAddRenderNotify(_output, probe, (void *)0), "probe");
+    atomic_store(&sg_mute, false);
     [self logScopes];
 }
 
@@ -353,6 +371,7 @@ static void check(OSStatus status, const char *what) {
         return YES;
     }
     double sine = 20 * log10(kAmplitude / M_SQRT2), nothing = -200, any = NAN;
+    double white = 20 * log10(0.107 / sqrt(3));
     NSLog(@"[harness] the sine's level is %.1f dB RMS in the left channel", sine);
     SGDSPSetSwitch(SGKeyDSP, NO);
     SGAudioSetOutputReader(reader);
@@ -426,7 +445,23 @@ static void check(OSStatus status, const char *what) {
         }, @(any), @(any)],
         @[@"the source goes silent, the reverb rings out", ^{ atomic_store(&sg_mute, true); }, @(any), @(any)],
         @[@"reverb off, silent: silence", ^{ SGDSPSetSwitch(SGKeyDSPReverb, NO); }, @(nothing), @(nothing)],
+        @[@"ambient over flagged silence", ^{
+            SGDSPSetNumber(SGKeyDSPAmbientSound, 3);
+            SGDSPSetNumber(SGKeyDSPAmbientLevel, 100);
+            SGDSPSetSwitch(SGKeyDSPAmbient, YES);
+        }, @(white), @(white)],
+        @[@"sleep fade includes ambient", ^{
+            HARNESS_CHECK(atomic_load(&sg_musicAlone) == 0);
+            SGPlayerSetGain(0);
+        }, @(nothing), @(nothing)],
+        @[@"ambient at half level", ^{
+            SGPlayerSetGain(1);
+            SGDSPSetNumber(SGKeyDSPAmbientLevel, 50);
+        }, @(white - 12.04), @(white - 12.04)],
+        @[@"music under ambient", ^{ atomic_store(&sg_mute, false); }, @(any), @(any)],
         @[@"a convolver file not in the library", ^{
+            HARNESS_CHECK(atomic_load(&sg_musicAlone) == 1);
+            SGDSPSetSwitch(SGKeyDSPAmbient, NO);
             atomic_store(&sg_mute, false);
             SGDSPSetString(SGKeyDSPConvolverFile, @"missing.wav");
             SGDSPSetSwitch(SGKeyDSPConvolver, YES);
@@ -444,9 +479,6 @@ static void check(OSStatus status, const char *what) {
         @[@"a 44.1 kHz float chain started beside it", ^{ [self startSecondChainAt:44100]; }, @(sine), @(nothing), @(nothing), @(sine)],
         @[@"44.1 kHz chain stopped: back on the 16-bit one", ^{
             check(AudioOutputUnitStop(self->_secondOutput), "stop");
-            // The effects' notify went back on after the probe; the probe goes after it again, to read what it left.
-            AudioUnitRemoveRenderNotify(self->_output, probe, (void *)0);
-            check(AudioUnitAddRenderNotify(self->_output, probe, (void *)0), "probe");
         }, @(nothing), @(sine)],
         @[@"master off again", ^{ SGDSPSetSwitch(SGKeyDSP, NO); }, @(sine), @(nothing)],
     ];

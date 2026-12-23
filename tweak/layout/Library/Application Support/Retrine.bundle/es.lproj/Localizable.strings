@@ -791,6 +791,16 @@
 
 "settings.audioeffects.amount.title" = "Cantidad";
 "settings.audioeffects.analogmodeling.subtitle" = "Calidez de amplificador de válvulas";
+"settings.audioeffects.ambient.title" = "Sonido ambiental";
+"settings.audioeffects.ambient.subtitle" = "Lluvia, olas, viento o ruido de fondo mientras escuchas música";
+"settings.audioeffects.ambient.sound" = "Sonido";
+"settings.audioeffects.ambient.level" = "Volumen";
+"settings.audioeffects.ambient.rain" = "Lluvia";
+"settings.audioeffects.ambient.waves" = "Olas";
+"settings.audioeffects.ambient.wind" = "Viento";
+"settings.audioeffects.ambient.white" = "Ruido blanco";
+"settings.audioeffects.ambient.pink" = "Ruido rosa";
+"settings.audioeffects.ambient.brown" = "Ruido marrón";
 "settings.audioeffects.analogmodeling.title" = "Modelado analógico";
 "settings.audioeffects.autoeq.error.cache_read" = "No se pudo leer la lista guardada";
 "settings.audioeffects.autoeq.error.empty_list" = "La lista de AutoEq no tiene auriculares";
@@ -3830,6 +3840,10 @@
 "settings.sponsorblock.respect_note" = "Pregunta antes de omitir cuando avanzas o reanudas dentro de un segmento.";
 "settings.sponsorblock.rules" = "Reglas de reproducción";
 "settings.sponsorblock.saved" = "Tiempo ahorrado";
+"settings.trim_silence.section" = "Pódcasts";
+"settings.trim_silence.title" = "Recortar silencios";
+"settings.trim_silence.subtitle" = "Acorta las pausas largas en pódcasts y audiolibros. No afecta a la música.";
+"settings.trim_silence.saved" = "Tiempo ahorrado al recortar";
 "settings.sponsorblock.seconds" = "%.0f s";
 "settings.sponsorblock.selfpromo" = "Autopromoción";
 "settings.sponsorblock.server" = "Servidor de SponsorBlock";

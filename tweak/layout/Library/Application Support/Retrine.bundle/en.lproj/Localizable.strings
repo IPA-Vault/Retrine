@@ -856,6 +856,16 @@
 "settings.artwork_clear.failed" = "Some files couldn't be removed.";
 "settings.artwork_clear.title" = "Clear Downloaded Covers and Artist Photos";
 
+"settings.audioeffects.ambient.brown" = "Brown noise";
+"settings.audioeffects.ambient.level" = "Level";
+"settings.audioeffects.ambient.pink" = "Pink noise";
+"settings.audioeffects.ambient.rain" = "Rain";
+"settings.audioeffects.ambient.sound" = "Sound";
+"settings.audioeffects.ambient.subtitle" = "Rain, waves, wind or noise under the music";
+"settings.audioeffects.ambient.title" = "Ambient sound";
+"settings.audioeffects.ambient.waves" = "Waves";
+"settings.audioeffects.ambient.white" = "White noise";
+"settings.audioeffects.ambient.wind" = "Wind";
 "settings.audioeffects.amount.title" = "Amount";
 "settings.audioeffects.analogmodeling.subtitle" = "Tube amplifier warmth";
 "settings.audioeffects.analogmodeling.title" = "Analog modeling";
@@ -4369,6 +4379,11 @@
 "settings.translation.titles.title" = "Translate song titles";
 "settings.translation.translateanysong.subtitle" = "The lyrics' translate menu for songs that already read as your language";
 "settings.translation.translateanysong.title" = "Translate any song";
+
+"settings.trim_silence.saved" = "Time saved by trimming";
+"settings.trim_silence.section" = "Podcasts";
+"settings.trim_silence.subtitle" = "Shorten long pauses in podcasts and audiobooks. Music is unchanged.";
+"settings.trim_silence.title" = "Trim silence";
 
 "settings.vibrations.alert.missing.message" = "iOS plays Music Haptics only for apps that say they support it, and only Retrine's IPA build writes that into Spotify. This Spotify was put together another way, such as with Retrine's .deb injected by hand, so the vibrations stop when Spotify leaves the screen. Music Haptics above still works while Spotify is open. Build the IPA with Retrine to get both.";
 "settings.vibrations.alert.missing.title" = "In the Background is missing";

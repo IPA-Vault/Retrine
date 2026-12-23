@@ -713,6 +713,16 @@
 
 "settings.audioeffects.amount.title" = "Mức độ";
 "settings.audioeffects.analogmodeling.subtitle" = "Độ ấm của ampli đèn";
+"settings.audioeffects.ambient.title" = "Âm thanh nền";
+"settings.audioeffects.ambient.subtitle" = "Nghe tiếng mưa, sóng biển, gió hoặc tiếng ồn nền cùng với nhạc";
+"settings.audioeffects.ambient.sound" = "Âm thanh";
+"settings.audioeffects.ambient.level" = "Âm lượng";
+"settings.audioeffects.ambient.rain" = "Tiếng mưa";
+"settings.audioeffects.ambient.waves" = "Tiếng sóng biển";
+"settings.audioeffects.ambient.wind" = "Tiếng gió";
+"settings.audioeffects.ambient.white" = "Tiếng ồn trắng";
+"settings.audioeffects.ambient.pink" = "Tiếng ồn hồng";
+"settings.audioeffects.ambient.brown" = "Tiếng ồn nâu";
 "settings.audioeffects.analogmodeling.title" = "Mô phỏng Analog";
 "settings.audioeffects.autoeq.error.cache_read" = "Không thể đọc danh sách đã lưu";
 "settings.audioeffects.autoeq.error.empty_list" = "Danh sách của AutoEq không có tai nghe nào";
@@ -3752,6 +3762,10 @@
 "settings.sponsorblock.respect_note" = "Hỏi trước khi bỏ qua nếu bạn tua hoặc tiếp tục phát bên trong một đoạn.";
 "settings.sponsorblock.rules" = "Quy tắc phát";
 "settings.sponsorblock.saved" = "Thời gian tiết kiệm";
+"settings.trim_silence.section" = "Podcast";
+"settings.trim_silence.title" = "Rút ngắn khoảng lặng";
+"settings.trim_silence.subtitle" = "Rút ngắn những khoảng lặng dài trong podcast và sách nói. Không ảnh hưởng đến nhạc.";
+"settings.trim_silence.saved" = "Thời gian tiết kiệm nhờ rút ngắn";
 "settings.sponsorblock.seconds" = "%.0f giây";
 "settings.sponsorblock.selfpromo" = "Tự quảng bá";
 "settings.sponsorblock.server" = "Máy chủ SponsorBlock";

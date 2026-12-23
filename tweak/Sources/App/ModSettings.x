@@ -283,7 +283,9 @@ static UIViewController *modSettingsPage(void) {
     sing.value = ^NSString *{ return SGSingSummary(); };
     SGModRow *audioEffects = foundBy(pageRow(SGL(@"settings.main.audio_effects.title", @"Audio effects"), @"slider.vertical.3", UIColor.systemRedColor, ^UIViewController *{ return SGDSPSettingsPage(); }),
                                      namedFor(@"audioeffects"),
-                                     SGL(@"settings.search.audio_effects.keywords", @"equalizer eq bass treble crossfeed reverb compressor limiter"));
+                                     [@[SGL(@"settings.search.audio_effects.keywords", @"equalizer eq bass treble crossfeed reverb compressor limiter"),
+                                        SGL(@"settings.audioeffects.ambient.title", @"Ambient sound"), [SGDSPAmbientSoundNames() componentsJoinedByString:@" "]]
+                                         componentsJoinedByString:@" "]);
     audioEffects.value = ^NSString *{ return SGDSPSummary(); };
     // AutoMix sets Spotify's own Automix and Crossfade, which its player does under either look.
     SGModRow *autoMix = foundBy(pageRow(SGL(@"settings.main.automix.title", @"AutoMix"), @"arrow.triangle.merge", SGColorRGB(0xF05D6C), ^UIViewController *{ return SGAutoMixSettingsPage(); }),

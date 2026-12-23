@@ -791,6 +791,16 @@
 
 "settings.audioeffects.amount.title" = "强度";
 "settings.audioeffects.analogmodeling.subtitle" = "电子管放大器的温暖音色";
+"settings.audioeffects.ambient.title" = "环境音";
+"settings.audioeffects.ambient.subtitle" = "在音乐中加入雨声、海浪声、风声或噪声作为背景音";
+"settings.audioeffects.ambient.sound" = "声音";
+"settings.audioeffects.ambient.level" = "音量";
+"settings.audioeffects.ambient.rain" = "雨声";
+"settings.audioeffects.ambient.waves" = "海浪声";
+"settings.audioeffects.ambient.wind" = "风声";
+"settings.audioeffects.ambient.white" = "白噪声";
+"settings.audioeffects.ambient.pink" = "粉红噪声";
+"settings.audioeffects.ambient.brown" = "棕色噪声";
 "settings.audioeffects.analogmodeling.title" = "模拟建模";
 "settings.audioeffects.autoeq.error.cache_read" = "无法读取已保存的列表";
 "settings.audioeffects.autoeq.error.empty_list" = "AutoEq 列表中没有耳机";
@@ -3830,6 +3840,10 @@
 "settings.sponsorblock.respect_note" = "在片段内拖动进度或恢复播放时，跳过前先询问。";
 "settings.sponsorblock.rules" = "播放规则";
 "settings.sponsorblock.saved" = "节省的时间";
+"settings.trim_silence.section" = "播客";
+"settings.trim_silence.title" = "缩短静音时段";
+"settings.trim_silence.subtitle" = "缩短播客和有声书中的长时间停顿，不影响音乐。";
+"settings.trim_silence.saved" = "缩短静音时段节省的时间";
 "settings.sponsorblock.seconds" = "%.0f 秒";
 "settings.sponsorblock.selfpromo" = "自我推广";
 "settings.sponsorblock.server" = "SponsorBlock 服务器";

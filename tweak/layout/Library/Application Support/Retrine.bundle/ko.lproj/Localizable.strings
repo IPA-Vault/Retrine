@@ -113,6 +113,10 @@
 "settings.sponsorblock.stats" = "통계";
 "settings.sponsorblock.count" = "건너뛴 횟수";
 "settings.sponsorblock.saved" = "절약한 시간";
+"settings.trim_silence.section" = "팟캐스트";
+"settings.trim_silence.title" = "무음 구간 줄이기";
+"settings.trim_silence.subtitle" = "팟캐스트와 오디오북의 긴 침묵을 줄입니다. 음악에는 적용되지 않습니다.";
+"settings.trim_silence.saved" = "무음을 줄여 절약한 시간";
 "settings.sponsorblock.reset" = "통계 초기화";
 "settings.sponsorblock.prompt" = "이 팟캐스트 구간을 건너뛸까요?";
 "settings.sponsorblock.skip" = "건너뛰기";
@@ -826,6 +830,16 @@
 
 "settings.audioeffects.amount.title" = "세기";
 "settings.audioeffects.analogmodeling.subtitle" = "진공관 앰프의 따뜻한 음색";
+"settings.audioeffects.ambient.title" = "배경음";
+"settings.audioeffects.ambient.subtitle" = "음악 아래에 깔리는 빗소리, 파도, 바람 또는 노이즈";
+"settings.audioeffects.ambient.sound" = "소리";
+"settings.audioeffects.ambient.level" = "음량";
+"settings.audioeffects.ambient.rain" = "빗소리";
+"settings.audioeffects.ambient.waves" = "파도 소리";
+"settings.audioeffects.ambient.wind" = "바람 소리";
+"settings.audioeffects.ambient.white" = "화이트 노이즈";
+"settings.audioeffects.ambient.pink" = "핑크 노이즈";
+"settings.audioeffects.ambient.brown" = "브라운 노이즈";
 "settings.audioeffects.analogmodeling.title" = "아날로그 모델링";
 "settings.audioeffects.autoeq.error.cache_read" = "저장된 목록을 읽을 수 없습니다";
 "settings.audioeffects.autoeq.error.empty_list" = "AutoEq 목록에 헤드폰이 없습니다";
