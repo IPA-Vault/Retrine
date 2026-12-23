@@ -1779,7 +1779,7 @@ static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, UIView *headerItem
     UIFont *font = !measureBeside && SGFlag(SGRKeyAlbumGenre, NO) ?
         SGCategoryCappedFont(UIFontTextStyleCaption1, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge) : nil;
     if (show) [info showTitle:*album creator:*artist length:(*parts).count ? [*parts componentsJoinedByString:@" "] : nil about:nil];
-    else displayAlbumInfo(info, page, *album, *artist, *parts, font, header.bounds.size.width - 2 * kHeaderSide);
+    else displayAlbumInfo(info, page, *album, *artist, *parts, font, SGRHeaderTextWidth(header.bounds.size.width));
     SGRBindAlbumLogo(info, albumURI, *album, *artist);
     // The line as it reads, without the accessibility label to fall back on: no line, no row loses its artist.
     SGRAlbumSetArtist(page, line);
@@ -2094,7 +2094,7 @@ static void applyHeader(UIView *header, UIView *page) {
         UIFont *preferred = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1 compatibleWithTraitCollection:header.traitCollection];
         UIFont *font = info.sgr_coverBeside ? [UIFont systemFontOfSize:preferred.pointSize weight:UIFontWeightSemibold] :
             SGCategoryCappedFont(UIFontTextStyleCaption1, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge);
-        CGFloat width = info.sgr_coverBeside ? info.bounds.size.width : available.size.width;
+        CGFloat width = info.sgr_coverBeside ? info.bounds.size.width : SGRHeaderTextWidth(size.width);
         displayAlbumInfo(info, page, album, artist, parts, font, width);
     }
     CGFloat artworkAspect = 0;

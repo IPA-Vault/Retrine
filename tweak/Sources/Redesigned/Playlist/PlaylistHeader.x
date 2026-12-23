@@ -655,7 +655,8 @@ static void applyHero(UIView *layout, UIView *cover, UIView *plane, UIView *bloc
     CGRect frame = hero.besideFrame;
     BOOL requestedCard = CGRectIsEmpty(frame) && !SGRPageFullCover(SGRKeyPlaylistFullCover) &&
         [cover.accessibilityIdentifier isEqualToString:@"Components.Header.UI.ArtworkImage"];
-    hero.autoresizingMask = CGRectIsEmpty(frame) ? UIViewAutoresizingFlexibleHeight : UIViewAutoresizingNone;
+    hero.autoresizingMask = CGRectIsEmpty(frame) ? UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight
+                                                  : UIViewAutoresizingNone;
     if (CGRectIsEmpty(frame)) {
         // Grow-only: a stacked header still loading puts the block higher than it ends up.
         CGFloat height = [objc_getAssociatedObject(hero, &kHeroHeightKey) doubleValue];
@@ -981,7 +982,7 @@ static void showPlaylist(SGRPlaylistHeaderInfo *info, UIView *block, UIView *roo
         body = info.plainDescription;
     }
     if (artistPage) [info showTitle:title creator:name length:length about:body];
-    else showDetails(info, title, name, length, body, root.bounds.size.width - 2 * 20);
+    else showDetails(info, title, name, length, body, SGRHeaderTextWidth(root.bounds.size.width));
 
     BOOL own = modelFlag(model, @"isOwnedBySelf", YES) || liked;
     UIView *shuffle = SGRFindByIdentifier(block, @"Components.UI.ShuffleButton", &kShuffleKey);

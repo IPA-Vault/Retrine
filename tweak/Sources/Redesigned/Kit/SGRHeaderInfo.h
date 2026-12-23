@@ -20,6 +20,9 @@
 
 extern const CGFloat SGRHeaderInfoBottom;     // 14, under the content
 extern const CGFloat SGRHeaderInfoTitleRise;  // 56, of the content over the picture
+// The width of the text in a header `width` wide, its cover above it: 20pt in from the edges, and on an iPad from the
+// edges of the column the songs stand in.
+CGFloat SGRHeaderTextWidth(CGFloat width);
 BOOL SGRHeroCoversStatusBar(UIView *hero);
 
 // Independent header layouts; an album's animated cover still fills the hero in Card mode.

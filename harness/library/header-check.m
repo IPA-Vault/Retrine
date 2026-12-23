@@ -276,8 +276,80 @@ static void corners(BOOL rtl) {
     }
 }
 
+// As the tweak's hooks do: from a constructor, keeping the implementation the hook replaced.
+static IMP cellLayout;
+__attribute__((constructor)) static void hookCell(void) {
+    cellLayout = class_getMethodImplementation(UICollectionViewCell.class, @selector(layoutSubviews));
+}
+
+static char collapsedKey;
+@interface HookedCell : UICollectionViewCell
+@property NSUInteger passes;
+@property CGRect native;   // the content as UIKit's pass left it
+@end
+@implementation HookedCell
+- (void)layoutSubviews {
+    ((void (*)(id, SEL))cellLayout)(self, @selector(layoutSubviews));
+    self.passes++;
+    self.native = self.contentView.frame;
+    NSNumber *natural = objc_getAssociatedObject(self, &collapsedKey);
+    if (natural) SGRCollapseCell(self, natural.doubleValue, &collapsedKey);
+}
+- (void)pass {
+    self.passes = 0;
+    [self setNeedsLayout];
+    [self layoutIfNeeded];
+    HARNESS_CHECK(self.passes == 1);
+}
+@end
+
+static void heldCell(void) {
+    HookedCell *cell = [[HookedCell alloc] initWithFrame:CGRectMake(0, 0, 320, 0)];
+    SGRCollapseCell(cell, 84, &collapsedKey);
+    [cell pass];
+    HARNESS_CHECK(CGRectEqualToRect(cell.native, CGRectMake(0, 0, 320, 84)));
+
+    cell.frame = CGRectMake(0, 0, 500, 0);
+    [cell pass];
+    HARNESS_CHECK(CGRectEqualToRect(cell.native, CGRectMake(0, 0, 500, 0)));
+    HARNESS_CHECK(CGRectEqualToRect(cell.contentView.frame, CGRectMake(0, 0, 500, 84)));
+    [cell pass];
+    HARNESS_CHECK(CGRectEqualToRect(cell.native, CGRectMake(0, 0, 500, 84)));
+
+    SGRRestoreCell(cell, &collapsedKey);
+    cell.contentView.frame = CGRectMake(0, 0, 500, 84);
+    [cell pass];
+    HARNESS_CHECK(CGRectEqualToRect(cell.contentView.frame, CGRectMake(0, 0, 500, 0)));
+    puts("PASS collapsed cell: content in place kept from UIKit's pass, hooks run, resized and restored cells filled");
+}
+
+static void headerColumn(void) {
+    const struct { CGFloat page, x, width; } pages[] = {
+        {320, 20, 280}, {393, 20, 353}, {440, 20, 400}, {672, 20, 632}, {834, 101, 632}, {1194, 281, 632},
+    };
+    for (NSUInteger i = 0; i < sizeof(pages) / sizeof(*pages); i++) {
+        for (NSNumber *rtl in @[@NO, @YES]) {
+            SGRHeaderInfo *info = [[SGRHeaderInfo alloc] initWithFrame:CGRectMake(0, 0, pages[i].page, 500)];
+            info.semanticContentAttribute = rtl.boolValue ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+            [info showTitle:@"Title" creator:nil length:@"Length" about:@"About"];
+            [info layoutIfNeeded];
+            NSUInteger shown = 0;
+            for (UILabel *label in info.subviews) {
+                if (![label isKindOfClass:UILabel.class] || label.hidden) continue;
+                shown++;
+                if (label.frame.origin.x != pages[i].x || label.frame.size.width != pages[i].width)
+                    HARNESS_FAIL(@"%@ on a %.0fpt page at %@", label.text, pages[i].page, NSStringFromCGRect(label.frame));
+            }
+            HARNESS_CHECK(shown == 3);
+        }
+    }
+    puts("PASS header text: 20 pt in on phones, in the songs' column on iPads");
+}
+
 int main(void) {
     @autoreleasepool {
+        heldCell();
+        headerColumn();
         retiredControl();
         for (NSNumber *direction in @[@NO, @YES]) {
             BOOL rtl = direction.boolValue;

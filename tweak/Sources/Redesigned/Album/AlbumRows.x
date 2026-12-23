@@ -1521,17 +1521,13 @@ static void restoreTrackFit(UICollectionViewCell *cell) {
     objc_setAssociatedObject(cell, &kTrackFitKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     restoreTrackShifts(fit);
     for (UIView *view in fit.unclipped) view.clipsToBounds = YES;
-    cell.contentView.autoresizingMask = fit.resizing;
-    cell.contentView.frame = cell.bounds;
+    SGRReleaseContent(cell, fit.resizing);
     cell.clipsToBounds = fit.clipped;
 }
 
 static void placeTrack(UICollectionViewCell *cell, SGRAlbumTrackFit *fit) {
-    UIView *content = cell.contentView;
-    content.autoresizingMask &= ~UIViewAutoresizingFlexibleHeight;
     cell.clipsToBounds = YES;
-    CGRect frame = CGRectMake(0, (cell.bounds.size.height - fit.natural.height) / 2, cell.bounds.size.width, fit.natural.height);
-    if (!CGRectEqualToRect(content.frame, frame)) content.frame = frame;
+    SGRHoldContent(cell, CGRectMake(0, (cell.bounds.size.height - fit.natural.height) / 2, cell.bounds.size.width, fit.natural.height));
 }
 
 static SGRAlbumTrackFit *startTrackFit(UICollectionViewCell *cell, CGSize natural) {

@@ -54,6 +54,10 @@ static BOOL accentPlay(void) {
 
 // The text kSide in from the edges; Play at least kPlayWidth wide, the Music app's; the gaps between.
 static const CGFloat kSide = 20, kPlayWidth = 148, kRowSpacing = 16, kRowAbove = 16, kAboutAbove = 14;
+// The songs under a header stand in a column this wide in the middle of an iPad's page, wider than any phone.
+static const CGFloat kSongColumn = 672;
+static CGFloat insetOf(CGFloat width) { return kSide + MAX(0, round((width - kSongColumn) / 2)); }
+CGFloat SGRHeaderTextWidth(CGFloat width) { return MAX(0, width - 2 * insetOf(width)); }
 // Round Play: the row as tall as the circle, the Music app's artist Play, and the round buttons either side this far off it.
 static const CGFloat kRoundRow = 72, kRoundSpacing = 20;
 // The pinned top bar under the top safe area, how far past its line the content goes before it is clipped, and how
@@ -686,7 +690,7 @@ static UIView *fullBleedBehind(UIView *info) {
     } else if (!_showingLogo) _logoPixels.image = nil;
     [self setNeedsLayout];
     if (_titleGeometryChanged) _titleGeometryChanged();
-    [self sgr_presentLogo:[self sgr_logoAt:self.bounds.size.width - (_beside ? 0 : 2*kSide)] animated:YES];
+    [self sgr_presentLogo:[self sgr_logoAt:[self sgr_textWidth:self.bounds.size.width]] animated:YES];
 }
 
 - (void)sgr_presentLogo:(BOOL)show animated:(BOOL)animated {
@@ -1165,10 +1169,12 @@ static UIView *fullBleedBehind(UIView *info) {
     return [self sgr_textAboveRow:text] + [self sgr_heightFromRow:text];
 }
 
-static CGFloat stackedTextWidth(CGFloat width) { return MAX(0, width - 2 * kSide); }
+- (CGFloat)sgr_textWidth:(CGFloat)width {
+    return _beside ? MAX(0, width) : SGRHeaderTextWidth(width);
+}
 
 - (SGRHeaderPlacement)stackedPlacementForSize:(CGSize)size pinnedTop:(CGFloat)pinnedTop {
-    CGFloat text = stackedTextWidth(size.width);
+    CGFloat text = SGRHeaderTextWidth(size.width);
     CGFloat above = [self sgr_textAboveRow:text], content = above + [self sgr_heightFromRow:text];
     CGFloat top = round(pinnedTop > 0 && pinnedTop + content <= size.height
                         ? pinnedTop : size.height - SGRHeaderInfoBottom - content);
@@ -1176,15 +1182,15 @@ static CGFloat stackedTextWidth(CGFloat width) { return MAX(0, width - 2 * kSide
 }
 
 - (CGFloat)contentHeightForWidth:(CGFloat)width {
-    return _beside ? [self sgr_contentHeightForTextWidth:MAX(0, width)] : [self stackedContentHeightForWidth:width];
+    return [self sgr_contentHeightForTextWidth:[self sgr_textWidth:width]];
 }
 
 - (CGFloat)stackedContentHeightForWidth:(CGFloat)width {
-    return [self sgr_contentHeightForTextWidth:stackedTextWidth(width)];
+    return [self sgr_contentHeightForTextWidth:SGRHeaderTextWidth(width)];
 }
 
 - (CGFloat)titleHeightForWidth:(CGFloat)width {
-    return ceil([self sgr_sizeOf:_title width:MAX(0, width - 2 * (_beside ? 0 : kSide))].height);
+    return ceil([self sgr_sizeOf:_title width:[self sgr_textWidth:width]].height);
 }
 
 // The first placement, from the zero frame the info is made with, and the first layout of what is in it join no
@@ -1227,7 +1233,7 @@ static CGFloat stackedTextWidth(CGFloat width) { return MAX(0, width - 2 * kSide
 }
 
 - (void)sgr_layout {
-    CGFloat width = self.bounds.size.width, inset = _beside ? 0 : kSide, text = MAX(0, width - 2 * inset);
+    CGFloat width = self.bounds.size.width, inset = _beside ? 0 : insetOf(width), text = [self sgr_textWidth:width];
     [self sgr_presentLogo:[self sgr_logoAt:text] animated:NO];
     BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     NSTextAlignment leading = rtl ? NSTextAlignmentRight : NSTextAlignmentLeft;
@@ -1298,9 +1304,9 @@ static CGFloat stackedTextWidth(CGFloat width) { return MAX(0, width - 2 * kSide
     // the cover the row was fitted before the cover was given its column (-sgr_coverBesideIn:...).
     CGFloat playWidth = MAX(kPlayWidth, [_play sgr_width]);
     CGFloat flank = _shuffle.hidden && _trailing.hidden ? 0 : row + kRowSpacing;
-    BOOL narrow = !_roundPlay && !_beside && playWidth > width - 2 * (kSide + flank);
+    BOOL narrow = !_roundPlay && !_beside && playWidth > text - 2 * flank;
     if (_showActions && narrow) {
-        playWidth = MAX(row, width - 2 * (kSide + flank));
+        playWidth = MAX(row, text - 2 * flank);
         narrow = NO;
     }
     if (_play.round != (_roundPlay || narrow)) _play.round = _roundPlay || narrow;
