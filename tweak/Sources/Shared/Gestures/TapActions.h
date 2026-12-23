@@ -22,6 +22,7 @@ typedef NS_ENUM(NSInteger, SGTapAction) {
 // The places set, as dictionaries: "place", and "double" and "hold" with an action's number.
 #define SGKeyTapActions @"spotifyglass.taps"
 
+NSUInteger SGTapActionsGeneration(void);
 // The action set for a place, 0 for none. A hold on Home is none: it opens Retrine settings. So is one that does not
 // apply now: lyrics in the native look.
 NSInteger SGTapActionOf(NSString *place, SGTapKind kind);

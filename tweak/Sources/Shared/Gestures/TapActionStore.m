@@ -1,6 +1,6 @@
 // Which action each place has, and the wait that tells one tap from two.
 #import "Core/SGLocalize.h"
-#import "Core/SGPrefs.h"
+#import <stdatomic.h>
 #import "Core/SGUIMode.h"
 #import "TapActions.h"
 #import "Shared/Navigation/StartPage.h"
@@ -35,11 +35,22 @@ static NSArray<NSDictionary *> *parsed(void) {
     return entries;
 }
 
-// Kept until the defaults change, as every pass of a bar asks.
+// Only the generation crosses threads. Invalidate on the writer without consulting another defaults observer.
+NSUInteger SGTapActionsGeneration(void) {
+    static _Atomic NSUInteger generation;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil
+                                                    usingBlock:^(NSNotification *note) { generation++; }];
+    });
+    return generation;
+}
+
+// Tag the result with the generation before the read so a racing write invalidates it too.
 static NSArray<NSDictionary *> *stored(void) {
     static NSArray<NSDictionary *> *kept;
     static NSUInteger keptOf;
-    NSUInteger generation = SGPrefsGeneration();
+    NSUInteger generation = SGTapActionsGeneration();
     if (kept && keptOf == generation) return kept;
     kept = parsed();
     keptOf = generation;
@@ -78,7 +89,6 @@ void SGSetTapAction(NSString *place, SGTapKind kind, NSInteger action) {
     if (mine.count > 1) [entries addObject:mine];
     if (entries.count) [NSUserDefaults.standardUserDefaults setObject:entries forKey:SGKeyTapActions];
     else [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeyTapActions];
-    SGPrefsChanged();
 }
 
 NSArray<NSNumber *> *SGTapActionChoices(BOOL lyrics) {

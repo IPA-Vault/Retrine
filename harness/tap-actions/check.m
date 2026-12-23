@@ -384,6 +384,11 @@ static void quiet(void) {
     store(@[@{@"place": @"nowPlayingBar", @"double": @5}]);
     [bar viewDidLayoutSubviews];
     HARNESS_CHECK([bar.view.accessibilityCustomActions.firstObject.name isEqual:@"Previous track"]);
+    store(@[@{@"place": @"nowPlayingBar", @"hold": @5}]);
+    [bar viewDidLayoutSubviews];
+    action = bar.view.accessibilityCustomActions.firstObject;
+    lastAction = SGGestureNothing;
+    HARNESS_CHECK(action.actionHandler && action.actionHandler(action) && lastAction == SGGesturePreviousTrack);
     store(nil);
     [bar viewDidLayoutSubviews];
     HARNESS_CHECK(!bar.view.accessibilityCustomActions.count);

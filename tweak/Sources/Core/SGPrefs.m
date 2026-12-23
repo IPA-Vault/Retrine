@@ -42,14 +42,6 @@ static void ensureMemo(void) {
     });
 }
 
-NSUInteger SGPrefsGeneration(void) {
-    ensureMemo();
-    os_unfair_lock_lock(&memoLock);
-    NSUInteger generation = memoGeneration;
-    os_unfair_lock_unlock(&memoLock);
-    return generation;
-}
-
 static id readScalar(NSString *key) {
     id value = [NSUserDefaults.standardUserDefaults objectForKey:key];
     // These readers accept numeric values and numeric strings. Other property-list values

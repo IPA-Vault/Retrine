@@ -381,7 +381,7 @@ SHARED_PREFERENCE_DOMAINS = {
     "check": {
         "adblock", "appearance-page", "driver", "genius-lyrics", "gesture-hold", "home-tiles", "local-files", "lyrics-sources",
         "lyrics-translation", "native-declutter", "player",
-        "prefs", "radio-modes", "search", "spicy-lyrics", "tap-actions", "update",
+        "prefs", "radio-modes", "search", "spicy-lyrics", "update",
     },
     "now-playing": {"local-files", "now-playing", "shader-port"},
     "dj-check": {"adblock", "dj-queue"},

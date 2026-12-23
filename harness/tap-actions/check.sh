@@ -15,17 +15,17 @@ xcrun clang -target "$(uname -m)-apple-ios17.0-macabi" -isysroot "$SDK" \
     "$SRC/Shared/Gestures/TapActionStore.m" "$SRC/Shared/Gestures/GestureZones.m" \
     "$SRC/Shared/Navigation/BarTabs.m" "$SRC/Shared/Navigation/StockNavbar.m" "$SRC/Shared/Navigation/TabRoute.m" \
     "$SRC/Core/SGPrefs.m" "$SRC/Core/SGLocalize.m" "$SRC/Core/SGViewTree.m" \
-    -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics -o "$OUT/check"
-"$OUT/check" taps
-"$OUT/check" stock
+    -framework Foundation -framework UIKit -framework QuartzCore -framework CoreGraphics -o "$OUT/tap-actions-check"
+"$OUT/tap-actions-check" taps
+"$OUT/tap-actions-check" stock
 # The setting is read as the tweak loads, so each start is a launch of its own.
-"$OUT/check" opens -spotifyglass.startPage tab:search
-"$OUT/check" open-already -spotifyglass.startPage tab:home
-"$OUT/check" added -spotifyglass.startPage added-tab
-"$OUT/check" hidden -spotifyglass.startPage tab:search
+"$OUT/tap-actions-check" opens -spotifyglass.startPage tab:search
+"$OUT/tap-actions-check" open-already -spotifyglass.startPage tab:home
+"$OUT/tap-actions-check" added -spotifyglass.startPage added-tab
+"$OUT/tap-actions-check" hidden -spotifyglass.startPage tab:search
 for way in touched-before-links queue create; do
-    "$OUT/check" "$way" -spotifyglass.startPage added-tab
+    "$OUT/tap-actions-check" "$way" -spotifyglass.startPage added-tab
 done
 for way in link activity shortcut connect-notification connect-shortcut taken-over touch tap-unseen notification push; do
-    "$OUT/check" "$way" -spotifyglass.startPage tab:search
+    "$OUT/tap-actions-check" "$way" -spotifyglass.startPage tab:search
 done

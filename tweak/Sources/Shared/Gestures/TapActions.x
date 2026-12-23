@@ -124,7 +124,9 @@ void SGTapAttach(UIView *view, NSString *place) {
 // What a view was last told to offer, for which state of the settings.
 @interface SGTapSpoken : NSObject
 @property (nonatomic) NSUInteger generation;
-@property (nonatomic, copy) NSString *place, *names;
+@property (nonatomic, copy) NSString *place;
+@property (nonatomic, copy) NSArray<NSNumber *> *kinds;
+@property (nonatomic, copy) NSArray<NSString *> *names;
 @end
 @implementation SGTapSpoken
 @end
@@ -132,7 +134,7 @@ void SGTapAttach(UIView *view, NSString *place) {
 // VoiceOver keeps the double tap and the hold for itself, so what they do is on the element's list of actions.
 void SGTapSpeak(UIView *view, NSString *place) {
     SGTapSpoken *spoken = objc_getAssociatedObject(view, &kSpokenKey);
-    NSUInteger generation = SGPrefsGeneration();
+    NSUInteger generation = SGTapActionsGeneration();
     BOOL samePlace = spoken && (spoken.place == place || [spoken.place isEqualToString:place]);
     if (samePlace && spoken.generation == generation) return;
     NSMutableArray<NSNumber *> *kinds = [NSMutableArray array];
@@ -142,15 +144,16 @@ void SGTapSpeak(UIView *view, NSString *place) {
     if (kinds.count == 2 && SGTapActionOf(place, SGTapDouble) == SGTapActionOf(place, SGTapHold)) [kinds removeLastObject];
     NSMutableArray<NSString *> *names = [NSMutableArray array];
     for (NSNumber *kind in kinds) [names addObject:SGTapActionName(SGTapActionOf(place, (SGTapKind)kind.integerValue))];
-    NSString *joined = [names componentsJoinedByString:@", "];
-    BOOL same = samePlace ? [spoken.names isEqualToString:joined] : !names.count && !spoken.names.length;
+    BOOL same = samePlace ? [spoken.kinds isEqualToArray:kinds] && [spoken.names isEqualToArray:names]
+                          : !names.count && !spoken.names.count;
     if (!spoken) {
         spoken = [SGTapSpoken new];
         objc_setAssociatedObject(view, &kSpokenKey, spoken, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     spoken.generation = generation;
     spoken.place = place;
-    spoken.names = joined;
+    spoken.kinds = kinds;
+    spoken.names = names;
     if (same) return;
     NSMutableArray<UIAccessibilityCustomAction *> *actions = [NSMutableArray array];
     for (UIAccessibilityCustomAction *action in view.accessibilityCustomActions) {
