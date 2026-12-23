@@ -799,7 +799,9 @@ static NSString *artistTitle(UIView *block) {
 @property(nonatomic) UIAccessibilityContrast contrast;
 @end
 
-@implementation SGRPlaylistDescription
+@implementation SGRPlaylistDescription {
+    NSMutableDictionary<NSArray *, NSAttributedString *> *_previews;   // by font and width: a stacked iPad header asks for several a pass
+}
 - (void)open {
     SGRPresentEditorial(SGL(@"settings.playlist.description", @"Description"), self.body);
 }
@@ -808,23 +810,33 @@ static NSString *artistTitle(UIView *block) {
     return YES;
 }
 - (void)update:(NSString *)body width:(CGFloat)width font:(UIFont *)font {
-    if (width == _width && [_body isEqual:body] && [_font isEqual:font] &&
-        _contrast == self.traitCollection.accessibilityContrast) return;
+    BOOL same = [_body isEqual:body] && _contrast == self.traitCollection.accessibilityContrast;
+    if (same && width == _width && [_font isEqual:font]) return;
+    if (!same || !_previews) _previews = [NSMutableDictionary dictionary];
     _width = width;
     _body = [body copy];
     _font = font;
     _contrast = self.traitCollection.accessibilityContrast;
+    NSArray *key = @[font, @(width)];
+    _preview = _previews[key] ?: [self previewAt:width];
+    _previews[key] = _preview;
+    self.hidden = [_preview.string isEqualToString:_body];
+    if (!self.hidden) self.accessibilityLabel = _preview.string;
+}
+// The whole body where two lines hold it, else what they hold and "More".
+- (NSAttributedString *)previewAt:(CGFloat)width {
+    NSString *body = _body;
+    UIFont *font = _font;
     // Unlimited lines beside the cover need natural font metrics.
     BOOL compact = self.traitCollection.userInterfaceIdiom != UIUserInterfaceIdiomPad;
-    _preview = SGREditorialPreview(body, font, NO, compact);
+    NSAttributedString *whole = SGREditorialPreview(body, font, NO, compact);
     UILabel *measure = [UILabel new];
-    measure.attributedText = _preview;
+    measure.attributedText = whole;
     CGSize limit = CGSizeMake(width, CGFLOAT_MAX);
     measure.numberOfLines = 2;
     CGFloat height = [measure sizeThatFits:limit].height;
     measure.numberOfLines = 0;
-    self.hidden = [measure sizeThatFits:limit].height <= height;
-    if (self.hidden) return;
+    if ([measure sizeThatFits:limit].height <= height) return whole;
     NSUInteger low = 0, high = body.length;
     while (low < high) {
         NSUInteger mid = low + (high - low) / 2;
@@ -835,8 +847,7 @@ static NSString *artistTitle(UIView *block) {
         else high = cluster.location;
     }
     NSString *shortText = [[body substringToIndex:low] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    _preview = SGREditorialPreview([shortText stringByAppendingString:@"…"], font, YES, compact);
-    self.accessibilityLabel = _preview.string;
+    return SGREditorialPreview([shortText stringByAppendingString:@"…"], font, YES, compact);
 }
 @end
 
@@ -942,7 +953,6 @@ static NSString *artistTitle(UIView *block) {
 
 static void showDetails(SGRPlaylistHeaderInfo *info, NSString *title, NSString *name, NSString *length, NSString *body, CGFloat width) {
     SGRPlaylistDescription *target = info.descriptionTarget;
-    UILabel *label = info.descriptionLabel;
     if (!body.length || width <= 0) {
         target.body = nil;
         target.hidden = YES;
@@ -950,8 +960,16 @@ static void showDetails(SGRPlaylistHeaderInfo *info, NSString *title, NSString *
         [info showTitle:title creator:name length:length about:nil];
         return;
     }
-    [target update:body width:width font:label.font];
+    [target update:body width:width font:info.descriptionLabel.font];
     [info showTitle:title creator:name length:length about:target.preview.string];
+    [info displayDescriptionPreview];
+}
+
+static void fitDescription(SGRPlaylistHeaderInfo *info, CGFloat width) {
+    SGRPlaylistDescription *target = info.descriptionTarget;
+    if (!target.body || width <= 0) return;
+    [target update:target.body width:width font:info.descriptionLabel.font];
+    [info showAbout:target.preview.string];
     [info displayDescriptionPreview];
 }
 
@@ -967,7 +985,7 @@ static void concealHeaderPlay(UIView *play) {
 }
 
 static BOOL sg_creatorLine, sg_creatorPicture, sg_description;
-static void showPlaylist(SGRPlaylistHeaderInfo *info, UIView *block, UIView *root, id model, BOOL artistPage, BOOL liked) {
+static void showPlaylist(SGRPlaylistHeaderInfo *info, UIView *block, UIView *root, id model, BOOL artistPage, BOOL liked, CGFloat textWidth) {
     info.playlistCard = !artistPage && !liked;
     NSString *title = modelString(model, @"playlistName") ?: (artistPage ? artistTitle(block) : firstText(block, nil, 2));
     BOOL line = artistPage || sg_creatorLine;
@@ -982,7 +1000,7 @@ static void showPlaylist(SGRPlaylistHeaderInfo *info, UIView *block, UIView *roo
         body = info.plainDescription;
     }
     if (artistPage) [info showTitle:title creator:name length:length about:body];
-    else showDetails(info, title, name, length, body, SGRHeaderTextWidth(root.bounds.size.width));
+    else showDetails(info, title, name, length, body, textWidth);
 
     BOOL own = modelFlag(model, @"isOwnedBySelf", YES) || liked;
     UIView *shuffle = SGRFindByIdentifier(block, @"Components.UI.ShuffleButton", &kShuffleKey);
@@ -1036,7 +1054,7 @@ static void showPlaylist(SGRPlaylistHeaderInfo *info, UIView *block, UIView *roo
     }
 }
 
-static SGRPlaylistHeaderInfo *applyInfo(UIView *block, UIView *headerRoot, UIViewController *headerVC, CGRect *stacked, BOOL *liked);
+static SGRPlaylistHeaderInfo *applyInfo(UIView *block, UIView *headerRoot, UIViewController *headerVC, CGFloat textWidth, CGRect *stacked, BOOL *liked);
 static void applyHeader(UIView *layout);
 static UIView *fullbleedIn(UIView *layout);
 
@@ -1055,7 +1073,7 @@ static void reapplyOnPass(UIView *view, const void *key, UIView *block, UIView *
             return;
         }
         if (info.superview != weakBlock) return;
-        applyInfo(weakBlock, weakRoot, weakVC, NULL, NULL);
+        applyInfo(weakBlock, weakRoot, weakVC, SGRHeaderTextWidth(weakRoot.bounds.size.width), NULL, NULL);
     });
 }
 
@@ -1070,7 +1088,7 @@ static CGFloat stackedHeight(SGRHeaderInfo *info, UIView *block, CGFloat height,
 // The block's own content goes, whole, and the redesign's takes its place. Spotify adds to the block as the page
 // loads and shows parts of it again when Play is pressed, so everything of Spotify's in it is concealed on every
 // pass and again from the block's own pass; concealing is idempotent and costs nothing once done.
-static SGRPlaylistHeaderInfo *applyInfo(UIView *block, UIView *headerRoot, UIViewController *headerVC, CGRect *stacked, BOOL *liked) {
+static SGRPlaylistHeaderInfo *applyInfo(UIView *block, UIView *headerRoot, UIViewController *headerVC, CGFloat textWidth, CGRect *stacked, BOOL *liked) {
     // One per page, kept on the header's root: if Spotify ever hands over another block, the same view moves
     // into it rather than a second one being drawn beside the first.
     SGRPlaylistHeaderInfo *info = objc_getAssociatedObject(headerRoot, &kInfoKey);
@@ -1097,7 +1115,7 @@ static SGRPlaylistHeaderInfo *applyInfo(UIView *block, UIView *headerRoot, UIVie
     // The page's width, centered on the screen: Spotify's block is 16pt narrower than the page (386 of 402).
     CGFloat x = -[parent convertPoint:CGPointZero toView:headerRoot].x;
     CGRect frame = CGRectMake(round(x), 0, headerRoot.bounds.size.width, parent.bounds.size.height);
-    showPlaylist(info, block, headerRoot, model, artistPage, isLiked);
+    showPlaylist(info, block, headerRoot, model, artistPage, isLiked, textWidth);
     // Spotify's block still reserves the hidden metadata. Fit the stacked Card to the
     // remaining lines without moving its top away from the square or enlarging a collapsed header.
     frame.size.height = stackedHeight(info, block, frame.size.height, frame.size.width);
@@ -1357,7 +1375,10 @@ static void applyHeader(UIView *layout) {
     applyScrims(headerRoot);
     CGRect stacked;
     BOOL liked;
-    SGRPlaylistHeaderInfo *info = applyInfo(block, headerRoot, headerVC, &stacked, &liked);
+    // Beside the cover a description is cut for the page, not for the column: what the fit measures.
+    CGFloat pageWidth = headerRoot.bounds.size.width, column = SGRHeaderTextWidth(pageWidth);
+    BOOL mayStandBeside = cover && SGRCoverBesideEligible(layout);
+    SGRPlaylistHeaderInfo *info = applyInfo(block, headerRoot, headerVC, mayStandBeside ? pageWidth - 2 * 20 : column, &stacked, &liked);
     UIView *page = SGRPlaylistPageOf(layout);
     UIScrollView *scroll = (UIScrollView *)SGFindRemembered(page, &kListKey, ^BOOL(UIView *v) {
         return [v isKindOfClass:UIScrollView.class] &&
@@ -1403,6 +1424,7 @@ static void applyHeader(UIView *layout) {
         stackedParent:needsFallback ? layout : block stackedFrame:stacked
         more:more download:download
         refresh:^{ if (weakLayout) applyHeader(weakLayout); }];
+    if (mayStandBeside && !info.sgr_coverBeside) fitDescription(info, column);
     if (wasBeside && !info.sgr_coverBeside) {
         SGRPinnedMore(page, &kPinnedMoreKey, more.hidden ? nil : more.source);
         SGRPinnedDownload(page, &kPinnedDownloadKey, download.hidden ? nil : download.source);

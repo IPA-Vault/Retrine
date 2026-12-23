@@ -446,6 +446,11 @@ static UIView *fullBleedBehind(UIView *info) {
 
 - (BOOL)sgr_coverBeside { return _beside; }
 
+BOOL SGRCoverBesideEligible(UIView *space) {
+    return space.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad &&
+        space.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && SGEnabled(SGRKeyCoverBeside);
+}
+
 - (void)dealloc {
     [_clipScroll removeObserver:self forKeyPath:@"contentOffset" context:kClipScrollContext];
     if (_besideDefaultsObserver) [NSNotificationCenter.defaultCenter removeObserver:_besideDefaultsObserver];
@@ -528,8 +533,7 @@ static UIView *fullBleedBehind(UIView *info) {
                 });
             }];
     }
-    BOOL eligible = space.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad &&
-        space.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && SGEnabled(SGRKeyCoverBeside);
+    BOOL eligible = SGRCoverBesideEligible(space);
     if (eligible || _besideFonts) [self sgr_besideTypography:eligible traits:space.traitCollection];
     // Fit the whole row, including the existing download/More capsule, before committing either column.
     const CGFloat gap = 28, maximumCover = 320, coverShare = 0.4;
@@ -772,12 +776,18 @@ static UIView *fullBleedBehind(UIView *info) {
     changed |= setText(_title, title);
     changed |= setText(_creator, creator);
     changed |= setText(_length, length);
-    changed |= setText(_about, about);
     if (changed) {
         [_lines removeAllObjects];
         [self setNeedsLayout];
     }
-    return changed;
+    return [self showAbout:about] || changed;
+}
+
+- (BOOL)showAbout:(NSString *)about {
+    if (!setText(_about, about)) return NO;
+    [_lines removeAllObjects];
+    [self setNeedsLayout];
+    return YES;
 }
 
 // The creator line, tappable. The label is as wide as the view and centered, so the target is narrowed to
