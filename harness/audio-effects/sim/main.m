@@ -38,19 +38,22 @@ SPTPlayerState *SGPlayerState(void) { return nil; }
 void SGAddPlayerStateObserver(id observer) {}
 
 static atomic_bool sg_mute;
-static atomic_uint_fast64_t sg_phase;
-static double sg_generatorRate;
+typedef struct { double rate; uint64_t phase; } Tone;
 
 static OSStatus generate(void *refCon, AudioUnitRenderActionFlags *flags, const AudioTimeStamp *timestamp, UInt32 bus,
                          UInt32 frames, AudioBufferList *data) {
-    uint64_t start = atomic_fetch_add(&sg_phase, frames);
+    Tone *tone = refCon;
+    uint64_t start = tone->phase;
     BOOL mute = atomic_load(&sg_mute);
+    tone->phase = mute ? 0 : start + frames;
+    // Start at the peak, but ramp both edges: hold.eel also remembers SRC ringing from a hard step.
     float *left = data->mBuffers[0].mData, *right = data->mNumberBuffers > 1 ? data->mBuffers[1].mData : NULL;
     for (UInt32 i = 0; i < frames; i++) {
-        left[i] = mute ? 0 : kAmplitude * sinf(2 * M_PI * 440 * (start + i) / sg_generatorRate);
+        float gain = start ? (mute ? 1 - (i + 1.f) / frames : 1) : (mute ? 0 : i / (float)frames);
+        left[i] = gain * kAmplitude * cosf(2 * M_PI * 440 * (start + i) / tone->rate);
         if (right) right[i] = 0;
     }
-    if (mute) *flags |= kAudioUnitRenderAction_OutputIsSilence;
+    if (mute && !start) *flags |= kAudioUnitRenderAction_OutputIsSilence;
     return noErr;
 }
 
@@ -192,15 +195,16 @@ static void check(OSStatus status, const char *what) {
 @implementation SGDSPHarnessDelegate {
     AudioUnit _converter, _mixer, _output;
     AudioUnit _secondConverter, _secondMixer, _secondOutput;
+    Tone _tone, _secondTone;
 }
 
 // Spotify's way: float, one buffer per channel, converter -> mixer -> RemoteIO, slices of 4096.
 - (void)startSpotifyChainAt:(double)rate {
-    sg_generatorRate = rate;
+    _tone = (Tone){rate};
     _converter = make(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUConverter);
     _mixer = make(kAudioUnitType_Mixer, kAudioUnitSubType_MultiChannelMixer);
     _output = make(kAudioUnitType_Output, kAudioUnitSubType_RemoteIO);
-    AURenderCallbackStruct callback = {generate, NULL};
+    AURenderCallbackStruct callback = {generate, &_tone};
     check(AudioUnitSetProperty(_converter, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &callback, sizeof callback), "callback");
     AudioUnitConnection toMixer = {_converter, 0, 0}, toOutput = {_mixer, 0, 0};
     check(AudioUnitSetProperty(_mixer, kAudioUnitProperty_MakeConnection, kAudioUnitScope_Input, 0, &toMixer, sizeof toMixer), "connect mixer");
@@ -225,10 +229,11 @@ static void check(OSStatus status, const char *what) {
 // A second chain, Spotify's way at `rate`, started beside the first, the way Spotify runs a chain per sample
 // rate; its own probe is output 1's.
 - (void)startSecondChainAt:(double)rate {
+    _secondTone = (Tone){rate};
     _secondConverter = make(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUConverter);
     _secondMixer = make(kAudioUnitType_Mixer, kAudioUnitSubType_MultiChannelMixer);
     _secondOutput = make(kAudioUnitType_Output, kAudioUnitSubType_RemoteIO);
-    AURenderCallbackStruct callback = {generate, NULL};
+    AURenderCallbackStruct callback = {generate, &_secondTone};
     check(AudioUnitSetProperty(_secondConverter, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &callback, sizeof callback), "callback");
     AudioStreamBasicDescription format = {rate, kAudioFormatLinearPCM, kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved, 4, 1, 4, 2, 32, 0};
     AudioUnit units[] = {_secondConverter, _secondMixer, _secondOutput};
@@ -271,11 +276,11 @@ static void check(OSStatus status, const char *what) {
         AudioUnitUninitialize(old[i]);
         AudioComponentInstanceDispose(old[i]);
     }
-    sg_generatorRate = rate;
+    _tone = (Tone){rate};
     _converter = make(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUConverter);
     _output = make(kAudioUnitType_Output, kAudioUnitSubType_RemoteIO);
     _mixer = NULL;
-    AURenderCallbackStruct callback = {generate, NULL};
+    AURenderCallbackStruct callback = {generate, &_tone};
     check(AudioUnitSetProperty(_converter, kAudioUnitProperty_SetRenderCallback, kAudioUnitScope_Input, 0, &callback, sizeof callback), "callback");
     AudioStreamBasicDescription floats = {rate, kAudioFormatLinearPCM, kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved, 4, 1, 4, 2, 32, 0};
     AudioStreamBasicDescription shorts = {rate, kAudioFormatLinearPCM, kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked, 4, 1, 4, 2, 16, 0};
@@ -502,6 +507,7 @@ static void check(OSStatus status, const char *what) {
     HarnessWhen([@"rendered audio for " stringByAppendingString:label], ^BOOL {
         return atomic_load(&sg_outputFrames[0]) - first >= 2.5 * rate &&
             (entry.count <= 5 || atomic_load(&sg_outputFrames[1]) - second >= 2.5 * rate) &&
+            (![label hasPrefix:@"DDC overflow"] || SGDSPError(SGKeyDSPDDC) != nil) &&
             (![label hasPrefix:@"a convolver file"] || SGDSPError(SGKeyDSPConvolver) != nil);
     }, ^{
         report(label, [entry[2] doubleValue], [entry[3] doubleValue]);
