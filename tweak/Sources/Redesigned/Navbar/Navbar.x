@@ -21,6 +21,7 @@
 #import "Core/SGCore.h"
 #import "Navbar.h"
 #import "Redesigned/Radio/RadioBrowser.h"
+#import "NavbarRadio.h"
 #import "Shared/Navigation/Links.h"
 #import "Shared/Navigation/TabIcons.h"
 #import "Shared/WireGuard/SGWGABI.h"
@@ -238,11 +239,7 @@ void SGRComposeTabBar(UIView *tabBar, SGRTabItemPass *pass) {
     SGRNavbarGroups *groups = enabled ? SGRReadNavbarGroups(NSUserDefaults.standardUserDefaults, slots) : nil;
     NSArray *visible = SGRVisibleNavbarGroups(groups, slots, enabled, NULL);
     NSDictionary *radio = nil;
-    if (SGRRadioLocation() == SGRRadioTab) {
-        radio = @{SGRNavbarID: @"retrine.radio", SGRNavbarTitle: SGL(@"radio.title", @"Radio"),
-                  SGRNavbarIcon: @"dot.radiowaves.left.and.right", SGRNavbarIconSet: SGTabIconSetSymbols};
-        visible = @[[visible[0] arrayByAddingObject:radio], visible[1]];
-    }
+    visible = SGRNavbarWithRadio(visible, &radio);
     NSArray *inputs = @[stockViews, visible];
     if (sg_row == stack && [inputs isEqual:objc_getAssociatedObject(stack, &kCompositionKey)]) {
         NSArray *order = objc_getAssociatedObject(stack, &kOrderKey);

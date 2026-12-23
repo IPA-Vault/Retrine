@@ -21,8 +21,7 @@
 #import "Shared/WireGuard/SGWGCore.h"
 #endif
 
-// Every key of the mod's is under one prefix, so a reset is a sweep of the defaults with the stock
-// marker of SGPrefs.h left behind; the hooks read them at launch, so it ends in a restart.
+// Reset preferences, not the history of which introductions have already been shown.
 static void resetAll(void) {
     // Spotify's own settings that AutoMix and Lossless changed go back first, while the keys that hold them are there.
     SGAutoMixApply(NO);
@@ -31,6 +30,7 @@ static void resetAll(void) {
     NSUInteger removed = 0;
     for (NSString *key in [store persistentDomainForName:NSBundle.mainBundle.bundleIdentifier].allKeys) {
         if (![key hasPrefix:@"spotifyglass."]) continue;
+        if ([key isEqualToString:SGKeyOnboardingSeen] || [key isEqualToString:SGKeyWhatsNewSeen]) continue;
         [store removeObjectForKey:key];
         removed++;
     }

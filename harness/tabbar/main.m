@@ -1598,8 +1598,7 @@ static void checkPlayerRestore(SGHarnessChrome *chrome) {
     puts("PASS inline cancel, reverse, reduced motion, tab change, committed open and strip change");
 }
 
-static void deliverOffset(UIScrollView *feed, CGFloat y) {
-    feed.contentOffset = CGPointMake(0, y);
+static void drainOffsets(void) {
     __block BOOL delivered = NO;
     dispatch_async(dispatch_get_main_queue(), ^{ delivered = YES; });
     HARNESS_AWAIT(delivered);
@@ -1613,7 +1612,8 @@ static void checkHomeScroll(SGHarnessChrome *chrome) {
     feed.contentOffset = CGPointMake(0, -30);
     feed.contentOffset = CGPointZero;
     feed.contentOffset = CGPointMake(0, 30);
-    deliverOffset(feed, 4);
+    feed.contentOffset = CGPointMake(0, 4);
+    drainOffsets();
     UITabBar *bar = systemBarIn(chrome.tabs.bar);
     NSArray *expected = @[@"Home", @"Search", @"Your Library"];
     HARNESS_CHECK(!SGRTabBarMinimized() && [SGHarnessVisibleTabs(bar) isEqual:expected]);
@@ -1624,18 +1624,32 @@ static void checkHomeScroll(SGHarnessChrome *chrome) {
     [attachment addSubview:[[_TtGC7SwiftUI14_UIHostingViewV19Jam_AttachmentsImpl13JamHatElement_ alloc]
         initWithFrame:CGRectMake(0, 0, card.bounds.size.width, 44)]];
     [card.superview addSubview:attachment];
-    deliverOffset(feed, 40);
+    feed.contentOffset = CGPointMake(0, 40);
+    drainOffsets();
     HARNESS_CHECK(!SGRTabBarMinimized() && [SGHarnessVisibleTabs(bar) isEqual:expected]);
     attachment.hidden = YES;
     feed.flinging = YES;
+    HarnessFeedScroll *shelf = [[HarnessFeedScroll alloc] initWithFrame:CGRectMake(0, 80, 300, 80)];
+    shelf.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    shelf.contentSize = CGSizeMake(900, 80);
+    [feed addSubview:shelf];
     for (NSInteger y = 80; y <= 400; y += 40) {
-        deliverOffset(feed, y);
+        feed.contentOffset = CGPointMake(0, y);
+        shelf.contentOffset = CGPointMake(y, 0);
+        drainOffsets();
         HARNESS_CHECK(SGRTabBarMinimized());
     }
     HARNESS_AWAIT(!hasSpring(chrome.tabs.bar.layer));
     expectEdges(chrome, @"Home fling with hidden attachment");
     [attachment removeFromSuperview];
+    shelf.flinging = YES;
+    feed.contentOffset = CGPointMake(0, 360);
+    shelf.contentOffset = CGPointMake(440, 0);
+    HARNESS_AWAIT(!SGRTabBarMinimized() && !hasSpring(chrome.tabs.bar.layer));
     feed.flinging = NO;
+    feed.contentOffset = CGPointMake(0, 400);
+    drainOffsets();
+    HARNESS_CHECK(SGRTabBarMinimized());
     feed.contentOffset = CGPointZero;
     HARNESS_AWAIT(!SGRTabBarMinimized() && !hasSpring(chrome.tabs.bar.layer));
     HARNESS_CHECK([SGHarnessVisibleTabs(bar) isEqual:expected]);

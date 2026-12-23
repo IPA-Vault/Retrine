@@ -827,7 +827,11 @@ static void runChecks(UIWindowScene *scene) {
         HARNESS_CHECK(![dump containsString:correctionsKey] && ![dump containsString:@"private123"] && ![dump containsString:@"private edited words"]);
         HARNESS_CHECK(([exportSettings(@{correctionsKey: corrections, SGKeySponsorBlock: @YES}) isEqual:@{SGKeySponsorBlock: @YES}]));
         [defaults setObject:@{@"global":@{@"title":@12}} forKey:SGKeyTrackColors];
+        [defaults setBool:YES forKey:SGKeyOnboardingSeen];
+        [defaults setObject:@"1.0.0" forKey:SGKeyWhatsNewSeen];
         resetAll();
+        HARNESS_CHECK([defaults boolForKey:SGKeyStock] && [defaults boolForKey:SGKeyOnboardingSeen]);
+        HARNESS_CHECK([[defaults stringForKey:SGKeyWhatsNewSeen] isEqual:@"1.0.0"]);
         HARNESS_CHECK(![defaults objectForKey:SGKeyTrackColors]);
         HARNESS_CHECK(![defaults objectForKey:SGKeyDJQueueSession] && ![defaults objectForKey:correctionsKey]);
         if (initialDomain) [defaults setPersistentDomain:initialDomain forName:domain];

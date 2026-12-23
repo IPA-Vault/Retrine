@@ -2,6 +2,7 @@
 #import "Settings/SGPage.h"
 #import "Settings/SGPageStyle.h"
 #import "Navbar.h"
+#import "NavbarRadio.h"
 #import "BarBackdrop.h"
 #import "BarTint.h"
 #import "BarGeometry.h"
@@ -505,10 +506,11 @@ static BOOL tabSection(NSInteger section) {
     _withNames = [[SGRLabelCard alloc] initWithTitle:SGL(@"settings.tabbar.labels.icons_and_names", @"Icons and names") names:YES];
     _iconsOnly = [[SGRLabelCard alloc] initWithTitle:SGL(@"settings.tabbar.labels.icons_only", @"Icons only") names:NO];
     for (SGRLabelCard *card in @[_withNames, _iconsOnly]) [card addTarget:self action:@selector(labelsPicked:) forControlEvents:UIControlEventTouchUpInside];
-    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(stockDidChange:) name:SGRNavbarStockDidChange object:nil];
+    for (NSNotificationName name in @[SGRNavbarStockDidChange, SGRRadioPlacementChanged])
+        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(compositionDidChange:) name:name object:nil];
 }
 
-- (void)stockDidChange:(NSNotification *)note {
+- (void)compositionDidChange:(NSNotification *)note {
     [self reload];
 }
 
@@ -543,6 +545,7 @@ static BOOL tabSection(NSInteger section) {
 - (void)showChoices {
     NSArray *stock = SGRCurrentNavbarStock(YES);
     NSArray *visible = SGRVisibleNavbarGroups(SGRReadNavbarGroups(NSUserDefaults.standardUserDefaults, stock), stock, SGEnabled(SGRKeyNavbar), &_fallback);
+    visible = SGRNavbarWithRadio(visible, NULL);
     [_preview showGroups:visible];
     NSArray *shown = [visible[0] arrayByAddingObjectsFromArray:visible[1]];
     BOOL names = !SGHidden(SGRKeyNavbarHideLabels);
