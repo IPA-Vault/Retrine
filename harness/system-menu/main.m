@@ -511,6 +511,8 @@ static SGHarnessPlayer *sg_player;
     NSLog(@"[harness] selected %@", row.title);
     if (is(@"player-presenter")) {
         UIViewController *panel = [UIViewController new];
+        panel.modalPresentationStyle = UIModalPresentationPageSheet;
+        panel.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.largeDetent];
         sg_player.sleepSheet = panel;
         [self presentViewController:panel animated:NO completion:nil];
         return;
@@ -1411,14 +1413,27 @@ static BOOL noIcons(UIMenuElement *item) {
         [self touch:self.front];
         waitFor(^BOOL { return dropdownRow(self.view.window, @"Go to album") != nil; }, 4, ^{
             check(dropdownRow(self.view.window, @"Go to album") && self.sheetAlpha == 0, @"dropdown read the live Player sheet rows");
-            UIViewController *replacement = [UIViewController new];
-            [self presentViewController:replacement animated:NO completion:^{
-                check(self.presentedViewController == replacement && !dropdownRow(self.view.window, @"Go to album") && sg_spotifyTaps == 1, @"modal replaces the dropdown without reopening it on finger-up");
-                waitFor(^BOOL { return self.sheetGone; }, 3, ^{
-                    check(self.sheetGone && self.presentedViewController == replacement, @"dropdown cleanup dismissed the replacement");
-                    finish();
+            UIButton *button = [[UIButton alloc] initWithFrame:CGRectMake(20, 100, 44, 44)];
+            button.menu = [UIMenu menuWithChildren:@[[UIAction actionWithTitle:@"Test" image:nil identifier:nil handler:^(UIAction *action) {}]]];
+            button.showsMenuAsPrimaryAction = YES;
+            [self.view addSubview:button];
+            ((void (*)(id, SEL))objc_msgSend)(button, NSSelectorFromString(@"performPrimaryAction"));
+            HarnessWhen(@"UIKit presents its own menu", ^BOOL { return openMenu() && !self.transitionCoordinator; }, ^{
+                check(SGRDropdownSource(self.view.window) == self.front && self.sheetAlpha == 0,
+                      @"UIKit's menu did not interrupt the dropdown or discard its live sheet");
+                [button.contextMenuInteraction dismissMenu];
+                HarnessWhen(@"UIKit's menu closed", ^BOOL { return !openMenu() && !self.presentedViewController; }, ^{
+                    [button removeFromSuperview];
+                    UIViewController *replacement = [UIViewController new];
+                    [self presentViewController:replacement animated:NO completion:^{
+                        check(self.presentedViewController == replacement && !dropdownRow(self.view.window, @"Go to album") && sg_spotifyTaps == 1, @"modal replaces the dropdown without reopening it on finger-up");
+                        waitFor(^BOOL { return self.sheetGone; }, 3, ^{
+                            check(self.sheetGone && self.presentedViewController == replacement, @"dropdown cleanup dismissed the replacement");
+                            finish();
+                        });
+                    }];
                 });
-            }];
+            });
         });
         return;
     }
@@ -1791,7 +1806,17 @@ static BOOL noIcons(UIMenuElement *item) {
                             pick(@"Go to album");
                             HarnessWhen(@"row presents on the player after the pull-down closes", ^BOOL {
                                 return self.sleepSheet.viewIfLoaded.window == self.view.window && self.presentedViewController == self.sleepSheet;
-                            }, finish);
+                            }, ^{
+                                UIViewController *panel = self.sleepSheet;
+                                HarnessWhen(@"backing card gone; first page remains visible", ^BOOL {
+                                    return self.sheetGone && !panel.isBeingPresented;
+                                }, ^{
+                                    check(self.presentedViewController == panel && panel.view.window == self.view.window &&
+                                          panel.view.bounds.size.height > 0 && panel.presentationController.containerView.alpha == 1,
+                                          @"the row opened a nonempty page in the app window");
+                                    [self dismissViewControllerAnimated:NO completion:finish];
+                                });
+                            });
                         });
                     }];
                 }];
