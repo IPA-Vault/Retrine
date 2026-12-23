@@ -19,6 +19,8 @@
 #import "BarTint.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Settings/SGPage.h"
+#import "Shared/Gestures/TapActions.h"
+#import "Shared/Navigation/BarTabs.h"
 #import "Headers/SPTEncoreIconView.h"
 #import "Shared/Navigation/TabIcons.h"
 #import "BarGeometry.h"
@@ -68,6 +70,7 @@ static void noteGlassRow(void);
 static BOOL isTabButton(UIView *view);
 static BOOL isLitCopy(UIView *view, UIView *host);
 static UIView *platterOf(UIView *bar);
+static void speakTaps(SGRSystemTabBar *bar);
 
 #pragma mark - reading Spotify's items
 
@@ -118,14 +121,6 @@ SGRTabItemViews *SGRTabViewsFor(UIView *item, SGRTabItemPass *pass) {
         [pass setObject:views forKey:item];
     }
     return views;
-}
-
-// Spotify paints the selected tab's label white and the rest #B3B3B3.
-static BOOL isActive(UILabel *label) {
-    UIColor *color = label.textColor;
-    CGFloat white = 0, alpha = 0, r, g, b;
-    if (![color getWhite:&white alpha:&alpha] && [color getRed:&r green:&g blue:&b alpha:&alpha]) white = MIN(r, MIN(g, b));
-    return white > 0.95;
 }
 
 static BOOL hasInk(UIImage *image) {
@@ -179,12 +174,6 @@ static id activeVariantOf(id icon) {
 // the filled one, and the view draws the filled one while isActive (simulator, 9.1.90: Home's view kept the same
 // Encore.Icon, glyphs f1b6 and f3b5, selected or not, its isActive following the selection). Known by the reference's
 // value, never followed. Nil for a view without one.
-static BOOL fitsWord(id owner, Ivar field) {
-    ptrdiff_t offset = ivar_getOffset(field);
-    size_t size = class_getInstanceSize(object_getClass(owner));
-    return offset >= 0 && size >= sizeof(uintptr_t) && (size_t)offset <= size - sizeof(uintptr_t);
-}
-
 static NSString *swiftIconKey(UIView *view) {
     static char offsetKey;
     Class cls = object_getClass(view);
@@ -192,7 +181,7 @@ static NSString *swiftIconKey(UIView *view) {
     if (!cached) {
         Ivar ivar = class_getInstanceVariable(cls, "icon");
         const char *type = ivar ? ivar_getTypeEncoding(ivar) : NULL;
-        cached = @(type && !*type && fitsWord(view, ivar) ? ivar_getOffset(ivar) : -1);
+        cached = @(type && !*type && SGIvarFitsWord(view, ivar) ? ivar_getOffset(ivar) : -1);
         objc_setAssociatedObject(cls, &offsetKey, cached, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     NSInteger offset = cached.integerValue;
@@ -409,116 +398,6 @@ UIImage *SGRNavbarGlyph(NSDictionary *entry, BOOL active) {
     return nil;
 }
 
-#pragma mark - passing a tap on
-
-// NavigationUI_TabBarImpl's TabBarItemElementUI answers a tap recognizer (-handleTap), so the tap is
-// replayed through the recognizer's own target-action pairs, the same call a real touch ends in.
-@interface SGRTargetLayout : NSObject
-@property Ivar target;
-@property ptrdiff_t actionOffset;
-@end
-@implementation SGRTargetLayout
-@end
-
-static SGRTargetLayout *layoutOfPair(id pair) {
-    static char key;
-    Class cls = object_getClass(pair);
-    SGRTargetLayout *layout = objc_getAssociatedObject(cls, &key);
-    if (!layout) {
-        layout = [SGRTargetLayout new];
-        Ivar target = class_getInstanceVariable(cls, "_target"), action = class_getInstanceVariable(cls, "_action");
-        const char *t = target ? ivar_getTypeEncoding(target) : NULL, *a = action ? ivar_getTypeEncoding(action) : NULL;
-        if (t && *t == '@' && a && !strcmp(a, @encode(SEL)) && fitsWord(pair, action)) {
-            layout.target = target;
-            layout.actionOffset = ivar_getOffset(action);
-        }
-        objc_setAssociatedObject(cls, &key, layout, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    return layout;
-}
-
-static BOOL navigationTarget(id target, SEL action) {
-    if (!target || action != NSSelectorFromString(@"handleTap")) return NO;
-    static char key;
-    Class cls = object_getClass(target);
-    NSNumber *valid = objc_getAssociatedObject(cls, &key);
-    if (!valid) {
-        NSString *name = @(class_getName(cls));
-        Method method = class_getInstanceMethod(cls, action);
-        char result[2] = {};
-        if (method) method_getReturnType(method, result, sizeof(result));
-        valid = @([name hasPrefix:@"_TtC23NavigationUI_TabBarImpl"] && [name hasSuffix:@"19TabBarItemElementUI"] &&
-                  result[0] == 'v' && method_getNumberOfArguments(method) == 2);
-        objc_setAssociatedObject(cls, &key, valid, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
-    return valid.boolValue;
-}
-
-static BOOL routeAtView(UIView *view, BOOL send) {
-    static Ivar targetsIvar;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{
-        Ivar field = class_getInstanceVariable(UIGestureRecognizer.class, "_targets");
-        const char *type = field ? ivar_getTypeEncoding(field) : NULL;
-        if (type && *type == '@') targetsIvar = field;
-    });
-    for (UITapGestureRecognizer *recognizer in view.gestureRecognizers) {
-        if (!targetsIvar || ![recognizer isKindOfClass:UITapGestureRecognizer.class] || !recognizer.enabled ||
-            recognizer.numberOfTapsRequired != 1 || recognizer.numberOfTouchesRequired != 1) continue;
-        id pairs = object_getIvar(recognizer, targetsIvar);
-        if (![pairs isKindOfClass:NSArray.class]) continue;
-        for (id pair in pairs) {
-            SGRTargetLayout *layout = layoutOfPair(pair);
-            if (!layout.target) continue;
-            id target = object_getIvar(pair, layout.target);
-            SEL action;
-            memcpy(&action, (char *)(__bridge void *)pair + layout.actionOffset, sizeof(action));
-            if (!navigationTarget(target, action)) continue;
-            if (send) ((void (*)(id, SEL))objc_msgSend)(target, action);
-            return YES;
-        }
-    }
-    UIControl *control = (UIControl *)view;
-    if (![control isKindOfClass:UIControl.class] || !control.enabled || !(control.allControlEvents & UIControlEventTouchUpInside)) return NO;
-    if (send) [control sendActionsForControlEvents:UIControlEventTouchUpInside];
-    return YES;
-}
-
-static BOOL routeTap(UIView *item, BOOL send) {
-    // A steady layout checks only the last routing view, not every descendant of every tab.
-    static NSMapTable<UIView *, UIView *> *hosts;
-    if (!hosts) hosts = [NSMapTable weakToWeakObjectsMapTable];
-    UIView *host = [hosts objectForKey:item];
-    if (host && [host isDescendantOfView:item] && routeAtView(host, send)) return YES;
-    // While on the stock row, recognizers can become available on an existing view.
-    // Rediscover descendants only when a child isn't in the last unsuccessful search.
-    static char missingKey;
-    NSHashTable<UIView *> *known = objc_getAssociatedObject(item, &missingKey);
-    if (known) {
-        BOOL changed = NO;
-        for (UIView *v in known) {
-            if (![v isDescendantOfView:item]) continue;
-            if (routeAtView(v, send)) {
-                [hosts setObject:v forKey:item];
-                objc_setAssociatedObject(item, &missingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                return YES;
-            }
-            for (UIView *child in v.subviews) if (![known containsObject:child]) { changed = YES; break; }
-        }
-        if (!changed) return NO;
-    }
-    __block UIView *found = nil;
-    known = [NSHashTable weakObjectsHashTable];
-    SGForEachView(item, ^(UIView *v) {
-        [known addObject:v];
-        if (!found && v != host && routeAtView(v, send)) found = v;
-    });
-    objc_setAssociatedObject(item, &missingKey, found ? nil : known, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (found) [hosts setObject:found forKey:item];
-    else [hosts removeObjectForKey:item];
-    return found != nil;
-}
-
 #pragma mark - the system bar
 
 static UIControl *searchFieldIn(UIWindow *window, UIView *root) {
@@ -544,7 +423,7 @@ static void openSearch(UIControl *field) {
 static BOOL destinationActive(UIView *source) {
     UIView *confirmed = SGRNavbarConfirmedTab();
     if (confirmed) return source == confirmed;
-    return !isOwnTab(source) && isActive(SGRTabViewsFor(source, nil).label);
+    return !isOwnTab(source) && SGTabLabelActive(SGRTabViewsFor(source, nil).label);
 }
 
 static void confirmSelection(SGRSystemTabBar *main, UIView *active, UIControl *activatedField) {
@@ -588,6 +467,14 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
     return bar.items[[buttons indexOfObject:button]];
 }
 
+// Spotify repaints its labels a moment after a tap; a tap it did not take snaps the selection back.
+static void syncBarSoon(UIView *stockBar, dispatch_block_t then) {
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (stockBar) syncBar(stockBar, nil);
+        if (then) then();
+    });
+}
+
 @implementation SGRSystemTabBar
 
 - (CGSize)sizeThatFits:(CGSize)size {
@@ -606,6 +493,7 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
     [super layoutSubviews];
     if (self.legacy) {
         [self.legacy layoutForBar:self];
+        speakTaps(self);
         noteGlassRow();
         return;
     }
@@ -615,6 +503,7 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
         SGRGlassRestyle(sub);
         SGRTintTabPane(sub, YES);
     }
+    speakTaps(self);
     noteGlassRow();
 }
 
@@ -641,6 +530,24 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
     }
     NSUInteger index = [self.items indexOfObject:item];
     if (index == NSNotFound || index >= self.sources.count) return;
+    __weak typeof(self) weakSelf = self;
+    __weak UIView *stockBar = self.stockBar;
+    BOOL waits = SGTapWaits(SGBarTabID(self.sources[index]), ^{ [weakSelf openItem:item]; }, ^{
+        [weakSelf restoreHeldSelection];
+        syncBarSoon(stockBar, nil);
+    });
+    if (!waits) {
+        [self openItem:item];
+        return;
+    }
+    // The tab under the finger is lit while it waits; `shown` still names the open one.
+    self.partner.selectedItem = nil;
+    [self.partner.legacy placeLens:NO];
+}
+
+- (void)openItem:(UITabBarItem *)item {
+    NSUInteger index = [self.items indexOfObject:item];
+    if (index == NSNotFound || index >= self.sources.count) return;
     SGRSystemTabBar *main = objc_getAssociatedObject(self.stockBar, &kBarKey);
     main.pendingSelection = nil;
     BOOL again = item == self.shown;
@@ -657,7 +564,7 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
     UIView *source = self.sources[index];
     BOOL switching = !again && !destinationActive(source);
     if (!isOwnTab(source)) SGRNavbarForgetTab();
-    if (!routeTap(source, YES)) {
+    if (!SGTabRouteTap(source, YES)) {
         syncBar(self.stockBar, nil);
         return;
     }
@@ -668,10 +575,7 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
         main.pendingSelection = source;
         confirmSelection(main, source, nil);
     }
-    // Spotify repaints its labels a moment later; a tap it did not take snaps the selection back.
-    UIView *stockBar = self.stockBar;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        if (stockBar) syncBar(stockBar, nil);
+    syncBarSoon(self.stockBar, ^{
         if (main.pendingSelection == source && !isOwnTab(source)) main.pendingSelection = nil;
     });
 }
@@ -692,19 +596,25 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
     return nearest ? itemOfButton(self, nearest) : nil;
 }
 
-- (BOOL)isHomeAt:(CGPoint)point {
+- (UIView *)sourceAt:(CGPoint)point {
     NSUInteger index = [self.items indexOfObject:[self itemAt:point]];
-    return index < self.sources.count && isHome(self.sources[index], self.stockBar);
+    return index < self.sources.count ? self.sources[index] : nil;
+}
+
+// Home opens Mod Settings; any other tab only holds where the user set an action for it (TapActions.h).
+- (BOOL)holdsAt:(CGPoint)point {
+    UIView *source = [self sourceAt:point];
+    return isHome(source, self.stockBar) || SGTapActionOf(SGBarTabID(source), SGTapHold) != SGGestureNothing;
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldReceiveTouch:(UITouch *)touch {
-    return recognizer != self.hold || [self isHomeAt:[touch locationInView:self]];
+    return recognizer != self.hold || [self holdsAt:[touch locationInView:self]];
 }
 
 // UIView asks itself this for its own recognizers too, so only the hold is answered here.
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)recognizer {
     if (recognizer != self.hold) return [super gestureRecognizerShouldBegin:recognizer];
-    return [self isHomeAt:[recognizer locationInView:self]];
+    return [self holdsAt:[recognizer locationInView:self]];
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)recognizer shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other {
@@ -713,11 +623,13 @@ static UITabBarItem *itemOfButton(UITabBar *bar, UIView *button) {
 
 - (void)held:(UILongPressGestureRecognizer *)hold {
     if (hold.state == UIGestureRecognizerStateBegan) {
+        UIView *source = [self sourceAt:[hold locationInView:self]];
         self.holding = YES;
         [self restoreHeldSelection];
-        SGOpenModSettings(self);
+        if (isHome(source, self.stockBar)) SGOpenModSettings(self);
+        else SGTapHeld(SGBarTabID(source));
     } else if (hold.state != UIGestureRecognizerStateChanged) {
-        // The bar may still pick Home as the finger lifts, after this.
+        // The bar may still pick the tab as the finger lifts, after this.
         __weak typeof(self) weakSelf = self;
         dispatch_async(dispatch_get_main_queue(), ^{
             weakSelf.holding = NO;
@@ -949,7 +861,7 @@ static BOOL fillBar(SGRSystemTabBar *bar, NSArray<UIView *> *sources, BOOL hideL
             id variant = activeVariantOf(icon);
             [out appendFormat:@"\n  %@: %@ icon %@ active-variant %@ live-isActive %d label-white %d", views.label.text, NSStringFromClass(live.class),
                  iconName(icon) ?: icon ?: (live ? swiftIconKey(live) : nil), iconName(variant) ?: variant,
-                 [live respondsToSelector:@selector(isActive)] ? [(SPTEncoreIconView *)live isActive] : -1, isActive(views.label)];
+                 [live respondsToSelector:@selector(isActive)] ? [(SPTEncoreIconView *)live isActive] : -1, SGTabLabelActive(views.label)];
         }
         SGLogLong(@"navbar", out);
     }
@@ -1136,7 +1048,7 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     NSArray<UIView *> *sources = tabItems(stockBar);
     BOOL canForward = sources.count != 0;
     for (UIView *source in sources) {
-        if (!routeTap(source, NO)) { canForward = NO; break; }
+        if (!SGTabRouteTap(source, NO)) { canForward = NO; break; }
     }
     NSMapTable<UIView *, NSArray<NSNumber *> *> *stockAppearance = objc_getAssociatedObject(stockBar, &kStockAppearanceKey);
     NSMapTable<CALayer *, id> *parentColors = objc_getAssociatedObject(stockBar, &kParentColorsKey);
@@ -1210,7 +1122,7 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     if (bar.pendingSelection && isOwnTab(bar.pendingSelection) && active != bar.pendingSelection)
         bar.pendingSelection = nil;
     if (![sources containsObject:active]) active = nil;
-    for (UIView *source in sources) if (!active && isActive(SGRTabViewsFor(source, pass).label)) active = source;
+    for (UIView *source in sources) if (!active && SGTabLabelActive(SGRTabViewsFor(source, pass).label)) active = source;
     confirmSelection(bar, active, nil);
     if (!active) {
         UIView *previous = selectedSource(bar);
@@ -1284,6 +1196,8 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     if (apart.count) selectActive(apartBar, active);
     [bar.legacy layoutForBar:bar];
     if (apart.count) [apartBar.legacy layoutForBar:apartBar];
+    speakTaps(bar);
+    if (apart.count) speakTaps(apartBar);
     // An icon view Spotify has not built yet is looked for again shortly, not on the next touch.
     retryMissingGlyphs(bar, sources, missing);
     if (host.superview != stockBar) [stockBar addSubview:host];
@@ -1409,6 +1323,17 @@ static UIView *buttonOf(SGRSystemTabBar *bar, UIView *source) {
         if (!button && isTabButton(v) && !isLitCopy(v, bar) && itemOfButton(bar, v) == bar.items[index]) button = v;
     });
     return button;
+}
+
+// What the user set for a double tap and a hold of each tab, for VoiceOver (TapActions.h).
+static void speakTaps(SGRSystemTabBar *bar) {
+    static BOOL spoke;
+    if (!spoke && !SGTapAnySet()) return;
+    spoke = YES;
+    for (UIView *source in bar.sources) {
+        UIView *button = buttonOf(bar, source);
+        if (button) SGTapSpeak(button, SGBarTabID(source));
+    }
 }
 
 static CGRect shownIn(UIView *view, UIView *host) {

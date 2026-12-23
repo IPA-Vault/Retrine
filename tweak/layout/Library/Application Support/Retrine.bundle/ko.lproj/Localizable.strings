@@ -3188,7 +3188,7 @@
 "settings.player.add_button.title" = "추가 버튼";
 "settings.player.artwork.header" = "아트워크";
 "settings.player.artwork_background.title" = "아트워크 배경";
-"settings.player.audio_quality.footer" = "바로 적용됩니다. 배지를 탭하면 샘플레이트와 곡을 어디서 가져왔는지 볼 수 있습니다. 무손실 파일이 켜져 있어도 내 파일이 아니라 Spotify가 스트리밍하는 음질을 표시합니다.";
+"settings.player.audio_quality.footer" = "바로 적용됩니다. 배지를 탭하면 샘플레이트와 곡을 어디서 가져왔는지 볼 수 있습니다. 무손실 파일이 켜져 있으면 표시하지 않습니다.";
 "settings.player.audio_quality.subtitle" = "Spotify가 재생 중인 곡의 음질을 진행 막대 아래에 표시합니다";
 "settings.player.audio_quality.title" = "오디오 품질";
 "settings.player.queue_toast.title" = "대기열 추가 알림";
@@ -4435,3 +4435,12 @@
 "settings.plan_label.title" = "요금제 라벨";
 "settings.plan_label.value.default" = "기본";
 "settings.search.plan_label.keywords" = "내 요금제 플랜 스포티파이 무료 프리미엄 사이드 메뉴 배지 배경 라벨 계정 텍스트 글자 색상 컬러 대비 숨기기 your plan spotify free premium side drawer badge background label account text color";
+"settings.startpage.footer" = "다음에 Spotify를 시작할 때 열리는 탭입니다. 링크, 알림, 위젯, 단축어로 열면 해당 페이지가 그대로 열립니다. 탭을 숨기거나 제거하면 Spotify가 원래 시작하던 화면에서 시작합니다.";
+"settings.startpage.title" = "시작 페이지";
+"settings.taps.action.search" = "키보드 열고 검색";
+"settings.taps.double" = "이중 탭";
+"settings.taps.double.footer" = "이중 탭을 설정한 곳에서는 한 번 탭하면 두 번째 탭이 있는지 0.3초 기다립니다. 동작 없음으로 두면 이전과 똑같이 바로 반응합니다.";
+"settings.taps.hold" = "길게 누르기";
+"settings.taps.hold.footer" = "홈 탭을 길게 누르면 항상 Retrine 설정이 열립니다.";
+"settings.taps.subtitle" = "탭과 미니 플레이어에서 사용";
+"settings.taps.title" = "이중 탭 및 길게 누르기";

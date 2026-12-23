@@ -3315,7 +3315,7 @@
 "settings.player.add_button.title" = "Botón Añadir";
 "settings.player.artwork.header" = "Portada";
 "settings.player.artwork_background.title" = "Fondo con portada";
-"settings.player.audio_quality.footer" = "Se aplica al instante. Toca la insignia para ver la frecuencia de muestreo y de dónde viene la canción. Con Archivos sin pérdida activado, sigue mostrando lo que transmite Spotify, no tu archivo.";
+"settings.player.audio_quality.footer" = "Se aplica al instante. Toca la insignia para ver la frecuencia de muestreo y de dónde viene la canción. Con Archivos sin pérdida activado no muestra nada.";
 "settings.player.audio_quality.subtitle" = "La calidad con la que Spotify reproduce la canción, bajo la barra de progreso";
 "settings.player.audio_quality.title" = "Calidad de audio";
 "settings.player.queue_toast.title" = "Aviso de «Añadido a la cola»";
@@ -3842,6 +3842,8 @@
 "settings.sponsorblock.subtitle" = "Segmentos marcados por la comunidad de SponsorBlock. La música no cambia.";
 "settings.sponsorblock.title" = "SponsorBlock";
 "settings.sponsorblock.undo" = "Deshacer";
+"settings.startpage.footer" = "La pestaña con la que Spotify se abrirá la próxima vez que se inicie. Un enlace, una notificación, un widget o un atajo siguen abriendo su propia página. Si ocultas o quitas la pestaña, Spotify empieza donde lo hace normalmente.";
+"settings.startpage.title" = "Página de inicio";
 
 "settings.stats.a11y.exported" = "Historial exportado";
 "settings.stats.a11y.importing" = "Importando";
@@ -4082,6 +4084,13 @@
 "settings.tabbar.tabs.header" = "Pestañas";
 "settings.tabbar.title" = "Barra de pestañas";
 "settings.tabbar.use_spotify_tabs.title" = "Usar las pestañas de Spotify";
+"settings.taps.action.search" = "Buscar con el teclado";
+"settings.taps.double" = "Doble toque";
+"settings.taps.double.footer" = "Donde hay un doble toque, un toque simple espera 0,3 segundos por si llega otro. Con Nada, los toques son tan rápidos como antes.";
+"settings.taps.hold" = "Mantener pulsado";
+"settings.taps.hold.footer" = "Mantener pulsado Inicio siempre abre los ajustes de Retrine.";
+"settings.taps.subtitle" = "En las pestañas y el minirreproductor";
+"settings.taps.title" = "Doble toque y mantener pulsado";
 
 "settings.theme.artwork" = "Tono de la portada";
 "settings.theme.base" = "Todas las páginas";

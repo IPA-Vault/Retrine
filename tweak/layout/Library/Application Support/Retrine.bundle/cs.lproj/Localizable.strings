@@ -3323,7 +3323,7 @@
 "settings.player.add_button.title" = "Tlačítko přidání";
 "settings.player.artwork.header" = "Obal";
 "settings.player.artwork_background.title" = "Pozadí z obalu";
-"settings.player.audio_quality.footer" = "Projeví se hned. Klepnutím na štítek zjistíš vzorkovací frekvenci a odkud skladba pochází. Se zapnutými Bezeztrátovými soubory dál ukazuje, co streamuje Spotify, ne tvůj soubor.";
+"settings.player.audio_quality.footer" = "Projeví se hned. Klepnutím na štítek zjistíš vzorkovací frekvenci a odkud skladba pochází. Když jsou zapnuté Bezeztrátové soubory, neukazuje nic.";
 "settings.player.audio_quality.subtitle" = "Kvalita, ve které Spotify skladbu hraje, pod ukazatelem průběhu";
 "settings.player.audio_quality.title" = "Kvalita zvuku";
 "settings.player.background.a11y" = "Pozadí";
@@ -3843,6 +3843,8 @@
 "settings.sponsorblock.subtitle" = "Části označené komunitou SponsorBlock. Hudby se to netýká.";
 "settings.sponsorblock.title" = "SponsorBlock";
 "settings.sponsorblock.undo" = "Zpět";
+"settings.startpage.footer" = "Panel, na kterém se Spotify otevře při příštím spuštění. Odkaz, oznámení, widget nebo zkratka dál otevírají svou vlastní stránku. Když panel skryješ nebo odebereš, Spotify začne tam, kde obvykle.";
+"settings.startpage.title" = "Úvodní stránka";
 
 "settings.stats.a11y.exported" = "Historie exportována";
 "settings.stats.a11y.importing" = "Importuje se";
@@ -4083,6 +4085,13 @@
 "settings.tabbar.tabs.header" = "Panely";
 "settings.tabbar.title" = "Lišta panelů";
 "settings.tabbar.use_spotify_tabs.title" = "Použít panely Spotify";
+"settings.taps.action.search" = "Hledat s klávesnicí";
+"settings.taps.double" = "Dvojité klepnutí";
+"settings.taps.double.footer" = "Kde je dvojité klepnutí nastavené, čeká jedno klepnutí 0,3 sekundy na druhé. S volbou Nic jsou klepnutí stejně rychlá jako dřív.";
+"settings.taps.hold" = "Podržení";
+"settings.taps.hold.footer" = "Podržení panelu Domů vždy otevře nastavení Retrine.";
+"settings.taps.subtitle" = "Na panelech a miniaturním přehrávači";
+"settings.taps.title" = "Dvojité klepnutí a podržení";
 
 "settings.theme.artwork" = "Zabarvení podle obalu";
 "settings.theme.base" = "Všechny stránky";

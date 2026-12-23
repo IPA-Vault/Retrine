@@ -3318,7 +3318,7 @@
 "settings.player.add_button.title" = "Кнопка добавления";
 "settings.player.artwork.header" = "Обложка";
 "settings.player.artwork_background.title" = "Фон обложки";
-"settings.player.audio_quality.footer" = "Применяется сразу. Нажмите на значок, чтобы увидеть частоту дискретизации и источник звука. При включённых файлах Lossless значок всё равно показывает поток Spotify, а не ваш файл.";
+"settings.player.audio_quality.footer" = "Применяется сразу. Нажмите на значок, чтобы увидеть частоту дискретизации и источник звука. При включённых файлах Lossless значок не отображается.";
 "settings.player.audio_quality.subtitle" = "Качество воспроизведения песни в Spotify под шкалой прогресса";
 "settings.player.audio_quality.title" = "Качество звука";
 "settings.player.queue_toast.title" = "Уведомление «Добавлено в очередь»";
@@ -3846,6 +3846,8 @@
 "settings.sponsorblock.subtitle" = "Отмеченные сообществом фрагменты из SponsorBlock. Музыка не затрагивается.";
 "settings.sponsorblock.title" = "SponsorBlock";
 "settings.sponsorblock.undo" = "Отменить";
+"settings.startpage.footer" = "Вкладка, на которой Spotify откроется при следующем запуске. Ссылка, уведомление, виджет или быстрая команда по-прежнему открывают свою страницу. Если скрыть или удалить вкладку, Spotify запустится там, где обычно.";
+"settings.startpage.title" = "Стартовая страница";
 
 "settings.stats.a11y.exported" = "История экспортирована";
 "settings.stats.a11y.importing" = "Импорт";
@@ -4087,6 +4089,13 @@
 "settings.tabbar.tabs.header" = "Вкладки";
 "settings.tabbar.title" = "Панель вкладок";
 "settings.tabbar.use_spotify_tabs.title" = "Вкладки Spotify";
+"settings.taps.action.search" = "Поиск с клавиатурой";
+"settings.taps.double" = "Двойное касание";
+"settings.taps.double.footer" = "Там, где задано двойное касание, одиночное ждёт второго 0,3 секунды. Если выбрано «Ничего», касания срабатывают так же быстро, как раньше.";
+"settings.taps.hold" = "Удержание";
+"settings.taps.hold.footer" = "Удержание вкладки «Главная» всегда открывает настройки Retrine.";
+"settings.taps.subtitle" = "На вкладках и мини-плеере";
+"settings.taps.title" = "Двойное касание и удержание";
 
 "settings.theme.artwork" = "В тон обложке";
 "settings.theme.base" = "Все страницы";

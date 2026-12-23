@@ -3353,7 +3353,7 @@
 "settings.player.add_button.title" = "Add button";
 "settings.player.artwork.header" = "Artwork";
 "settings.player.artwork_background.title" = "Artwork background";
-"settings.player.audio_quality.footer" = "Applies at once. Tap the badge for the sample rate and where the song comes from. With Lossless files on, it still shows what Spotify streams, not your file.";
+"settings.player.audio_quality.footer" = "Applies at once. Tap the badge for the sample rate and where the song comes from. It shows nothing while Lossless files is on.";
 "settings.player.audio_quality.subtitle" = "The quality Spotify plays the song in, under the progress bar";
 "settings.player.audio_quality.title" = "Audio quality";
 "settings.player.background.a11y" = "Background";
@@ -3873,6 +3873,8 @@
 "settings.sponsorblock.subtitle" = "Community-marked segments from SponsorBlock. Music is unchanged.";
 "settings.sponsorblock.title" = "SponsorBlock";
 "settings.sponsorblock.undo" = "Undo";
+"settings.startpage.footer" = "The tab Spotify opens on the next time it starts. A link, a notification, a widget or a shortcut still opens its own page. If you hide or remove the tab, Spotify starts where it normally does.";
+"settings.startpage.title" = "Start page";
 
 "settings.stats.a11y.exported" = "History exported";
 "settings.stats.a11y.importing" = "Importing";
@@ -4113,6 +4115,13 @@
 "settings.tabbar.tabs.header" = "Tabs";
 "settings.tabbar.title" = "Tab bar";
 "settings.tabbar.use_spotify_tabs.title" = "Use Spotify's tabs";
+"settings.taps.action.search" = "Search with keyboard";
+"settings.taps.double" = "Double tap";
+"settings.taps.double.footer" = "Where a double tap is set, a single tap waits 0.3 seconds for a second one. With Nothing set, taps are as fast as before.";
+"settings.taps.hold" = "Touch and hold";
+"settings.taps.hold.footer" = "Holding Home always opens Retrine settings.";
+"settings.taps.subtitle" = "On the tabs and the mini player";
+"settings.taps.title" = "Double tap and hold";
 
 "settings.theme.artwork" = "Artwork tint";
 "settings.theme.base" = "All pages";

@@ -3237,7 +3237,7 @@
 "settings.player.add_button.title" = "Nút thêm";
 "settings.player.artwork.header" = "Ảnh bìa";
 "settings.player.artwork_background.title" = "Nền ảnh bìa";
-"settings.player.audio_quality.footer" = "Áp dụng ngay. Chạm vào huy hiệu để xem tần số lấy mẫu và nguồn bài hát. Khi bật Tệp Lossless, mục này vẫn hiển thị chất lượng Spotify phát trực tuyến, không phải tệp của bạn.";
+"settings.player.audio_quality.footer" = "Áp dụng ngay. Chạm vào huy hiệu để xem tần số lấy mẫu và nguồn bài hát. Khi bật Tệp Lossless, huy hiệu không hiển thị.";
 "settings.player.audio_quality.subtitle" = "Chất lượng Spotify phát bài hát, bên dưới thanh tiến trình";
 "settings.player.audio_quality.title" = "Chất lượng âm thanh";
 "settings.player.queue_toast.title" = "Thông báo “Đã thêm vào hàng chờ”";
@@ -3764,6 +3764,8 @@
 "settings.sponsorblock.subtitle" = "Các đoạn do cộng đồng đánh dấu từ SponsorBlock. Nhạc không bị ảnh hưởng.";
 "settings.sponsorblock.title" = "SponsorBlock";
 "settings.sponsorblock.undo" = "Hoàn tác";
+"settings.startpage.footer" = "Tab mà Spotify mở trong lần khởi động tiếp theo. Liên kết, thông báo, tiện ích hoặc phím tắt vẫn mở trang riêng. Nếu bạn ẩn hoặc gỡ tab đó, Spotify sẽ bắt đầu ở nơi mặc định.";
+"settings.startpage.title" = "Trang bắt đầu";
 
 "settings.stats.a11y.exported" = "Đã xuất lịch sử";
 "settings.stats.a11y.importing" = "Đang nhập";
@@ -4004,6 +4006,13 @@
 "settings.tabbar.tabs.header" = "Tab";
 "settings.tabbar.title" = "Thanh tab";
 "settings.tabbar.use_spotify_tabs.title" = "Dùng các tab của Spotify";
+"settings.taps.action.search" = "Tìm kiếm với bàn phím";
+"settings.taps.double" = "Chạm hai lần";
+"settings.taps.double.footer" = "Ở nơi đã đặt chạm hai lần, một lần chạm sẽ chờ lần thứ hai trong 0,3 giây. Nếu chọn Không làm gì, chạm vẫn nhanh như trước.";
+"settings.taps.hold" = "Nhấn giữ";
+"settings.taps.hold.footer" = "Nhấn giữ Trang chủ luôn mở cài đặt Retrine.";
+"settings.taps.subtitle" = "Trên các tab và trình phát thu gọn";
+"settings.taps.title" = "Chạm hai lần và nhấn giữ";
 
 "settings.theme.artwork" = "Theo màu ảnh bìa";
 "settings.theme.base" = "Tất cả các trang";

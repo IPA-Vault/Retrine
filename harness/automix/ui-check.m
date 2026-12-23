@@ -28,6 +28,7 @@ NSString *const SGPlayerTransitionNotification = @"transition";
 NSString *const SGPlayerTransitionEndedNotification = @"transitionEnded";
 NSString *SGL(NSString *key, NSString *english) { return english; }
 BOOL SGFlag(NSString *key, BOOL fallback) { return [key isEqual:SGKeyAutoMixShowProgress] ? showProgress : quality; }
+BOOL SGHidden(NSString *key) { return NO; }
 SGTransitionActivity *SGAutoMixCurrentActivity(void) { return (id)fixture; }
 BOOL SGPlayerPlaybackIsLocal(void) { return YES; }
 BOOL SGPlayerPlaybackIsRemote(void) { return NO; }
@@ -158,6 +159,15 @@ static void checkBadge(void) {
     SGAudioQualitySettingChanged();
     DurationView *redesigned = unit(YES);
     badge = (id)SGAudioQualityShownBadge(redesigned);
+    // Lossless files on: a file can take over from the stream, so nothing is said of the stream.
+    sg_lossless = YES;
+    SGAudioQualitySettingChanged();
+    [redesigned layoutIfNeeded];
+    REQUIRE(badge && !SGAudioQualityShownBadge(redesigned));
+    sg_lossless = NO;
+    SGAudioQualitySettingChanged();
+    [redesigned layoutIfNeeded];
+    REQUIRE(SGAudioQualityShownBadge(redesigned) == badge);
     presented = ^{
         REQUIRE(presenter.presentedViewController && !presenter.presentedViewController.isBeingDismissed);
         phase(SGTransitionCrossfading);

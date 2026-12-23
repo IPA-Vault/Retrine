@@ -5,6 +5,7 @@
 #import "AudioQuality.h"
 #import "PlayerEvents.h"
 #import "PlayerState.h"
+#import "Shared/Lossless/SGLossless.h"
 
 // The Music app's badge: semibold caption type in a capsule, a glyph before Lossless (before every tier in the redesign).
 static const CGFloat kFontSize = 11, kFontMax = 15, kPadX = 7, kPadY = 2, kGlyphGap = 3;
@@ -41,7 +42,7 @@ typedef struct {
     BOOL resampled;
 } SGQualityShown;
 
-static BOOL sg_on;
+static BOOL sg_on, sg_lossless;
 static BOOL sg_inactive;
 static BOOL sg_presentationDirty;
 static SGQualityShown sg_shown;
@@ -159,7 +160,7 @@ static void hideBadge(UIView *badge);
 static SGAudioQualityTransitionStatus sg_status;
 
 void SGAudioQualitySettingChanged(void) {
-    BOOL on = SGFlag(SGKeyPlayerAudioQuality, NO);
+    BOOL on = !sg_lossless && SGFlag(SGKeyPlayerAudioQuality, NO);
     if (on == sg_on) return;
     sg_on = on;
     update(SGPlayerState());
@@ -827,7 +828,8 @@ UIView *SGAudioQualityShownBadge(UIView *unit) {
 static SGAudioQualityWatcher *sg_watcher;
 
 %ctor {
-    sg_on = SGFlag(SGKeyPlayerAudioQuality, NO);
+    sg_lossless = SGHidden(SGKeyLossless);
+    sg_on = !sg_lossless && SGFlag(SGKeyPlayerAudioQuality, NO);
     ensureQualityActivityObserver();
     sg_watcher = [SGAudioQualityWatcher new];
     SGAddPlayerStateObserver(sg_watcher);

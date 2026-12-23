@@ -3315,7 +3315,7 @@
 "settings.player.add_button.title" = "添加按钮";
 "settings.player.artwork.header" = "封面";
 "settings.player.artwork_background.title" = "封面背景";
-"settings.player.audio_quality.footer" = "立即生效。轻点音质标记可查看采样率和歌曲来源。开启无损文件时，此处仍显示 Spotify 流式播放的内容，而非你的文件。";
+"settings.player.audio_quality.footer" = "立即生效。轻点音质标记可查看采样率和歌曲来源。开启无损文件时不显示。";
 "settings.player.audio_quality.subtitle" = "Spotify 播放歌曲的音质，显示在进度条下方";
 "settings.player.audio_quality.title" = "音质";
 "settings.player.queue_toast.title" = "“已加入播放队列”提示";
@@ -3842,6 +3842,8 @@
 "settings.sponsorblock.subtitle" = "来自 SponsorBlock 的社区标记片段。音乐不受影响。";
 "settings.sponsorblock.title" = "SponsorBlock";
 "settings.sponsorblock.undo" = "撤销";
+"settings.startpage.footer" = "Spotify 下次启动时打开的标签页。链接、通知、小组件或快捷指令仍会打开各自的页面。如果隐藏或移除该标签页，Spotify 会从默认页面开始。";
+"settings.startpage.title" = "起始页";
 
 "settings.stats.a11y.exported" = "历史记录已导出";
 "settings.stats.a11y.importing" = "正在导入";
@@ -4082,6 +4084,13 @@
 "settings.tabbar.tabs.header" = "标签页";
 "settings.tabbar.title" = "标签栏";
 "settings.tabbar.use_spotify_tabs.title" = "使用 Spotify 的标签页";
+"settings.taps.action.search" = "打开键盘搜索";
+"settings.taps.double" = "双击";
+"settings.taps.double.footer" = "设置了双击的位置，单次轻点会等待 0.3 秒，看是否有第二次。选择“无操作”时，轻点和以前一样快。";
+"settings.taps.hold" = "长按";
+"settings.taps.hold.footer" = "长按首页始终会打开 Retrine 设置。";
+"settings.taps.subtitle" = "用于标签页和迷你播放器";
+"settings.taps.title" = "双击与长按";
 
 "settings.theme.artwork" = "封面取色";
 "settings.theme.base" = "所有页面";

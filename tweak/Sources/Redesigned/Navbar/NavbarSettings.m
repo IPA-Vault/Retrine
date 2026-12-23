@@ -7,7 +7,11 @@
 #import "BarTint.h"
 #import "BarGeometry.h"
 #import "TabBarLegacy.h"
+#import "Settings/SGSettingsIndex.h"
+#import "Shared/Gestures/TapActions.h"
 #import "Shared/Navigation/AddTabSheet.h"
+#import "Shared/Navigation/BarTabs.h"
+#import "Shared/Navigation/StartPage.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Kit/SGRPagePreview.h"
 
@@ -36,6 +40,20 @@ static NSArray<NSDictionary *> *tabPresets(void) {
         @{SGTabTitle: SGL(@"settings.tabbar.tab.queue", @"Queue"), SGTabURI: @"spotify:now-playing:queue", SGTabIcon: @"queue"},
         @{SGTabTitle: SGL(@"settings.tabbar.tab.create", @"Create"), SGTabURI: @"spotify:create-menu", SGTabIcon: @"plus"},
     ];
+}
+
+NSArray<NSDictionary *> *SGRNavbarShownTabs(void) {
+    NSArray *stock = SGRCurrentNavbarStock(NO);
+    NSArray *visible = SGRVisibleNavbarGroups(SGRReadNavbarGroups(NSUserDefaults.standardUserDefaults, stock), stock, SGEnabled(SGRKeyNavbar), NULL);
+    NSMutableArray<NSDictionary *> *tabs = [NSMutableArray array];
+    for (NSArray<NSDictionary *> *group in visible) for (NSDictionary *entry in group) {
+        NSString *ident = entry[SGRNavbarID], *uri = entry[SGRNavbarURI];
+        NSMutableDictionary *tab = [@{SGBarTabKeyID: uri ? ident : SGBarStockTabID(ident, SGRNavbarStockPage(ident)),
+                                      SGBarTabKeyTitle: SGRNavbarEntryTitle(entry) ?: ident} mutableCopy];
+        tab[SGBarTabKeyURI] = uri;
+        [tabs addObject:tab];
+    }
+    return tabs;
 }
 
 #pragma mark - the preview
@@ -478,7 +496,7 @@ static BOOL tabSection(NSInteger section) {
     return section == SGRNavbarSectionTabs || section == SGRNavbarSectionApart;
 }
 
-@interface SGRNavbarPage : SGPage
+@interface SGRNavbarPage : SGPage <SGSettingsSearchPages>
 @end
 
 @implementation SGRNavbarPage {
@@ -556,6 +574,12 @@ static BOOL tabSection(NSInteger section) {
     [self.view setNeedsLayout];
 }
 
+- (NSArray<SGModRow *> *)sg_searchPageRows {
+    return @[SGSearchIdentified(SGPageRow(SGL(@"settings.startpage.title", @"Start page"), ^UIViewController *{
+        return SGStartPageSettingsPage(SGRNavbarShownTabs());
+    }), @"page.startpage")];
+}
+
 - (void)reload {
     if (_reordering) {
         _reloadPending = YES;
@@ -584,7 +608,8 @@ static BOOL tabSection(NSInteger section) {
 #else
     if (section == SGRNavbarSectionFade) return 5;
 #endif
-    return section == SGRNavbarSectionLinks || section == SGRNavbarSectionActions ? 2 : 1;
+    if (section == SGRNavbarSectionActions) return 4;
+    return section == SGRNavbarSectionLinks ? 2 : 1;
 }
 
 - (NSString *)headerFor:(NSInteger)section {
@@ -797,6 +822,14 @@ static BOOL tabSection(NSInteger section) {
             break;
         }
         case SGRNavbarSectionActions: {
+            if (path.row >= 2) {
+                if (path.row == 2) SGFillCell(cell, SGL(@"settings.startpage.title", @"Start page"), SGStartPageName(SGRNavbarShownTabs()), nil, nil);
+                else SGFillCell(cell, SGL(@"settings.taps.title", @"Double tap and hold"), SGL(@"settings.taps.subtitle", @"On the tabs and the mini player"), nil, nil);
+                cell.accessoryView = SGSymbolView(@"chevron.right", 13, UIImageSymbolWeightSemibold, 16);
+                cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+                cell.accessibilityTraits = UIAccessibilityTraitButton;
+                break;
+            }
             BOOL haptics = path.row == 0;
             NSString *key = haptics ? SGRKeyNavbarHaptics : SGRKeyNavbarKeyboard;
             SGFillCell(cell, haptics ? SGL(@"settings.tabbar.haptics", @"Vibrate when switching tabs") :
@@ -974,6 +1007,11 @@ static BOOL tabSection(NSInteger section) {
                 SGPrefsChanged();
                 [self refreshFade];
             }
+            break;
+        case SGRNavbarSectionActions:
+            if (path.row < 2) break;
+            [self.navigationController pushViewController:path.row == 2 ? SGStartPageSettingsPage(SGRNavbarShownTabs())
+                : SGTapActionsSettingsPage(SGRNavbarShownTabs(), ^{ SGRRefreshTabBar(); }) animated:YES];
             break;
         case SGRNavbarSectionTabs:
         case SGRNavbarSectionApart:

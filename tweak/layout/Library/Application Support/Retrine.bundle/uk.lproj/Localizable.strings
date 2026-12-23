@@ -3281,7 +3281,7 @@
 "settings.player.add_button.title" = "Кнопка додавання";
 "settings.player.artwork.header" = "Обкладинка";
 "settings.player.artwork_background.title" = "Фон з обкладинки";
-"settings.player.audio_quality.footer" = "Діє одразу. Торкніться значка, щоб побачити частоту дискретизації та звідки походить пісня. З увімкненими «Файлами без втрат» він усе одно показує те, що транслює Spotify, а не ваш файл.";
+"settings.player.audio_quality.footer" = "Діє одразу. Торкніться значка, щоб побачити частоту дискретизації та звідки походить пісня. З увімкненими «Файлами без втрат» значок не показується.";
 "settings.player.audio_quality.subtitle" = "Якість, у якій Spotify відтворює пісню, під смугою прогресу";
 "settings.player.audio_quality.title" = "Якість звуку";
 "settings.player.background.a11y" = "Фон";
@@ -3787,6 +3787,8 @@
 "settings.sponsorblock.subtitle" = "Позначені спільнотою сегменти зі SponsorBlock. Музика не змінюється.";
 "settings.sponsorblock.title" = "SponsorBlock";
 "settings.sponsorblock.undo" = "Скасувати";
+"settings.startpage.footer" = "Вкладка, на якій Spotify відкриється під час наступного запуску. Посилання, сповіщення, віджет або швидка команда й далі відкривають свою сторінку. Якщо приховати або вилучити вкладку, Spotify запуститься там, де зазвичай.";
+"settings.startpage.title" = "Стартова сторінка";
 
 "settings.stats.a11y.exported" = "Історію експортовано";
 "settings.stats.a11y.importing" = "Імпортування";
@@ -4025,6 +4027,13 @@
 "settings.tabbar.tabs.header" = "Вкладки";
 "settings.tabbar.title" = "Панель вкладок";
 "settings.tabbar.use_spotify_tabs.title" = "Використати вкладки Spotify";
+"settings.taps.action.search" = "Пошук із клавіатурою";
+"settings.taps.double" = "Подвійний дотик";
+"settings.taps.double.footer" = "Там, де задано подвійний дотик, одиночний чекає на другий 0,3 секунди. Якщо вибрано «Нічого», дотики спрацьовують так само швидко, як раніше.";
+"settings.taps.hold" = "Утримання";
+"settings.taps.hold.footer" = "Утримання вкладки «Головна» завжди відкриває налаштування Retrine.";
+"settings.taps.subtitle" = "На вкладках і мініплеєрі";
+"settings.taps.title" = "Подвійний дотик і утримання";
 "settings.theme.artwork" = "Відтінок обкладинки";
 "settings.theme.base" = "Усі сторінки";
 "settings.theme.canvas" = "Фон";

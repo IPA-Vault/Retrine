@@ -1043,7 +1043,13 @@ static void runChecks(UIWindowScene *scene) {
                       ![store objectForKey:SGRKeyAlbumMenuLayout] && ![store objectForKey:SGRKeyPlaylistMenuLayout]);
         importSettings(exportSettings(@{@"spotifyglass.songMenu.album":@YES}), store, [store persistentDomainForName:suite]);
         HARNESS_CHECK(![store objectForKey:SGRKeyPlayerMenuLayout]);
-        importSettings(choices, store, @{});
+        NSDictionary *bar = @{@"spotifyglass.startPage":@"tab:search",
+            @"spotifyglass.taps":@[@{@"place":@"tab:search", @"double":@101, @"hold":@8}]};
+        importSettings(exportSettings(bar), store, choices);
+        for (NSString *key in bar) HARNESS_CHECK([[store objectForKey:key] isEqual:bar[key]]);
+        importSettings(@{@"spotifyglass.startPage":@3, @"spotifyglass.taps":@[@{@"place":@"tab:search", @"double":@"101"}]}, store, bar);
+        for (NSString *key in bar) HARNESS_CHECK([[store objectForKey:key] isEqual:bar[key]]);
+        importSettings(choices, store, bar);
         importSettings(@{@"spotifyglass.redesign.playerMenuLayout":@{@"main":@"queue"},
                          @"spotifyglass.visualizer.params":@{@"a":@1}}, store, choices);
         HARNESS_CHECK([[store objectForKey:@"spotifyglass.redesign.playerMenuLayout"] isEqual:choices[@"spotifyglass.redesign.playerMenuLayout"]] &&

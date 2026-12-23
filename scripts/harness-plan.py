@@ -193,6 +193,8 @@ HARNESSES = [
      "run": "python3 harness/liveprog-guard/run.py"},
     {"name": "Gesture hold speed", "dir": "gesture-hold",
      "run": "sh harness/gesture-hold/check.sh"},
+    {"name": "Tab actions and start page", "dir": "tap-actions", "theos": True,
+     "run": "sh harness/tap-actions/check.sh"},
     {"name": "Head gestures", "dir": "head-gestures", "theos": True, "simulator": "HEAD_GESTURES_SIM",
      "run": "sh harness/head-gestures/build.sh && harness/head-gestures/build/head-gestures"},
     {"name": "Keyboard commands", "dir": "keyboard-commands",
@@ -379,7 +381,7 @@ SHARED_PREFERENCE_DOMAINS = {
     "check": {
         "adblock", "appearance-page", "driver", "genius-lyrics", "gesture-hold", "home-tiles", "local-files", "lyrics-sources",
         "lyrics-translation", "native-declutter", "player",
-        "prefs", "radio-modes", "search", "spicy-lyrics", "update",
+        "prefs", "radio-modes", "search", "spicy-lyrics", "tap-actions", "update",
     },
     "now-playing": {"local-files", "now-playing", "shader-port"},
     "dj-check": {"adblock", "dj-queue"},

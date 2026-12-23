@@ -22,7 +22,9 @@
 #import "Navbar.h"
 #import "Redesigned/Radio/RadioBrowser.h"
 #import "NavbarRadio.h"
+#import "Shared/Navigation/BarTabs.h"
 #import "Shared/Navigation/Links.h"
+#import "Shared/Navigation/StartPage.h"
 #import "Shared/Navigation/TabIcons.h"
 #import "Shared/WireGuard/SGWGABI.h"
 #import <objc/message.h>
@@ -224,6 +226,7 @@ void SGRComposeTabBar(UIView *tabBar, SGRTabItemPass *pass) {
             fullyLabelled = NO;
             ident = SGRLastStockID(item);
         }
+        if (ident) SGBarTabPlaced(SGBarStockTabID(ident, SGRNavbarStockPage(ident)), nil, item);
         id key = ident ?: (id)@([arranged indexOfObjectIdenticalTo:item]);
         if (stockViews[key]) continue;
         stockViews[key] = item;
@@ -231,6 +234,7 @@ void SGRComposeTabBar(UIView *tabBar, SGRTabItemPass *pass) {
         [stockItems addObject:item];
     }
     SGRObserveNavbarStock(slots, fullyLabelled);
+    if (SGStartPagePending) SGStartPageTabsPlaced();
 
     NSMutableDictionary<id<NSCopying>, SGRTabItemView *> *custom = customItems(stack);
     NSMutableArray<UIView *> *wanted = [NSMutableArray array];
@@ -265,6 +269,7 @@ void SGRComposeTabBar(UIView *tabBar, SGRTabItemPass *pass) {
                 item.radio = entry == radio;
                 [keep addObject:ident];
                 source = item;
+                if (entry != radio) SGBarTabPlaced(ident, entry[SGRNavbarURI], item);
             }
             objc_setAssociatedObject(source, &kPresentationKey, entry, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             [wanted addObject:source];

@@ -78,7 +78,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `CustomVideo/` | User-selected photo/video custom artwork storage (`CustomVideoStore`) and muted `AVPlayer` playback (`CustomVideoPlayback`). |
 | `Flags/` | Spotify remote-config flag overrides (`Flags.x`) and IPA-extracted flag catalog (`SGFlagList.m`, gitignored). |
 | `Fonts/` | Downloadable SIL OFL font library and font registration for lyrics/UI styling. |
-| `Gestures/` | Hold-to-speed-up player cover gestures and double-tap zone configuration. |
+| `Gestures/` | Hold-to-speed-up player cover gestures and double-tap zone configuration (Like adds to Liked Songs, never removes). Double tap and hold on the tabs and the now playing bar (`TapActions.x`, `TapActionStore.m`): none by default, stored by tab identity; a single tap waits 0.3 s only where a double tap is set, and holding Home stays Mod Settings. Each look wires its own tabs; the now playing bar is hooked here. |
 | `GlassNotice/` | Main-thread translucent status notices for Retrine-owned actions. |
 | `Haptics/` | Control haptics and background-capable iOS Music Haptics integration. |
 | `HeadGestures/` | AirPods head-motion (nod/shake) playback controls. |
@@ -96,10 +96,10 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `LyricsSources/` | Multi-provider synced lyrics orchestration: walk lifecycle/scheduling/recovery (`LyricsSources.m`), shared models (`LyricsModels`), invocation/timeout management (`LyricsInvocation`), result ranking/merging (`LyricsRanking`), track metadata & availability cache (`LyricsTrackMetadata`), credit registry (`LyricsCreditRegistry`), LRCLIB/ALSong pins (`LyricsPins`), host health/rate-limiting (`LyricsHosts`), bounded HTTP transport (`LyricsRequest`, `SGBoundedRequest`), manual source picker (`LyricsPick`), TTML/LRC/YAML parsers (`SGTTML`, `TTMLResult`, `Lyricsfile`, `SongMatch`), Spotify request hook (`LyricsHook.x`), and 18 provider adapters. AMLL TTML DB (CC0) follows BiniLyrics by default, sends only the Spotify id, remembers misses for an hour and rejects sheets over four seconds longer than the recording. |
 | `LyricsSources/LyricsWords.m` | Fill in censored words (on by default) reuses walk and picker answers and asks other enabled sources one at a time. `LyricsWordMatch.m` aligns text and clock snapshots off main within eight seconds, checking visible letters, length (except the four-star placeholder) and neighbours. Main applies the substitutions to current lines, preserving timing, credit and annotations. Imported lyrics are excluded. Retrine's v1 store keeps both versions; Pixie's Spotify projection always keeps source words. Corrections retain their original keys. Translations, AI pronunciations and notes distinguish filled variants while retaining the original text as a fallback. Only Spotify's page can wait, at most two seconds after its response; later changes appear there on its next request. |
 | `LyricsTranslation/` | On-device and API-backed lyric translation (Apple Translation, Apple Intelligence, Google, Bing, DeepL, Gemini, Claude, OpenAI-compatible), memoization, and request builders. |
-| `Navigation/` | Custom tab-bar "Add a Tab" configuration shared across UI modes. |
+| `Navigation/` | Custom tab-bar "Add a Tab" configuration shared across UI modes, the bar's tabs by identity (`BarTabs.m`), taps passed on to Spotify's items (`TabRoute.m`), and the Start page (`StartPage.x`): the picked tab is tapped once the bar has it, first page of a launch only. A link, notification, activity or shortcut drops it, so does the first touch or page opened, and a tab that is not on the bar within 5 s or opens no page. |
 | `Pixie/` | Bridge between Pixie native offline downloads and automatic offline lyrics persistence. |
 | `PlanLabel/` | Cosmetic customization of the Account settings plan label. |
-| `Player/` | Shared player state observer (`PlayerState`), playback speed/pitch engine (`SpeedPitch`), audio quality badge, DJ queue controls, sleep timer, and track metadata hooks. |
+| `Player/` | Shared player state observer (`PlayerState`), playback speed/pitch engine (`SpeedPitch`), audio quality badge (nothing while Lossless files is on), DJ queue controls, sleep timer, and track metadata hooks. |
 | `Privacy/` | Telemetry endpoint blocking (`Privacy.x`) and share-link tracking parameter stripping. |
 | `ShaderPort/` | Metal/WGSL shader runtime (`SGShaderPortEngine`), WGSL draft compiler bridge (`Draft.m`), store/import, native Core Graphics/Core Text Lock Screen lyric cards (480×640, bundled designs and basic CSS hints for imports), 6-second shader clips, and thermal/low-power throttling. |
 | `Sing/` | On-device karaoke vocal reduction (`SGSingEngine`, CoreML Mel-Band RoFormer separator, model loader, playback command queue). |
@@ -152,7 +152,7 @@ Liquid Glass UI redesign (iOS 26+), active only when Redesigned UI is ON:
 | `NowPlaying/` | Redesigned Next DJ Set button and Now Playing chrome helpers. |
 | `NowPlayingBar/` | Redesigned glass mini-player card and iPad regular-width capsule bar. |
 | `Pages/` | Glass styling and header/bar adaptations for secondary Spotify pages (chat, pickers, equalizer, web browser, create/save sheets). |
-| `Player/` | Redesigned full-screen player: cover/lyrics/queue stage (`PlayerLyrics.x`, `PlayerLandscape.x`), background modes & audio/lyric visualizers, Apple Music-style queue, controls, progress bar, and settings. |
+| `Player/` | Redesigned full-screen player: cover/lyrics/queue stage (`PlayerLyrics.x`, `PlayerLandscape.x`), background modes & audio/lyric visualizers, Apple Music-style queue, controls, progress bar, and settings. `PlayerLyricsTap.x` gives the bar's taps their Lyrics action. |
 | `Playlist/` | Redesigned playlist header, list styling, and saved-indicator alignment. |
 | `Podcast/` | Redesigned podcast episode pages, chapter sheets, and podcast view styling. |
 | `Profile/` | Redesigned user profile header and playlists styling. |

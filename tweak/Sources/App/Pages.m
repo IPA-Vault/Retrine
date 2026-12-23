@@ -14,6 +14,7 @@
 #import "Pages.h"
 #import "Shared/ArtistBlock/ArtistBlock.h"
 #import "Shared/Gestures/Gestures.h"
+#import "Shared/Gestures/TapActions.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsMeanings/Meanings.h"
 #import "Shared/Player/PlayerSettings.h"
@@ -375,6 +376,10 @@ UIViewController *SGPlayerSettingsPage(void) {
     // AirPods gestures, the lock screen widget and Vibrations have rows of their own on Mod Settings' main page.
     NSMutableArray<SGModSection *> *sections = [NSMutableArray arrayWithObject:SGSection(nil, @[
         named(SGPageRow(SGL(@"settings.player.gestures.title", @"Gestures"), ^UIViewController *{ return SGGesturesSettingsPage(); }), @"player.gestures"),
+        named(SGPageRow(SGL(@"settings.taps.title", @"Double tap and hold"), ^UIViewController *{
+            return native ? SGTapActionsSettingsPage(SGNavbarShownTabs(), ^{ SGRefreshTabBar(); })
+                          : SGTapActionsSettingsPage(SGRNavbarShownTabs(), ^{ SGRRefreshTabBar(); });
+        }), @"player.taps"),
         SGWithTile(remember, @"speedometer", UIColor.systemOrangeColor),
     ])];
     if (native) {
@@ -401,7 +406,7 @@ UIViewController *SGPlayerSettingsPage(void) {
     quality.changed = ^(BOOL on) { SGAudioQualitySettingChanged(); };
     [sections addObject:SGNotedSection(nil, @[quality],
         SGL(@"settings.player.audio_quality.footer", @"Applies at once. Tap the badge for the sample rate and where the song comes from. "
-            @"With Lossless files on, it still shows what Spotify streams, not your file."))];
+            @"It shows nothing while Lossless files is on."))];
 
     // The redesign's page leads with a card of its player and the background's control, the background's
     // rows and the Mini player section under it.
