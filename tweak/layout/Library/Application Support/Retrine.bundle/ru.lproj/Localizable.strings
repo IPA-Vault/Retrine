@@ -1858,6 +1858,8 @@
 "settings.lyrics.delay.title" = "Задержка";
 "settings.lyrics.display.header" = "Отображение";
 "settings.lyrics.files.header" = "Офлайн и импортированные тексты";
+"settings.lyrics.fill_words.subtitle" = "Брать слова, скрытые звёздочками, из других включённых источников";
+"settings.lyrics.fill_words.title" = "Восстанавливать скрытые слова";
 "settings.lyrics.full_rate.subtitle" = "В выключенном состоянии текст рисуется до 60 Гц для экономии заряда. Разница видна только на дисплеях ProMotion.";
 "settings.lyrics.full_rate.title" = "Плавный текст (120 Гц)";
 "settings.lyrics.furigana.subtitle" = "Чтения над иероглифами кандзи в японских песнях";
@@ -2069,6 +2071,7 @@
 "settings.lyricslook.wave.title" = "Волна";
 
 "settings.lyricssources.alsong.subtitle" = "Построчный тайминг, бывает произношение и корейский перевод";
+"settings.lyricssources.amll.subtitle" = "Пословная синхронизация от сообщества, небольшой каталог";
 "settings.lyricssources.binilyrics.subtitle" = "Пословная синхронизация Apple Music";
 "settings.lyricssources.bugs.subtitle" = "Построчный тайминг, корейский каталог";
 "settings.lyricssources.deezer.action.cancel" = "Отмена";

@@ -51,7 +51,7 @@ static const NSUInteger kLinesPerFrame = 4;
         if (!self->_sample) {
             view.sourceTrack = self->_track;
             view.correctionKey = [self correctionKeys][(NSUInteger)index];
-            view.sourceText = SGKaraokeLineText(source);
+            view.sourceText = SGKaraokeSourceText(source);
             view.corrected = corrected;
             if (corrected) SGViewSetRedactsDiagnosticText(view, YES);
         }

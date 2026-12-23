@@ -1843,6 +1843,8 @@
 "settings.lyrics.delay.title" = "Затримка";
 "settings.lyrics.display.header" = "Відображення";
 "settings.lyrics.files.header" = "Офлайн та імпортовані тексти";
+"settings.lyrics.fill_words.subtitle" = "Брати слова, приховані зірочками, з інших увімкнених джерел";
+"settings.lyrics.fill_words.title" = "Відновлювати приховані слова";
 "settings.lyrics.full_rate.subtitle" = "Якщо вимкнено, тексти малюються до 60 Гц, щоб менше витрачати батарею. Різницю видно лише на дисплеях ProMotion.";
 "settings.lyrics.full_rate.title" = "Плавні тексти (120 Гц)";
 "settings.lyrics.furigana.subtitle" = "Читання над кандзі в японських піснях";
@@ -2044,6 +2046,7 @@
 "settings.lyricslook.title" = "Налаштувати вигляд";
 "settings.lyricslook.wave.title" = "Хвиля";
 "settings.lyricssources.alsong.subtitle" = "Порядкова синхронізація, може містити вимову та корейський переклад";
+"settings.lyricssources.amll.subtitle" = "Послівна синхронізація від спільноти, невеликий каталог";
 "settings.lyricssources.binilyrics.subtitle" = "Послівна синхронізація Apple Music";
 "settings.lyricssources.bugs.subtitle" = "Порядкова синхронізація, корейський каталог";
 "settings.lyricssources.deezer.action.cancel" = "Скасувати";

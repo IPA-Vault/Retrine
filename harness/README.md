@@ -143,8 +143,9 @@ their check executable in the workflow.
 | `lyrics/translation-check.sh` | Catalyst lyrics-menu assertions, not screenshots alone. |
 | `lyrics-clip/build.sh` | Default synthetic still/animated clips with decode assertions, and the Messages and Vinyl scenes (`scenes`). `regression.sh` checks visible-frame geometry and contrast. |
 | `lyrics-pip/build.sh` | Catalyst PiP text decision (`LyricsPiPText.m`) for synthetic lines and positions, plus frame fitting checks (`LyricsPiPFrame.m`) and sample frame PNGs. |
-| `lyrics-sources/build.sh` | Offline provider/parser/language fixtures. |
-| `lyrics-sources/state-build.sh` | Real keeper and concurrent source walk with fake replies. |
+| `lyrics-sources/build.sh` | Offline provider/parser/language fixtures, including AMLL requests, timing checks and misses. |
+| `lyrics-sources/state-build.sh` | Real keeper and concurrent source walk with fake replies. Includes `lyrics-reply/check.inc` for reversible word fills, offline storage and Spotify's 200/404/donor paths. |
+| `lyrics-words/build.sh` | Catalyst word alignment, Unicode masks, syllable timing, backing vocals and correction keys. |
 | `lyrics-store/build.sh` | Foundation codec, isolated disk reads/writes/deletion, and oldest-first count/byte pruning; builds into a temporary directory and runs the checks itself. |
 | `lyrics-translation/build.sh` | Default checks include `check-ai.m`; also `--auto-retry-only`. |
 | `lyrics-translation/ondevice-kept-check.sh` | Catalyst Swift check: on-device translation keeps target-language lines as completed results. |

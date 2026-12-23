@@ -132,7 +132,7 @@
 <details>
 <summary>지원하는 가사 소스 (17종)</summary>
 
-가져온 가사(LRC·TTML·XML·TXT), BiniLyrics, Open Lyrics, LyricsPlus, Musixmatch, Unison, NetEase, LRCLIB, Bugs, Genie, ALSong, PetitLyrics, Spicy Lyrics, QQ Music, KuGou, Deezer, Genius.
+가져온 가사(LRC·TTML·XML·TXT), BiniLyrics, [AMLL](https://github.com/amll-dev/amll-ttml-db), Open Lyrics, LyricsPlus, Musixmatch, Unison, NetEase, LRCLIB, Bugs, Genie, ALSong, PetitLyrics, Spicy Lyrics, QQ Music, KuGou, Deezer, Genius.
 
 </details>
 

@@ -132,7 +132,7 @@ The redesigned player keeps artwork, lyrics, and the queue in the same view. Its
 <details>
 <summary>Supported lyrics sources (17)</summary>
 
-Imported lyrics (LRC, TTML, XML, TXT), BiniLyrics, Open Lyrics, LyricsPlus, Musixmatch, Unison, NetEase, LRCLIB, Bugs, Genie, ALSong, PetitLyrics, Spicy Lyrics, QQ Music, KuGou, Deezer, and Genius.
+Imported lyrics (LRC, TTML, XML, TXT), BiniLyrics, [AMLL](https://github.com/amll-dev/amll-ttml-db), Open Lyrics, LyricsPlus, Musixmatch, Unison, NetEase, LRCLIB, Bugs, Genie, ALSong, PetitLyrics, Spicy Lyrics, QQ Music, KuGou, Deezer, and Genius.
 
 </details>
 

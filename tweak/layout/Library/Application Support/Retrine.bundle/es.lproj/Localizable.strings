@@ -1857,6 +1857,8 @@
 "settings.lyrics.delay.title" = "Retardo";
 "settings.lyrics.display.header" = "Pantalla";
 "settings.lyrics.files.header" = "Letras sin conexión e importadas";
+"settings.lyrics.fill_words.subtitle" = "Buscar las palabras ocultas con asteriscos en otras fuentes activadas";
+"settings.lyrics.fill_words.title" = "Completar palabras censuradas";
 "settings.lyrics.full_rate.subtitle" = "Desactivado muestra las letras hasta a 60 Hz para ahorrar batería. Solo las pantallas ProMotion muestran diferencia.";
 "settings.lyrics.full_rate.title" = "Letras fluidas (120 Hz)";
 "settings.lyrics.furigana.subtitle" = "Lecturas sobre los kanji de canciones japonesas";
@@ -2068,6 +2070,7 @@
 "settings.lyricslook.wave.title" = "Onda";
 
 "settings.lyricssources.alsong.subtitle" = "Por línea, puede incluir pronunciación y traducción al coreano";
+"settings.lyricssources.amll.subtitle" = "Sincronización por palabra de la comunidad, catálogo limitado";
 "settings.lyricssources.binilyrics.subtitle" = "Sincronización por palabra de Apple Music";
 "settings.lyricssources.bugs.subtitle" = "Por línea, catálogo coreano";
 "settings.lyricssources.deezer.action.cancel" = "Cancelar";

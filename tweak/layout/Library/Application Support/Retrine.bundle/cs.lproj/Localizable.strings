@@ -1874,6 +1874,8 @@
 "settings.lyrics.delay.title" = "Zpoždění";
 "settings.lyrics.display.header" = "Zobrazení";
 "settings.lyrics.files.header" = "Offline a importované texty";
+"settings.lyrics.fill_words.subtitle" = "Slova skrytá hvězdičkami doplnit z dalších zapnutých zdrojů";
+"settings.lyrics.fill_words.title" = "Doplnit cenzurovaná slova";
 "settings.lyrics.full_rate.subtitle" = "Když je vypnuto, text se vykresluje nejvýš na 60 Hz a šetří baterii. Rozdíl je vidět jen na displejích ProMotion.";
 "settings.lyrics.full_rate.title" = "Plynulý text (120 Hz)";
 "settings.lyrics.furigana.subtitle" = "Čtení nad znaky kandži v japonských skladbách";
@@ -2077,6 +2079,7 @@
 "settings.lyricslook.wave.title" = "Vlna";
 
 "settings.lyricssources.alsong.subtitle" = "Časování řádků, může obsahovat výslovnost a korejský překlad";
+"settings.lyricssources.amll.subtitle" = "Časování slov od komunity, omezený výběr skladeb";
 "settings.lyricssources.binilyrics.subtitle" = "Časování slov z Apple Music";
 "settings.lyricssources.bugs.subtitle" = "Časování řádků, korejský katalog";
 "settings.lyricssources.deezer.action.cancel" = "Zrušit";

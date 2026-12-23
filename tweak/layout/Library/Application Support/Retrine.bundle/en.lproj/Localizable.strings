@@ -1904,6 +1904,8 @@
 "settings.lyrics.delay.title" = "Delay";
 "settings.lyrics.display.header" = "Display";
 "settings.lyrics.files.header" = "Offline & imported lyrics";
+"settings.lyrics.fill_words.subtitle" = "Use other enabled sources to fill in words hidden by asterisks";
+"settings.lyrics.fill_words.title" = "Fill in censored words";
 "settings.lyrics.full_rate.subtitle" = "Off draws the lyrics at up to 60 Hz to use less battery. Only ProMotion displays show a difference.";
 "settings.lyrics.full_rate.title" = "Smooth lyrics (120 Hz)";
 "settings.lyrics.furigana.subtitle" = "Readings over the kanji of Japanese songs";
@@ -2107,6 +2109,7 @@
 "settings.lyricslook.wave.title" = "Wave";
 
 "settings.lyricssources.alsong.subtitle" = "Line timing, may include pronunciation and Korean translation";
+"settings.lyricssources.amll.subtitle" = "Community word timing, limited catalog";
 "settings.lyricssources.binilyrics.subtitle" = "Apple Music word timing";
 "settings.lyricssources.bugs.subtitle" = "Line timing, Korean catalog";
 "settings.lyricssources.deezer.action.cancel" = "Cancel";

@@ -132,7 +132,7 @@ V novém přehrávači máš obal, text i frontu na jedné obrazovce. Stránka s
 <details>
 <summary>Podporované zdroje textů (17)</summary>
 
-Importované texty (LRC, TTML, XML, TXT), BiniLyrics, Open Lyrics, LyricsPlus, Musixmatch, Unison, NetEase, LRCLIB, Bugs, Genie, ALSong, PetitLyrics, Spicy Lyrics, QQ Music, KuGou, Deezer a Genius.
+Importované texty (LRC, TTML, XML, TXT), BiniLyrics, [AMLL](https://github.com/amll-dev/amll-ttml-db), Open Lyrics, LyricsPlus, Musixmatch, Unison, NetEase, LRCLIB, Bugs, Genie, ALSong, PetitLyrics, Spicy Lyrics, QQ Music, KuGou, Deezer a Genius.
 
 </details>
 

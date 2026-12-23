@@ -1857,6 +1857,8 @@
 "settings.lyrics.delay.title" = "延迟";
 "settings.lyrics.display.header" = "显示";
 "settings.lyrics.files.header" = "离线与导入的歌词";
+"settings.lyrics.fill_words.subtitle" = "从其他已启用的来源补全用星号遮挡的词语";
+"settings.lyrics.fill_words.title" = "补全被屏蔽的歌词";
 "settings.lyrics.full_rate.subtitle" = "关闭后，歌词最高以 60 Hz 绘制，以节省电量。仅 ProMotion 显示屏可见差异。";
 "settings.lyrics.full_rate.title" = "流畅歌词（120 Hz）";
 "settings.lyrics.furigana.subtitle" = "在日语歌曲的汉字上方显示读音";
@@ -2068,6 +2070,7 @@
 "settings.lyricslook.wave.title" = "波浪";
 
 "settings.lyricssources.alsong.subtitle" = "逐行同步，可能包含发音和韩语翻译";
+"settings.lyricssources.amll.subtitle" = "社区制作的逐字同步歌词，曲目有限";
 "settings.lyricssources.binilyrics.subtitle" = "Apple Music 逐字同步";
 "settings.lyricssources.bugs.subtitle" = "逐行同步，韩国曲库";
 "settings.lyricssources.deezer.action.cancel" = "取消";

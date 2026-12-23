@@ -215,6 +215,8 @@ HARNESSES = [
      "run": "sh harness/lyrics-pip/build.sh && harness/lyrics-pip/build/lyrics-pip"},
     {"name": "Lyrics sources", "dir": "lyrics-sources",
      "run": "sh harness/lyrics-sources/build.sh"},
+    {"name": "Lyrics words", "dir": "lyrics-words",
+     "run": "sh harness/lyrics-words/build.sh"},
     {"name": "Genius lyrics", "dir": "genius-lyrics",
      "run": "sh harness/genius-lyrics/build.sh"},
     {"name": "Offline lyrics store", "dir": "lyrics-store",

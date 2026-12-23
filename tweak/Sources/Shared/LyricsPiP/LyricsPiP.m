@@ -567,7 +567,7 @@ static NSArray *stylePreferences(void) {
         NSDictionary *saved = track.length && copies.count ? SGLyricsAIValues(@"pronunciation", track, notation) : nil;
         for (SGKaraokeLine *line in copies) {
             if (line.pronunciation && !line.pronunciationMade) continue;
-            NSString *text = saved[SGKaraokeLineText(line)];
+            NSString *text = SGKaraokeLineValue(saved, line);
             SGKaraokeLine *spoken = nil;
             if (text.length) {
                 SGKaraokeWord *word = [SGKaraokeWord new]; word.text = text;
