@@ -188,6 +188,53 @@ static void location(BOOL away) {
     [NSNotificationCenter.defaultCenter postNotificationName:SGPlayerPlaybackLocationDidChangeNotification object:nil];
 }
 
+static float voiceBuffer(AudioUnitRenderActionFlags extra, BOOL shortBuffer) {
+    float left[256], right[256];
+    for (int i = 0; i < 256; i++) left[i] = right[i] = 0.25f;
+    struct { AudioBufferList list; AudioBuffer more; } data =
+        {{2, {{1, sizeof left, left}}}, {1, shortBuffer ? sizeof right / 2 : sizeof right, right}};
+    AudioTimeStamp stamp = {0};
+    AudioUnitRenderActionFlags flags = kAudioUnitRenderAction_PreRender;
+    HARNESS_CHECK(!rendered(music(), &flags, &stamp, 0, 256, &data.list));
+    flags = kAudioUnitRenderAction_PostRender | extra;
+    HARNESS_CHECK(!rendered(music(), &flags, &stamp, 0, 256, &data.list));
+    HARNESS_CHECK(left[0] == right[0]);
+    return left[0];
+}
+
+static void testVoice(void) {
+    SGTrimSilenceObserver *speech = [SGTrimSilenceObserver new];
+    float words[2048];
+    for (int i = 0; i < 2048; i++) words[i] = 0.5f;
+    NSData *clip = [NSData dataWithBytes:words length:sizeof words];
+    SGPlayerSetOutputControl(NO, 0, 0, 100);
+    uri = @"spotify:track:music";
+    [observer playerStateDidChange:snapshot];
+    HARNESS_CHECK(voiceBuffer(0, NO) == 0.25f);
+    SGPlayerSpeak(clip, sampleRate, NO);
+    HARNESS_CHECK(voiceBuffer(0, NO) > 0.7f);
+    uri = @"spotify:episode:test";
+    [observer playerStateDidChange:snapshot];
+    [speech playerStateDidChange:snapshot];
+    HARNESS_CHECK(atomic_load(&sg_workMask) & kWorkTrim);
+    HARNESS_CHECK(voiceBuffer(0, NO) == 0.25f);
+    uri = @"spotify:track:music";
+    [observer playerStateDidChange:snapshot];
+    [speech playerStateDidChange:snapshot];
+    HARNESS_CHECK(voiceBuffer(0, NO) == 0.25f);
+    for (int i = 0; i < 3; ++i) {
+        SGPlayerSpeak(clip, sampleRate, NO);
+        HARNESS_CHECK(voiceBuffer(0, NO) > 0.7f);
+        if (i == 0) SGPlayerSpeak(nil, 0, NO);
+        voiceBuffer(i == 0 ? kAudioUnitRenderAction_OutputIsSilence : i == 1 ? kAudioUnitRenderAction_PostRenderError : 0, i == 2);
+        HARNESS_CHECK(voiceBuffer(0, NO) == 0.25f);
+    }
+    SGPlayerSpeak(nil, 0, NO);
+    uri = @"spotify:episode:test";
+    [observer playerStateDidChange:snapshot];
+    puts("PASS standalone DJ, trim handoff and silent, failed or short voice buffers");
+}
+
 static void testEligibility(void) {
     SGTrimSilenceObserver *speech = [SGTrimSilenceObserver new];
     own = 1;
@@ -540,6 +587,7 @@ int main(void) {
         AudioStreamBasicDescription format = {sampleRate, kAudioFormatLinearPCM,
             kAudioFormatFlagsNativeFloatPacked | kAudioFormatFlagIsNonInterleaved, 4, 1, 4, 2, 32};
         storeFormat(&output->client, &format, YES);
+        storeFormat(&output->hardware, &format, YES);
         atomic_store(&output->unit, (AudioUnit)1);
         atomic_store(&output->source, (AudioUnit)2);
         atomic_store(&output->chunk, 4096);
@@ -547,6 +595,7 @@ int main(void) {
         atomic_store(&sg_music, output);
         sg_setProperty = fixtureSet;
         testEligibility();
+        testVoice();
         testBoundaries();
         testNative();
         testDiscard();

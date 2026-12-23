@@ -31,6 +31,7 @@ static void resetAll(void) {
     for (NSString *key in [store persistentDomainForName:NSBundle.mainBundle.bundleIdentifier].allKeys) {
         if (![key hasPrefix:@"spotifyglass."]) continue;
         if ([key isEqualToString:SGKeyOnboardingSeen] || [key isEqualToString:SGKeyWhatsNewSeen]) continue;
+        if ([key isEqual:SGKeyVitrineDJQueues]) continue;
         [store removeObjectForKey:key];
         removed++;
     }

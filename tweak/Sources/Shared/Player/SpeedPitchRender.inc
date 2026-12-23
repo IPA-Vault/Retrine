@@ -22,6 +22,7 @@ static OSStatus pullMixer(void *context, UInt32 frames, AudioBufferList *data, U
 
 static OSStatus pullTrimmed(void *context, UInt32 frames, AudioBufferList *data, UInt32 *sounding) {
     MixerPull *mixer = context;
+    mixer->output->trimmedBuffer = YES;
     SGTrimSilence *trim = sg_trim;
     TrimProgress progress = atomic_load(&sg_trimProgress);
     double rate = SGTrimSilenceRate(trim);
@@ -428,6 +429,113 @@ static void applyOutputControl(Output *output, AudioUnitRenderActionFlags *flags
     }
 }
 
+#pragma mark - the render thread: a voice over the music (SGPlayerSpeak), read by harness/vitrine-dj too
+
+static const float kUnderVoice = 0.22f;          // the music under it, -13 dB
+static const double kDuckSlew = 0.35, kVoiceSlew = 0.15, kAloneSlew = 0.05;   // seconds from the whole way up to none
+static const double kVoiceWait = 1, kAloneWait = 5;   // the longest wait for a buffer with sound
+static const double kAloneAfter = 2;             // the longest the music stays silent after a voice said alone
+typedef struct {
+    double rate, at;      // samples a second, and the next one to say
+    uint64_t asked;
+    uint32_t number;
+    BOOL alone;
+    float level;
+    NSUInteger count;
+    float samples[];
+} Voice;
+// The render thread takes the voice out of its place for each buffer. One that is over, or that another took the place of
+// meanwhile, goes to sg_voiceDone, where SGPlayerSpeak frees it: at most one between two of its calls.
+static _Atomic(Voice *) sg_voice, sg_voiceDone;
+static atomic_bool sg_voiceEnding;
+static float sg_duckNow = 1;
+static atomic_bool sg_ducking;   // Advertise the tail outside the render gate.
+static double sg_duckSlew = kDuckSlew;           // the last voice's
+static uint32_t sg_voiceNumber;                  // main queue
+static atomic_uint_fast64_t sg_voiceSaid;        // the number of a voice, and the milliseconds said of it
+
+static void discardVoice(void) {
+    Voice *voice = atomic_exchange(&sg_voice, NULL);
+    if (voice) atomic_store(&sg_voiceDone, voice);
+    sg_duckNow = 1;
+    atomic_store_explicit(&sg_ducking, false, memory_order_relaxed);
+}
+
+// `sounds` is whether the music has sound in this buffer. Spotify does not flag one that has none (9.2.10).
+static void mixVoice(Format *hardware, AudioUnitRenderActionFlags *flags, UInt32 frames, AudioBufferList *data, BOOL sounds) {
+    BOOL silent = (*flags & kAudioUnitRenderAction_OutputIsSilence) != 0;
+    UInt32 bytes = atomic_load_explicit(&hardware->bytes, memory_order_relaxed), format = atomic_load_explicit(&hardware->flags, memory_order_relaxed);
+    double rate = rateOf(hardware);
+    if ((bytes != 2 && bytes != 4) || rate <= 0) return discardVoice();
+    for (UInt32 b = 0; b < data->mNumberBuffers; b++) {
+        AudioBuffer *buffer = &data->mBuffers[b];
+        if (!buffer->mData || !buffer->mNumberChannels || buffer->mDataByteSize / bytes / buffer->mNumberChannels < frames)
+            return discardVoice();
+    }
+    static mach_timebase_info_data_t timebase;
+    if (!timebase.denom) mach_timebase_info(&timebase);
+    Voice *voice = atomic_exchange(&sg_voice, NULL);
+    if (voice && !voice->at && (mach_continuous_time() - voice->asked) * (double)timebase.numer / timebase.denom > (voice->alone ? kAloneWait : kVoiceWait) * 1e9) voice->level = 0;   // too late
+    BOOL ending = atomic_load(&sg_voiceEnding) || SGPlayerFades();
+    if (voice && !voice->at && ending) voice->level = 0;
+    BOOL alone = voice && voice->alone && voice->level > 0;
+    if (voice) sg_duckSlew = voice->alone ? kAloneSlew : kDuckSlew;
+    // A voice said alone waits for the song with the music down already, and once begun it goes on where the song has a gap.
+    BOOL waits = alone && !voice->at && !sounds;
+    if (waits) sg_duckNow = 0;
+    // The song has gone back to its start, and what is left of its old place is over.
+    if (voice && ending && !sounds) voice->level = 0;
+    if (silent && voice && voice->level > 0 && voice->at) {
+        for (UInt32 b = 0; b < data->mNumberBuffers; b++) memset(data->mBuffers[b].mData, 0, data->mBuffers[b].mDataByteSize);
+        *flags &= ~kAudioUnitRenderAction_OutputIsSilence;
+        silent = NO;
+    }
+    if (silent && !waits) sg_duckNow = 1;
+    BOOL isFloat = (format & kAudioFormatFlagIsFloat) != 0;
+    UInt32 fraction = (format & kLinearPCMFormatFlagsSampleFractionMask) >> kLinearPCMFormatFlagsSampleFractionShift;
+    float duckStep = (float)(1 / (sg_duckSlew * rate)), voiceStep = (float)(1 / (kVoiceSlew * rate));
+    for (UInt32 i = 0; i < frames && !silent && !waits; i++) {
+        float said = 0;
+        BOOL speaking = NO;
+        if (voice && voice->level > 0) {
+            NSUInteger whole = (NSUInteger)voice->at;
+            speaking = !ending && (whole + 1 < voice->count || (alone && voice->at < voice->count + kAloneAfter * voice->rate));
+            if (!speaking) voice->level = fmaxf(0, voice->level - voiceStep);
+            if (whole + 1 < voice->count) said = (voice->samples[whole] + (voice->samples[whole + 1] - voice->samples[whole]) * (float)(voice->at - whole)) * voice->level;
+            voice->at += voice->rate / rate;
+        }
+        sg_duckNow += fmaxf(-duckStep, fminf((alone && voice->level > 0 ? 0 : speaking ? kUnderVoice : 1) - sg_duckNow, duckStep));
+        for (UInt32 b = 0; b < data->mNumberBuffers; b++) {
+            AudioBuffer *buffer = &data->mBuffers[b];
+            UInt32 channels = buffer->mNumberChannels;
+            for (UInt32 c = i * channels; c < (i + 1) * channels; c++) {
+                float mixed = SGPCMReadSample(buffer->mData, c, bytes, isFloat, fraction) * sg_duckNow + said;
+                writeSample(buffer->mData, c, fmaxf(-1, fminf(mixed, 1)), bytes, isFloat, fraction);
+            }
+        }
+    }
+    atomic_store_explicit(&sg_ducking, sg_duckNow != 1, memory_order_relaxed);
+    if (!voice) return;
+    if (voice->at) atomic_store(&sg_voiceSaid, (uint64_t)voice->number << 32 | (uint32_t)(voice->at / voice->rate * 1000));
+    Voice *none = NULL;
+    if (voice->level <= 0 || !atomic_compare_exchange_strong(&sg_voice, &none, voice)) atomic_store(&sg_voiceDone, voice);
+}
+
+void SGPlayerSpeak(NSData *samples, double rate, BOOL alone) {
+    free(atomic_exchange(&sg_voiceDone, NULL));
+    atomic_store(&sg_voiceEnding, !samples.length);
+    if (!samples.length) return;
+    Voice *voice = malloc(sizeof(Voice) + samples.length);
+    *voice = (Voice){.rate = rate, .asked = mach_continuous_time(), .number = ++sg_voiceNumber, .alone = alone, .level = 1, .count = samples.length / sizeof(float)};
+    memcpy(voice->samples, samples.bytes, samples.length);
+    free(atomic_exchange(&sg_voice, voice));
+}
+
+double SGPlayerSaid(void) {
+    uint64_t said = atomic_load(&sg_voiceSaid);
+    return said >> 32 == sg_voiceNumber ? (uint32_t)said / 1000.0 : -1;
+}
+
 // On every started output, `refCon` its Output: notes when it has sound, and shifts the pitch on the music's
 // when it is not fed by the callback.
 static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags, UInt32 frames, AudioBufferList *data, const AudioTimeStamp *timestamp) {
@@ -435,15 +543,24 @@ static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags
         output->bufferBalance = atomic_load_explicit(&sg_balanceTarget, memory_order_relaxed);
         output->musicBuffer = output == atomic_load_explicit(&sg_music, memory_order_relaxed);
         output->filledMusic = NO;
+        output->trimmedBuffer = NO;
     }
-    if (!(*flags & kAudioUnitRenderAction_PostRender) || !data || !data->mNumberBuffers || !frames) return;
+    if (!(*flags & kAudioUnitRenderAction_PostRender)) return;
     uint32_t work = atomic_load_explicit(&sg_workMask, memory_order_acquire);
     BOOL isMusic = output == atomic_load_explicit(&sg_music, memory_order_relaxed);
+    BOOL voice = isMusic && (atomic_load_explicit(&sg_voice, memory_order_relaxed) || atomic_load_explicit(&sg_ducking, memory_order_relaxed));
+    if (!data || !data->mNumberBuffers || !frames) {
+        if (voice && SGPlayerBeginProcessing(atomic_load(&output->unit))) {
+            discardVoice();
+            SGPlayerEndProcessing();
+        }
+        return;
+    }
     BOOL musicBuffer = output->musicBuffer || isMusic;
     uint64_t controlGen = atomic_load_explicit(&sg_controlGen, memory_order_acquire);
     BOOL controlSettled = (output->settledControlGen == controlGen) && (output->settledMusic == musicBuffer);
-    if (!(work & kWorkPostMask) && controlSettled) return;
-    if (!(work & (kWorkPostMask & ~kWorkTiming)) && controlSettled
+    if (!voice && !(work & kWorkPostMask) && controlSettled) return;
+    if (!voice && !(work & (kWorkPostMask & ~kWorkTiming)) && controlSettled
         && atomic_load_explicit(&output->taken, memory_order_acquire)) return;
     if ((work & kWorkMetering)
         && atomic_load_explicit(&output->running, memory_order_relaxed)
@@ -455,7 +572,7 @@ static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags
         if (!sourceMetered && hasSound(&output->hardware, *flags, data))
             atomic_store_explicit(&output->loudAt, mach_absolute_time(), memory_order_relaxed);
     }
-    BOOL needAdmission = (work & kWorkPostGateMask) != 0
+    BOOL needAdmission = voice || (work & kWorkPostGateMask) != 0
                          || ((work & kWorkTiming) && !atomic_load_explicit(&output->taken, memory_order_acquire));
     BOOL admitted = needAdmission && SGPlayerBeginProcessing(atomic_load(&output->unit));
     musicBuffer = output->musicBuffer || output == music() || admitted;
@@ -467,6 +584,12 @@ static void renderNotification(Output *output, AudioUnitRenderActionFlags *flags
                 shiftInPlace(sg_dspUnit, &output->hardware, flags, frames, data);
             SGRenderGateLeave(&sg_dspGate);
         }
+    }
+    // The shared render gate serializes the voice across output handoffs. Output control applies the sleep fade to both.
+    if (voice && admitted) {
+        if (!atomic_load(&sg_voiceTrack) || output->trimmedBuffer || (work & kWorkTrim) || (*flags & kAudioUnitRenderAction_PostRenderError))
+            discardVoice();
+        else mixVoice(&output->hardware, flags, frames, data, hasSound(&output->hardware, *flags, data));
     }
     SGPlayerOutputEffects effects = (admitted && (work & kWorkEffects))
         ? atomic_load_explicit(&sg_outputEffects, memory_order_acquire) : NULL;

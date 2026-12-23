@@ -58,6 +58,8 @@ HARNESSES = [
      "run": "bash harness/shader-port/check.sh && bash harness/shader-port/native-cards.sh && bash harness/shader-port/draft.sh && bash vendor/clover-wgsl/smoke.sh"},
     {"name": "DJ queue", "dir": "dj-queue", "theos": True,
      "run": "sh harness/dj-queue/check.sh"},
+    {"name": "Retrine DJ", "dir": "vitrine-dj",
+     "run": "sh harness/vitrine-dj/build.sh && cd harness/vitrine-dj && ./build/vitrine-dj"},
     {"name": "Glass notice", "dir": "glass-notice", "theos": True,
      "run": "sh harness/glass-notice/check.sh"},
     {"name": "Tab organizer backup", "dir": "backup", "weight": 8, "simulator": True,

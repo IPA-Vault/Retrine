@@ -38,6 +38,7 @@ static Output *outputFor(AudioUnit unit) {
         atomic_store(&output->sleepStarting, true);
         output->musicBuffer = NO;
         output->filledMusic = NO;
+        output->trimmedBuffer = NO;
         output->controlledMusic = NO;
         output->settledControlGen = 0;
         output->settledMusic = NO;

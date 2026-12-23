@@ -386,7 +386,7 @@ static UIViewController *modSettingsPage(void) {
             foundBy(pageRow(SGL(@"settings.main.labs.title", @"Labs"), @"testtube.2", UIColor.systemGreenColor, ^UIViewController *{ return SGLabsPage(); }),
                     namedFor(@"labs"),
                     SGL(@"settings.search.labs.keywords", @"experimental experiments flags")),
-            foundByLook(looked, pageRow(SGL(@"settings.dj.section", @"DJ"), @"music.mic", SGColorRGB(0x4857D9), ^UIViewController *{ return SGDJSettingsPage(); }),
+            foundByLook(looked, pageRow(SGL(@"settings.dj.retrine.title", @"Retrine DJ"), @"music.mic", SGColorRGB(0x4857D9), ^UIViewController *{ return SGDJSettingsPage(); }),
                         @"dj", SGL(@"settings.search.dj.keywords", @"AI DJ queue next set home card button beta badge auto mix")),
             flags,
             mod,
