@@ -691,6 +691,12 @@ static UIView *menuView(UIView *root) {
     return nil;
 }
 
+// Ordinary primary-action buttons are converted to dropdowns on legacy iOS.
+@interface SGHarnessUIKitMenuButton : UIButton <SGRDropdownSessionSource>
+@end
+@implementation SGHarnessUIKitMenuButton
+@end
+
 static UIView *openMenu(void) {
     for (UIWindowScene *scene in UIApplication.sharedApplication.connectedScenes) {
         for (UIWindow *window in scene.windows) {
@@ -1410,25 +1416,38 @@ static BOOL noIcons(UIMenuElement *item) {
         return;
     }
     if ([run isEqual:@"legacy-replace"]) {
+        __block NSString *waiting = @"the dropdown's live Player rows";
+        // HarnessWhen's 60 s deadline is later than this scenario's 45 s launcher limit.
+        after(30, ^{
+            if (waiting) HARNESS_FAIL(@"still waiting for %@", waiting);
+        });
         [self touch:self.front];
         waitFor(^BOOL { return dropdownRow(self.view.window, @"Go to album") != nil; }, 4, ^{
             check(dropdownRow(self.view.window, @"Go to album") && self.sheetAlpha == 0, @"dropdown read the live Player sheet rows");
-            UIButton *button = [[UIButton alloc] initWithFrame:CGRectMake(20, 100, 44, 44)];
+            UIButton *button = [[SGHarnessUIKitMenuButton alloc] initWithFrame:CGRectMake(20, 100, 44, 44)];
             button.menu = [UIMenu menuWithChildren:@[[UIAction actionWithTitle:@"Test" image:nil identifier:nil handler:^(UIAction *action) {}]]];
             button.showsMenuAsPrimaryAction = YES;
             [self.view addSubview:button];
-            ((void (*)(id, SEL))objc_msgSend)(button, NSSelectorFromString(@"performPrimaryAction"));
-            HarnessWhen(@"UIKit presents its own menu", ^BOOL { return openMenu() && !self.transitionCoordinator; }, ^{
+            check(button.showsMenuAsPrimaryAction, @"the fixture still opens a UIKit menu");
+            waiting = @"UIKit to present its own menu and finish transitioning";
+            [button performPrimaryAction];
+            HarnessWhen(waiting, ^BOOL { return openMenu() && !self.transitionCoordinator; }, ^{
                 check(SGRDropdownSource(self.view.window) == self.front && self.sheetAlpha == 0,
                       @"UIKit's menu did not interrupt the dropdown or discard its live sheet");
+                waiting = @"UIKit to close its menu and release its presentation";
                 [button.contextMenuInteraction dismissMenu];
-                HarnessWhen(@"UIKit's menu closed", ^BOOL { return !openMenu() && !self.presentedViewController; }, ^{
+                HarnessWhen(waiting, ^BOOL { return !openMenu() && !self.presentedViewController; }, ^{
                     [button removeFromSuperview];
+                    check(SGRDropdownSource(self.view.window) == self.front && self.sheetAlpha == 0,
+                          @"the dropdown and live sheet survived UIKit menu dismissal");
                     UIViewController *replacement = [UIViewController new];
+                    waiting = @"replacement modal presentation completion";
                     [self presentViewController:replacement animated:NO completion:^{
                         check(self.presentedViewController == replacement && !dropdownRow(self.view.window, @"Go to album") && sg_spotifyTaps == 1, @"modal replaces the dropdown without reopening it on finger-up");
+                        waiting = @"the hidden Player sheet to close";
                         waitFor(^BOOL { return self.sheetGone; }, 3, ^{
-                            check(self.sheetGone && self.presentedViewController == replacement, @"dropdown cleanup dismissed the replacement");
+                            check(self.sheetGone && self.presentedViewController == replacement, @"dropdown cleanup preserved the replacement");
+                            waiting = nil;
                             finish();
                         });
                     }];
