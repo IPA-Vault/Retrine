@@ -193,8 +193,12 @@ NSArray *SGRVisualiserStyleNames(void) { return @[]; }
 NSString *SGRVisualiserStyle(void) { return @""; }
 dispatch_block_t SGRPlayerBackgroundPresentation(UIView *anchor, BOOL (^current)(UIView *)) { return ^{}; }
 static BOOL songBlocked;
+static NSString *blockedArtist;
 BOOL SGSongBlocked(NSString *uri) { return songBlocked; }
-void SGSetSongBlocked(NSString *uri, NSString *title, NSString *artist, BOOL blocked) { songBlocked = blocked; }
+void SGSetSongBlocked(NSString *uri, NSString *title, NSString *artist, BOOL blocked) {
+    songBlocked = blocked;
+    blockedArtist = [artist copy];
+}
 NSString *SGDSPSummary(void) { return nil; }
 void SGDSPShowSettingsSheet(UIView *from) {}
 UIAction *SGRLyricsSearchAction(NSString *trackID) { return nil; }
@@ -887,7 +891,7 @@ static void checkSheet(void) {
     [page loadViewIfNeeded];
     UITableView *editor = page.tableView;
     NSArray *discovered = editorTitles(page, 0);
-    if (![discovered isEqual:@[@"Share", @"Jam", @"Credits", @"Other Spotify options", @"Song text colors", @"View Track Releases"]])
+    if (![discovered isEqual:@[@"Share", @"Jam", @"Credits", @"Other Spotify options", @"Song text colors", @"View Track Releases", @"Block This Song"]])
         HARNESS_FAIL(@"Expected actions after placeholder cells gained titles, got %@", discovered);
     [editor.delegate tableView:editor didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
     NSIndexPath *top = [NSIndexPath indexPathForRow:0 inSection:0];
@@ -921,7 +925,8 @@ static void checkSheet(void) {
     SGSheetMenuUpdate(table, SGKeyTrackMenuLayout, nil);
     check([table numberOfRowsInSection:2] == 2, @"hiding every available action restores the sheet");
     __block int taps = 0;
-    NSDictionary *open = @{@"trackColors": ^{ taps++; }};
+    NSDictionary *open = @{@"trackColors": [UIAction actionWithTitle:@"Song text colors" image:[UIImage systemImageNamed:@"paintpalette"]
+        identifier:@"trackColors" handler:^(UIAction *action) { taps++; }]};
     [prefs setObject:@{@"main":@[@"trackColors", @"spotify"], @"more":@[]} forKey:SGKeyTrackMenuLayout];
     [table reloadData];
     SGSheetMenuUpdate(table, SGKeyTrackMenuLayout, open);
@@ -937,7 +942,7 @@ static void checkSheet(void) {
     [button sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
     check(taps == 1 && [table numberOfRowsInSection:2] == 2, @"hidden color row is removed and stale taps are ignored");
     __block int releaseTaps = 0;
-    NSDictionary *both = @{@"trackColors":open[@"trackColors"], @"trackReleases":^{ releaseTaps++; }};
+    NSDictionary *both = @{@"trackColors":open[@"trackColors"], @"trackReleases":[UIAction actionWithHandler:^(UIAction *action) { releaseTaps++; }]};
     [prefs setObject:@{@"main":@[@"trackReleases", @"trackColors", @"spotify"], @"more":@[]} forKey:SGKeyTrackMenuLayout];
     [table reloadData];
     SGSheetMenuUpdate(table, SGKeyTrackMenuLayout, both);
@@ -1234,12 +1239,12 @@ static void checkExpandedTrackSheet(void) {
     [sheet viewDidLayoutSubviews];
     CGFloat expanded = sheet.preferredContentSize.height;
     [table reloadData];
-    check([table numberOfRowsInSection:2] == 3, @"Spotify sees Jam, colors and releases before post-reload layout");
+    check([table numberOfRowsInSection:2] == 4, @"Spotify sees Jam, colors, releases and block before post-reload layout");
     [table layoutIfNeeded];
     [sheet viewDidLayoutSubviews];
-    check(expanded == 270 && sheet.preferredContentSize.height == expanded,
+    check(expanded == 324 && sheet.preferredContentSize.height == expanded,
           @"an expanded track sheet never reports a hidden row's height when Spotify refreshes its actions");
-    check(visibleActionRows(table, @"trackColors") == 1 && visibleActionRows(table, @"trackReleases") == 1,
+    check(visibleActionRows(table, @"trackColors") == 1 && visibleActionRows(table, @"trackReleases") == 1 && visibleActionRows(table, @"blockSong") == 1,
           @"Spotify refresh appends each action once to a legacy layout");
     table.separatorStyle = UITableViewCellSeparatorStyleNone;
     table.rowHeight = table.estimatedRowHeight = UITableViewAutomaticDimension;
@@ -1252,7 +1257,7 @@ static void checkExpandedTrackSheet(void) {
     NSIndexPath *extra = [NSIndexPath indexPathForRow:1 inSection:2];
     [table reloadData];
     NSUInteger reloads = table.reloads;
-    check([table numberOfRowsInSection:2] == 3, @"the filtered list includes both actions before post-reload layout");
+    check([table numberOfRowsInSection:2] == 4, @"the filtered list includes all actions before post-reload layout");
     [table layoutIfNeeded];
     [sheet viewDidLayoutSubviews];
     NSUInteger colors = visibleActionRows(table, @"trackColors");
@@ -1292,13 +1297,56 @@ static void checkExpandedTrackSheet(void) {
     [prefs setObject:@{@"main":@[@"spotify"], @"more":@[], @"hidden":@[@"trackReleases", @"spotify.id:39"]} forKey:SGKeyTrackMenuLayout];
     [table reloadData];
     [table layoutIfNeeded];
-    check([table numberOfRowsInSection:2] == 2 && visibleActionRows(table, @"trackColors") == 1 &&
+    check([table numberOfRowsInSection:2] == 3 && visibleActionRows(table, @"trackColors") == 1 &&
           !visibleActionRows(table, @"trackReleases"), @"hiding releases preserves colors and other filters");
     [prefs setObject:@{@"main":@[@"spotify"], @"more":@[], @"hidden":@[@"trackColors", @"spotify.id:39"]} forKey:SGKeyTrackMenuLayout];
     [table reloadData];
     [table layoutIfNeeded];
-    check([table numberOfRowsInSection:2] == 2 && visibleActionRows(table, @"trackReleases") == 1 &&
+    check([table numberOfRowsInSection:2] == 3 && visibleActionRows(table, @"trackReleases") == 1 &&
           !visibleActionRows(table, @"trackColors"), @"hiding colors preserves releases and other filters");
+    [prefs setObject:@{@"main":@[@"blockSong", @"spotify"], @"more":@[]} forKey:SGKeyTrackMenuLayout];
+    [table reloadData];
+    cell = [table.dataSource tableView:table cellForRowAtIndexPath:first];
+    UIButton *block = (id)SGFirstView(cell, ^BOOL(UIView *v) { return [v.accessibilityIdentifier isEqual:@"blockSong"]; });
+    check([block.accessibilityLabel isEqual:@"Block This Song"], @"block can move before Spotify actions");
+    id previous = [prefs objectForKey:SGKeySongMenuAlbum];
+    SGSetEnabled(SGKeySongMenuAlbum, YES);
+    sheet.album = @"Record";
+    UIView *header = [UIView new];
+    header.accessibilityIdentifier = @"Components.UI.ContextMenuHeader";
+    UILabel *title = [UILabel new], *artist = [UILabel new];
+    title.accessibilityIdentifier = artist.accessibilityIdentifier = @"Encore.Label-internal";
+    title.text = @"Title";
+    artist.text = @"A • B";
+    [header addSubview:title];
+    [header addSubview:artist];
+    [sheet.view addSubview:header];
+    [sheet viewDidLayoutSubviews];
+    [sheet viewDidLayoutSubviews];
+    check([artist.text isEqual:@"A • B • Record"], @"album is visible before blocking");
+    [sheet viewDidDisappear:NO];
+    [sheet viewDidAppear:NO];
+    [sheet viewDidLayoutSubviews];
+    check([artist.text isEqual:@"A • B • Record"], @"a reused sheet shows the album only once");
+    cell = [table.dataSource tableView:table cellForRowAtIndexPath:first];
+    block = (id)SGFirstView(cell, ^BOOL(UIView *v) { return [v.accessibilityIdentifier isEqual:@"blockSong"]; });
+    [block sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+    check(songBlocked, @"sheet action blocks the song");
+    check([blockedArtist isEqual:@"A • B"], @"the blocked credit preserves artist punctuation without the album");
+    [header removeFromSuperview];
+    if (previous) [prefs setObject:previous forKey:SGKeySongMenuAlbum];
+    else [prefs removeObjectForKey:SGKeySongMenuAlbum];
+    SGPrefsChanged();
+    [table reloadData];
+    cell = [table.dataSource tableView:table cellForRowAtIndexPath:first];
+    UIButton *unblock = (id)SGFirstView(cell, ^BOOL(UIView *v) { return [v.accessibilityIdentifier isEqual:@"blockSong"]; });
+    check([unblock.accessibilityLabel isEqual:@"Unblock This Song"], @"reopening offers unblock in the same slot");
+    [unblock sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+    check(!songBlocked, @"sheet action unblocks the song");
+    [prefs setObject:@{@"main":@[@"spotify"], @"more":@[], @"hidden":@[@"blockSong"]} forKey:SGKeyTrackMenuLayout];
+    [table reloadData];
+    [table layoutIfNeeded];
+    check(!visibleActionRows(table, @"blockSong") && [table numberOfRowsInSection:2] == 4, @"block can be hidden independently");
     [prefs removeObjectForKey:SGKeyTrackMenuLayout];
     sheet.uri = @"spotify:local:Artist:Album:Track:200";
     [table reloadData];
@@ -1307,7 +1355,7 @@ static void checkExpandedTrackSheet(void) {
           !visibleActionRows(table, @"trackReleases"), @"local files keep colors but have no release lookup");
     sheet.uri = @"spotify:track:0123456789012345678901";
     [table reloadData];
-    check([table numberOfRowsInSection:2] == 4, @"reset restores both actions on Spotify tracks");
+    check([table numberOfRowsInSection:2] == 5, @"reset restores all actions on Spotify tracks");
     [sheet viewDidDisappear:NO];
     UITableViewCell *restored = [table.dataSource tableView:table cellForRowAtIndexPath:extra];
     check([table numberOfRowsInSection:2] == 2 && [restored.accessibilityLabel isEqual:@"Credits"] &&
@@ -1315,8 +1363,8 @@ static void checkExpandedTrackSheet(void) {
           @"a disappearing sheet restores native actions without song colors even while attached");
     [sheet.view removeFromSuperview];
     [table layoutIfNeeded];
-    check(!visibleActionRows(table, @"trackColors") && !visibleActionRows(table, @"trackReleases"),
-          @"the dismissed sheet contains neither custom row");
+    check(!visibleActionRows(table, @"trackColors") && !visibleActionRows(table, @"trackReleases") && !visibleActionRows(table, @"blockSong"),
+          @"the dismissed sheet contains no custom rows");
     [prefs removeObjectForKey:SGKeyTrackMenuLayout];
     [prefs removeObjectForKey:SGKeyTrackMenuCatalog];
 }
@@ -1674,9 +1722,11 @@ static void runChecks(UIWindowScene *scene) {
     [header addSubview:song];
     [header addSubview:artist];
     UIView *root = nil;
-    UILabel *label = SGSongMenuArtistLabel(sheet, &root);
-    SGSongMenuShowAlbum(root, label, @"Record");
-    SGSongMenuShowAlbum(root, label, @"Record");
+    UILabel *heading = nil;
+    UILabel *label = SGSongMenuArtistLabel(sheet, &root, &heading);
+    check([heading.text isEqual:@"한 숨"], @"sheet exposes the song title for the blocked list");
+    SGSongMenuSetSubtitle(root, label, SGSongMenuSubtitle(label.text, @"Record"));
+    SGSongMenuSetSubtitle(root, label, SGSongMenuSubtitle(label.text, @"Record"));
     check([song.text isEqual:@"한 숨"] && [artist.text isEqual:@"최유리 • Record"] &&
           [header.accessibilityLabel isEqual:@"한 숨, 최유리 • Record"], @"Encore sheet updates the subtitle and VoiceOver exactly once");
 

@@ -68,7 +68,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `AlbumSearch/` | In-album track filtering and search bar integration. |
 | `AnimatedArtwork/` | Spotify Canvas and Apple Music animated album cover fetching, caching, playback, and list-cover hooks. |
 | `AppIcon/` | Alternate home-screen app icon selection and UI. |
-| `ArtistBlock/` | Blocked-artist storage, settings, and automatic track skipping (`ArtistSkip.x`). |
+| `ArtistBlock/` | Blocked artists and individual songs. Track sheets and the player toggle a song by track URI, independent of the artist switch. Playback settings list both with swipe-to-unblock. `ArtistSkip.x` checks each playback occurrence, including manual picks, and limits skips to five in ten seconds. |
 | `ArtistProfile/` | Custom artist profile headers/avatars/animated clips, identity resolution, storage (`SGArtistProfileStore`), and profile menu hooks. |
 | `ArtworkManager/` | Local custom cover inventory, library/folder artwork binding (`SGArtworkItems`, `SGFolderCovers`), rendering, and studio backend. |
 | `AudioEffects/` | Real-time audio DSP engine (`SGDSPEngine`): graphic EQ, AutoEq, Convolver (IR), reverb, crossfeed (`libbs2b`), Liveprog (EEL2), and presets. |

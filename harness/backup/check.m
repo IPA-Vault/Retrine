@@ -959,11 +959,13 @@ static void runChecks(UIWindowScene *scene) {
         HARNESS_CHECK(safe);
         importSettings(@{@"spotifyglass.registered":@2, @"spotifyglass.flag.bad":@YES,
                          @"spotifyglass.artistBlock.list":@[@{@"name":@"Artist",@"uri":@"spotify:artist:test"}],
+                         @"spotifyglass.blockedSongs":@{@"spotify:track:0123456789012345678901":@[@"Song", @"Artist"]},
                          @"spotifyglass.motion.sources":@[@"canvas",@{}]}, store, @{});
         NSDictionary *portable = [store persistentDomainForName:suite];
         [store removePersistentDomainForName:suite];
         HARNESS_CHECK([portable[@"spotifyglass.registered"] isEqual:@2] && [portable[@"spotifyglass.flag.bad"] isEqual:@YES] &&
             [portable[@"spotifyglass.artistBlock.list"] count] == 1 && !portable[@"spotifyglass.motion.sources"]);
+        HARNESS_CHECK(([portable[@"spotifyglass.blockedSongs"][@"spotify:track:0123456789012345678901"] isEqual:@[@"Song", @"Artist"]]));
         NSDictionary *choices = @{@"spotifyglass.homeGradientTint":@3, @"spotifyglass.homeGradientStrength":@2,
             SGKeyCaptureReport:@YES,
             main:@[own, search], apart:@[@{@"id":@"Create", @"title":@"New", @"icon":@"plus"}, home],

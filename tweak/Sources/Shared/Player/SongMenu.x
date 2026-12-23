@@ -1,5 +1,6 @@
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
+#import "Shared/ArtistBlock/ArtistBlock.h"
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Shared/ContextMenu/MenuLayout.h"
 #import "Shared/ContextMenu/SheetMenu.h"
@@ -17,7 +18,8 @@
 @end
 
 @interface SGSongHeader : NSObject
-@property(nonatomic, copy) NSString *uri, *album;
+@property(nonatomic, copy) NSString *uri, *album, *artist, *subtitle;
+@property(nonatomic, weak) UIView *root;
 @property(nonatomic, weak) UILabel *label;
 @property(nonatomic, strong) SGSongMenuAlbum *lookup;
 @end
@@ -48,6 +50,7 @@ static void detach(UIViewController *sheet) {
     SGSongHeader *old = objc_getAssociatedObject(sheet, &kSheetHeader);
     [old.lookup cancel];
     old.lookup = nil;
+    if ([old.label.text isEqual:old.subtitle]) SGSongMenuSetSubtitle(old.root, old.label, old.artist);
     objc_setAssociatedObject(sheet, &kSheetHeader, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -67,26 +70,41 @@ static BOOL needsDiscovery(UIViewController *sheet, UITableView *table) {
 static void discoverRows(UIViewController *sheet, UITableView *table, SGSongMenuModel *model) {
     NSString *key = sheetKey(model.uri);
     if (!key) return;
-    NSMutableDictionary<NSString *, dispatch_block_t> *actions = [NSMutableDictionary dictionary];
+    NSMutableDictionary<NSString *, UIAction *> *actions = [NSMutableDictionary dictionary];
     __weak UIViewController *weakSheet = sheet;
     NSString *subject = SGTrackColorSubject(model.uri);
     if (subject && SGTrackColorMenuEnabled()) {
-        actions[SGMenuTrackColors] = ^{
+        actions[SGMenuTrackColors] = [UIAction actionWithTitle:SGTrackColorsTitle() image:[UIImage systemImageNamed:@"paintpalette"]
+            identifier:SGMenuTrackColors handler:^(UIAction *action) {
             UIViewController *live = weakSheet;
             UIViewController *presenter = live.presentingViewController;
             if (!presenter || live.isBeingDismissed || ![subject isEqual:[SGSongMenuModel model:live].uri]) return;
             [presenter dismissViewControllerAnimated:YES completion:^{
                 SGShowTrackColors(presenter, subject);
             }];
-        };
+        }];
     }
     NSString *uri = model.uri;
     if (SGSpotifyValidURI(uri, @"track")) {
-        actions[SGMenuTrackReleases] = ^{
+        actions[SGMenuTrackReleases] = [UIAction actionWithTitle:SGL(@"menu.releases", @"View Track Releases") image:[UIImage systemImageNamed:@"square.stack"]
+            identifier:SGMenuTrackReleases handler:^(UIAction *action) {
             UIViewController *live = weakSheet;
             if (live.viewIfLoaded.window && !live.isBeingDismissed && [[SGSongMenuModel model:live].uri isEqual:uri])
                 SGShowTrackReleases(uri, live);
-        };
+        }];
+        BOOL blocked = SGSongBlocked(uri);
+        actions[SGMenuBlockSong] = [UIAction actionWithTitle:blocked ? SGL(@"settings.songblock.unblock", @"Unblock This Song") : SGL(@"settings.songblock.block", @"Block This Song")
+            image:[UIImage systemImageNamed:blocked ? @"hand.raised.slash" : @"hand.raised"] identifier:SGMenuBlockSong handler:^(UIAction *action) {
+            UIViewController *live = weakSheet;
+            if (!live.viewIfLoaded.window || live.isBeingDismissed || ![[SGSongMenuModel model:live].uri isEqual:uri] || SGSongBlocked(uri) != blocked) return;
+            UIView *root = nil;
+            UILabel *title = nil;
+            UILabel *artist = SGSongMenuArtistLabel(live.view, &root, &title);
+            SGSongHeader *header = objc_getAssociatedObject(live, &kSheetHeader);
+            NSString *credit = header.label == artist && [header.uri isEqual:uri] ? header.artist : artist.text;
+            SGSetSongBlocked(uri, title.text, credit, !blocked);
+            [live dismissViewControllerAnimated:YES completion:nil];
+        }];
     }
     SGSheetMenuUpdate(table, key, actions);
 }
@@ -101,7 +119,7 @@ static void update(UIViewController *sheet) {
     if (discover) discoverRows(sheet, table, model);
     if (!showAlbum) return;
     UIView *root = nil;
-    UILabel *label = SGSongMenuArtistLabel(sheet.view, &root);
+    UILabel *label = SGSongMenuArtistLabel(sheet.view, &root, NULL);
     NSString *uri = label.text.length ? model.uri : nil;
     SGSongHeader *active = objc_getAssociatedObject(sheet, &kSheetHeader);
     if (active && (active.label != label || ![active.uri isEqual:uri])) {
@@ -113,8 +131,10 @@ static void update(UIViewController *sheet) {
         active = [SGSongHeader new];
         active.uri = uri;
         active.label = label;
+        active.root = root;
         objc_setAssociatedObject(sheet, &kSheetHeader, active, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    if (![label.text isEqual:active.subtitle]) active.artist = label.text;
     NSString *album = SGSongMenuText(model.album) ?: active.album;
     if (SGLocalFileIs(uri)) album = SGSongMenuText(SGLocalFileInfo(uri)[@"album"]) ?: album;
     if (!album) {
@@ -137,7 +157,10 @@ static void update(UIViewController *sheet) {
         }];
         return;
     }
-    SGSongMenuShowAlbum(root, label, album);
+    if (album) {
+        active.subtitle = SGSongMenuSubtitle(active.artist, album);
+        SGSongMenuSetSubtitle(root, label, active.subtitle);
+    }
 }
 
 %hook _TtC24ContextMenu_InternalImpl25ContextMenuViewController

@@ -1,6 +1,7 @@
 #import "ArtistBlock.h"
 #import "Headers/SPTPlayer.h"
 #import "Shared/Player/PlayerState.h"
+#import "Shared/Player/SongMenuURI.h"
 
 NSString *const SGArtistURI = @"uri";
 NSString *const SGArtistName = @"name";
@@ -9,14 +10,24 @@ NSString *const SGBlockedSongsDidChangeNotification = @"SGBlockedSongsDidChange"
 static NSString *const kSongListKey = @"spotifyglass.blockedSongs";
 
 NSDictionary<NSString *, NSArray<NSString *> *> *SGBlockedSongs(void) {
-    return [NSUserDefaults.standardUserDefaults dictionaryForKey:kSongListKey] ?: @{};
+    NSDictionary *songs = [NSUserDefaults.standardUserDefaults dictionaryForKey:kSongListKey] ?: @{};
+    NSMutableDictionary *normalized = nil;
+    for (NSString *key in songs) {
+        NSString *uri = SGSongMenuCanonicalURI(key);
+        if ([uri isEqual:key]) continue;
+        if (!normalized) normalized = [songs mutableCopy];
+        if (!normalized[uri]) normalized[uri] = songs[key];
+        [normalized removeObjectForKey:key];
+    }
+    return normalized ?: songs;
 }
 
 BOOL SGSongBlocked(NSString *uri) {
-    return uri.length && SGBlockedSongs()[uri] != nil;
+    return uri.length && SGBlockedSongs()[SGSongMenuCanonicalURI(uri)] != nil;
 }
 
 void SGSetSongBlocked(NSString *uri, NSString *title, NSString *artist, BOOL blocked) {
+    uri = SGSongMenuCanonicalURI(uri);
     if (![uri hasPrefix:@"spotify:track:"] || uri.length <= @"spotify:track:".length) return;
     if (SGSongBlocked(uri) == blocked) return;
     NSMutableDictionary *songs = [SGBlockedSongs() mutableCopy];
