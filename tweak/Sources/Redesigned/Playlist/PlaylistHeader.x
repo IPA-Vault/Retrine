@@ -813,7 +813,7 @@ static NSString *artistTitle(UIView *block) {
     _body = [body copy];
     _font = font;
     _contrast = self.traitCollection.accessibilityContrast;
-    // Cover Beside can switch fonts after this pass; its unlimited lines must keep natural font metrics.
+    // Unlimited lines beside the cover need natural font metrics.
     BOOL compact = self.traitCollection.userInterfaceIdiom != UIUserInterfaceIdiomPad;
     _preview = SGREditorialPreview(body, font, NO, compact);
     UILabel *measure = [UILabel new];
@@ -900,6 +900,19 @@ static NSString *artistTitle(UIView *block) {
     [self addSubview:_descriptionTarget];
     return self;
 }
+- (void)displayDescriptionPreview {
+    if (![_descriptionTarget.preview isEqual:_descriptionLabel.attributedText])
+        _descriptionLabel.attributedText = _descriptionTarget.preview;
+    _descriptionTarget.isAccessibilityElement = !_descriptionTarget.hidden;
+    _descriptionLabel.isAccessibilityElement = _descriptionTarget.hidden;
+}
+- (void)sgr_besideTypography:(BOOL)beside traits:(UITraitCollection *)traits {
+    [super sgr_besideTypography:beside traits:traits];
+    // The fit decision and its stacked fallback both measure the preview before layoutSubviews.
+    if (!_descriptionTarget.body.length || [_descriptionTarget.font isEqual:_descriptionLabel.font]) return;
+    [_descriptionTarget update:_descriptionTarget.body width:_descriptionTarget.width font:_descriptionLabel.font];
+    [self displayDescriptionPreview];
+}
 - (void)clipUnderTopBar {
     [super clipUnderTopBar];
     if (!_likedBadge) return;
@@ -938,9 +951,7 @@ static void showDetails(SGRPlaylistHeaderInfo *info, NSString *title, NSString *
     }
     [target update:body width:width font:label.font];
     [info showTitle:title creator:name length:length about:target.preview.string];
-    if (![target.preview isEqual:label.attributedText]) label.attributedText = target.preview;
-    target.isAccessibilityElement = !target.hidden;
-    label.isAccessibilityElement = target.hidden;
+    [info displayDescriptionPreview];
 }
 
 static void concealHeaderPlay(UIView *play) {
