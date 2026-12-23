@@ -5,8 +5,7 @@
 // What it says is Spotify's own report for the file it plays (SPTPlayerState's playbackQuality, bitrateLevel),
 // read from every player report (SGPlayerStateObserver's playerStateDidReport:), since a quality that changes
 // within a song does not change the state's track. Never the quality the user asked for or the highest available.
-// Lossless files of the mod's own (Shared/Lossless) are not claimed: while they are on (read at launch, as the engine
-// reads them) a file can take over from the stream with no report of the player, so the badge shows nothing.
+// Lossless files of the mod's own (Shared/Lossless) are not claimed: the badge says what Spotify streams.
 //
 // Each look places it from its DurationElementUnit's layout (Native/Player/Player.x through SGAudioQualityPlaceBadge,
 // Redesigned/Player/PlayerControls.x through SGAudioQualityPlaceRedesignedBadge). The badge is a subview of the unit's

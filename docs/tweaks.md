@@ -99,7 +99,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `Navigation/` | Custom tab-bar "Add a Tab" configuration shared across UI modes, the bar's tabs by identity (`BarTabs.m`), taps passed on to Spotify's items (`TabRoute.m`), and the Start page (`StartPage.x`): the picked tab is tapped once the bar has it, first page of a launch only. A link, notification, activity or shortcut drops it, so does the first touch or page opened, and a tab that is not on the bar within 5 s or opens no page. |
 | `Pixie/` | Bridge between Pixie native offline downloads and automatic offline lyrics persistence. |
 | `PlanLabel/` | Cosmetic customization of the Account settings plan label. |
-| `Player/` | Shared player state observer (`PlayerState`), playback speed/pitch engine (`SpeedPitch`), audio quality badge (nothing while Lossless files is on), DJ queue controls, sleep timer, and track metadata hooks. |
+| `Player/` | Shared player state observer (`PlayerState`), playback speed/pitch engine (`SpeedPitch`), audio quality badge, DJ queue controls, sleep timer, and track metadata hooks. |
 | `Privacy/` | Telemetry endpoint blocking (`Privacy.x`) and share-link tracking parameter stripping. |
 | `ShaderPort/` | Metal/WGSL shader runtime (`SGShaderPortEngine`), WGSL draft compiler bridge (`Draft.m`), store/import, native Core Graphics/Core Text Lock Screen lyric cards (480×640, bundled designs and basic CSS hints for imports), 6-second shader clips, and thermal/low-power throttling. |
 | `Sing/` | On-device karaoke vocal reduction (`SGSingEngine`, CoreML Mel-Band RoFormer separator, model loader, playback command queue). |

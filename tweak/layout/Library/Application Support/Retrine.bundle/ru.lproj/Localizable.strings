@@ -3318,7 +3318,7 @@
 "settings.player.add_button.title" = "Кнопка добавления";
 "settings.player.artwork.header" = "Обложка";
 "settings.player.artwork_background.title" = "Фон обложки";
-"settings.player.audio_quality.footer" = "Применяется сразу. Нажмите на значок, чтобы увидеть частоту дискретизации и источник звука. При включённых файлах Lossless значок не отображается.";
+"settings.player.audio_quality.footer" = "Применяется сразу. Нажмите на значок, чтобы увидеть частоту дискретизации и источник звука. При включённых файлах Lossless значок всё равно показывает поток Spotify, а не ваш файл.";
 "settings.player.audio_quality.subtitle" = "Качество воспроизведения песни в Spotify под шкалой прогресса";
 "settings.player.audio_quality.title" = "Качество звука";
 "settings.player.queue_toast.title" = "Уведомление «Добавлено в очередь»";

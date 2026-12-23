@@ -3237,7 +3237,7 @@
 "settings.player.add_button.title" = "Nút thêm";
 "settings.player.artwork.header" = "Ảnh bìa";
 "settings.player.artwork_background.title" = "Nền ảnh bìa";
-"settings.player.audio_quality.footer" = "Áp dụng ngay. Chạm vào huy hiệu để xem tần số lấy mẫu và nguồn bài hát. Khi bật Tệp Lossless, huy hiệu không hiển thị.";
+"settings.player.audio_quality.footer" = "Áp dụng ngay. Chạm vào huy hiệu để xem tần số lấy mẫu và nguồn bài hát. Khi bật Tệp Lossless, mục này vẫn hiển thị chất lượng Spotify phát trực tuyến, không phải tệp của bạn.";
 "settings.player.audio_quality.subtitle" = "Chất lượng Spotify phát bài hát, bên dưới thanh tiến trình";
 "settings.player.audio_quality.title" = "Chất lượng âm thanh";
 "settings.player.queue_toast.title" = "Thông báo “Đã thêm vào hàng chờ”";

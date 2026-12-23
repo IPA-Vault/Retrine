@@ -3315,7 +3315,7 @@
 "settings.player.add_button.title" = "添加按钮";
 "settings.player.artwork.header" = "封面";
 "settings.player.artwork_background.title" = "封面背景";
-"settings.player.audio_quality.footer" = "立即生效。轻点音质标记可查看采样率和歌曲来源。开启无损文件时不显示。";
+"settings.player.audio_quality.footer" = "立即生效。轻点音质标记可查看采样率和歌曲来源。开启无损文件时，此处仍显示 Spotify 流式播放的内容，而非你的文件。";
 "settings.player.audio_quality.subtitle" = "Spotify 播放歌曲的音质，显示在进度条下方";
 "settings.player.audio_quality.title" = "音质";
 "settings.player.queue_toast.title" = "“已加入播放队列”提示";

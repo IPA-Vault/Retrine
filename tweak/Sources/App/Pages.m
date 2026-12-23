@@ -406,7 +406,7 @@ UIViewController *SGPlayerSettingsPage(void) {
     quality.changed = ^(BOOL on) { SGAudioQualitySettingChanged(); };
     [sections addObject:SGNotedSection(nil, @[quality],
         SGL(@"settings.player.audio_quality.footer", @"Applies at once. Tap the badge for the sample rate and where the song comes from. "
-            @"It shows nothing while Lossless files is on."))];
+            @"With Lossless files on, it still shows what Spotify streams, not your file."))];
 
     // The redesign's page leads with a card of its player and the background's control, the background's
     // rows and the Mini player section under it.
