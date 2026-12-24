@@ -2465,13 +2465,15 @@ void artworkChecks(void) {
     SGKaraokeLine *spoken = lineOf(@"原文", 0, 10000);
     spoken.pronunciation = lineOf(@"first reading", 0, 10000);
     harnessReading(SGRLyricsReadingSource, YES);
+    extern atomic_uint harnessReadingHashes;
+    unsigned beforeReading = atomic_load(&harnessReadingHashes);
     track(@"reading-revision", SGLockArtworkLyrics, nil, @[spoken]);
     id firstReading = artwork();
     video(firstReading);
-    extern NSUInteger harnessArtworkHashes;
-    NSUInteger hashes = harnessArtworkHashes;
+    unsigned hashes = atomic_load(&harnessReadingHashes);
+    check(hashes > beforeReading, @"the initial song reading computes its digest");
     for (NSUInteger i = 0; i < 10; i++) report();
-    check(harnessArtworkHashes == hashes, @"position reports reuse the unchanged song reading digest");
+    check(atomic_load(&harnessReadingHashes) == hashes, @"position reports reuse the unchanged song reading digest");
     // The view's observer may apply the saved reading after the artwork observer is called.
     [NSNotificationCenter.defaultCenter postNotificationName:SGLyricsAIResultDidChangeNotification object:@"reading-revision"];
     spoken.pronunciation = lineOf(@"replacement reading", 0, 10000);
