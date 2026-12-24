@@ -2028,7 +2028,8 @@ static void styleNowPlayingBar(UIViewController *container) {
 %group SGRBarTouchHooks
 %hook SGRBarTouchView
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
-    return %orig || CGRectContainsPoint(capsuleIn((UIView *)self), point);
+    BOOL inside = %orig;
+    return inside || CGRectContainsPoint(capsuleIn((UIView *)self), point);
 }
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {

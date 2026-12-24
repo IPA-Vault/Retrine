@@ -114,6 +114,34 @@ class RepoRulesTests(unittest.TestCase):
         self.assertEqual(used, {"page.title": ("Page", "Shared/Page.h")})
         self.assertEqual(ui, [("NativeDownloads/src/UI/Cell.h", 1, "Raw title")])
 
+    def test_bare_orig_must_end_the_joined_line(self):
+        self.mutations(SRC + "Shared/Touch.x", """
+%orig;
+return %orig;
+BOOL hit = %orig; // trailing comment
+return cond ? x : %orig; /* ok */
+return %orig
+    ;
+void *imp = &%orig; use(imp);
+invoke(& %orig);
+return wrap(%orig(x), color);
+consume(^{ %orig(session, task); });
+return %orig(
+    nested(x));
+// return %orig || cond;
+/* %orig; other(); */
+NSString *text = @"if (%orig)";
+""", (1, "return %orig || cond;"), (1, "return %orig && cond;"),
+                       (1, "return %orig ? a : b;"), (1, "return %orig + 1;"),
+                       (2, "// comment\nreturn %orig\n    || cond;"),
+                       (1, "return %orig /* comment */\n; other();"),
+                       (1, "if (%orig) work();"), (1, "{ %orig; }"),
+                       (1, "%orig; /* comment */ other();"), (1, "return cond && %orig || other;"))
+
+    def test_bare_orig_in_objcpp_and_includes(self):
+        for suffix in (".xm", ".inc"):
+            self.mutations(SRC + "Shared/Touch" + suffix, "%orig;", (1, "%orig; other();"))
+
     def test_pragma_apostrophes_do_not_hide_ungated_hook(self):
         source = " \t#pragma mark - Player's layout\n%s\n#pragma mark - Player's artwork\n"
         self.mutations(SRC + "Native/Player/Artwork.x", source % "",
@@ -200,7 +228,7 @@ class RepoRulesTests(unittest.TestCase):
         self.mutations(SRC + "Settings/Other.m", '#import "SGPage.h"', (1, f'#import "{header}"'))
 
     def test_native_hook_needs_explicit_ctor_and_dominating_gate(self):
-        hook = "%hook PlayerView\n- (void)layoutSubviews { %orig; }\n%end\n"
+        hook = "%hook PlayerView\n- (void)layoutSubviews {}\n%end\n"
         good = hook + "%ctor { if (SGNativeUI() && enabled()) { %init(Artwork); } }"
         self.mutations(SRC + "Native/Player/Artwork.x", good, (1, hook + "// %ctor {}"),
                        (4, good.replace("&&", "||")), (4, good.replace("SGNativeUI", "SGRedesignedUI")),

@@ -157,6 +157,13 @@ def off_value(expr, gate, other):
     return None
 
 
+def logos_originals(code, report):
+    # Logos replaces a bare call through the end of the joined line, not just the token.
+    for m in re.finditer(r"(?<!&)&[ \t]*%orig\b|%orig\b(?!\s*(?:\(|;[ \t]*$))", code, re.M):
+        if not m[0].startswith("&"):
+            report(m.start(), "end bare %orig with ; on a line with no trailing code")
+
+
 def constructors(code, file, report):
     gate = "SGNativeUI" if file.startswith("Native/") else "SGRedesignedUI"
     hook = re.search(r"%hook\b", code)
@@ -938,6 +945,8 @@ def check(root, *, tweak_only=False):
             rel = file.relative_to(SOURCES)
             layer = rel.parts[0]
             includes = directives(root, file, uncommented, report)
+            if path.suffix in {".x", ".xm", ".inc"}:
+                logos_originals(code, report)
             if "UIContextualAction" in code:
                 contextual_actions(code, report)
             if path.suffix in {".h", ".hpp", ".inc"}:

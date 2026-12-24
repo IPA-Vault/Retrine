@@ -874,6 +874,27 @@ static void checkConnectButton(void) {
     sg_checks++;
 }
 
+__attribute__((objc_runtime_name("_TtC22NowPlaying_BarPageImplP33_CCC0D2EEA6D4725EECD8965E8C38C86D20TouchPassthroughView")))
+@interface HarnessBarPage : UIView @end
+@implementation HarnessBarPage @end
+
+static void checkCapsuleTouches(UIWindow *window) {
+    UIView *page = [[HarnessBarPage alloc] initWithFrame:CGRectMake(0, 0, 100, 56)];
+    UIView *glass = [[UIView alloc] initWithFrame:CGRectMake(20, 0, 100, 56)];
+    [window addSubview:page];
+    [page addSubview:glass];
+    UIView *savedGlass = sg_cardGlass;
+    BOOL savedCapsule = sg_capsule;
+    sg_cardGlass = glass;
+    sg_capsule = YES;
+    HARNESS_CHECK([page pointInside:CGPointMake(10, 28) withEvent:nil]);
+    HARNESS_CHECK([page pointInside:CGPointMake(110, 28) withEvent:nil]);
+    HARNESS_CHECK(![page pointInside:CGPointMake(130, 28) withEvent:nil]);
+    sg_capsule = savedCapsule;
+    sg_cardGlass = savedGlass;
+    [page removeFromSuperview];
+}
+
 @interface SGHarnessBannerPassthrough : UIView
 @end
 @implementation SGHarnessBannerPassthrough
@@ -1580,6 +1601,7 @@ static void runDisabled(void) {
     checkSwipes();
     checkNextButton();
     checkConnectButton();
+    checkCapsuleTouches(UIApplication.sharedApplication.delegate.window);
     checkListeningBanner(NO);
     checkListeningBanner(YES);
     checkArtworkShape();
