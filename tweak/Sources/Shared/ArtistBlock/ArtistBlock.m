@@ -37,6 +37,16 @@ void SGSetSongBlocked(NSString *uri, NSString *title, NSString *artist, BOOL blo
     [NSNotificationCenter.defaultCenter postNotificationName:SGBlockedSongsDidChangeNotification object:uri];
 }
 
+void SGUpdateBlockedSongCredit(NSString *uri, NSArray<NSString *> *previous, NSString *title, NSString *artist) {
+    NSMutableDictionary *songs = [SGBlockedSongs() mutableCopy];
+    if (![songs[uri] isEqual:previous]) return;
+    NSArray *updated = @[title.length ? title : previous.firstObject, artist.length ? artist : previous.lastObject];
+    if ([updated isEqual:previous]) return;
+    songs[uri] = updated;
+    [NSUserDefaults.standardUserDefaults setObject:songs forKey:kSongListKey];
+    [NSNotificationCenter.defaultCenter postNotificationName:SGBlockedSongCreditChanged object:uri];
+}
+
 static const NSInteger kMaxCredits = 32;
 
 NSArray<NSDictionary *> *SGBlockedArtists(void) {

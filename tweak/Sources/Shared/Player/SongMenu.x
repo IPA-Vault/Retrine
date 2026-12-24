@@ -12,8 +12,8 @@
 #import "TrackReleasesSheet.h"
 
 @interface SGSongMenuModel : NSObject
-@property(nonatomic, readonly) NSString *uri, *album;
-+ (void)record:(NSArray *)actions uri:(NSString *)uri album:(NSString *)album;
+@property(nonatomic, readonly) NSString *uri, *album, *trackTitle, *artist;
++ (void)record:(NSArray *)actions uri:(NSString *)uri album:(NSString *)album title:(NSString *)title artist:(NSString *)artist;
 + (instancetype)model:(id)sheet;
 @end
 
@@ -28,20 +28,22 @@
 
 static char kSheetHeader;
 
-static void remember(id actions, id uri, id album, id metadata) {
+static void remember(id actions, id uri, id album, id metadata, id title, id artists) {
     if (![actions isKindOfClass:NSArray.class]) return;
-    NSString *name = SGSongMenuText(album);
-    if (!name && [metadata isKindOfClass:NSDictionary.class]) name = SGSongMenuText(metadata[@"album_title"]);
-    [SGSongMenuModel record:actions uri:SGURIString(uri) album:name];
+    NSDictionary *fields = [metadata isKindOfClass:NSDictionary.class] ? metadata : nil;
+    [SGSongMenuModel record:actions uri:SGURIString(uri)
+                      album:SGSongMenuText(album) ?: SGSongMenuText(fields[@"album_title"])
+                      title:SGSongMenuText(title) ?: SGSongMenuText(fields[@"title"])
+                     artist:SGSongMenuText(fields[@"artist_name"]) ?: SGSongMenuText(artists)];
 }
 
 %hook _TtC37ContextMenu_PlatformLegacyAdapterImpl16PresenterFactory
 - (id)contextMenuPresenterForTrackWithTrackURI:(id)uri trackName:(id)name trackMetadata:(id)metadata playable:(BOOL)playable imageURL:(id)image artists:(id)artists albumName:(id)album albumURI:(id)albumURI viewURI:(id)view contextSourceURI:(id)source metadataTitle:(id)title logContext:(id)log options:(id)options actions:(id)actions {
-    remember(actions, uri, album, metadata);
+    remember(actions, uri, album, metadata, name, artists);
     return %orig;
 }
 - (id)contextMenuPresenterForHeaderImageURL:(id)image headerImagePlaceholder:(id)placeholder imageStyle:(NSInteger)style title:(id)title subtitle:(id)subtitle metadataTitle:(id)metadata actions:(id)actions entityURL:(id)uri options:(id)options {
-    remember(actions, uri, nil, nil);
+    remember(actions, uri, nil, nil, title, nil);
     return %orig;
 }
 %end
@@ -96,13 +98,30 @@ static void discoverRows(UIViewController *sheet, UITableView *table, SGSongMenu
         actions[SGMenuBlockSong] = [UIAction actionWithTitle:blocked ? SGL(@"settings.songblock.unblock", @"Unblock This Song") : SGL(@"settings.songblock.block", @"Block This Song")
             image:[UIImage systemImageNamed:blocked ? @"hand.raised.slash" : @"hand.raised"] identifier:SGMenuBlockSong handler:^(UIAction *action) {
             UIViewController *live = weakSheet;
-            if (!live.viewIfLoaded.window || live.isBeingDismissed || ![[SGSongMenuModel model:live].uri isEqual:uri] || SGSongBlocked(uri) != blocked) return;
+            if (!live.viewIfLoaded.window || live.isBeingDismissed || SGSongBlocked(uri) != blocked) return;
+            SGSongMenuModel *song = [SGSongMenuModel model:live];
+            if (![song.uri isEqual:uri]) return;
+            SPTPlayerTrack *track = SGPlayerState().track;
+            if (![SGSongMenuCanonicalURI(SGURIString(track.URI)) isEqual:uri]) track = nil;
             UIView *root = nil;
             UILabel *title = nil;
             UILabel *artist = SGSongMenuArtistLabel(live.view, &root, &title);
-            SGSongHeader *header = objc_getAssociatedObject(live, &kSheetHeader);
-            NSString *credit = header.label == artist && [header.uri isEqual:uri] ? header.artist : artist.text;
-            SGSetSongBlocked(uri, title.text, credit, !blocked);
+            NSString *credit = SGSongMenuText(track.artistName) ?: SGSongMenuText(song.artist);
+            NSString *name = SGSongMenuText(track.trackTitle) ?: SGSongMenuText(song.trackTitle);
+            BOOL resolve = !blocked && (!credit || !name);
+            if (!credit) {
+                SGSongHeader *header = objc_getAssociatedObject(live, &kSheetHeader);
+                NSString *line = header.label == artist && [header.uri isEqual:uri] ? header.artist : artist.text;
+                // A bullet can belong to the artist. Leave an ambiguous credit blank until TRACK_V4 answers.
+                if (![line containsString:@" • "]) credit = SGSongMenuText(line);
+            }
+            SGSetSongBlocked(uri, name ?: title.text, credit, !blocked);
+            if (resolve) {
+                NSArray *previous = SGBlockedSongs()[uri];
+                [SGSongMenuAlbum loadTrack:uri completion:^(NSString *album, NSString *title, NSString *artist) {
+                    if (title.length || artist.length) SGUpdateBlockedSongCredit(uri, previous, title, artist);
+                }];
+            }
             [live dismissViewControllerAnimated:YES completion:nil];
         }];
     }
