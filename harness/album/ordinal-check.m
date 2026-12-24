@@ -237,11 +237,14 @@ static void checkCrowded(UIView *page) {
         HARNESS_CHECK([count.text isEqual:@"Spotify plays: 45,289,155"]);
         CGRect heading = [title convertRect:title.bounds toView:cell], credit = [artist convertRect:artist.bounds toView:cell];
         CGRect plays = [count convertRect:count.bounds toView:cell];
+        CGRect saved = [heart convertRect:heart.bounds toView:cell], more = [menu convertRect:menu.bounds toView:cell];
+        HARNESS_CHECK(!CGRectIntersectsRect(plays, saved) && !CGRectIntersectsRect(plays, more));
         HARNESS_CHECK(!cell.layer.needsLayout && !collection.layer.needsLayout && title.numberOfLines == 0 && artist.numberOfLines == (pointSize ? 0 : 1));
         HARNESS_CHECK(CGRectContainsRect(cell.bounds, heading) && CGRectGetMaxY(heading) <= CGRectGetMinY(credit) &&
                       CGRectGetMaxY(credit) <= CGRectGetMinY(plays) && CGRectContainsRect(cell.bounds, plays));
         return @[[NSValue valueWithCGRect:cell.bounds], [NSValue valueWithCGRect:heading],
-                 [NSValue valueWithCGRect:credit], [NSValue valueWithCGRect:plays]];
+                 [NSValue valueWithCGRect:credit], [NSValue valueWithCGRect:plays],
+                 [NSValue valueWithCGRect:saved], [NSValue valueWithCGRect:more]];
     };
     NSArray *first = nil;
     for (NSNumber *late in @[@NO, @YES]) {
@@ -253,7 +256,7 @@ static void checkCrowded(UIView *page) {
         UIView *row = heart.superview;
         UILabel *count = find(row, UILabel.class);
         if (lateCount) HARNESS_CHECK(!count);
-        else HARNESS_CHECK(count && CGRectGetMaxX([artist convertRect:artist.bounds toView:row]) < CGRectGetMinX(count.frame));
+        else first = geometry(list);
         menu.accessibilityIdentifier = known;
         heart.hidden = badge.hidden = download.hidden = NO;
         [row setNeedsLayout];
@@ -261,8 +264,7 @@ static void checkCrowded(UIView *page) {
         [list layoutIfNeeded];
         printf("Crowded album lateCount=%d cell=%lu row=%lu title=%lu height=%.1f\n", lateCount, (unsigned long)passes,
                (unsigned long)rowPasses, (unsigned long)titlePasses, cell.bounds.size.height);
-        if (first) HARNESS_CHECK([geometry(list) isEqual:first]);
-        else first = geometry(list);
+        HARNESS_CHECK([geometry(list) isEqual:first]);
     }
     __block UICollectionView *current = list;
     NSArray *sizes = @[@13, @17, @13];
