@@ -121,8 +121,8 @@ static FollowingList *addFeed(_TtC19Home_FunkisPageImpl20FunkisViewController *h
     return list;
 }
 
-#include "shortcuts.inc"
 #include "featured.inc"
+#include "shortcuts.inc"
 
 static void checkHeader(UIView *header, UICollectionView *list, BOOL look) {
     BOOL kept = [NSUserDefaults.standardUserDefaults boolForKey:SGRKeyHomeKeepTitle];

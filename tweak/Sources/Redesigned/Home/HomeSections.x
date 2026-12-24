@@ -375,7 +375,7 @@ id SGRHomeArtworkSlots(UICollectionView *list, NSIndexPath **banner, NSIndexPath
         }
         else [self requestDrain];
     }
-    if (notify && SGBelowiOS26()) SGRHomeContentChanged(list);
+    if (notify) SGRHomeContentChanged(list);
 }
 @end
 
@@ -718,6 +718,9 @@ static void restoreFollowingCell(UICollectionViewCell *cell) {
     }
     dropDJHeading(content);
     UICollectionViewLayoutAttributes *result = %orig;
+    // Spotify paints sections black on configure, even before UIKit binds the cell to its index path.
+    UIView *root = content.subviews.firstObject.subviews.firstObject;
+    if (SGRHomeLook() && [root isKindOfClass:UICollectionView.class] && ![root.backgroundColor isEqual:UIColor.clearColor]) root.backgroundColor = UIColor.clearColor;
 
     NSString *rootName = nil;
     SGRHomeSectionsState *state = stateForList(list);
@@ -766,7 +769,6 @@ static void restoreFollowingCell(UICollectionViewCell *cell) {
     } else if (kind == SGRHomeKindKeep) {
         // Cells are reused across kinds: one collapsed before holds a section to keep now.
         if (collapsed) SGRRestoreCell(cell, &kCollapsedKey);
-        UIView *root = content.subviews.firstObject.subviews.firstObject;
         if (state && result.size.height > 0 && [root isKindOfClass:UICollectionView.class]) {
             if ([root isKindOfClass:NSClassFromString(@"_TtC16Home_CarouselKit29TouchCancellingCollectionView")]) {
                 state.shelfHeights[@(section)] = @(result.size.height);
@@ -781,8 +783,6 @@ static void restoreFollowingCell(UICollectionViewCell *cell) {
                 state.gridHeight = result.size.height;
             }
         }
-        // The page's color (HomeHeader.x) shows through a kept section; Spotify paints a shelf black on each configure.
-        if (SGRHomeLook() && [root isKindOfClass:UICollectionView.class] && ![root.backgroundColor isEqual:UIColor.clearColor]) root.backgroundColor = UIColor.clearColor;
         if (log) SGLog(@"redesign home: kept a section of %@", rootName);
     } else if (log) {
         SGLog(@"redesign home: sized a section before its root was in, left as it is: %@", rootName ?: @"no root");

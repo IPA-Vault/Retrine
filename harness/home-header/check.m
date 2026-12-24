@@ -1108,8 +1108,29 @@ static void checkQuickFollowing(void) {
     [header layoutIfNeeded];
     HARNESS_CHECK(CGRectGetMaxX(buttons.following.frame) == CGRectGetMinX(buttons.filter.frame));
     [buttons.following sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
-    HARNESS_CHECK([actions.lastObject isEqual:@"All"]);
+    [buttons.following sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+    HARNESS_CHECK([actions isEqual:(@[@"Music", @"Abonnements", @"All"])]);
+    all.selected = YES;
+    [header setNeedsLayout];
+    [header layoutIfNeeded];
+    HARNESS_CHECK(!buttons.following.selected);
     following.selected = music.selected = NO;
+    [actions removeAllObjects];
+    [buttons.following sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+    [buttons.following sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+    [stack setNeedsLayout];
+    [stack layoutIfNeeded];
+    drainMainQueue();
+    HARNESS_CHECK([actions isEqual:@[@"Music"]]);
+    all.selected = NO;
+    music.selected = YES;
+    [stack setNeedsLayout];
+    [stack layoutIfNeeded];
+    drainMainQueue();
+    [buttons.following sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+    HARNESS_CHECK([actions isEqual:(@[@"Music", @"Abonnements"])]);
+    [filterAction(@"All") performWithSender:buttons.filter target:nil];
+    music.selected = NO;
     all.selected = YES;
     [following removeFromSuperview];
     [header setNeedsLayout];
@@ -2089,6 +2110,8 @@ static void run(void) {
 @end
 @implementation HomeHeaderApp
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)options {
+    [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyHomeFollowingButton];
+    SGPrefsChanged();
     self.window = [[HarnessHomeWindow alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
     self.window.rootViewController = [UIViewController new];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sceneActivated:) name:UISceneDidActivateNotification object:nil];

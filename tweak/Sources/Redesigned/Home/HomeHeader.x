@@ -71,6 +71,7 @@ static const CGFloat kTintHeight = 480;
 @property (nonatomic, strong) SGRHomeFilterButton *filter;
 @property (nonatomic, strong) UIButton *following;
 @property (nonatomic, weak) UIStackView *pendingStack;
+@property (nonatomic, copy) NSString *pendingChip;
 @property (nonatomic) CFTimeInterval followingDeadline;
 @end
 @implementation SGRHomePillButtons
@@ -125,6 +126,7 @@ static UIView *homeRoot(UIView *view);
 
 static NSString *const kMusicChip = @"home-feed-music-chip";
 static NSString *const kFollowingChip = @"home-feed-music-following-chip";
+static NSString *const kDefaultChip = @"home-feed-default";
 static NSString *sg_followingLabel;
 
 // Spotify's filter chips (All, Music, Podcasts, Audiobooks), controls in the stack's hidden pill scroller, in
@@ -162,17 +164,16 @@ static UIColor *paintedPill(UIView *view) {
     return [view isKindOfClass:NSClassFromString(@"_TtC14Home_PillUIKit8PillView")] ? chipAccent(view) : nil;
 }
 
-static BOOL followingChosen(UIStackView *stack) {
-    __block BOOL music = NO, following = NO;
+static BOOL filterChosen(UIStackView *stack, NSString *identifier) {
     BOOL legacy = SGBelowiOS26();
-    SGForEachView(stack, ^(UIView *v) {
-        BOOL parent = [v.accessibilityIdentifier isEqual:kMusicChip];
-        if (!parent && ![v.accessibilityIdentifier isEqual:kFollowingChip]) return;
-        if (!(legacy && paintedPill(v)) && !([v isKindOfClass:UIControl.class] && chosen((UIControl *)v))) return;
-        if (parent) music = YES;
-        else following = YES;
-    });
-    return music && following;
+    return SGFirstView(stack, ^BOOL(UIView *v) {
+        return [v.accessibilityIdentifier isEqual:identifier] &&
+            ((legacy && paintedPill(v)) || ([v isKindOfClass:UIControl.class] && chosen((UIControl *)v)));
+    }) != nil;
+}
+
+static BOOL followingChosen(UIStackView *stack) {
+    return filterChosen(stack, kMusicChip) && filterChosen(stack, kFollowingChip) && !filterChosen(stack, kDefaultChip);
 }
 
 static UIControl *selectedChip(UIStackView *stack, NSArray<UIControl *> *available, UIColor **accent) {
@@ -201,8 +202,6 @@ static UIControl *selectedChip(UIStackView *stack, NSArray<UIControl *> *availab
     return nil;
 }
 
-static NSString *const kDefaultChip = @"home-feed-default";
-
 static NSString *followingLabel(void) {
     return sg_followingLabel ?: SGL(@"settings.home.following", @"Following");
 }
@@ -225,8 +224,18 @@ static const NSTimeInterval kFollowingWait = 3;
 static BOOL awaitingFollowing(SGRHomePillButtons *buttons, UIStackView *stack) {
     if (!buttons.pendingStack) return NO;
     if (buttons.pendingStack != stack || stack != sg_stack || stack.superview != sg_header || !stack.window ||
-        CACurrentMediaTime() >= buttons.followingDeadline || followingChosen(stack)) buttons.pendingStack = nil;
+        CACurrentMediaTime() >= buttons.followingDeadline ||
+        ([buttons.pendingChip isEqual:kDefaultChip] ? filterChosen(stack, kDefaultChip) : followingChosen(stack))) buttons.pendingStack = nil;
     return buttons.pendingStack != nil;
+}
+
+static void sendFollowingChip(SGRHomePillButtons *buttons, UIStackView *stack, UIControl *chip) {
+    if (!chip) return;
+    buttons.pendingStack = stack;
+    buttons.pendingChip = chip.accessibilityIdentifier;
+    buttons.followingDeadline = CACurrentMediaTime() + kFollowingWait;
+    if (!SGRActivate(chip)) buttons.pendingStack = nil;
+    [homeRoot(stack) setNeedsLayout];
 }
 
 static void requestFollowing(UIStackView *stack, BOOL toggle) {
@@ -235,31 +244,23 @@ static void requestFollowing(UIStackView *stack, BOOL toggle) {
     if (awaitingFollowing(buttons, stack)) return;
     NSArray *available = chips(stack);
     if (followingChosen(stack)) {
-        if (toggle) activateChip(chipNamed(available, kDefaultChip));
+        if (toggle) sendFollowingChip(buttons, stack, chipNamed(available, kDefaultChip));
         return;
     }
-    UIControl *following = chipNamed(available, kFollowingChip);
-    if (following) {
-        activateChip(following);
-        return;
-    }
-    UIControl *music = chipNamed(available, kMusicChip);
-    if (!music) return;
-    buttons.pendingStack = stack;
-    buttons.followingDeadline = CACurrentMediaTime() + kFollowingWait;
-    if (!SGRActivate(music)) buttons.pendingStack = nil;
-    [homeRoot(stack) setNeedsLayout];
+    BOOL music = filterChosen(stack, kMusicChip) && !filterChosen(stack, kDefaultChip);
+    sendFollowingChip(buttons, stack, chipNamed(available, music ? kFollowingChip : kMusicChip));
 }
 
 // Spotify mounts the subfilters in a later layout. Fire outside that pass, after rechecking the live stack.
 static void finishFollowing(SGRHomePillButtons *buttons, UIStackView *stack) {
-    if (!awaitingFollowing(buttons, stack)) return;
+    if (!awaitingFollowing(buttons, stack) || ![buttons.pendingChip isEqual:kMusicChip]) return;
+    if (!filterChosen(stack, kMusicChip) || filterChosen(stack, kDefaultChip)) return;
     if (!chipNamed(chips(stack), kFollowingChip)) return;
     CFTimeInterval deadline = buttons.followingDeadline;
     dispatch_async(dispatch_get_main_queue(), ^{
         if (deadline != buttons.followingDeadline || !awaitingFollowing(buttons, stack)) return;
-        UIControl *following = chipNamed(chips(stack), kFollowingChip);
-        if (following) activateChip(following);
+        if (!filterChosen(stack, kMusicChip) || filterChosen(stack, kDefaultChip)) return;
+        sendFollowingChip(buttons, stack, chipNamed(chips(stack), kFollowingChip));
     });
 }
 
@@ -1175,7 +1176,6 @@ static CGRect layoutPill(UIView *header, UIStackView *stack, UIView *face, CGRec
             [buttons addSubview:buttons.following];
         }
         buttons.following.accessibilityLabel = followingLabel();
-        buttons.following.selected = followingChosen(stack);
     } else if (buttons.following) {
         [buttons.following removeFromSuperview];
         buttons.following = nil;
@@ -1213,6 +1213,7 @@ static __weak SGRHomeTintView *sg_tintView;
 
 @interface SGRHomePageTint ()
 @property (nonatomic, copy) NSString *filter;
+@property (nonatomic) BOOL watchingFollowing;
 @end
 @implementation SGRHomePageTint
 - (void)setColor:(UIColor *)color {
@@ -1586,14 +1587,43 @@ static void followFeed(UIScrollView *feed) {
 }
 %end
 
+// The chip stack can switch before Spotify replaces the displayed page.
+static BOOL hasHomeShortcuts(UICollectionView *list) {
+    NSArray *model = SGRHomeFeedModel(list);
+    BOOL incomplete = !model.count;
+    for (id entry in model) {
+        if (entry == NSNull.null) incomplete = YES;
+        if ([entry isKindOfClass:NSArray.class] && [[entry firstObject] isEqual:@"shortcuts"]) return YES;
+    }
+    if (incomplete) {
+        // A tile can scroll away, but its evidence belongs to this snapshot until the next store.
+        static char shortcutKey;
+        id receipt = SGRHomeFeedReceipt(list);
+        if (objc_getAssociatedObject(receipt, &shortcutKey)) return YES;
+        for (UICollectionViewCell *cell in list.visibleCells) {
+            UIView *shortcut = SGRFindByIdentifier(cell, @"Shortcut.Card.Home", NULL);
+            if (!shortcut || !showsUpTo(shortcut, list)) continue;
+            if (receipt && !list.hasUncommittedUpdates)
+                objc_setAssociatedObject(receipt, &shortcutKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            return YES;
+        }
+    }
+    return NO;
+}
+
 static void publishFilter(UIView *root, UIStackView *stack, UICollectionView *list) {
     // A push can hide or detach the feed without changing its selected chips.
-    if (!root.window || root.hidden || root.alpha <= 0 || (!list && followingChosen(stack))) return;
+    if (!root.window || root.hidden || root.alpha <= 0) return;
+    BOOL following = followingChosen(stack);
+    BOOL shortcuts = list && following && SGRHomeLook() && hasHomeShortcuts(list);
+    SGRHomePillButtons *buttons = objc_getAssociatedObject(stack.superview, &kButtonsKey);
+    buttons.following.selected = following && !shortcuts;
+    if (!list && following) return;
     syncRadioShelf(root, stack, list);
     if (!SGRHomeLook()) return;
-    NSDictionary *selection = list && followingChosen(stack) ? @{SGRHomeFollowingListKey: list} : nil;
+    NSDictionary *selection = following && !shortcuts ? @{SGRHomeFollowingListKey: list} : nil;
     if (list && stack) {
-        NSString *filter = selection ? @"home-feed-music-following-chip" : selectedChip(stack, chips(stack), NULL).accessibilityIdentifier ?: kDefaultChip;
+        NSString *filter = selection ? kFollowingChip : shortcuts ? kDefaultChip : selectedChip(stack, chips(stack), NULL).accessibilityIdentifier ?: kDefaultChip;
         SGRHomePageTint *binding = SGRHomeTintForList(list);
         if (binding.filter && ![binding.filter isEqual:filter]) {
             objc_setAssociatedObject(list, &kListTintKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1605,6 +1635,7 @@ static void publishFilter(UIView *root, UIStackView *stack, UICollectionView *li
             if (list == feedListIn(sg_tintView.superview)) paintTint(sg_tintView, YES);
         }
         binding.filter = filter;
+        binding.watchingFollowing = following;
     }
     [NSNotificationCenter.defaultCenter postNotificationName:SGRHomeFilterResolved object:root userInfo:selection];
 }
@@ -1817,20 +1848,28 @@ static void observeHeaderLayout(Class cls) {
     objc_setAssociatedObject(cls, &installed, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
-static char kFridayProbeKey;
+static char kContentProbeKey;
 
 // The page's cells are read on the next turn of the main queue: the list lays its cells out after its controller's
 // pass, in the same pass. One reading for any number of passes before it, of the list the page holds by then.
-static void scheduleFridayProbe(UIView *page) {
-    if (objc_getAssociatedObject(page, &kFridayProbeKey)) return;
-    objc_setAssociatedObject(page, &kFridayProbeKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+static void scheduleContentProbe(UIView *page) {
+    if (objc_getAssociatedObject(page, &kContentProbeKey)) return;
+    objc_setAssociatedObject(page, &kContentProbeKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     __weak UIView *weakPage = page;
     dispatch_async(dispatch_get_main_queue(), ^{
         UIView *strongPage = weakPage;
         if (!strongPage) return;
-        objc_setAssociatedObject(strongPage, &kFridayProbeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(strongPage, &kContentProbeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         UICollectionView *list = feedListIn(strongPage);
-        if (list && strongPage.window) probeFriday(strongPage, list);
+        if (!list || !strongPage.window) return;
+        SGRHomePageTint *binding = objc_getAssociatedObject(list, &kListTintKey);
+        if (binding.watchingFollowing) {
+            UIView *root = homeRoot(strongPage), *unshown = nil;
+            UIView *header = objc_getAssociatedObject(root, &kHomeRootKey);
+            if ([header isDescendantOfView:root] && shownPage(root, &unshown) == strongPage)
+                publishFilter(root, stackIn(header), list);
+        }
+        if (isFriday() || legacyFeed()) probeFriday(strongPage, list);
     });
 }
 
@@ -1843,9 +1882,14 @@ static UIView *feedPageAround(UIView *view) {
 }
 
 void SGRHomeContentChanged(UIView *view) {
-    if (!SGRHomeLook() || (!isFriday() && !legacyFeed())) return;
+    if (!SGRHomeLook()) return;
+    BOOL artwork = isFriday() || legacyFeed();
+    if (!artwork && ![view isKindOfClass:UICollectionView.class] && ![view isKindOfClass:UICollectionViewCell.class] &&
+        ![view.accessibilityIdentifier isEqual:@"Shortcut.Card.Home"]) return;
     UIView *page = feedPageAround(view);
-    if (page) scheduleFridayProbe(page);
+    if (!page) return;
+    SGRHomePageTint *binding = objc_getAssociatedObject(feedListIn(page), &kListTintKey);
+    if (artwork || binding.watchingFollowing) scheduleContentProbe(page);
 }
 
 // The feed can come after the header's last pass (its page loads while the header is laid out, a few seconds on
@@ -1857,7 +1901,7 @@ static void layoutFeedPage(UIView *view) {
     UIView *root = homeRoot(view);
     if (!view.window || !root) return;
     reconcileHome(root);
-    if (SGRHomeLook() && (isFriday() || legacyFeed())) scheduleFridayProbe(view);
+    if (SGRHomeLook() && (isFriday() || legacyFeed())) scheduleContentProbe(view);
 }
 
 %hook _TtC16Home_EvoPageImpl33EvoLoadableResourceViewController
