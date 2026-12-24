@@ -366,7 +366,7 @@ BOOL SGHarnessWarning;
 static void lockScreenSizeChoiceChecks(void) {
     SGModRow *size = nil;
     for (SGModRow *row in SGLockScreenMotionRows()) {
-        if ([row.title isEqual:SGL(@"settings.lockscreen.lyrics_size.title", @"Text size")]) size = row;
+        if ([row.title isEqual:SGL(@"settings.lockscreen.lyrics_size.title", @"Lock Screen lyrics size")]) size = row;
     }
     HARNESS_CHECK(size.value && size.page);
     UITableViewController *page = (id)size.page();
