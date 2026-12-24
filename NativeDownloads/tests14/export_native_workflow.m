@@ -557,11 +557,12 @@ int main(void){@autoreleasepool {
 
     // 17-20. A downloaded album or playlist still holds the removed track.
     NSString *const albumURI=@"spotify:album:0123456789012345678901",*const playlistURI=@"spotify:playlist:0123456789012345678901";
-    __block BOOL held=YES,busyAlbum=NO,playlistHolds=NO;
+    __block BOOL held=YES,busyAlbum=NO,playlistHolds=NO,ownDownload=NO;
     void (^holdTrack)(void)=^{
-        held=YES;busyAlbum=playlistHolds=NO;state=3;
+        held=YES;busyAlbum=playlistHolds=ownDownload=NO;state=3;
         resetHandler=^(NSString *uri){assert([uri isEqual:albumURI]);held=NO;state=0;};
         customCommandHandler=^(NSString *method,NSString *uri,void (^reply)(NSData *,NSString *,SAPCommandInvocationDisposition)){
+            if([uri isEqual:trackURI])ownDownload=[method isEqual:@"AddDownload"];
             if([method isEqual:@"AddDownload"]){state=3;if([uri isEqual:albumURI])held=YES;}
             reply(SAPProtoInteger(1,0),nil,SAPCommandInvoked);
         };
@@ -569,6 +570,7 @@ int main(void){@autoreleasepool {
             if(![method isEqual:@"GetContexts"]){reply(itemsForRequest(request),nil);return;}
             NSMutableData *all=[context(@"spotify:album:9999999999999999999999",3,@[secondURI])mutableCopy];
             if(held)[all appendData:context(albumURI,busyAlbum?4:3,@[trackURI,secondURI])];
+            if(ownDownload)[all appendData:context(trackURI,3,@[trackURI])];
             if(playlistHolds)[all appendData:context(playlistURI,3,@[trackURI])];
             reply(all,nil);
         };
@@ -578,17 +580,20 @@ int main(void){@autoreleasepool {
         while(!completions&&end.timeIntervalSinceNow>0)[NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.01]];
         assert(completions==1);
     };
-    // 17. The holding album is released once, given back before the track is added again, and the file is written.
-    j=job(NO);j.automaticKeyRefresh=YES;holdTrack();
-    [j refreshKeysForTracks:@[@{@"uri":trackURI}]];drainSlow();
-    assert(!lastError.length&&writes==1&&nativeResets==1&&held);
-    assert(countCommands(@"AddDownload",albumURI)==1&&countCommands(@"AddDownload",trackURI)==1);
-    assert([commandLog[1][@"uri"]isEqual:albumURI]&&[commandLog[2][@"uri"]isEqual:trackURI]);
+    // 17. The holding album is released once, given back, and the file is written. The track is added again
+    // by itself only when it was a download of its own.
+    for(NSUInteger own=0;own<2;own++) {
+        j=job(NO);j.automaticKeyRefresh=YES;holdTrack();ownDownload=own;
+        [j refreshKeysForTracks:@[@{@"uri":trackURI}]];drainSlow();
+        assert(!lastError.length&&writes==1&&nativeResets==1&&held&&ownDownload==own);
+        assert(countCommands(@"AddDownload",albumURI)==1&&countCommands(@"AddDownload",trackURI)==own);
+        assert([commandLog[1][@"uri"]isEqual:albumURI]);
+    }
     // 18. Cancelled with the album released: it is still given back, exactly once.
     j=job(NO);j.automaticKeyRefresh=YES;holdTrack();
     resetHandler=^(NSString *uri){held=NO;state=0;SAPCancelAudioExport();};
     [j refreshKeysForTracks:@[@{@"uri":trackURI}]];drainSlow();
-    assert(held&&nativeResets==1&&writes==0&&countCommands(@"AddDownload",albumURI)==1&&[lastError isEqual:SAPAudioExportCancelledIdentifier]);
+    assert(held&&nativeResets==1&&writes==0&&countCommands(@"AddDownload",albumURI)==1&&!ownDownload&&[lastError isEqual:SAPAudioExportCancelledIdentifier]);
     // 19. A playlist, or an album still downloading, holds it: nothing is released and the reason is reported.
     for(NSUInteger kind=0;kind<2;kind++) {
         j=job(NO);j.automaticKeyRefresh=YES;holdTrack();playlistHolds=kind==0;busyAlbum=kind==1;
@@ -596,7 +601,7 @@ int main(void){@autoreleasepool {
         assert(held&&nativeResets==0&&writes==0&&countCommands(@"AddDownload",nil)==0&&[lastError hasPrefix:@"Spotify kept"]);
     }
     // 20. The native handler refuses to take the album back: the export reports it instead of passing.
-    j=job(NO);j.automaticKeyRefresh=YES;holdTrack();
+    j=job(NO);j.automaticKeyRefresh=YES;holdTrack();ownDownload=YES;
     void (^accept)(NSString *,NSString *,void (^)(NSData *,NSString *,SAPCommandInvocationDisposition))=customCommandHandler;
     customCommandHandler=^(NSString *method,NSString *uri,void (^reply)(NSData *,NSString *,SAPCommandInvocationDisposition)){
         if([uri isEqual:albumURI]){reply(SAPProtoInteger(1,9),@"album refused",SAPCommandInvoked);return;}
@@ -605,5 +610,5 @@ int main(void){@autoreleasepool {
     [j refreshKeysForTracks:@[@{@"uri":trackURI}]];drainSlow();
     assert(writes==0&&[lastError isEqual:@"album refused"]&&countCommands(@"AddDownload",albumURI)==1&&state==3);
 
-    puts("PASS 37 native export workflows, safe refresh restoration ledger, and cancellable deferred batch admission scenarios; Diagnostics off");
+    puts("PASS 38 native export workflows, safe refresh restoration ledger, and cancellable deferred batch admission scenarios; Diagnostics off");
 }}
