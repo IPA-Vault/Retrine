@@ -1056,7 +1056,10 @@ static SGDJNow *nowOf(SPTPlayerState *state) {
 
 - (NSString *)silence { return SGDJVoiceSilence(); }
 - (NSString *)speech { return SGLanguage(); }
-- (double)speed { return SGPlayerState().playbackSpeed; }
+- (double)speed {
+    double speed = SGPlayerState().playbackSpeed;
+    return speed > 0 ? speed : SGPlayerSpeed();
+}
 - (double)said { return SGPlayerSaid(); }
 // Introduces the set with what is known to be true of it.
 - (void)record:(SGDJSet *)set done:(dispatch_block_t)done {

@@ -188,53 +188,6 @@ static void location(BOOL away) {
     [NSNotificationCenter.defaultCenter postNotificationName:SGPlayerPlaybackLocationDidChangeNotification object:nil];
 }
 
-static float voiceBuffer(AudioUnitRenderActionFlags extra, BOOL shortBuffer) {
-    float left[256], right[256];
-    for (int i = 0; i < 256; i++) left[i] = right[i] = 0.25f;
-    struct { AudioBufferList list; AudioBuffer more; } data =
-        {{2, {{1, sizeof left, left}}}, {1, shortBuffer ? sizeof right / 2 : sizeof right, right}};
-    AudioTimeStamp stamp = {0};
-    AudioUnitRenderActionFlags flags = kAudioUnitRenderAction_PreRender;
-    HARNESS_CHECK(!rendered(music(), &flags, &stamp, 0, 256, &data.list));
-    flags = kAudioUnitRenderAction_PostRender | extra;
-    HARNESS_CHECK(!rendered(music(), &flags, &stamp, 0, 256, &data.list));
-    HARNESS_CHECK(left[0] == right[0]);
-    return left[0];
-}
-
-static void testVoice(void) {
-    SGTrimSilenceObserver *speech = [SGTrimSilenceObserver new];
-    float words[2048];
-    for (int i = 0; i < 2048; i++) words[i] = 0.5f;
-    NSData *clip = [NSData dataWithBytes:words length:sizeof words];
-    SGPlayerSetOutputControl(NO, 0, 0, 100);
-    uri = @"spotify:track:music";
-    [observer playerStateDidChange:snapshot];
-    HARNESS_CHECK(voiceBuffer(0, NO) == 0.25f);
-    SGPlayerSpeak(clip, sampleRate, NO);
-    HARNESS_CHECK(voiceBuffer(0, NO) > 0.7f);
-    uri = @"spotify:episode:test";
-    [observer playerStateDidChange:snapshot];
-    [speech playerStateDidChange:snapshot];
-    HARNESS_CHECK(atomic_load(&sg_workMask) & kWorkTrim);
-    HARNESS_CHECK(voiceBuffer(0, NO) == 0.25f);
-    uri = @"spotify:track:music";
-    [observer playerStateDidChange:snapshot];
-    [speech playerStateDidChange:snapshot];
-    HARNESS_CHECK(voiceBuffer(0, NO) == 0.25f);
-    for (int i = 0; i < 3; ++i) {
-        SGPlayerSpeak(clip, sampleRate, NO);
-        HARNESS_CHECK(voiceBuffer(0, NO) > 0.7f);
-        if (i == 0) SGPlayerSpeak(nil, 0, NO);
-        voiceBuffer(i == 0 ? kAudioUnitRenderAction_OutputIsSilence : i == 1 ? kAudioUnitRenderAction_PostRenderError : 0, i == 2);
-        HARNESS_CHECK(voiceBuffer(0, NO) == 0.25f);
-    }
-    SGPlayerSpeak(nil, 0, NO);
-    uri = @"spotify:episode:test";
-    [observer playerStateDidChange:snapshot];
-    puts("PASS standalone DJ, trim handoff and silent, failed or short voice buffers");
-}
-
 static void testEligibility(void) {
     SGTrimSilenceObserver *speech = [SGTrimSilenceObserver new];
     own = 1;
@@ -370,6 +323,37 @@ static size_t prime(double speed) {
     HARNESS_CHECK(cursor - heard == 4096);
     HARNESS_CHECK(fabs(snapshot.position - (100 + heard / sampleRate)) < 0.002);
     return heard;
+}
+
+static void testVoice(void) {
+    HARNESS_CHECK(SGTrySetPlayerSpeed(1));
+    size_t start = prime(1);
+    SGPlayerSetOutputControl(NO, 0, 0, 100);
+    HARNESS_CHECK(SGPlayerSetTrimsSilence(NO, NO));
+    enum { frames = 2048 };
+    float words[3 * frames], left[frames], right[frames];
+    for (int i = 0; i < 3 * frames; i++) words[i] = 0.5f;
+    SGPlayerSpeak([NSData dataWithBytes:words length:sizeof words], sampleRate, NO);
+    struct { AudioBufferList list; AudioBuffer more; } data = {{2, {{1, sizeof left, left}}}, {1, sizeof right, right}};
+    AudioTimeStamp stamp = {0};
+    // Two buffers drain the held episode, then the voice is the only render work.
+    for (int i = 1; i <= 3; ++i) {
+        if (i == 3) HARNESS_CHECK(!atomic_load(&sg_workMask));
+        AudioUnitRenderActionFlags flags = kAudioUnitRenderAction_PreRender;
+        HARNESS_CHECK(!rendered(music(), &flags, &stamp, 0, frames, &data.list));
+        flags = 0;
+        sg_now += frames / sampleRate;
+        HARNESS_CHECK(!feed(music(), &flags, &stamp, 0, frames, &data.list));
+        flags |= kAudioUnitRenderAction_PostRender;
+        HARNESS_CHECK(!rendered(music(), &flags, &stamp, 0, frames, &data.list));
+        HARNESS_CHECK(left[0] > 0.39f && left[0] == right[0]);
+        HARNESS_CHECK(cursor == start + (i < 3 ? 4096 : 6144));
+        HARNESS_CHECK(llround(SGTrimSilenceHeld(sg_trim) * sampleRate) == (i == 1 ? 2048 : 0));
+        HARNESS_CHECK(fabs(snapshot.position - mediaAt(start + i * frames)) < 0.002);
+    }
+    SGPlayerSpeak(nil, 0, NO);
+    markers = NO;
+    puts("PASS DJ survives trim drain and standalone render with exact pull, held frames and progress");
 }
 
 static void checkMarkers(float *pcm, AudioUnit source, size_t at, UInt32 count) {
@@ -595,7 +579,6 @@ int main(void) {
         atomic_store(&sg_music, output);
         sg_setProperty = fixtureSet;
         testEligibility();
-        testVoice();
         testBoundaries();
         testNative();
         testDiscard();
@@ -622,6 +605,7 @@ int main(void) {
         reportAt(900, NO);
         quiet(1);
         playFor(20);
+        testVoice();
         free(samples);
         puts("PASS playback position, pause, seek, speed, handback, delayed reports and stalls");
     }

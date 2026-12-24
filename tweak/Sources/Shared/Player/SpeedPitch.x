@@ -164,7 +164,6 @@ typedef struct {
     atomic_bool sleepStarting;              // next render starts at the global level, not a saved level
     BOOL musicBuffer;                       // ownership at this buffer's pre-render
     BOOL filledMusic;
-    BOOL trimmedBuffer;                     // the last drain can clear kWorkTrim before post-render
     BOOL controlledMusic;                   // previous buffer's output-control ownership
     uint64_t settledControlGen;             // render-owned: last settled sg_controlGen for settledMusic
     BOOL settledMusic;
@@ -320,7 +319,6 @@ static _Atomic(SGPlayerStage) sg_stage;
 // render reads the FIFO; clock and settings readers use totals, never this pointer.
 static SGTrimSilence *sg_trim;
 static atomic_bool sg_trims;
-static atomic_bool sg_voiceTrack;
 static atomic_uint_fast64_t sg_trimmedUS, sg_savedUS;
 // Discard must invalidate an in-flight publication even if its starting lead was zero.
 typedef struct { uint64_t playedUS; uint32_t heldUS, epoch; } TrimProgress;
@@ -1211,7 +1209,6 @@ double SGPlayerNativePlaybackSpeed(SPTPlayerState *state) {
     static NSString *lastTrack;
     NSString *track = trackOf(state);
     if (track != lastTrack && ![track isEqual:lastTrack]) {
-        atomic_store(&sg_voiceTrack, [track hasPrefix:@"spotify:track:"]);
         lastTrack = [track copy];
         os_unfair_lock_lock(&sg_clockLock);
         clockDiscontinuityLocked();
