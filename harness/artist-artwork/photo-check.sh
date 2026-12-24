@@ -35,6 +35,8 @@ hero() {
     cover=""
     clip=""
     if [ -f "$src/Redesigned/Kit/SGRHeaderClip.m" ]; then clip="$src/Redesigned/Kit/SGRHeaderClip.m"; fi
+    sideways=""
+    if [ -f "$src/Redesigned/Kit/SGRSideways.m" ]; then sideways="$src/Redesigned/Kit/SGRSideways.m"; fi
     if [ -f "$src/Redesigned/Kit/SGRCoverRead.m" ]; then cover="$src/Redesigned/Kit/SGRCoverRead.m"; fi
     look=""
     for f in ArtistPhotoShape ArtistLogoEffect ArtistLogoEffectHost; do
@@ -45,6 +47,7 @@ hero() {
         "$src"/Redesigned/Kit/SGRTokens.m "$src"/Redesigned/Kit/SGRPalette.m "$src"/Redesigned/Kit/SGRField.m "$src"/Redesigned/Kit/SGRFlow.m \
         "$src/Shared/TrackColors/TrackInk.m" \
         "$src"/Redesigned/Kit/SGRFluid.m "$src"/Redesigned/Kit/SGRFluidGPU.m "$src"/Redesigned/Kit/SGRHeroVeil.m "$src"/Redesigned/Kit/SGRStretchHero.m \
+        $sideways \
         "$src"/Shared/AnimatedArtwork/SGMotionClip.m "$src"/Shared/AdBlock/Protobuf.m \
         $FRAMEWORKS -framework Metal -framework CoreMotion -framework AVFoundation -framework CoreMedia -framework CoreVideo -o "$dir/photo-hero-check"
 }

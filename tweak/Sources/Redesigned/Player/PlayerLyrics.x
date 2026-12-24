@@ -48,6 +48,8 @@
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Player.h"
+#import "Redesigned/ContextMenu/ContextMenu.h"
+#import "Redesigned/Theme/PlayerSkin.h"
 #import "PlayerCoverSlot.h"
 #import "PlayerLyricLine.h"
 #import "PlayerQueue.h"
@@ -739,6 +741,10 @@ BOOL SGRPlayerPageOpen(void) {
     return sg_open;
 }
 
+UIView *SGRPlayerSpotifyView(void) {
+    return sg_host;
+}
+
 UIView *SGRPlayerTrackMetadata(void) {
     return sg_open || sg_moving || sg_wide ? nil : sg_titleElement;
 }
@@ -909,7 +915,8 @@ static void anchorLines(SGRPlayerLyricsOverlay *overlay, SGRLyricsLayout l) {
 // in. The queue, devices and ⋯ sheets can be presented from the player's topmost parent rather than the
 // player, which the player's own presentedViewController would miss, and Sing's explanation is an alert on
 // the top controller (SGRSingButton.m).
-static BOOL coveredBySheet(void) {
+BOOL SGRPlayerCoveredBySheet(void) {
+    if (SGRSystemMenuShowsSheet()) return YES;
     UIViewController *top = SGTopController();
     UIView *host = sg_host;
     if (!top.viewIfLoaded || !host || [host isDescendantOfView:top.viewIfLoaded]) return NO;
@@ -924,13 +931,13 @@ static BOOL mayCount(void) {
     SPTPlayerState *state = SGPlayerState();
     UIView *host = sg_host;
     return !sg_wide && SGRLyricsHideMode() != SGRLyricsHideOff && sg_open && !sg_queuePage && !sg_alone && !sg_touching && host.window && state && !state.isPaused
-        && !UIAccessibilityIsVoiceOverRunning()
+        && !SGRPlayerLandscapeCovers(host.window) && !UIAccessibilityIsVoiceOverRunning()
         && SGViewForegroundActive(host);
 }
 
 // Whether the controls may fade as it runs out: not under a sheet, nor while Sing gets ready.
 static BOOL mayRest(void) {
-    return mayCount() && !coveredBySheet() && SGSingCurrentState() != SGSingStatePreparing;
+    return mayCount() && !SGRPlayerCoveredBySheet() && SGSingCurrentState() != SGSingStatePreparing;
 }
 
 // The clock starts again at every touch. Run out while something keeps the controls up (a sheet, Sing getting
@@ -963,7 +970,7 @@ static void linesFlicked(CGFloat velocity) {
     if (velocity > 0) {
         if (sg_flickedAlone) return;
         sg_flickedAlone = YES;
-        if (sg_wide || SGRLyricsHideMode() == SGRLyricsHideOff || !sg_open || UIAccessibilityIsVoiceOverRunning() || coveredBySheet()
+        if (sg_wide || SGRLyricsHideMode() == SGRLyricsHideOff || !sg_open || UIAccessibilityIsVoiceOverRunning() || SGRPlayerCoveredBySheet()
             || SGSingCurrentState() == SGSingStatePreparing) return;
         setAlone(YES, YES);
     } else if (velocity < 0) {
@@ -1214,7 +1221,7 @@ void SGRPlayerToggleQueuePage(void) {
 
 static void answerPreview(void) {
     if (!sg_pendingPreview || ![sg_pendingPreview.track isEqual:SGKaraokePlayingTrack()]) return;
-    if (!SGRPlayerLyricsOpen() && SGViewForegroundActive(sg_host) && SGRPlayerLyricsAvailable() && !coveredBySheet()) {
+    if (!SGRPlayerLyricsOpen() && SGViewForegroundActive(sg_host) && SGRPlayerLyricsAvailable() && !SGRPlayerCoveredBySheet()) {
         if (sg_wide) pickSide(SGRSidePickLyrics);
         else openLines(YES);
     }
@@ -1975,6 +1982,9 @@ BOOL SGRPlayerLyricsNone(void) {
     SGAddPlayerStateObserver(sg_watcher);
     // The mini player's ask for the lyrics is answered once the player it opened has settled, which may come after the
     // player's last layout pass.
+    [NSNotificationCenter.defaultCenter addObserverForName:SGRPlayerVisibilityDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+        restartRest();
+    }];
     [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerTransitionEndedNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
         dispatch_async(dispatch_get_main_queue(), ^{ answerLyricsOnOpen(sg_host); });
     }];

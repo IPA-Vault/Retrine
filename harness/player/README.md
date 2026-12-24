@@ -186,13 +186,13 @@ come late, out of order, or not at all.
 - `python3 harness/player/ui-check.py landscape-owner` counts ticks on both real karaoke pages. While the
   landscape window fades in or out, both pages must tick. With landscape opaque, portrait must not tick;
   once portrait is key and rendering again, the retired page must not tick.
-- `landscape` turns the lyrics sideways at 3 s, puts a line's meanings over them (the real
-  `MeaningSheet.m`) at 4 s and takes them away at 9, then pauses at 14.5 and resumes at 15.5. Each step
-  logs whether the controls are up and whether a touch on the lines lands on the lines or on the shield
-  that brings the controls back, with `ok` or `WRONG`. At 6 s it logs the sheet's frame: a card inside
-  the safe area with a grabber, where the sheet before it covered the whole screen. It also logs that the
-  window comes up clear and fades in, dark, that every button has a label and 44pt, and at 22 s that
-  VoiceOver's escape takes the screen away and gives the key back to the player.
+- `landscape` opens the sideways player, checks its window and 44pt labeled buttons, then opens
+  lyrics. A line's meanings keep the buttons visible. Dismissal, pause and resume check the fade
+  and the sung line's position. Back on the controls a drag seeks once and ignores stale reports.
+  VoiceOver escape returns the key window to the portrait player.
+- `styled` samples both lyrics transitions under a player style: the thumbnail changes opacity,
+  not size, the lines keep their scale and the title never travels between the two layouts.
+  Both scenarios run through `python3 harness/player/ui-check.py landscape styled`.
 - `scroll` moves the list up and down in code and logs whether it stayed at its top, then scrubs a mock of
   the progress bar's slider in code (issue #172): the list's pan off while it tracks, back at its end, at a
   cancel and when the slider leaves the window, and a pan that was off already left off. The log ends

@@ -380,6 +380,7 @@
 
 "player.grabber.close" = "Close Player";
 
+"player.landscape.exit" = "Exit Full Screen";
 "player.menu.add.save" = "Save to Your Library";
 "player.menu.add.saved" = "Change Where It's Saved";
 
@@ -406,6 +407,7 @@
 "player.speed_pitch.unavailable" = "Unavailable";
 "player.speed_pitch.unavailable_here" = "Unavailable here";
 
+"player.track.position" = "Track position";
 "player.video.add" = "Add Video";
 "player.video.confirm" = "Remove this music video?";
 "player.video.error" = "Couldn’t open the video. Choose a playable MP4, MOV, or M4V file.";
@@ -696,6 +698,8 @@
 "settings.appearance.hide_explicit.subtitle" = "Hide the E mark, without changing content restrictions or VoiceOver";
 "settings.appearance.hide_explicit.title" = "Hide explicit badge";
 "settings.appearance.intro" = "Explicit badge applies immediately. Restart Spotify to apply Saved mark and some color and layout changes.";
+"settings.appearance.landscape.subtitle" = "Every page turns with the phone, not only the player. Restart to apply";
+"settings.appearance.landscape.title" = "Landscape app";
 "settings.appearance.legacy_glass.pending" = "Restart in Redesigned UI to check device support.";
 "settings.appearance.legacy_glass.subtitle" = "Approximate Liquid Glass on this version of iOS. Off uses a dark blur.";
 "settings.appearance.legacy_glass.title" = "Legacy Liquid Glass";
@@ -1959,6 +1963,8 @@
 "settings.library.menu.hint" = "Sorts the library, changes its view or clears its filter";
 "settings.library.menu.list" = "List";
 "settings.library.menu.sort" = "Sort";
+"settings.library.pinned_row" = "Pinned items in a row";
+"settings.library.pinned_row.subtitle" = "Large covers above the list in Your Library, scrolled sideways";
 "settings.library.playing_color.subtitle" = "Use the current song's cover color behind the Library header";
 "settings.library.playing_color.title" = "Playing song's color";
 "settings.library.preview.a11y" = "Preview of Your Library";
@@ -2145,6 +2151,12 @@
 "settings.lockscreen.translations.subtitle" = "Under the line, when the lyrics have one or automatic translation makes one";
 "settings.lockscreen.translations.title" = "Translations";
 
+"settings.look.bubbles" = "Bubbles";
+"settings.look.day" = "Glossy day";
+"settings.look.night" = "Glossy night";
+"settings.look.pixel" = "Pixel night";
+"settings.look.subtitle" = "Home, Library, the tab bar and the now playing bar. Every other screen stays as it is";
+"settings.look.title" = "App look";
 "settings.lossless.files.subtitle" = "Your own FLACs in place of Spotify's stream";
 "settings.lossless.files.title" = "Lossless files";
 "settings.lossless.footer" = "Put FLAC or ALAC files in Files › Spotify › Lossless. A file plays when its title and length match the song and its sound matches what Spotify plays, from about 4 s after the song starts or you seek. Spotify still streams its own copy, at its lowest quality while the next song has a file. Karaoke, Stage once it changes the song, and speeds other than 1x keep Spotify's sound. Applies after you restart Spotify.";
@@ -3888,6 +3900,12 @@
 "settings.player.sleep_fade.subtitle" = "While Labs' Fade out is forced on, Spotify's own timer fades its own way.";
 "settings.player.song_card.menu" = "Share Song Card";
 "settings.player.sound_menu" = "Speed, Pitch & Reverb";
+"settings.player.style.handheld" = "Handheld";
+"settings.player.style.print" = "Print";
+"settings.player.style.record" = "Record";
+"settings.player.style.subtitle" = "For songs on an upright iPhone. The lyrics page and everything else keep the Standard player";
+"settings.player.style.title" = "Player style";
+"settings.player.style.water" = "Deep water";
 "settings.player.title" = "Player";
 "settings.player.transcript" = "Transcript";
 "settings.player.visualizer_heat.subtitle" = "Keeps the Visualizer moving while the iPhone is hot. Uses more battery.";

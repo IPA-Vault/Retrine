@@ -34,7 +34,8 @@ SGPaneKind SGGlassPaneKind(void) { return SGPaneSystem; }
 UIView *SGRGlassCapsuleInside(UIView *host, const void *key, CGSize size, BOOL prominent) { return nil; }
 BOOL SGNativeUI(void) { return !redesigned; }
 BOOL SGRHomeLook(void) { return NO; }
-const CGFloat SGRHomeTileRadius = 14, SGRRadiusCover = 8;
+CGFloat SGRHomeTileRadius = 14;
+const CGFloat SGRRadiusCover = 8;
 NSString *SGL(NSString *key, NSString *english) { return @"한국어"; }
 void SGRequireClasses(NSArray *names) {}
 AudioUnit SGPlayerMusicOutput(void) { return localOutput ? (AudioUnit)1 : NULL; }

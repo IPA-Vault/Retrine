@@ -168,6 +168,22 @@
 "common.cancel" = "取消";
 
 "common.delete" = "删除";
+"player.landscape.exit" = "退出全屏";
+"player.track.position" = "播放位置";
+"settings.library.pinned_row" = "置顶项目横向排列";
+"settings.library.pinned_row.subtitle" = "在音乐库列表上方显示大封面，可左右滚动";
+"settings.look.bubbles" = "气泡";
+"settings.look.day" = "光泽·白天";
+"settings.look.night" = "光泽·夜晚";
+"settings.look.pixel" = "像素·夜晚";
+"settings.look.subtitle" = "主页、音乐库、标签栏和正在播放栏。其他页面保持不变";
+"settings.look.title" = "应用外观";
+"settings.player.style.handheld" = "掌上机";
+"settings.player.style.print" = "印刷";
+"settings.player.style.record" = "黑胶唱片";
+"settings.player.style.subtitle" = "用于竖屏 iPhone 上的歌曲。歌词页和其他内容仍使用标准播放器";
+"settings.player.style.title" = "播放器样式";
+"settings.player.style.water" = "深水";
 "studio.title" = "封面与标志工作室";
 "studio.keywords" = "自定义 专辑 封面 艺人 歌手 标志 图标 logo 图片 照片 设计 效果 焦点 缩放";
 "studio.all" = "全部";
@@ -572,6 +588,8 @@
 "settings.appearance.accent.choice.custom" = "自定义";
 "settings.appearance.accent.classic" = "Apple Music（经典）";
 "settings.appearance.accent.header" = "强调色";
+"settings.appearance.landscape.title" = "应用横屏模式";
+"settings.appearance.landscape.subtitle" = "所有页面都随手机旋转，而不仅是播放器。重启应用后生效";
 "settings.appearance.accent.mode.automatic" = "自动";
 "settings.appearance.accent.mode.picked" = "手动选取";
 "settings.appearance.accent.mode.subtitle" = "“自动”跟随当前页面，其次是正在播放的封面；“手动选取”恢复你设定的颜色";

@@ -940,8 +940,9 @@ static UICollectionView *darkSearchResults(UIWindow *window) {
 
 static NSArray *washStops(UICollectionView *list) {
     [list layoutIfNeeded];
-    HARNESS_CHECK([list.backgroundView.layer isKindOfClass:CAGradientLayer.class]);
-    return ((CAGradientLayer *)list.backgroundView.layer).colors;
+    CAGradientLayer *wash = (id)list.backgroundView.layer.sublayers.firstObject;
+    HARNESS_CHECK([wash isKindOfClass:CAGradientLayer.class]);
+    return wash.colors;
 }
 
 static void checkDarkFirstLists(UIWindow *window, UICollectionView *search) {

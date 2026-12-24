@@ -136,6 +136,7 @@ static void attachModelMenu(UIView *connect, UIView *host) {
 }
 
 UIView *SGRPlayerConnectGlyphIn(UIView *host, UIView *connect) {
+    if (connect) sg_connect = connect;
     attachModelMenu(connect, host);
     // The enclosing element centers Connect only when it lays out.
     UIView *child = connect;
@@ -153,6 +154,8 @@ UIView *SGRPlayerConnectGlyphIn(UIView *host, UIView *connect) {
             if ([view respondsToSelector:@selector(text)]) {
                 NSString *text = ((UILabel *)view).text, *last = objc_getAssociatedObject(view, &kConnectNameKey);
                 if (text != last && ![text isEqual:last]) {
+                    sg_connectName = [text copy];
+                    [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerRouteDidChangeNotification object:nil];
                     objc_setAssociatedObject(view, &kConnectNameKey, text, OBJC_ASSOCIATION_COPY_NONATOMIC);
                     dispatch_async(dispatch_get_main_queue(), ^{ updateRemote(); });
                 }

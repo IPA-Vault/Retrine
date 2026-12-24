@@ -11,6 +11,7 @@
 #import "Redesigned/Theme/SGRTheme.h"
 SGRThemePalette *(*SGRThemeForView)(UIView *);
 UIViewController *SGRThemeSettingsPage(void) { return nil; }
+SGModRow *SGRLookRow(void) { return [SGModRow new]; }
 #import "Redesigned/Kit/SGRHeaderInfo.h"
 #import "Redesigned/Kit/SGRRefinements.h"
 #import "../harness-fail.h"

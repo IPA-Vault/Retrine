@@ -114,7 +114,9 @@ static void layTabs(UIView *heading) {
         if (sub != control) SGRBlankView(sub);
     }
     CGSize size = heading.bounds.size;
-    CGRect frame = CGRectMake(SGRSideMargin, size.height - kTabsHeight - kTabsBelow, size.width - 2 * SGRSideMargin, kTabsHeight);
+    UIEdgeInsets safe = SGRSideways(heading) ? heading.safeAreaInsets : UIEdgeInsetsZero;
+    CGRect frame = CGRectMake(safe.left + SGRSideMargin, size.height - kTabsHeight - kTabsBelow,
+                              size.width - safe.left - safe.right - 2 * SGRSideMargin, kTabsHeight);
     if (!CGRectEqualToRect(control.frame, frame)) control.frame = frame;
 }
 

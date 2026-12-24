@@ -78,7 +78,7 @@ def main():
                  "BOOL ink = CGRectContainsRect((CGRect){CGPointZero,l.slot}, marked) || visibleInk(",
                  "subpixel alpha replaced the visible artist name"),
                 ("Artist/ArtistHeader.x", "HARNESS_HEADER_SOURCE",
-                 "CGFloat extra = tabs ? MAX(0, round(targetArt + belowArt - nativeH)) : 0;",
+                 "CGFloat extra = tabs && !sideways ? MAX(0, round(targetArt + belowArt - nativeH)) : 0;",
                  "CGFloat extra = 0;", "tabs shift missed"),
                 ("Artist/ArtistLogoEditor.m", "HARNESS_EDITOR_SOURCE", "if (!_edit.revisionID) { [self close]; return; }", "", "current Automatic wrote a new choice"),
                 ("Artist/ArtistLogoEditor.m", "HARNESS_EDITOR_SOURCE", "- (void)automatic {", "- (void)automatic { if (_edit && !_edit.revisionID) { [self close]; return; }", "stale Automatic silently closed"),

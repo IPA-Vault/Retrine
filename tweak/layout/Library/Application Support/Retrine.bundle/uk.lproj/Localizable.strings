@@ -385,6 +385,7 @@
 
 "player.grabber.close" = "Закрити плеєр";
 
+"player.landscape.exit" = "Вийти з повноекранного режиму";
 "player.menu.add.save" = "Зберегти до вашої бібліотеки";
 "player.menu.add.saved" = "Змінити місце збереження";
 
@@ -411,6 +412,7 @@
 "player.speed_pitch.unavailable" = "Недоступно";
 "player.speed_pitch.unavailable_here" = "Тут недоступно";
 
+"player.track.position" = "Позиція у треку";
 "player.video.add" = "Додати відео";
 "player.video.confirm" = "Прибрати це музичне відео?";
 "player.video.error" = "Не вдалося відкрити відео. Виберіть відтворюваний файл MP4, MOV або M4V.";
@@ -587,6 +589,8 @@
 "settings.appearance.accent.choice.custom" = "Власний";
 "settings.appearance.accent.classic" = "Apple Music (класичний)";
 "settings.appearance.accent.header" = "Акцент";
+"settings.appearance.landscape.title" = "Альбомна орієнтація застосунку";
+"settings.appearance.landscape.subtitle" = "Разом із телефоном повертаються всі сторінки, а не лише програвач. Щоб застосувати зміни, перезапустіть застосунок";
 "settings.appearance.accent.mode.automatic" = "Автоматично";
 "settings.appearance.accent.mode.picked" = "Вибраний";
 "settings.appearance.accent.mode.subtitle" = "«Автоматично» бере колір сторінки попереду, потім обкладинки того, що грає. «Вибраний» повертає ваш колір";
@@ -1858,6 +1862,8 @@
 "settings.library.menu.hint" = "Сортує бібліотеку, змінює її вигляд або знімає фільтр";
 "settings.library.menu.list" = "Список";
 "settings.library.menu.sort" = "Сортувати";
+"settings.library.pinned_row" = "Закріплені елементи в ряд";
+"settings.library.pinned_row.subtitle" = "Великі обкладинки над списком у фонотеці з горизонтальним прокручуванням";
 "settings.library.playing_color.subtitle" = "Використовувати колір обкладинки поточної пісні позаду заголовка бібліотеки";
 "settings.library.playing_color.title" = "Колір пісні, що грає";
 "settings.library.preview.a11y" = "Попередній перегляд «Вашої бібліотеки»";
@@ -2037,6 +2043,12 @@
 "settings.lockscreen.star_switch.title" = "Перемикання зірочкою";
 "settings.lockscreen.translations.subtitle" = "Під рядком, коли в текстів є переклад або його робить автоматичний переклад";
 "settings.lockscreen.translations.title" = "Переклади";
+"settings.look.bubbles" = "Бульбашки";
+"settings.look.day" = "Глянцевий день";
+"settings.look.night" = "Глянцева ніч";
+"settings.look.pixel" = "Піксельна ніч";
+"settings.look.subtitle" = "Головна сторінка, фонотека, панель вкладок і мініпрогравач. Решта екранів не змінюються.";
+"settings.look.title" = "Вигляд застосунку";
 "settings.lossless.files.subtitle" = "Ваші власні FLAC замість потоку Spotify";
 "settings.lossless.files.title" = "Файли без втрат";
 "settings.lossless.footer" = "Помістіть файли FLAC або ALAC у Файли › Spotify › Lossless. Якщо збігаються назва, тривалість і звук, файл відтворюється приблизно через 4 с після початку або перемотування. Spotify продовжує передавати свою копію в найнижчій якості, якщо для наступної пісні є файл. Караоке, зміна звуку на сцені або швидкість, відмінна від 1×, залишають звук Spotify. Застосовується після перезапуску Spotify.";
@@ -3772,6 +3784,12 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.sleep_fade.subtitle" = "Поки «Згасання» з «Лабораторії» примусово увімкнене, власний таймер Spotify згасає по-своєму.";
 "settings.player.song_card.menu" = "Поділитися карткою пісні";
 "settings.player.sound_menu" = "Швидкість, висота тону й реверберація";
+"settings.player.style.handheld" = "Кишеньковий";
+"settings.player.style.print" = "Друк";
+"settings.player.style.record" = "Платівка";
+"settings.player.style.subtitle" = "Для пісень на iPhone у вертикальній орієнтації. На сторінці тексту й усюди інде залишається стандартний програвач.";
+"settings.player.style.title" = "Стиль програвача";
+"settings.player.style.water" = "Глибоководдя";
 "settings.player.title" = "Плеєр";
 "settings.player.transcript" = "Розшифровка";
 "settings.player.visualizer_heat.subtitle" = "Не зупиняє візуалізатор на гарячому iPhone. Витрачає більше батареї.";

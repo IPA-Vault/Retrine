@@ -1018,25 +1018,19 @@ static void addBars(UIWindow *window) {
         for (SGModRow *row in rows) {
             if ([row.title isEqual:SGL(@"settings.lockscreen.lyrics_style.title", @"Lyrics style")]) style = row;
         }
-        HARNESS_CHECK(style.page && style.value && style.visible());
-        [self.nav pushViewController:[[SGModPage alloc] initWithTitle:@"Lock screen" intro:nil sections:@[
+        HARNESS_CHECK(style.picture && style.segmentIndex && style.setSegmentIndex && style.visible() && style.segments.count == 5);
+        SGModPage *page = [[SGModPage alloc] initWithTitle:@"Lock screen" intro:nil sections:@[
             SGSection(@"Lock screen artwork", rows),
-        ] footer:nil] animated:NO];
+        ] footer:nil];
         CFTimeInterval start = CACurrentMediaTime();
-        UITableViewController *page = (id)style.page();
         [self.nav pushViewController:page animated:NO];
         [self.nav.view layoutIfNeeded];
         NSLog(@"[harness] styles: the page laid out in %.0f ms", (CACurrentMediaTime() - start) * 1000);
-        UITableView *list = page.tableView;
-        HARNESS_CHECK([page tableView:list numberOfRowsInSection:0] == 5);
-        NSMutableArray *cards = [NSMutableArray array];
-        for (NSInteger index = 0; index < 5; index++) {
-            NSIndexPath *path = [NSIndexPath indexPathForRow:index inSection:0];
-            [cards addObject:[page tableView:list cellForRowAtIndexPath:path]];
-        }
         HarnessWhen(@"five lyrics style previews", ^BOOL {
-            for (UITableViewCell *card in cards) if (![(UIListContentConfiguration *)card.contentConfiguration image]) return NO;
-            return YES;
+            NSMutableArray *cards = [NSMutableArray array];
+            findViews(page.tableView, NSClassFromString(@"SGPictureCard"), cards);
+            for (UIControl *card in cards) if (![[card valueForKey:@"picture"] image]) return NO;
+            return cards.count == 5;
         }, ^{
             NSLog(@"[harness] styles PASS");
         });

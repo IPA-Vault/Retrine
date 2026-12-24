@@ -1,4 +1,5 @@
 #import "TabBarLegacy.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "TabBarLens.h"
 #import "TabBarGeometry.h"
 #import "BarGeometry.h"
@@ -356,5 +357,6 @@
         }
     }
     [self placeLens:YES];
+    SGRLookDressTabBar(bar, self, bar.selectedItem);
 }
 @end

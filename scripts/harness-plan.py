@@ -269,7 +269,7 @@ HARNESSES = [
      "builders": ["harness/player/build.sh", "harness/now-playing-bar/check.sh"],
      "run": "sh harness/player/lyrics-layout-check.sh"},
     {"name": "Player lyrics open", "dir": "player", "theos": True, "weight": 9, "simulator": True,
-     "builders": ["harness/player/build.sh"], "run": "python3 harness/player/ui-check.py lyrics-open lyrics-open-offline lyrics-placeholder lyrics-placeholder-line offline-lyrics-toggle"},
+     "builders": ["harness/player/build.sh"], "run": "python3 harness/player/ui-check.py lyrics-open lyrics-open-offline lyrics-placeholder lyrics-placeholder-line offline-lyrics-toggle styled landscape landscape-owner landscape-motion"},
     {"name": "Player Connect volume", "dir": "player", "theos": True,
      "run": "sh harness/player/volume-check.sh"},
     {"name": "Player volume layout", "dir": "player",

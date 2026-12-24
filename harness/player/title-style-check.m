@@ -394,6 +394,8 @@ static void runRow(UIWindow *window) {
           CGRectEqualToRect(markFrame, inRow(cold, drawnMark(cold))), @"collapsing the header after a drag does not move the mark or title");
     cold.thumb.hidden = NO;
     tilt.hidden = NO;
+    // Unhiding an arranged view changes observed bounds before the opacity-only measurements.
+    [cold.row layoutIfNeeded];
     settle();
     checkQuietFade(cold.thumb, @[@0.003, @0.009]);
     cold.thumb.alpha = 0.011;

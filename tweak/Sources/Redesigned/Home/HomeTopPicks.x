@@ -56,6 +56,8 @@ static BOOL sg_showHeading;
 @end
 
 static CGFloat targetWidth(void) {
+    static const CGFloat kLargeCard = 200;
+    if (SGRSidewaysWidth(sg_containerWidth)) return kLargeCard;
     // 60% of an iPad's page held sideways is a card taller than its screen.
     return MIN(round(sg_containerWidth * kCardShare), kWidestCard);
 }
@@ -584,6 +586,7 @@ UIControl *SGRHomeTopPicksShowAll(NSString **title) {
 #pragma mark - the large card
 
 static char kPartsKey, kCoverKey;
+CGFloat SGRHomeCardRadius = 16;
 
 @interface SGRHomeCardSample : NSObject
 @property (nonatomic, strong) UIImage *image;
@@ -605,6 +608,10 @@ static char kPartsKey, kCoverKey;
 @end
 @implementation SGRLargeCardParts
 @end
+
+UIImageView *SGRHomeLargeCardCover(UIView *card) {
+    return ((SGRLargeCardParts *)objc_getAssociatedObject(card, &kPartsKey)).cover;
+}
 
 static UILabel *footerLabel(UIFont *font, UIColor *color) {
     UILabel *label = [UILabel new];
@@ -830,7 +837,7 @@ static BOOL styleLargeCard(UIView *card) {
         if (now.source == view && [view isDescendantOfView:strongCard]) layoutCard(strongCard, now);
     });
     CALayer *layer = card.layer;
-    if (layer.cornerRadius != SGRRadiusCard) layer.cornerRadius = SGRRadiusCard;
+    if (layer.cornerRadius != SGRHomeCardRadius) layer.cornerRadius = SGRHomeCardRadius;
     if (layer.cornerCurve != kCACornerCurveContinuous) layer.cornerCurve = kCACornerCurveContinuous;
     if (!layer.masksToBounds) layer.masksToBounds = YES;
     // The card's own corners round the cover's top; its bottom meets the footer square. Spotify's holder goes

@@ -524,6 +524,9 @@ static UIView *SGRPlayerField(void) { return lyricsField; }
 static BOOL SGRPlayerStillOn(void) { return NO; }
 static BOOL SGRPlayerIsVisible(void) { return YES; }
 static BOOL seen(UIView *field) { return field == lyricsField; }
+static BOOL sg_inactive;
+static BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
+static BOOL SGRSceneBackgrounded(UIWindow *window) { return NO; }
 #include "player-motion-visible.inc"
 
 void checkLyricsMotionDemand(UIView *field, dispatch_block_t removeBackdrop) {

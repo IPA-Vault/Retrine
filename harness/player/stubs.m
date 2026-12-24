@@ -36,6 +36,8 @@ void SGSetSleepTimer(SGSleepTimerMode mode, NSTimeInterval seconds) {}
 #pragma mark - LyricsSettings.m's lyrics sources and Pixie lyrics queue
 
 #import "Settings/SGModPage.h"
+#import "Redesigned/Player/Player.h"
+#import "Redesigned/Kit/SGRRefinements.h"
 BOOL SGPixieLyricsAvailable(void) { return [NSProcessInfo.processInfo.environment[@"HARNESS_SCENARIO"] isEqual:@"offline-lyrics-toggle"]; }
 BOOL SGLyricsEnabled(void) { return SGPixieLyricsAvailable(); }
 void SGPixieLyricsSettingsChanged(void) {}
@@ -70,6 +72,8 @@ BOOL SGRPageFullCover(NSString *key) { return NO; }
 __weak UIView *sgr_hiddenBarProgress;
 UIView *SGRInlineGlassSource(CGFloat *shift) { return nil; }
 void SGRRestoreInlineGlass(void) {}
+BOOL SGRAppTurns(void) { return NO; }
+void SGRAppPlaceUnderPlayer(void) {}
 
 #pragma mark - Shared/Player/PlayerEvents.x
 
@@ -204,6 +208,24 @@ void SGRHarnessSetTrack(NSString *uri, NSString *imageURI, BOOL paused) {
 #pragma mark - Shared/Haptics
 
 void SGPlayFeedback(NSInteger feedback) {}
+void SGScrubBegan(float position) {}
+void SGScrubMoved(float position) {}
+BOOL SGRSystemMenuHolds(UIViewController *sheet) { return NO; }
+BOOL SGRSystemMenuShowsSheet(void) { return NO; }
+NSNotificationName const SGTrackColorsChanged = @"harness.ink";
+NSNumber *SGTrackColorRGB(NSString *field, NSString *track, NSString *album) { return nil; }
+BOOL sgr_harnessStyled;
+BOOL SGRPlayerSkinShowing(void) { return sgr_harnessStyled && !SGRPlayerLyricsOpen(); }
+SGRSavedMark SGRSavedMarkChosen(void) { return SGRSavedMarkSpotify; }
+BOOL SGPlayerIsOpen(void) { return SGRPlayerIsVisible(); }
+void SGRPlayerSkinUpdate(void) {}
+SGModRow *SGRPlayerStyleRow(void) { return [SGModRow new]; }
+UIButton *SGRPlayerMenuIn(UIView *host, dispatch_block_t turnBack) {
+    UIButton *button = [UIButton new];
+    button.accessibilityLabel = @"More";
+    [host addSubview:button];
+    return button;
+}
 void SGPrepareFeedback(NSInteger feedback) {}
 void SGInstallVolumeFeedback(UISlider *slider) {}
 
@@ -443,7 +465,6 @@ BOOL SGLyricsLoadFailed(NSString *trackID) { return NO; }
 void SGLyricsRetry(NSString *trackID) { SGLyricsReload(trackID); }
 
 // PlayerTitle.x's engine: the title as the metadata has it.
-#import "Redesigned/Player/Player.h"
 NSString *SGRShownTitle(NSString *trackID, NSString *title, NSString *artist, NSString **shownArtist) {
     if (shownArtist) *shownArtist = artist;
     return title;

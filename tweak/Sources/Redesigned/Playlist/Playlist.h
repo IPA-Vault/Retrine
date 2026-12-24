@@ -64,6 +64,26 @@ void SGRPlaylistTakeSort(UIView *page, UIView *button);
 // The playlist page `view` is on, or nil: SPTFreeTierPlaylistEncoreHeaderViewController's own view, the one
 // the tree names PL.Header, for anything under the header, and FTPViewController's view for the list.
 UIViewController *SGRPlaylistHeaderOf(UIView *view);
+
+@protocol SGPlaylistHeaderScroll
+- (void)forceLayoutUpdate;
+@end
+
+@protocol SGPlaylistHeaderLeast
+@property (nonatomic, readonly) double minimumHeaderHeight;
+- (void)headerHeightDidChange:(double)minimum;
+@end
+
+@protocol SGPlaylistHeaderHeights
+@property (nonatomic) double fullHeaderHeight;
+@property (nonatomic, readonly) double topAccessoryViewHeight;
+@property (nonatomic, readonly) NSLayoutConstraint *layoutGuideHeightConstraint;
+@property (nonatomic, weak, readonly) UIScrollView *parentScrollView;
+@property (nonatomic, weak, readonly) id<SGPlaylistHeaderScroll> entityHeaderViewController;
+@property (nonatomic, readonly) id<SGPlaylistHeaderLeast> headerController;
+- (void)update;
+@end
+
 // The page `view` is on -- FTPViewController's own view, the one the field and the pinned ⋯ belong to --
 // or nil when it is on no playlist page.
 UIView *SGRPlaylistPageOf(UIView *view);
@@ -90,7 +110,7 @@ UIImage *SGRPlaylistDrawnCover(id model, UIView *layout);
 UIImage *SGRLikedSongsCover(NSInteger style);
 void SGRLikedCoversChanged(UIImage *before, UIImage *now);
 
-BOOL SGRPlaylistArtistFit(UIView *root, UIView *layout);
+BOOL SGRPlaylistArtistFit(UIView *root, UIView *layout, UIScrollView *list);
 void SGRPlaylistArtistSettle(UIScrollView *list, UIView *root);
 UIImage *SGRPlaylistArtistPhoto(UIView *root, UIView *layout);
 void SGRPlaylistArtistTighten(UITableView *list, UIView *layout);

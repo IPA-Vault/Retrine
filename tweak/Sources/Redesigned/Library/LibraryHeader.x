@@ -67,6 +67,7 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRHeaderLayout.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Library.h"
 #import "Redesigned/Home/SGRPageAmbient.h"
@@ -280,6 +281,7 @@ static NSArray<UIView *> *placeRoot(UIView *header) {
         leading -= side;
     }
     layoutTitle(header, safe, spotifyTitle, SGRSideMargin, leading, CGRectGetMidY(row));
+    SGRLookDressHeader(header);
     return trailing;
 }
 
@@ -713,6 +715,12 @@ static void layoutRoot(UIView *page) {
     if (!trailing.count) return;
 
     UIView *filters = filterRow(header);
+    if (SGRAppTurns() && !stacked(header)) {
+        // Only 9.1.x puts the first chip under the notch.
+        static char kChipRowKey;
+        UIScrollView *row = (UIScrollView *)SGRFindByIdentifier(header, @"Layout.CollectionView", &kChipRowKey);
+        row.contentInsetAdjustmentBehavior = SGRSideways(header) ? UIScrollViewContentInsetAdjustmentAlways : UIScrollViewContentInsetAdjustmentNever;
+    }
     if (SGRLibraryCompact() && filters) {
         UIScrollView *list = SGRLibraryListIn(page);
         if (SGRLibraryMenuStandsIn(page, filters)) foldChips(header, controlRow(header, trailing), filters, list);

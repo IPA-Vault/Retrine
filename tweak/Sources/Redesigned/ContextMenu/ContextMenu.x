@@ -38,6 +38,7 @@
 #import "Settings/SGPageStyle.h"
 #import "Shared/ContextMenu/SGRContextMenuRows.h"
 #import "SGRDropdownController.h"
+#import "Redesigned/Kit/SGROrientation.h"
 
 extern NSArray<NSString *> *SGRPlayerMenuIdentity(void);
 
@@ -433,6 +434,15 @@ static UIMenu *inlineGroup(NSArray<UIMenuElement *> *children) {
 
 static SGRSheetWindow *sg_host;
 
+BOOL SGRSystemMenuHolds(UIViewController *sheet) {
+    SGRMenuSession *session = objc_getAssociatedObject(sheet, &kSessionKey);
+    return session && !session.revealed;
+}
+
+BOOL SGRSystemMenuShowsSheet(void) {
+    return sg_host.windowLevel > UIWindowLevelNormal && sg_host.rootViewController.presentedViewController;
+}
+
 static SGRSheetWindow *hostWindow(UIWindowScene *scene) {
     if (!scene) return nil;
     if (sg_host.windowScene != scene) {
@@ -461,7 +471,7 @@ static SGRSheetWindow *hostWindow(UIWindowScene *scene) {
 static void raiseHost(UIView *container) {
     UIWindow *window = container.window;
     if (!window || window != sg_host || sg_host.windowLevel >= UIWindowLevelNormal) return;
-    sg_host.windowLevel = UIWindowLevelNormal + 1;
+    sg_host.windowLevel = UIWindowLevelNormal + 2;
     [container addSubview:[SGRSheetLifetime new]];
 }
 
@@ -776,13 +786,17 @@ static void raiseHost(UIView *container) {
     [self dispatchRequestedSheet];
 }
 
+static BOOL sharesPlayerWindow(UIWindow *source, UIWindow *anchor) {
+    return source == anchor || (source.windowScene && SGRIsLandscapePlayer(anchor) && anchor.windowScene == source.windowScene);
+}
+
 // The title can open before the header mounts. Keep the original deadline, and pin the
 // presenter to the control that actually fired, not a later replacement.
 - (void)bindPlayerButton:(UIControl *)button {
     if (self.libraryCreate || _dispatched || _cancelled || ![self playerCurrent]) return;
-    if (self.spotify.window && self.spotify.window == self.anchor.window) return;
+    if (self.spotify.window && sharesPlayerWindow(self.spotify.window, self.anchor.window)) return;
     self.spotify = button;
-    if (sg_requesting == self && button.window && button.window == self.anchor.window) {
+    if (sg_requesting == self && button.window && sharesPlayerWindow(button.window, self.anchor.window)) {
         dispatch_async(dispatch_get_main_queue(), ^{ [self dispatchRequestedSheet]; });
     }
 }
@@ -794,7 +808,7 @@ static void raiseHost(UIView *container) {
         return;
     }
     if (!self.libraryCreate) {
-        if (!self.spotify || (self.anchor && self.spotify.window != self.anchor.window)) return;
+        if (!self.spotify || (self.anchor && !sharesPlayerWindow(self.spotify.window, self.anchor.window))) return;
         _requestWindow = self.spotify.window;
         for (UIResponder *r = self.spotify.nextResponder; r; r = r.nextResponder) {
             if (![r isKindOfClass:UIViewController.class]) continue;
@@ -995,7 +1009,7 @@ static UIMenuElement *withoutIcon(UIMenuElement *item) {
     if (quick) [main addObject:quick];
     if (defaultLayout) {
         NSMutableArray *lead = [NSMutableArray array];
-        for (UIAction *item in _leadItems) if (slots[item.identifier]) [lead addObject:item];
+        for (UIAction *item in _leadItems) if (slots[item.identifier] && ![item.identifier isEqual:SGRMenuExitFullScreen]) [lead addObject:item];
         if (lead.count) [main addObject:[UIMenu menuWithTitle:@"" image:nil identifier:kLeadMenu options:UIMenuOptionsDisplayInline children:lead]];
         if (slots[@"spotify"]) [main addObject:slots[@"spotify"]];
         if (_modItems.count) [main addObject:inlineGroup(_modItems)];
@@ -1011,6 +1025,8 @@ static UIMenuElement *withoutIcon(UIMenuElement *item) {
             image:SGRShowMenuIcons() ? [UIImage systemImageNamed:@"ellipsis.circle"] : nil identifier:kUserMore options:0 children:more]];
         if (!main.count) [main addObjectsFromArray:rows];
     }
+    if (slots[SGRMenuExitFullScreen]) [main insertObject:slots[SGRMenuExitFullScreen] atIndex:0];
+    if (!defaultLayout && slots[SGRMenuStyleDevice]) [main addObject:slots[SGRMenuStyleDevice]];
     return self.items ? [UIMenu menuWithTitle:_songHeader ?: @"" image:nil identifier:SGRPlayerMenuID options:0 children:main]
                       : [UIMenu menuWithChildren:main];
 }

@@ -65,6 +65,16 @@
 "menu.spotify_item_fallback" = "Spotify 옵션 (%@)";
 "menu.spotify_other" = "기타 Spotify 옵션";
 
+"player.landscape.exit" = "전체 화면 종료";
+"player.track.position" = "재생 위치";
+"settings.library.pinned_row" = "고정된 항목을 한 줄로";
+"settings.library.pinned_row.subtitle" = "내 라이브러리 목록 위에 큰 커버를 표시하고 옆으로 스크롤해요";
+"settings.look.bubbles" = "거품";
+"settings.look.day" = "광택 낮";
+"settings.look.night" = "광택 밤";
+"settings.look.pixel" = "픽셀 밤";
+"settings.look.subtitle" = "홈, 내 라이브러리, 탭 바, 지금 재생 중 바에 쓰입니다. 다른 화면은 그대로입니다";
+"settings.look.title" = "앱 모습";
 "settings.lyrics.load_failed" = "가사를 불러오지 못했어요 · 다시 시도";
 "settings.lyrics.retry" = "다시 시도";
 "settings.lyrics.pip.open_retry" = "Spotify를 열어 다시 시도";
@@ -91,6 +101,12 @@
 "settings.player.queue_style.spotify_note" = "Spotify의 대기열 화면이 플레이어 위에 열리며, 곡의 순서를 바꾸거나 뺄 수 있습니다.";
 "settings.player.queue_style.subtitle" = "다시 시작한 뒤 대기열을 여는 방식을 선택합니다. iPad의 두 열 플레이어에서는 항상 옆 열에 표시됩니다.";
 "settings.player.queue_style.title" = "대기열";
+"settings.player.style.handheld" = "휴대기기";
+"settings.player.style.print" = "인쇄";
+"settings.player.style.record" = "레코드";
+"settings.player.style.subtitle" = "세로로 든 iPhone에서 노래를 재생할 때 쓰입니다. 가사 페이지와 나머지는 표준 플레이어를 유지합니다";
+"settings.player.style.title" = "플레이어 스타일";
+"settings.player.style.water" = "깊은 물";
 "settings.sponsorblock.enabled" = "팟캐스트 구간 건너뛰기";
 "settings.sponsorblock.subtitle" = "SponsorBlock 커뮤니티가 표시한 구간을 건너뜁니다. 음악에는 영향을 주지 않습니다.";
 "settings.sponsorblock.title" = "SponsorBlock";
@@ -3394,6 +3410,8 @@
 "settings.player.no_clip.title" = "클립이 없는 노래";
 "settings.player.not_playing" = "재생 중이 아님";
 "settings.appearance.accent.header" = "강조 색상";
+"settings.appearance.landscape.title" = "앱 가로 모드";
+"settings.appearance.landscape.subtitle" = "플레이어뿐 아니라 모든 페이지가 휴대폰을 따라 회전합니다. 앱을 다시 시작하면 적용됩니다";
 "settings.appearance.font_icon.header" = "서체 및 앱 아이콘";
 "settings.appearance.glass.header" = "글래스";
 "settings.appearance.motion.header" = "동작 및 햅틱";

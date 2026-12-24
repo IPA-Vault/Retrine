@@ -857,7 +857,7 @@ static char kScrollContext;
 }
 
 - (BOOL)sgr_printsVideo {
-    return _discVideo && CGRectIsEmpty(_besideFrame);
+    return _discVideo && (self.sideways || CGRectIsEmpty(_besideFrame));
 }
 
 - (void)sgr_placeClip {
@@ -959,15 +959,19 @@ static NSString *discMotionHold(void) {
     CAReplicatorLayer *surface = (CAReplicatorLayer *)_artwork.layer;
     surface.instanceCount = _artwork.frame.origin.y > 0 ? 2 : 1;
     surface.instanceTransform = CATransform3DScale(CATransform3DMakeTranslation(0, -surface.bounds.size.height, 0), 1, -1, 1);
+    BOOL sidewaysDisc = self.sideways && _disc;
     if (_disc) {
         BOOL none = _disc.print == SGRDiscNone && !([self sgr_printsVideo] && _mayPrint && _motion.opacity == 1);
-        _disc.covered = beside || none || (self.displaysMotion && ![_motion animationForKey:@"fade"]);
-        if (!beside) {
-            CGFloat over = self.window.safeAreaInsets.top + kDiscTop - card.origin.y;
-            if (over > 0 && over < card.size.height / 2)
-                card = CGRectMake(card.origin.x + over / 2, card.origin.y + over, card.size.width - over, card.size.height - over);
+        _disc.covered = (beside && !sidewaysDisc) || none || (self.displaysMotion && ![_motion animationForKey:@"fade"]);
+        if (!beside || sidewaysDisc) {
+            if (sidewaysDisc) card = none ? bounds : CGRectInset(bounds, kDiscMargin, kDiscMargin);
+            else {
+                CGFloat over = self.window.safeAreaInsets.top + kDiscTop - card.origin.y;
+                if (over > 0 && over < card.size.height / 2)
+                    card = CGRectMake(card.origin.x + over / 2, card.origin.y + over, card.size.width - over, card.size.height - over);
+            }
             BOOL rtl = SGRAlbumPageOf(self).effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-            CGRect sleeve = SGRDiscPair(_disc, card, bounds.size.width, kDiscMargin, rtl);
+            CGRect sleeve = SGRDiscPair(_disc, card, bounds.size.width, sidewaysDisc ? 0 : kDiscMargin, rtl);
             if (!none) card = sleeve;
             [_disc layoutIfNeeded];
             CGRect exposed = _disc.frame;
@@ -979,7 +983,7 @@ static NSString *discMotionHold(void) {
     _sleeve = card;
     BOOL roundCover = _pageStyle == SGRPageRound;
     CGFloat radius = roundCover ? card.size.width / 2 : kSquareRadius;
-    if (beside || _fullCover) {
+    if ((beside && !sidewaysDisc) || _fullCover) {
         (_extension ?: _picture).layer.cornerRadius = 0;
         if (beside) {
             self.content.transform = CGAffineTransformIdentity;
@@ -1873,6 +1877,15 @@ static void applyHero(UIView *header, UIView *cover, CGFloat bottom, const SGRHe
     else if (header.subviews.firstObject != hero) [header sendSubviewToBack:hero];
     [hero configureDisc:disc style:style];
 
+    hero.sidewaysFrame = SGRSidewaysCoverIn(header);
+    if (hero.sideways) {
+        hero.besideFrame = hero.sidewaysFrame;
+        hero.hasFullBleedLayout = NO;
+        hero.fieldColor = SGRAlbumFieldColor(header);
+        [hero followCoverIn:cover];
+        SGRConcealView(cover);
+        return;
+    }
     CGFloat height = [objc_getAssociatedObject(header, &kHeroHeightKey) doubleValue];
     if (bottom > height + 0.5) {
         height = round(bottom);
@@ -1990,6 +2003,10 @@ static const CGFloat kDrawnFindPull = 52, kDrawnFindClear = 42, kShowFindPull = 
 
 // The square stays on screen as the header rises. The pull itself is already in the content's frame.
 - (void)placeSquare {
+    if (self.sideways) {
+        setFrame(_picture, self.restBounds);
+        return;
+    }
     CGFloat pull = self.stretch, scrolled = MIN(kDrawnFadeEnd, self.scrolled);
     CGFloat width = self.bounds.size.width;
     CGFloat cleared = _show ? kShowFindClear * MIN(1, pull / kShowFindPull) : kDrawnFindClear * MIN(1, pull / kDrawnFindPull);
@@ -2062,9 +2079,10 @@ static void applyDrawnCover(UIView *header, UIView *page, SGRHeaderInfo *info, C
     if (!image || !column.arrangedSubviews.count || !list || title.bounds.size.height < 1) return;
     // The list rests with its find row hidden. It is not at the top of its inset.
     CGFloat width = header.bounds.size.width, inset = round(show ? list.contentInset.top - kShowFindPull : list.safeAreaInsets.top - kDrawnFindPull);
-    if (inset <= 0) return;
+    if (info.leading) inset = 0;
+    else if (inset <= 0) return;
     CGFloat under = kDrawnTop + SGRPlaylistSquareSide(width) + kDrawnGap - inset;
-    CGFloat room = show ? showRoom(header, column, info, under) : localFilesRoom(column, title, under);
+    CGFloat room = info.leading ? 0 : show ? showRoom(header, column, info, under) : localFilesRoom(column, title, under);
     NSDirectionalEdgeInsets margins = column.directionalLayoutMargins;
     if (!column.layoutMarginsRelativeArrangement || fabs(margins.top - room) > 0.5) {
         margins = column.layoutMarginsRelativeArrangement ? margins : NSDirectionalEdgeInsetsZero;
@@ -2088,7 +2106,8 @@ static void applyDrawnCover(UIView *header, UIView *page, SGRHeaderInfo *info, C
     }
     if (host.superview != header) [header insertSubview:host atIndex:0];
     else if (header.subviews.firstObject != host) [header sendSubviewToBack:host];
-    setFrame(host, CGRectMake(0, -inset, width, inset + bottom));
+    setFrame(host, info.leading ? header.bounds : CGRectMake(0, -inset, width, inset + bottom));
+    hero.sidewaysFrame = SGRSidewaysCoverIn(header);
     hero.list = list;
     hero.restTop = inset;
     hero.info = info;
@@ -2234,7 +2253,8 @@ static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, UIView *headerItem
     for (UIView *sub in header.subviews) {
         if (sub != info && sub != hero && sub != objc_getAssociatedObject(header, &kDrawnHostKey)) SGRBlankView(sub);
     }
-    if (!info.sgr_coverBeside) setFrame(info, header.bounds);
+    info.leading = SGRSideways(header);
+    if (!info.sgr_coverBeside) setFrame(info, info.leading ? SGRSidewaysHeaderIn(header).text : header.bounds);
 
     UIView *title = SGRFindByIdentifier(header, @"CreativeWorkPlatform.Components.UI.TitleRow", &kTitleKey);
     NSString *uri = headerURI(header, page);
@@ -2253,7 +2273,7 @@ static SGRHeaderInfo *applyInfo(UIView *header, UIView *page, UIView *headerItem
     UIFont *font = !measureBeside && SGFlag(SGRKeyAlbumGenre, NO) ?
         SGCategoryCappedFont(UIFontTextStyleCaption1, UIFontWeightSemibold, UIContentSizeCategoryExtraLarge) : nil;
     if (show || local) [info showTitle:*album creator:*artist length:(*parts).count ? [*parts componentsJoinedByString:@" "] : (local ? @" " : nil) about:nil];
-    else displayAlbumInfo(info, page, *album, *artist, *parts, font, SGRHeaderTextWidth(header.bounds.size.width));
+    else displayAlbumInfo(info, page, *album, *artist, *parts, font, info.leading ? info.bounds.size.width : SGRHeaderTextWidth(header.bounds.size.width));
     SGRBindAlbumLogo(info, albumURI, *album, *artist);
     // The line as it reads, without the accessibility label to fall back on: no line, no row loses its artist.
     SGRAlbumSetArtist(page, show || local ? nil : line);
@@ -2519,9 +2539,42 @@ static CGFloat unreservedHeaderHeight(UIView *header, CGFloat width) {
     return isfinite(fitted.height) && fitted.height >= kMinHero ? fitted.height : 0;
 }
 
+// Spotify's concealed column still sizes the header unless its bottom constraint makes way for the square.
+static void holdHeight(UIView *header, CGFloat height) {
+    static char kOwnKey, kOursKey;
+    NSLayoutConstraint *ours = objc_getAssociatedObject(header, &kOursKey);
+    if (height <= 0) {
+        if (!ours.active) return;
+        ours.active = NO;
+        for (UIView *column in header.subviews) ((NSLayoutConstraint *)objc_getAssociatedObject(column, &kOwnKey)).active = YES;
+        return;
+    }
+    for (NSLayoutConstraint *c in header.constraints) {
+        if (c.firstAttribute != NSLayoutAttributeBottom || c.secondAttribute != NSLayoutAttributeBottom || c.secondItem != header) continue;
+        objc_setAssociatedObject(c.firstItem, &kOwnKey, c, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        c.active = NO;
+        break;
+    }
+    if (!ours) {
+        ours = [header.heightAnchor constraintEqualToConstant:height];
+        objc_setAssociatedObject(header, &kOursKey, ours, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (fabs(ours.constant - height) > 0.5) ours.constant = height;
+    if (!ours.active) ours.active = YES;
+}
+
 static void applyHeader(UIView *header, UIView *page) {
     UIView *title = SGRFindByIdentifier(header, @"CreativeWorkPlatform.Components.UI.TitleRow", &kTitleKey);
     CGSize size = header.bounds.size;
+    if (SGRAppTurns()) {
+        SGRForgetSideways(header, ^{
+            SGRAlbumHero *hero = objc_getAssociatedObject(header, &kHeroKey);
+            hero.square = CGRectZero;
+            objc_setAssociatedObject(header, &kHeroHeightKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject(header, &kHeaderHeightKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        });
+        holdHeight(header, title && SGRSideways(header) ? SGRSidewaysHeaderHeight() : 0);
+    }
     if (!title) {
         clearHeightRequest(header);
         SGRAlbumCountdownUpdate(page, nil, nil, nil, nil);
@@ -2565,7 +2618,7 @@ static void applyHeader(UIView *header, UIView *page) {
         CGFloat bottom = size.height - SGRHeaderInfoBottom - [info stackedContentHeightForWidth:size.width] + SGRHeaderInfoTitleRise;
         if (local) {
             SGRKeepOpaque(header.superview);
-            CGFloat pin = [title convertRect:title.bounds toView:header].origin.y;
+            CGFloat pin = info.leading ? 0 : [title convertRect:title.bounds toView:header].origin.y;
             if (fabs(pin - info.pinnedTop) > 0.5) {
                 info.pinnedTop = pin;
                 [info setNeedsLayout];
@@ -2586,7 +2639,8 @@ static void applyHeader(UIView *header, UIView *page) {
     available.origin.y = top;
     available.size.height = MAX(0, besideHeight - top - SGRHeaderInfoBottom);
     __weak UIView *weakHeader = header, *weakPage = page;
-    CGRect beside = [info sgr_coverBesideIn:header available:(cover && besideHeight >= kMinHero) ? available : CGRectZero fitHeight:NO
+    CGRect beside = info.leading ? SGRSidewaysCoverIn(header) :
+        [info sgr_coverBesideIn:header available:(cover && besideHeight >= kMinHero) ? available : CGRectZero fitHeight:NO
         direction:page.effectiveUserInterfaceLayoutDirection
         stackedParent:header stackedFrame:header.bounds
         more:objc_getAssociatedObject(page, &kPinnedMoreKey) download:objc_getAssociatedObject(page, &kPinnedDownloadKey)
@@ -2601,8 +2655,9 @@ static void applyHeader(UIView *header, UIView *page) {
     CGFloat artworkAspect = 0;
     // stillAspect must see this pass's placement when returning from Cover Beside.
     existingHero.besideFrame = beside;
-    SGRPageStyle style = cover && CGRectIsEmpty(beside) ? SGRPageStyleFor(SGRKeyAlbumHeaderStyle) : SGRPageClassic;
-    BOOL disc = !style && SGHidden(SGRKeyAlbumDisc) && SGSpotifyValidURI(headerURI(header, page), @"album");
+    SGRPageStyle selected = cover && (info.leading || CGRectIsEmpty(beside)) ? SGRPageStyleFor(SGRKeyAlbumHeaderStyle) : SGRPageClassic;
+    BOOL disc = !selected && SGHidden(SGRKeyAlbumDisc) && SGSpotifyValidURI(headerURI(header, page), @"album");
+    SGRPageStyle style = info.leading ? SGRPageClassic : selected;
     [existingHero configureDisc:disc style:style];
     BOOL stacked = headerItem && cover && CGRectIsEmpty(beside);
     BOOL waitingForHeight = stacked && (size.width < kMinHero || (!requestActive && size.height < kMinHero));
@@ -2616,7 +2671,7 @@ static void applyHeader(UIView *header, UIView *page) {
     CGFloat stackedContentHeight = [info stackedContentHeightForWidth:size.width];
     // Spotify's header grows and shrinks as its Play turns to Pause (issue #25), its title row does not;
     // in full-bleed layout the title sits in the dissolve, at most a page width below the top.
-    CGFloat targetPin = (!style && !fullBleed && title.window) ? [title convertRect:title.bounds toView:header].origin.y : 0;
+    CGFloat targetPin = (!info.leading && !style && !fullBleed && title.window) ? [title convertRect:title.bounds toView:header].origin.y : 0;
     if (fabs(targetPin - info.pinnedTop) > 0.5) {
         info.pinnedTop = targetPin;
         [info setNeedsLayout];

@@ -378,6 +378,7 @@
 
 "player.grabber.close" = "Zavřít přehrávač";
 
+"player.landscape.exit" = "Ukončit celoobrazovkový režim";
 "player.menu.add.save" = "Uložit do knihovny";
 "player.menu.add.saved" = "Změnit místo uložení";
 
@@ -404,6 +405,7 @@
 "player.speed_pitch.unavailable" = "Není k dispozici";
 "player.speed_pitch.unavailable_here" = "Tady není k dispozici";
 
+"player.track.position" = "Pozice ve skladbě";
 "player.video.add" = "Přidat video";
 "player.video.confirm" = "Odebrat tento videoklip?";
 "player.video.error" = "Video se nepodařilo otevřít. Vyber přehratelný soubor MP4, MOV nebo M4V.";
@@ -590,6 +592,8 @@
 "settings.appearance.accent.choice.custom" = "Vlastní";
 "settings.appearance.accent.classic" = "Apple Music (klasický)";
 "settings.appearance.accent.header" = "Zvýraznění";
+"settings.appearance.landscape.title" = "Aplikace na šířku";
+"settings.appearance.landscape.subtitle" = "S telefonem se otáčejí všechny stránky, nejen přehrávač. Změna se projeví po restartu aplikace";
 "settings.appearance.accent.mode.automatic" = "Automatická";
 "settings.appearance.accent.mode.picked" = "Vybraná";
 "settings.appearance.accent.mode.subtitle" = "Automatická se řídí otevřenou stránkou a potom hrajícím obalem. Vybraná vrátí tvoji barvu";
@@ -1883,6 +1887,8 @@
 "settings.library.menu.hint" = "Řadí knihovnu, mění její zobrazení nebo ruší filtr";
 "settings.library.menu.list" = "Seznam";
 "settings.library.menu.sort" = "Seřadit";
+"settings.library.pinned_row" = "Připnuté položky v řadě";
+"settings.library.pinned_row.subtitle" = "Velké obaly nad seznamem v knihovně. Posunutím do stran zobrazíš další.";
 "settings.library.playing_color.subtitle" = "Za záhlavím Knihovny použije barvu obalu hrající skladby";
 "settings.library.playing_color.title" = "Barva hrající skladby";
 "settings.library.preview.a11y" = "Náhled Tvojí knihovny";
@@ -2069,6 +2075,12 @@
 "settings.lockscreen.translations.subtitle" = "Pod řádkem, když ho text má nebo ho vytvoří automatický překlad";
 "settings.lockscreen.translations.title" = "Překlady";
 
+"settings.look.bubbles" = "Bubliny";
+"settings.look.day" = "Lesklý den";
+"settings.look.night" = "Lesklá noc";
+"settings.look.pixel" = "Pixelová noc";
+"settings.look.subtitle" = "Domovská stránka, knihovna, panel karet a minipřehrávač. Ostatní obrazovky zůstanou beze změny.";
+"settings.look.title" = "Vzhled aplikace";
 "settings.lossless.files.subtitle" = "Tvoje vlastní soubory FLAC místo streamu Spotify";
 "settings.lossless.files.title" = "Bezeztrátové soubory";
 "settings.lossless.footer" = "Vložte soubory FLAC nebo ALAC do Soubory › Spotify › Lossless. Pokud odpovídá název, délka i zvuk, soubor začne hrát asi 4 s po spuštění skladby nebo posunu. Spotify dál streamuje svou kopii, v nejnižší kvalitě, pokud má další skladba soubor. Při karaoke, změně zvuku na pódiu nebo rychlosti jiné než 1× zůstane zvuk ze Spotify. Platí po restartu Spotify.";
@@ -3815,6 +3827,12 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.sleep_fade.subtitle" = "Když je v Laboratoři vynucené Postupné ztišení, vlastní časovač Spotify se ztišuje po svém.";
 "settings.player.song_card.menu" = "Sdílet kartu skladby";
 "settings.player.sound_menu" = "Rychlost, výška tónu a dozvuk";
+"settings.player.style.handheld" = "Kapesní přehrávač";
+"settings.player.style.print" = "Tisk";
+"settings.player.style.record" = "Gramodeska";
+"settings.player.style.subtitle" = "Pro skladby na iPhonu na výšku. Na stránce s textem i všude jinde zůstane standardní přehrávač.";
+"settings.player.style.title" = "Styl přehrávače";
+"settings.player.style.water" = "Hluboká voda";
 "settings.player.title" = "Přehrávač";
 "settings.player.transcript" = "Přepis";
 "settings.player.visualizer_heat.subtitle" = "Vizualizér se bude hýbat i na horkém iPhonu. Spotřebuje víc baterie.";

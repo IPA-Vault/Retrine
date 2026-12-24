@@ -26,6 +26,8 @@ UIViewController *SGTopController(void) { return nil; }
 void SGPresentDark(UIViewController *controller) {}
 
 const CGFloat SGRHeaderInfoBottom = 14;
+const CGFloat SGRHeaderColumn = 672;
+Class SGRPrivateSwiftClass(NSString *module, NSString *suffix) { return Nil; }
 const CGFloat SGRHeaderInfoTitleRise = 56;
 @implementation SGRHeaderInfo {
     UIView *_playHit;

@@ -239,10 +239,21 @@ static CGFloat localHeaderHeight(id self, SEL _cmd) {
 
 // Swift also builds fixed constraints without asking headerHeight. A constraint already raised
 // matches neither the content's old height nor that height plus the find bar's.
-static void addRoom(UIView *view, CGFloat height, CGFloat bar, CGFloat room) {
+static void addRoom(UIView *view, CGFloat height, CGFloat bar, CGFloat room, BOOL sideways) {
+    static char kUpright;
     for (NSLayoutConstraint *c in view.constraints) {
         if (c.firstAttribute != NSLayoutAttributeHeight || c.secondItem) continue;
-        if (fabs(c.constant - height) < 0.5 || fabs(c.constant - (height + bar)) < 0.5) c.constant += room;
+        CGFloat upright = c.constant;
+        NSNumber *saved = objc_getAssociatedObject(c, &kUpright);
+        if (saved && fabs(c.constant - SGRSidewaysHeaderHeight() - saved.doubleValue) < 0.5)
+            upright = height + room + saved.doubleValue;
+        else if (fabs(upright - height) < 0.5 || fabs(upright - (height + bar)) < 0.5) upright += room;
+        else if (!sideways || (fabs(upright - height - room) >= 0.5 && fabs(upright - height - room - bar) >= 0.5)) continue;
+        CGFloat accessory = upright - height - room;
+        CGFloat target = sideways ? SGRSidewaysHeaderHeight() + accessory : upright;
+        if (fabs(c.constant - target) < 0.5) continue;
+        objc_setAssociatedObject(c, &kUpright, sideways ? @(accessory) : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        c.constant = target;
     }
 }
 
@@ -250,10 +261,11 @@ BOOL SGRPlaylistLikedFit(id controller, UIView *layout, CGFloat bar) {
     NSNumber *base = objc_getAssociatedObject(controller, &kBaseHeight);
     if (!base) return NO;
     CGFloat room = coverRoom();
-    addRoom(layout, base.doubleValue, bar, room);
+    BOOL sideways = SGRSideways(layout);
+    addRoom(layout, base.doubleValue, bar, room, sideways);
     for (UIView *v = layout.superview; v; v = v.superview) {
         if (!SGClassNamed(v.class, @"HeaderLayout")) continue;
-        addRoom(v, base.doubleValue, bar, room);
+        addRoom(v, base.doubleValue, bar, room, sideways);
         break;
     }
     return YES;
@@ -309,31 +321,34 @@ void SGRPlaylistArtistListed(UITableView *list) {
     [layout setNeedsLayout];
 }
 
-static char kRaisedKey, kRaisedAtKey;
+static char kSpotifysKey, kRaisedKey, kRaisedAtKey;
 
-BOOL SGRPlaylistArtistFit(UIView *root, UIView *layout) {
+BOOL SGRPlaylistArtistFit(UIView *root, UIView *layout, UIScrollView *list) {
     NSLayoutConstraint *height = nil;
     for (NSLayoutConstraint *c in root.constraints) {
         if (c.firstAttribute != NSLayoutAttributeHeight || c.secondItem || c.relation != NSLayoutRelationEqual) continue;
         if ([c.firstItem isKindOfClass:UILayoutGuide.class]) height = c;
     }
-    CGFloat base = height.constant;
-    if (base < 1) return NO;
-    if (fabs([objc_getAssociatedObject(root, &kRaisedKey) doubleValue] - base) < 0.5) return YES;
+    CGFloat was = height.constant;
+    if (was < 1) return NO;
+    BOOL ours = fabs([objc_getAssociatedObject(root, &kRaisedKey) doubleValue] - was) < 0.5;
+    CGFloat base = ours ? [objc_getAssociatedObject(root, &kSpotifysKey) doubleValue] : was;
+    CGFloat raised = SGRSideways(root) ? SGRSidewaysHeaderHeight() : base + coverRoom() + kArtistRoom;
+    if (ours && fabs(raised - was) < 0.5) return YES;
     UIViewController *entity = nil;
     for (UIResponder *r = root; r && !entity; r = r.nextResponder) {
         if (SGClassNamed(r.class, @"SPTEntityHeaderViewController")) entity = (UIViewController *)r;
     }
     SEL update = NSSelectorFromString(@"forceLayoutUpdate");
     if (!SGWGMethodMatches(class_getInstanceMethod(entity.class, update), "v", @[])) return NO;
-    CGFloat raised = base + coverRoom() + kArtistRoom;
+    objc_setAssociatedObject(root, &kSpotifysKey, @(base), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(root, &kRaisedKey, @(raised), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    if (!objc_getAssociatedObject(root, &kRaisedAtKey))
+    if ((ours && list.contentOffset.y <= 1 - was) || !objc_getAssociatedObject(root, &kRaisedAtKey))
         objc_setAssociatedObject(root, &kRaisedAtKey, @(CACurrentMediaTime()), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     for (UIView *v = layout.superview; v && v != root; v = v.superview) {
         if (!SGClassNamed(v.class, @"HeaderLayout")) continue;
         for (NSLayoutConstraint *c in v.constraints) {
-            if (c.firstAttribute == NSLayoutAttributeHeight && !c.secondItem && fabs(c.constant - base) < 0.5) c.constant = raised;
+            if (c.firstAttribute == NSLayoutAttributeHeight && !c.secondItem && fabs(c.constant - was) < 0.5) c.constant = raised;
         }
     }
     height.constant = raised;

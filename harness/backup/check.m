@@ -736,12 +736,20 @@ static void checkAIBackups(NSUserDefaults *store, NSString *suite) {
 
 static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite) {
     NSDictionary *defaults = @{SGKeyQueueToastStyle:@0, SGKeyQueueToastSeconds:@0, SGKeyLikedColor:@(-1),
+        SGRKeyLook:@0, SGRKeyPlayerStyle:@0, SGRKeyAppLandscape:@NO, SGRKeyLibraryPinnedRow:@0, SGKeyLockScreenLyricsStyle:@0,
+        SGRKeyAlbumHeaderStyle:@0, SGRKeyPlaylistHeaderStyle:@0, SGRKeyAlbumDiscPrint:@0, SGRKeyArtistPhotoStyle:@0, SGRKeyArtistLogoEffect:@0,
+        SGRKeyAlbumDiscEntrance:@0, SGRKeyAlbumDiscShine:@0, SGRKeyAlbumDiscVideo:@0, SGRKeyArtistLogoTilt:@0,
+        SGKeyPictureInPicture:@0, SGKeySponsorBlockContribute:@0,
         SGKeyQueueToastSwipe:@NO, SGKeyLiveActivityExplicitBadge:@0, SGRKeyPlayerHideDislike:@NO,
         SGRKeyPlayerHideAIChat:@0, SGRKeyPlayerDeviceSymbols:@NO, SGKeyShaderPort:@0};
     NSDictionary *upper = @{SGKeyQueueToastStyle:@2, SGKeyQueueToastSeconds:@3, SGKeyLikedColor:@0xFFFFFF,
+        SGRKeyLook:@4, SGRKeyPlayerStyle:@4, SGRKeyAppLandscape:@1, SGRKeyLibraryPinnedRow:@YES, SGKeyLockScreenLyricsStyle:@4,
+        SGRKeyAlbumHeaderStyle:@2, SGRKeyPlaylistHeaderStyle:@2, SGRKeyAlbumDiscPrint:@3, SGRKeyArtistPhotoStyle:@2, SGRKeyArtistLogoEffect:@10,
+        SGRKeyAlbumDiscEntrance:@1, SGRKeyAlbumDiscShine:@YES, SGRKeyAlbumDiscVideo:@1, SGRKeyArtistLogoTilt:@YES,
+        SGKeyPictureInPicture:@1, SGKeySponsorBlockContribute:@YES,
         SGKeyQueueToastSwipe:@1, SGKeyLiveActivityExplicitBadge:@YES, SGRKeyPlayerHideDislike:@1,
         SGRKeyPlayerHideAIChat:@YES, SGRKeyPlayerDeviceSymbols:@1, SGKeyShaderPort:@YES};
-    for (NSDictionary *snapshot in @[defaults, upper]) {
+    for (NSDictionary *snapshot in @[defaults, @{SGKeyLockScreenLyricsStyle:@2}, @{SGKeyLockScreenLyricsStyle:@3}, upper]) {
         NSData *json = [NSJSONSerialization dataWithJSONObject:exportSettings(snapshot) options:0 error:nil];
         importSettings([NSJSONSerialization JSONObjectWithData:json options:0 error:nil], store, [store persistentDomainForName:suite]);
         HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:snapshot]);
@@ -755,10 +763,17 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
     for (NSNumber *flag in @[@YES, @NO]) {
         NSMutableDictionary *invalid = [upper mutableCopy];
         invalid[SGKeyQueueToastStyle] = invalid[SGKeyQueueToastSeconds] = invalid[SGKeyLikedColor] = flag;
+        invalid[SGRKeyLook] = invalid[SGRKeyPlayerStyle] = invalid[SGKeyLockScreenLyricsStyle] = flag;
+        invalid[SGRKeyAlbumHeaderStyle] = invalid[SGRKeyPlaylistHeaderStyle] = invalid[SGRKeyAlbumDiscPrint] = flag;
+        invalid[SGRKeyArtistPhotoStyle] = invalid[SGRKeyArtistLogoEffect] = flag;
         importSettings(invalid, store, upper);
         HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:upper]);
     }
     NSDictionary *mixed = @{SGKeyQueueToastStyle:@3, SGKeyQueueToastSeconds:@4, SGKeyLikedColor:@0x1000000,
+        SGRKeyLook:@5, SGRKeyPlayerStyle:@5, SGRKeyAppLandscape:@2, SGRKeyLibraryPinnedRow:@2, SGKeyLockScreenLyricsStyle:@5,
+        SGRKeyAlbumHeaderStyle:@3, SGRKeyPlaylistHeaderStyle:@3, SGRKeyAlbumDiscPrint:@4, SGRKeyArtistPhotoStyle:@3, SGRKeyArtistLogoEffect:@11,
+        SGRKeyAlbumDiscEntrance:@2, SGRKeyAlbumDiscShine:@2, SGRKeyAlbumDiscVideo:@2, SGRKeyArtistLogoTilt:@2,
+        SGKeyPictureInPicture:@2, SGKeySponsorBlockContribute:@2,
         SGKeyQueueToastSwipe:@2, SGKeyLiveActivityExplicitBadge:@2, SGRKeyPlayerHideDislike:@2,
         SGRKeyPlayerHideAIChat:@2, SGRKeyPlayerDeviceSymbols:@2, SGKeyShaderPort:@NO, SGKeyShaderPortPlayer:@"foreign"};
     NSMutableDictionary *expected = [upper mutableCopy];
@@ -773,7 +788,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
     HARNESS_CHECK(([[store persistentDomainForName:suite] isEqual:@{SGKeyLegacyGlass:@YES,
         @"spotifyglass.liveActivity.startedAt":@123, SGKeyShaderPortPlayer:@"local"}]));
     [store removePersistentDomainForName:suite];
-    puts("backup: nine player preferences round-trip, invalid entries skipped, older snapshots reset preferences");
+    puts("backup: player preferences, look, style, app rotation, pinned row and lyrics clips round-trip; invalid entries skipped");
 }
 
 static void checkAppearanceBackups(NSUserDefaults *store, NSString *suite) {

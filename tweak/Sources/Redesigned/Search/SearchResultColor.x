@@ -19,6 +19,7 @@
 #import "Redesigned/Kit/SGRPalette.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRRestyle.h"
+#import "Redesigned/Kit/SGRSideways.h"
 #import "Redesigned/Kit/SGRSurface.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Theme/SGRTheme.h"
@@ -51,13 +52,40 @@ static char kCardNatural, kPillNatural;
 
 // A stretch of the wash, painted for where it is on screen.
 @interface SGRSearchWashStretch : UIView
+@property(nonatomic, readonly) CAGradientLayer *gradient;
 @property(nonatomic) CGRect paintedSpan;
 @property(nonatomic) CGFloat paintedEnd;
 @property(nonatomic, strong) UIColor *paintedColor;
 @end
 
 @implementation SGRSearchWashStretch
-+ (Class)layerClass { return CAGradientLayer.class; }
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        _gradient = [CAGradientLayer layer];
+        [self.layer addSublayer:_gradient];
+    }
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGRect frame = self.bounds;
+    // The results start beside the notch, but the wash goes on to the edge of the screen.
+    if (SGRAppTurns()) {
+        BOOL sideways = SGRSideways(self.window);
+        CGRect screen = [self convertRect:self.window.bounds fromView:nil];
+        if (sideways) frame = CGRectMake(CGRectGetMinX(screen), 0, screen.size.width, frame.size.height);
+        if ([self.superview isKindOfClass:UICollectionView.class]) self.superview.clipsToBounds = !sideways;
+    }
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    _gradient.frame = frame;
+    [CATransaction commit];
+}
+- (void)willMoveToSuperview:(UIView *)newSuperview {
+    if (SGRAppTurns() && [self.superview isKindOfClass:UICollectionView.class])
+        self.superview.clipsToBounds = YES;
+    [super willMoveToSuperview:newSuperview];
+}
 @end
 
 // The stretch above the list, one per holder: the list that drew it last owns it, with the scrims it hid.
@@ -258,7 +286,7 @@ static void paint(SGRSearchWashStretch *stretch, UIColor *color, CGFloat end, BO
         [colors addObject:(id)[color colorWithAlphaComponent:alpha * washAlpha(y, end)].CGColor];
         [locations addObject:@(location)];
     }
-    CAGradientLayer *layer = (CAGradientLayer *)stretch.layer;
+    CAGradientLayer *layer = stretch.gradient;
     if (fade && recolored) {
         NSArray *from = ((CAGradientLayer *)layer.presentationLayer).colors ?: layer.colors;
         if (!stretch.paintedColor) {
@@ -301,7 +329,7 @@ static void collectScrims(UIView *view, NSHashTable<UIView *> *scrims) {
 }
 
 static void releaseHeader(SGRSearchHeaderWash *upper) {
-    [upper.layer removeAnimationForKey:@"colors"];
+    [upper.gradient removeAnimationForKey:@"colors"];
     [upper removeFromSuperview];
     upper.owner = nil;
     upper.paintedColor = nil;
@@ -312,7 +340,7 @@ static void releaseHeader(SGRSearchHeaderWash *upper) {
 
 static void hide(SGRSearchWash *wash) {
     UICollectionView *list = wash.list;
-    [wash.lower.layer removeAnimationForKey:@"colors"];
+    [wash.lower.gradient removeAnimationForKey:@"colors"];
     if (wash.lower && list.backgroundView == wash.lower) list.backgroundView = nil;
     wash.lower.paintedColor = nil;
     SGRSearchHeaderWash *upper = objc_getAssociatedObject(wash.host, &kHeaderWash);

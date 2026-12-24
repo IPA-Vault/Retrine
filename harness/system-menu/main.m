@@ -15,6 +15,9 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import "Redesigned/ContextMenu/ContextMenu.h"
+UIAction *SGRPlayerSkinDeviceItem(void) { return nil; }
+BOOL SGRIsLandscapePlayer(UIWindow *window) { return NO; }
+UIView *SGRPlayerSpotifyView(void) { return nil; }
 #import "Redesigned/ContextMenu/SGRDropdownController.h"
 #import "Redesigned/Theme/SGRTheme.h"
 atomic_bool SGRThemeActive;

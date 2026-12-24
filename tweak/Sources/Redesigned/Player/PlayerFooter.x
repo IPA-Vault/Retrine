@@ -41,6 +41,9 @@
 #import "Redesigned/Kit/SGRPress.h"
 #import "Headers/SPTEncoreIconView.h"
 #import "Player.h"
+#import "Redesigned/Theme/PlayerSkin.h"
+#import "Shared/Navigation/TabItems.h"
+#import "Shared/SpotifyControls/SGControlActivation.h"
 #import "PlayerQueue.h"
 #import "PlayerConnectVolume.h"
 #import "PlayerRouteModel.h"
@@ -100,6 +103,9 @@ typedef NS_ENUM(NSUInteger, ProductSource) {
 };
 static NSHashTable<SGRGlyphButton *> *sg_routeButtons;
 static NSHashTable<UIImageView *> *sg_connectViews;
+static __weak UIView *sg_connect;
+static NSString *sg_connectName;
+NSNotificationName const SGRPlayerRouteDidChangeNotification = @"SGRPlayerRouteDidChange";
 static __weak UIView *sg_routeOwner;
 static __weak UIViewController *sg_sheet;
 static NSString *sg_portID;
@@ -383,6 +389,54 @@ static void routeWindowChanged(SGRGlyphButton *button) {
 }
 
 #import "Redesigned/Player/PlayerFooterConnect.inc"
+
+void SGRPlayerShowRoute(SGRGlyphView *glyph) {
+    BOOL remote = SGRConnectIsPlayingRemotely();
+    BOOL lit = remote || (sg_portType && ![sg_portType isEqual:AVAudioSessionPortBuiltInSpeaker]);
+    NSString *symbol = SGEnabled(SGRKeyPlayerDeviceSymbols) ?
+        ((remote ? sg_remoteSymbol : nil) ?: sg_portSymbol ?: restingSymbol()) : kConnectSymbol;
+    [glyph setSymbol:symbol animated:NO];
+    glyph.tintColor = lit && SGEnabled(SGRKeyPlayerLitDevice) ? SGRPlayerLitColor() : SGRSecondary();
+}
+
+NSString *SGRPlayerRouteName(void) {
+    if (SGRConnectIsPlayingRemotely()) return sg_connectName ?: sg_connect.accessibilityLabel;
+    AVAudioSessionPortDescription *output = AVAudioSession.sharedInstance.currentRoute.outputs.firstObject;
+    return [output.portType isEqual:AVAudioSessionPortBuiltInSpeaker] ? nil : output.portName;
+}
+
+// Spotify's Connect holder listens to a tap recognizer; its nested control ignores activation.
+static BOOL fireTapRecognizers(UIView *view) {
+    Ivar targetsIvar = class_getInstanceVariable(UIGestureRecognizer.class, "_targets");
+    if (!targetsIvar || *ivar_getTypeEncoding(targetsIvar) != '@') return NO;
+    for (UITapGestureRecognizer *recognizer in view.gestureRecognizers) {
+        if (![recognizer isKindOfClass:UITapGestureRecognizer.class] || !recognizer.enabled ||
+            recognizer.numberOfTapsRequired != 1 || recognizer.numberOfTouchesRequired != 1) continue;
+        id pairs = object_getIvar(recognizer, targetsIvar);
+        if (![pairs isKindOfClass:NSArray.class]) continue;
+        for (id pair in pairs) {
+            Ivar targetIvar = class_getInstanceVariable([pair class], "_target");
+            Ivar actionIvar = class_getInstanceVariable([pair class], "_action");
+            if (!targetIvar || !actionIvar || *ivar_getTypeEncoding(targetIvar) != '@' ||
+                strcmp(ivar_getTypeEncoding(actionIvar), @encode(SEL)) || !SGIvarFitsWord(pair, actionIvar)) continue;
+            id target = object_getIvar(pair, targetIvar);
+            SEL action;
+            memcpy(&action, (char *)(__bridge void *)pair + ivar_getOffset(actionIvar), sizeof(action));
+            if (!target || !action || ![target respondsToSelector:action]) continue;
+            NSMethodSignature *signature = [target methodSignatureForSelector:action];
+            if (signature.numberOfArguments == 2) ((void (*)(id, SEL))objc_msgSend)(target, action);
+            else if (signature.numberOfArguments == 3 && *[signature getArgumentTypeAtIndex:2] == '@')
+                ((void (*)(id, SEL, id))objc_msgSend)(target, action, recognizer);
+            else continue;
+            return YES;
+        }
+    }
+    return NO;
+}
+
+void SGRPlayerOpenConnect(void) {
+    if (!fireTapRecognizers(sg_connect)) SGRActivate(sg_connect);
+}
 
 // The queue's state as Spotify sets it, for the stand-in; Spotify's own glyph is drawn in clear.
 static void tintQueueStandIn(SPTEncoreIconView *icon) {

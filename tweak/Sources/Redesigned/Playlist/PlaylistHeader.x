@@ -764,18 +764,20 @@ static void applyHero(UIView *layout, UIView *cover, UIImage *art, UIView *plane
         hero = [[SGRPlaylistHero alloc] initWithFrame:CGRectZero];
         objc_setAssociatedObject(plane, &kHeroKey, hero, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    if (hero.superview != plane) [plane insertSubview:hero atIndex:0];
-    else if (plane.subviews.firstObject != hero) [plane sendSubviewToBack:hero];
+    // The plane keeps its upright height sideways. Use the header layout, outside the text's clipping mask.
+    UIView *host = info.leading ? layout : plane;
+    if (hero.superview != host) [host insertSubview:hero atIndex:0];
+    else if (host.subviews.firstObject != hero) [host sendSubviewToBack:hero];
 
     hero.info = info;
     hero.pageStyle = style;
     hero.list = list;
     hero.drawn = art != nil;
     hero.findHolder = art ? bar : nil;
-    hero.besideFrame = CGRectIsEmpty(beside) ? CGRectZero : [layout convertRect:beside toView:plane];
+    hero.besideFrame = CGRectIsEmpty(beside) ? CGRectZero : [layout convertRect:beside toView:host];
     CGRect frame = hero.besideFrame;
     hero.drawnSquare = art && CGRectIsEmpty(frame) && !SGRPageFullCover(SGRKeyPlaylistFullCover);
-    hero.layer.cornerRadius = hero.drawnSquare ? SGRRadiusCover : 0;
+    hero.layer.cornerRadius = hero.drawnSquare || info.leading ? SGRRadiusCover : 0;
     BOOL requestedCard = CGRectIsEmpty(frame) && !SGRPageFullCover(SGRKeyPlaylistFullCover) &&
         [cover.accessibilityIdentifier isEqualToString:@"Components.Header.UI.ArtworkImage"];
     hero.autoresizingMask = !art && CGRectIsEmpty(frame) ? UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight
@@ -1071,7 +1073,7 @@ static NSString *artistTitle(UIView *block) {
     if (!_likedBadge) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    _likedBadge.hidden = self.compactTitle.alpha > 0;
+    _likedBadge.hidden = !self.leading && self.compactTitle.alpha > 0;
     [CATransaction commit];
 }
 - (void)layoutSubviews {
@@ -1247,7 +1249,8 @@ static SGRPlaylistHeaderInfo *applyInfo(UIView *block, UIView *headerRoot, UIVie
     if (liked) *liked = isLiked;
     // The native block can still sit above its icon during loading. Keep both
     // drawing and touch delivery in the layout that already spans the header.
-    UIView *parent = styled || (isLiked && !SGRFindByIdentifier(block.superview, @"Components.Header.UI.ArtworkImage", &kCoverKey) &&
+    info.leading = SGRSideways(headerRoot);
+    UIView *parent = info.leading || styled || (isLiked && !SGRFindByIdentifier(block.superview, @"Components.Header.UI.ArtworkImage", &kCoverKey) &&
         !fullbleedIn(block.superview)) ? block.superview : block;
     if (!info.sgr_coverBeside && info.superview != parent) {
         if (info.superview) SGLog(@"redesign playlist: the block moved, %@ -> %@", NSStringFromCGRect(info.superview.frame), NSStringFromCGRect(parent.frame));
@@ -1260,14 +1263,18 @@ static SGRPlaylistHeaderInfo *applyInfo(UIView *block, UIView *headerRoot, UIVie
     // The page's width, centered on the screen: Spotify's block is 16pt narrower than the page (386 of 402).
     CGFloat x = -[parent convertPoint:CGPointZero toView:headerRoot].x;
     CGRect frame = CGRectMake(round(x), 0, headerRoot.bounds.size.width, parent.bounds.size.height);
+    if (info.leading) {
+        CGFloat findBar = artistPage ? 0 : ((id<SGPlaylistHeaderHeights>)headerVC).topAccessoryViewHeight;
+        frame = [parent convertRect:CGRectOffset(SGRSidewaysHeaderIn(headerRoot).text, 0, findBar) fromView:headerRoot];
+        textWidth = frame.size.width;
+    }
     showPlaylist(info, block, headerRoot, model, artistPage, isLiked, textWidth);
     // Spotify's block still reserves the hidden metadata. Fit the stacked Card to the
     // remaining lines without moving its top away from the square or enlarging a collapsed header.
     if (styled) {
         frame = parent.bounds;
         if (!isLiked) frame.size.height = MAX(0, MIN(frame.size.height, CGRectGetMaxY(block.frame)));
-    }
-    else frame.size.height = stackedHeight(info, block, frame.size.height, frame.size.width);
+    } else if (!info.leading) frame.size.height = stackedHeight(info, block, frame.size.height, frame.size.width);
     if (stacked) *stacked = frame;
     if (!info.sgr_coverBeside && !CGRectEqualToRect(info.frame, frame)) info.frame = frame;
 
@@ -1516,6 +1523,11 @@ static void applyHeader(UIView *layout) {
     UIView *cover = SGRFindByIdentifier(layout, @"Components.Header.UI.ArtworkImage", &kCoverKey) ?: fullbleed;
     UIView *block = blockIn(layout, cover, fullbleed);
     UIView *plane = applyBackground(layout);
+    SGRForgetSideways(headerRoot, ^{
+        objc_setAssociatedObject(plane, &kRestPlaneKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(block, &kBlockHeightKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(objc_getAssociatedObject(plane, &kHeroKey), &kHeroHeightKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    });
     if (!block) {
         applyHero(layout, nil, nil, plane, nil, 0, 0, CGRectZero, SGRPageClassic, nil, nil, nil);
         return;
@@ -1536,7 +1548,7 @@ static void applyHeader(UIView *layout) {
     UIImage *art = nil;
     UIView *bar = nil;
     if (!cover && plane && isCollectionArtist(headerRoot)) {
-        if (SGRPlaylistArtistFit(headerRoot, layout)) {
+        if (SGRPlaylistArtistFit(headerRoot, layout, scroll)) {
             SGRPlaylistArtistTighten((UITableView *)scroll, layout);
             SGRPlaylistArtistSettle(scroll, headerRoot);
             art = SGRPlaylistArtistPhoto(headerRoot, layout);
@@ -1550,7 +1562,7 @@ static void applyHeader(UIView *layout) {
     // Beside the cover a description is cut for the page, not for the column: what the fit measures.
     CGFloat pageWidth = headerRoot.bounds.size.width, column = SGRHeaderTextWidth(pageWidth);
     BOOL mayStandBeside = (cover || art) && SGRCoverBesideEligible(layout);
-    SGRPageStyle style = !local && (cover || art) && plane ? SGRPageStyleFor(SGRKeyPlaylistHeaderStyle) : SGRPageClassic;
+    SGRPageStyle style = !SGRSideways(headerRoot) && !local && (cover || art) && plane ? SGRPageStyleFor(SGRKeyPlaylistHeaderStyle) : SGRPageClassic;
     SGRPlaylistHeaderInfo *info = applyInfo(block, headerRoot, headerVC, mayStandBeside ? pageWidth - 2 * 20 : column, &stacked, &liked, style != SGRPageClassic);
     BOOL tabletCover = (cover || art) && plane && layout.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad;
 
@@ -1587,7 +1599,11 @@ static void applyHeader(UIView *layout) {
     BOOL wasBeside = info.sgr_coverBeside;
     BOOL needsFallback = liked && !cover && !art;
     BOOL overlay = style || (liked && !cover);
-    CGRect beside = [info sgr_coverBesideIn:layout available:(cover || art) ? available : CGRectZero fitHeight:YES
+    CGRect beside = CGRectZero;
+    if (info.leading) {
+        SGRSidewaysHeader at = SGRSidewaysHeaderIn(headerRoot);
+        beside = CGRectOffset(at.cover, CGRectGetMinX(stacked) - CGRectGetMinX(at.text), CGRectGetMinY(stacked) - CGRectGetMinY(at.text));
+    } else beside = [info sgr_coverBesideIn:layout available:(cover || art) ? available : CGRectZero fitHeight:YES
         direction:page.effectiveUserInterfaceLayoutDirection
         stackedParent:overlay ? layout : block stackedFrame:stacked
         more:more download:download
@@ -1604,7 +1620,9 @@ static void applyHeader(UIView *layout) {
     CGFloat reach = [info stackedPlacementForSize:resting pinnedTop:info.pinnedTop].titleTop + SGRHeaderInfoTitleRise;
     likedBackdrop(page, needsFallback);
     CGRect badge = CGRectZero;
-    if (needsFallback) {
+    if (info.leading && !cover && !art && (liked || isCollectionArtist(headerRoot))) {
+        badge = beside;
+    } else if (needsFallback) {
         // The native stack changes its bounds independently during collapse. Anchor to the title instead.
         SGRHeaderPlacement position = [info stackedPlacementForSize:info.bounds.size pinnedTop:info.pinnedTop];
         CGFloat bottom = [info convertPoint:CGPointMake(0, position.titleTop) toView:layout].y - SGRGrid;
@@ -1616,7 +1634,7 @@ static void applyHeader(UIView *layout) {
             bottom - side - stretch >= CGRectGetMaxY([layout convertRect:search fromView:toolbar.window]) + SGRGrid)
             badge = CGRectMake(x, bottom - side, side, side);
     }
-    info.likedBadge = SGRPlaceLikedArtwork(layout, layout, badge, SGRRadiusThumb);
+    info.likedBadge = SGRPlaceLikedArtwork(layout, layout, badge, info.leading ? SGRRadiusCover : SGRRadiusThumb);
     applyHero(layout, cover, art, plane, block, reach, stretch, beside, style, info, scroll, bar);
     if (!cover && !art && info.window && modelString(model, @"playlistName")) SGRPlaylistShowPage(layout);
 

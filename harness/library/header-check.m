@@ -392,8 +392,11 @@ static void playlistDescription(void) {
     puts("PASS playlist description: the page's two lines beside the cover, the songs' column's under it, both ways");
 }
 
+void checkRotation(void);
+
 int main(void) {
     @autoreleasepool {
+        checkRotation();
         heldCell();
         headerColumn();
         playlistDescription();

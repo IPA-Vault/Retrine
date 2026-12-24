@@ -14,6 +14,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "Player.h"
+#import "Redesigned/Theme/PlayerSkin.h"
 #import "PlayerCoverCD.h"
 
 extern UIView *SGRPlayerOpeningStill(UIImage *image, CGRect bounds);
@@ -156,7 +157,7 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
 }
 
 - (BOOL)fliesSleeve {
-    return _cover.image && !_openingStill && !_route.leavingPage && !SGRPlayerCoverHidden() &&
+    return _cover.image && !_openingStill && !_route.leavingPage && !SGRPlayerSkinShowing() && !SGRPlayerCoverHidden() &&
         !(_route.opening && SGRPlayerWantsStill());
 }
 
@@ -474,8 +475,9 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
         if (!self->_stage) overlay.layer.sublayerTransform = CATransform3DIdentity;
         CFTimeInterval discPhase = 0;
         UIView *player = self->_stageConstraints ? self->_stage : overlay;
-        CGRect disc = SGRPlayerCoverCDFrameIn(player, &discPhase);
-        CGRect coverInPlayer = SGRPlayerCoverFrameIn(player);
+        BOOL styled = SGRPlayerSkinShowing();
+        CGRect disc = styled ? CGRectNull : SGRPlayerCoverCDFrameIn(player, &discPhase);
+        CGRect coverInPlayer = styled ? CGRectNull : SGRPlayerCoverFrameIn(player);
 
         self->_sheet.frame = sheet;
         self->_sheet.layer.cornerRadius = radius;

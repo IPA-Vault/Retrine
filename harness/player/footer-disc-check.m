@@ -67,6 +67,11 @@ NSNotificationName const SGRBackdropInkDidChangeNotification = @"spotifyglass.re
 UIColor *SGRInkPlainColor(UIView *view, CGFloat floorAlpha, CGFloat add) { return [UIColor colorWithWhite:1 alpha:floorAlpha]; }
 
 void SGRPlayerMotionLyricsChanged(void) {}
+void SGRPlayerSkinUpdate(void) {}
+void SGRPlayerLandscapeLinesChanged(void) {}
+#ifndef SGR_PLAYER_ACCENT_CHECK
+UIColor *SGRPlayerLitColor(void) { return SGRAccent(); }
+#endif
 void SGRPlayerVisualiserUpdate(void) {}
 void SGRShownTitleRestyle(void) {}
 BOOL SGRPlayerLyricsAvailable(void) { return sg_lyricsAvailable; }

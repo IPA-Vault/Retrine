@@ -445,6 +445,9 @@ static void scriptedFrames(UIWindow *window) {
         return updates ? pending : UIColor.blackColor;
     };
 
+    // Commit the launch layout before arming both the immediate read and the repeating motion timer.
+    [window layoutIfNeeded];
+    [CATransaction flush];
     SGRBackdropInkSetSource(sg_source, YES);
     nextDraw(sg_source, YES, @"moving source draws a committed frame");
     check(CGSizeEqualToSize(sg_source.snapshotSize, CGSizeMake(kInkColumns, kInkRows)),

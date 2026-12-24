@@ -65,6 +65,8 @@ PLIST
         pages="$pages $SRC/Shared/SpotifyMetadata/SGShowCover.m $SRC/Shared/SpotifyMetadata/SGSpotifyShowCover.m"
     fi
     if [ -f "$SRC/Redesigned/Kit/SGRHeaderClip.m" ]; then clip="$SRC/Redesigned/Kit/SGRHeaderClip.m"; fi
+    sideways=""
+    if [ -f "$SRC/Redesigned/Kit/SGRSideways.m" ]; then sideways="$SRC/Redesigned/Kit/SGRSideways.m"; fi
     menu=""
     if [ -f "$SRC/Redesigned/Album/AlbumCoverMenu.m" ]; then
         menu="$SRC/Redesigned/Album/AlbumCoverMenu.m -framework PhotosUI -framework UniformTypeIdentifiers"
@@ -85,6 +87,7 @@ PLIST
         "$SRC"/Shared/AnimatedArtwork/SGMotionStore.m "$SRC"/Shared/AnimatedArtwork/SGMotionTicket.m \
         "$SRC"/Redesigned/Kit/SGRGlass.m "$SRC"/Redesigned/Kit/SGRGlyph.m "$SRC"/Redesigned/Kit/SGRRestyle.m "$SRC"/Redesigned/Kit/SGRPass.m \
         "$SRC"/Redesigned/Kit/SGRActionRow.m "$SRC"/Redesigned/Kit/SGRDownload.m "$SRC"/Redesigned/Kit/SGRHeaderInfo.m "$SRC"/Redesigned/Kit/SGRHeroVeil.m "$SRC"/Redesigned/Kit/SGRStretchHero.m \
+        $sideways \
         "$SRC"/Redesigned/Kit/SGRedesign.m "$SRC"/Redesigned/Album/AlbumCredits.m "$SRC"/Shared/Fonts/FontLibrary.m "$SRC"/Core/SGLocalize.m \
         "$SRC"/Redesigned/Album/AlbumPlays.m "$SRC"/Redesigned/Album/AlbumPlaysText.m "$SRC"/Redesigned/Album/AlbumSpotifyCounts.m \
         "$SRC"/Shared/SpotifyMetadata/SGSpotifyCounts.m \

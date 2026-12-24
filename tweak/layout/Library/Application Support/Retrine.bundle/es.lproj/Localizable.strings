@@ -168,6 +168,22 @@
 "common.cancel" = "Cancelar";
 
 "common.delete" = "Eliminar";
+"player.landscape.exit" = "Salir de pantalla completa";
+"player.track.position" = "Posición de la pista";
+"settings.library.pinned_row" = "Elementos fijados en fila";
+"settings.library.pinned_row.subtitle" = "Portadas grandes sobre la lista de tu biblioteca, con desplazamiento lateral";
+"settings.look.bubbles" = "Burbujas";
+"settings.look.day" = "Brillante día";
+"settings.look.night" = "Brillante noche";
+"settings.look.pixel" = "Píxeles noche";
+"settings.look.subtitle" = "Inicio, Biblioteca, la barra de pestañas y la barra de reproducción. Las demás pantallas no cambian";
+"settings.look.title" = "Aspecto de la app";
+"settings.player.style.handheld" = "Portátil";
+"settings.player.style.print" = "Impresión";
+"settings.player.style.record" = "Vinilo";
+"settings.player.style.subtitle" = "Para canciones en un iPhone en vertical. La página de letras y todo lo demás conservan el reproductor estándar";
+"settings.player.style.title" = "Estilo del reproductor";
+"settings.player.style.water" = "Aguas profundas";
 "studio.title" = "Estudio de portadas y logos";
 "studio.keywords" = "personalizar portadas álbumes artistas logos imágenes fotos diseño efectos enfoque escala";
 "studio.all" = "Todo";
@@ -572,6 +588,8 @@
 "settings.appearance.accent.choice.custom" = "Personalizado";
 "settings.appearance.accent.classic" = "Apple Music (Clásico)";
 "settings.appearance.accent.header" = "Énfasis";
+"settings.appearance.landscape.title" = "App en horizontal";
+"settings.appearance.landscape.subtitle" = "Todas las páginas giran con el teléfono, no solo el reproductor. Reinicia la app para aplicar el cambio";
 "settings.appearance.accent.mode.automatic" = "Automático";
 "settings.appearance.accent.mode.picked" = "Elegido";
 "settings.appearance.accent.mode.subtitle" = "Automático sigue la página activa y luego la portada en reproducción. Elegido restaura tu color";

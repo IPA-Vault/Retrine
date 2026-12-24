@@ -42,6 +42,8 @@ void SGRRestoreCell(UICollectionViewCell *cell, const void *key) {
 const CGFloat SGRSideMargin = 16;
 UIColor *SGRTertiary(void) { return [UIColor colorWithWhite:1 alpha:0.4]; }
 UIColor *SGRSolidGlassFill(void) { return UIColor.darkGrayColor; }
+BOOL SGRAppTurns(void) { return NO; }
+BOOL SGRSideways(UIView *view) { return NO; }
 NSString *SGL(NSString *key, NSString *english) { return english; }
 const CGFloat SGRGlassCircleSize = 44;
 const CGFloat SGRGrid = 8;

@@ -11,6 +11,7 @@
 
 // The hooks install: this is the redesign.
 BOOL SGRedesignedUI(void) { return YES; }
+BOOL SGRSidewaysWidth(CGFloat width) { return NO; }
 BOOL SGRedesignAvailable(void) { return ![NSUserDefaults.standardUserDefaults boolForKey:@"harness.below26"]; }
 BOOL SGRHomeLook(void) { return YES; }
 UIView *SGRRadioHomeShelf(void) {
@@ -55,7 +56,7 @@ BOOL SGRRollingDigitsWatched(UIView *view) { return NO; }
 UIColor *SGRAccentColor(void) { return UIColor.whiteColor; }
 // What HomeCards.x and HomeHeadings.x link against beyond the Kit: no shortcut glass, no shelf named or hidden.
 BOOL SGRHomeShortcutGlass(void) { return NO; }
-const CGFloat SGRHomeTileRadius = 14;
+CGFloat SGRHomeTileRadius = 14;
 NSString *SGRHomeShelfIdentity(UIView *shelf) { return nil; }
 char SGRHomeHeadingAsideKey;
 void SGRHomeNoteShelf(NSString *identity) {}

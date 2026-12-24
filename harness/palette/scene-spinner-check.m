@@ -11,6 +11,9 @@
 #import "Shared/Sing/Sing.h"
 #import "../harness-fail.h"
 #import "../harness-wait.h"
+BOOL SGRSideways(UIView *view) { return NO; }
+CGFloat SGRSidewaysCornerSide(UIView *page) { return 16; }
+const CGFloat SGRSidewaysCornerTop = 24;
 
 NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"SGRPlayerVisibilityDidChangeNotification";
 NSString *const SGSingChangedNotification = @"SGSingChangedNotification";

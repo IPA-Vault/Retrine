@@ -2,6 +2,7 @@
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Home.h"
+BOOL SGRSidewaysWidth(CGFloat width) { return NO; }
 #import "harness-fail.h"
 #import "Settings/SGModPage.h"
 #include "rows.inc"

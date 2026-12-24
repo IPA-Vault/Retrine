@@ -168,6 +168,22 @@
 "common.cancel" = "Отмена";
 
 "common.delete" = "Удалить";
+"player.landscape.exit" = "Выйти из полноэкранного режима";
+"player.track.position" = "Позиция трека";
+"settings.library.pinned_row" = "Закреплённое в ряд";
+"settings.library.pinned_row.subtitle" = "Крупные обложки над списком в «Моей медиатеке», листаются вбок";
+"settings.look.bubbles" = "Пузыри";
+"settings.look.day" = "Глянец: день";
+"settings.look.night" = "Глянец: ночь";
+"settings.look.pixel" = "Пиксели: ночь";
+"settings.look.subtitle" = "Главная, Медиатека, панель вкладок и мини-плеер. Остальные экраны не меняются";
+"settings.look.title" = "Вид приложения";
+"settings.player.style.handheld" = "Карманный";
+"settings.player.style.print" = "Печать";
+"settings.player.style.record" = "Пластинка";
+"settings.player.style.subtitle" = "Для песен на iPhone в вертикальном положении. Страница текста и всё остальное сохраняют стандартный плеер";
+"settings.player.style.title" = "Стиль плеера";
+"settings.player.style.water" = "Глубина";
 "studio.title" = "Студия обложек и логотипов";
 "studio.keywords" = "свои обложки альбомы исполнители логотипы изображения фото дизайн эффекты фокус масштаб";
 "studio.all" = "Все";
@@ -572,6 +588,8 @@
 "settings.appearance.accent.choice.custom" = "Свой";
 "settings.appearance.accent.classic" = "Apple Music (классический)";
 "settings.appearance.accent.header" = "Акцент";
+"settings.appearance.landscape.title" = "Приложение в альбомной ориентации";
+"settings.appearance.landscape.subtitle" = "Все страницы поворачиваются вместе с телефоном, а не только плеер. Перезапустите приложение, чтобы применить изменение";
 "settings.appearance.accent.mode.automatic" = "Автоматически";
 "settings.appearance.accent.mode.picked" = "Выбранный";
 "settings.appearance.accent.mode.subtitle" = "Автоматический подстраивается под текущую страницу, затем под обложку трека. Выбранный сохраняет ваш цвет";

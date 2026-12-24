@@ -53,6 +53,7 @@
 #import "Shared/Player/PlayerSettings.h"
 #import "Shared/Player/SGLastTrack.h"
 #import "Player.h"
+#import "Redesigned/Theme/PlayerSkin.h"
 #import "PlayerElements.h"
 #import "PlayerCoverCD.h"
 #import "PlayerBackgroundSheet.h"
@@ -1356,6 +1357,7 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
     queueStyle.needsRestart = YES;
     NSMutableArray<SGModSection *> *sections = [backgroundSections(^SGModPage *{ return weakPlayerPage; },
         ^{ [weakPlayerPage backgroundChanged]; }, ^{ [weakPlayerPage noClipPicked]; }, ^{ [weakPlayerPage.preview holdField]; }) mutableCopy];
+    [sections insertObject:SGSection(nil, @[SGRPlayerStyleRow()]) atIndex:1];
     [sections addObjectsFromArray:@[
         SGNotedSection(SGL(@"settings.player.controls.header", @"Controls"), @[headerGlass, hideContext, SGNeedsRestart(SGSwitchRow(SGL(@"settings.player.volume.title", @"Volume"), nil, SGRKeyPlayerVolume)),
                                       SGNeedsRestart(SGOptionRow(SGL(@"settings.player.follows_cover.title", @"Follow the cover"), nil, SGRKeyPlayerFollowsCover)),

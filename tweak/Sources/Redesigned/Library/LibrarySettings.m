@@ -120,6 +120,9 @@ SGModSection *SGRLibrarySection(void) {
     SGModRow *add = SGOptionRow(SGL(@"settings.library.glass_add.title", @"Glass add buttons"),
                                SGL(@"settings.library.glass_add.subtitle", @"Add songs in a playlist and Import in Local Files on Liquid Glass"), SGRKeyGlassAddButtons);
     add.visible = ^BOOL { return SGRedesignAvailable(); };
+    SGModRow *pinned = SGOptionRow(SGL(@"settings.library.pinned_row", @"Pinned items in a row"),
+        SGL(@"settings.library.pinned_row.subtitle", @"Large covers above the list in Your Library, scrolled sideways"), SGRKeyLibraryPinnedRow);
+    pinned.visible = ^BOOL { return SGRLibraryPinnedRowAvailable(); };
     NSArray *styles = @[SGL(@"settings.library.liked.default", @"Default"), SGL(@"settings.library.liked.light", @"Light Blue"),
                         SGL(@"settings.library.liked.cobalt", @"Cobalt"), SGL(@"settings.library.liked.navy", @"Navy"),
                         SGL(@"settings.library.liked.sunset", @"Sunset"), SGL(@"settings.library.liked.ocean", @"Ocean"),
@@ -137,6 +140,7 @@ SGModSection *SGRLibrarySection(void) {
                         SGL(@"settings.library.playing_color.subtitle", @"Use the current song's cover color behind the Library header"), SGRKeyLibraryPlayingColour),
                         SGRMiniatureLibrary, SGRMiniatureLibraryColor),
             add,
+            SGNeedsRestart(pinned),
             SGAppliesAtOnce(liked),
             SGAppliesAtOnce(SGSwitchRow(SGL(@"settings.library.liked.pull", @"Pull down to search playlists and Liked Songs"),
                         SGL(@"settings.library.liked.pull_hint", @"Pull down at the top of the list to search by title, artist or album."), SGKeyLikedPullSearch)),

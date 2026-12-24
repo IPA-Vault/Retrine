@@ -97,6 +97,8 @@ static SGRArtworkField *putFieldUnder(UIView *page) {
 %group PlaylistList
 %hook SGRPlaylistList
 - (void)layoutSubviews {
+    // On 9.1.x Spotify adds the notch to margins that already hold the songs in a column.
+    if (SGRAppTurns()) ((UIView *)self).insetsLayoutMarginsFromSafeArea = NO;
     %orig;
     UIScrollView *list = (UIScrollView *)self;
     if (list.backgroundColor && SGIsBaseSurface(list.backgroundColor.CGColor)) list.backgroundColor = UIColor.clearColor;

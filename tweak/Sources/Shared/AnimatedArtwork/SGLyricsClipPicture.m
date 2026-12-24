@@ -1,8 +1,5 @@
 #import "SGLyricsClipPicture.h"
-#import "AnimatedArtwork.h"
 #import "Core/SGCore.h"
-#import "Settings/SGModPage.h"
-#import "Settings/SGPageStyle.h"
 #import "Shared/LockScreenLyrics/SGLyricsClip.h"
 
 static UIImage *standInCover(void) {
@@ -37,44 +34,4 @@ UIImage *SGLyricsClipPicture(NSInteger style, CGSize size) {
     return [[[UIGraphicsImageRenderer alloc] initWithSize:size format:format] imageWithActions:^(UIGraphicsImageRendererContext *context) {
         [whole drawInRect:CGRectMake((size.width - drawn.width) / 2, (size.height - drawn.height) / 2, drawn.width, drawn.height)];
     }];
-}
-
-UIViewController *SGLyricsClipStylePage(NSString *title, NSArray<NSString *> *choices) {
-    NSMutableArray *rows = [NSMutableArray array];
-    __block __weak SGModPage *page;
-    for (NSInteger index = 0; index < (NSInteger)choices.count; index++) {
-        NSString *name = choices[index];
-        SGModRow *row = SGActionRow(name, nil, ^{
-            SGSetInt(SGKeyLockScreenLyricsStyle, index);
-            [page.navigationController popViewControllerAnimated:YES];
-        });
-        __block UITableViewCell *cell;
-        row.cell = ^UITableViewCell *(UITableView *table) {
-            if (!cell) {
-                cell = [UITableViewCell new];
-                SGFillCell(cell, name, nil, nil, nil);
-                cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-                CGSize size = CGSizeMake(88, 104);
-                UIListContentConfiguration *content = (id)cell.contentConfiguration;
-                content.imageProperties.reservedLayoutSize = size;
-                content.imageProperties.cornerRadius = 8;
-                cell.contentConfiguration = content;
-                dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                    UIImage *image = SGLyricsClipPicture(index, size);
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        content.image = image;
-                        cell.contentConfiguration = content;
-                    });
-                });
-            }
-            BOOL selected = SGInt(SGKeyLockScreenLyricsStyle, SGLyricsClipStill) == index;
-            cell.accessoryType = selected ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
-            cell.accessibilityTraits = UIAccessibilityTraitButton | (selected ? UIAccessibilityTraitSelected : 0);
-            return cell;
-        };
-        [rows addObject:row];
-    }
-    SGModPage *picker = [[SGModPage alloc] initWithTitle:title intro:nil sections:@[SGSection(nil, rows)] footer:nil];
-    page = picker;
-    return picker;
 }

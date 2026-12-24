@@ -31,6 +31,7 @@
 #import "Settings/SGMarquee.h"
 #import "NowPlayingBar.h"
 #import "Settings/SGPageStyle.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "BarSwipe.h"
 #import "Shared/Player/TrackArtists.h"
 #import "Redesigned/Kit/SGRAnimatedCovers.h"
@@ -164,6 +165,7 @@ static void watchCard(UIView *host, CGRect card, CGFloat radius) {
 }
 
 static CGFloat cardRadius(CGFloat height) {
+    if (SGRLookNow().square) return 2;
     return sg_capsule || (SGBelowiOS26() && sg_inline) ? height / 2 : MIN(kCardRadius, height / 2);
 }
 
@@ -302,6 +304,7 @@ static CGFloat capsuleSquareRadius(CGFloat radius, CGFloat inset) {
 
 // The cover's corners for the Player page's Artwork shape (SGRKeyBarArtworkShape), on a card `cardHeight` high.
 static CGFloat artworkRadius(CGFloat width, CGFloat cardHeight) {
+    if (SGRLookNow().square) return 2;
     if (SGInt(SGRKeyBarArtworkShape, SGRBarArtworkShapeCircle) != SGRBarArtworkShapeRoundedSquare) return width / 2;
     return sg_capsule ? capsuleSquareRadius(cardHeight / 2, (cardHeight - width) / 2) : kArtworkSquareRadius;
 }
@@ -1405,9 +1408,9 @@ static char kUnitLayers;
     self.userInteractionEnabled = NO;
     self.accessibilityElementsHidden = YES;
     _title = [SGMarqueeLabel new];
-    _title.textColor = SGRBarTextInk(NO);
+    _title.textColor = SGRLookNow().barInk ?: SGRBarTextInk(NO);
     _artists = [SGMarqueeLabel new];
-    _artists.textColor = SGRBarTextInk(YES);
+    _artists.textColor = SGRLookNow().barDim ?: SGRBarTextInk(YES);
     [self addSubview:_title];
     [self addSubview:_artists];
     __weak SGRBarText *weakSelf = self;
@@ -1474,8 +1477,8 @@ static UIFont *barFont(UIFontTextStyle style, UIFontWeight weight, NSString *fam
 }
 
 - (void)applyFonts {
-    _title.font = barFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, _titleFamily);
-    _artists.font = barFont(UIFontTextStyleFootnote, UIFontWeightRegular, _artistsFamily);
+    _title.font = SGRLookFont(barFont(UIFontTextStyleSubheadline, UIFontWeightSemibold, _titleFamily));
+    _artists.font = SGRLookFont(barFont(UIFontTextStyleFootnote, UIFontWeightRegular, _artistsFamily));
 }
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
@@ -1967,7 +1970,7 @@ static void styleNowPlayingBar(UIViewController *container) {
         frame.origin.y = CGRectGetMidY(frame) - kCardRadius;
         frame.size.height = 2*kCardRadius;
     }
-    BOOL roundCard = capsule || compact;
+    BOOL roundCard = (capsule || compact) && !SGRLookNow().square;
     CGFloat radius = cardRadius(frame.size.height);
     if (card) {
         roundView(card, radius);
@@ -1991,6 +1994,7 @@ static void styleNowPlayingBar(UIViewController *container) {
     SGRDarkenLegacyBarGlass(glass);
     sg_glassRadius = radius;
     refreshMiniTint();
+    SGRLookDressCard(glass, bar, radius);
     placeStripGlass(container.view, strip, frame, stripAbove);
     watchCard(container.view, frame, radius);
 
@@ -2119,8 +2123,8 @@ static SGRBarOptionsWatcher *sg_optionsWatcher;
     sg_swipe = [SGRBarSwipe new];
     [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {
         for (SGRBarText *text in sg_barTexts.allObjects) {
-            text.title.textColor = SGRBarTextInk(NO);
-            text.artists.textColor = SGRBarTextInk(YES);
+            text.title.textColor = SGRLookNow().barInk ?: SGRBarTextInk(NO);
+            text.artists.textColor = SGRLookNow().barDim ?: SGRBarTextInk(YES);
         }
         showPlayerOptions();
         refreshMiniTint();

@@ -28,6 +28,10 @@ void SGRBarPlaceConnect(UIView *bar) {}
 void SGRProgressVisibilityChanged(void) {}
 void SGRPressAnimateLayer(CALayer *layer, NSString *key, id value, BOOL animated) {}
 BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
+BOOL SGRPlayerSkinShowing(void) { return NO; }
+SGRLook *SGRLookNow(void) { return nil; }
+void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {}
+UIFont *SGRLookFont(UIFont *font) { return font; }
 CGRect SGRTabBarGlassRow(UIView *host) { return CGRectNull; }
 CGFloat (^SGPlayerBarDrop)(void);
 CGRect (^SGPlayerBarRow)(UIView *host);

@@ -10,6 +10,10 @@
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Shared/Fonts/Fonts.h"
 #import "Shared/Lyrics/Lyrics.h"
+#import "Redesigned/Kit/SGRRefinements.h"
+#import "Shared/Sing/Sing.h"
+#import "Shared/Haptics/Haptics.h"
+#import "Shared/Player/SGPlayingArtwork.h"
 #include "awake.inc"
 
 @implementation SPTPlayerTrack
@@ -100,6 +104,16 @@ BOOL SGRPlayerLyricsAvailable(void) { return !SGTitleHarnessMissingLines && !SGT
 BOOL SGRPlayerLyricsNone(void) { return SGTitleHarnessMissingLines; }
 NSString *SGKaraokePlayingTrack(void) { return SGURIString(state.track.URI); }
 NSArray *SGKaraokeLinesForTrack(NSString *trackID) { return trackID && SGRPlayerLyricsAvailable() ? @[(id)@"Verse"] : nil; }
+NSNotificationName const SGKaraokeLinesKeptNotification = @"harness.kept";
+NSInteger SGKaraokeDelayMs(void) { return 0; }
+NSInteger SGKaraokeLeadLine(NSArray *lines, NSInteger ms) { return 0; }
+NSInteger SGKaraokeMsToChange(NSArray *lines, NSInteger position, NSInteger wordsOf) { return -1; }
+NSString *SGKaraokeLineText(SGKaraokeLine *line) { return @""; }
+SGKaraokeTiming SGKaraokeLinesTiming(NSArray *lines) { return SGKaraokeTimingNone; }
+void SGRObservePlayerTransition(id owner, void (^changed)(id)) {}
+void SGRPlayerToggleLyrics(void) {}
+UIMenu *SGRPlayerLyricsHoldMenu(UIView *glyph) { return nil; }
+UIView *SGRPlayerVolumeRowInked(UIColor *ink, UIColor *empty) { return [UIView new]; }
 // The lyrics turned sideways: with them closed the screen is the player's, laid out without lines.
 BOOL SGRPlayerLyricsOpen(void) { return !SGTitleHarnessLyricsClosed; }
 BOOL SGRPlayerPageOpen(void) { return SGRPlayerLyricsOpen(); }
@@ -119,9 +133,52 @@ BOOL landscapeTransitioning;
 BOOL SGRPlayerIsTransitioning(void) { return landscapeTransitioning; }
 void SGRPlayerPreparePortraitLyricsForReveal(void) {}
 NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"harness.visibility";
+NSString *const SGPlayerTransitionNotification = @"harness.playerTransition";
 NSString *const SGPlayerTransitionEndedNotification = @"harness.playerTransitionEnded";
-void SGRequireClasses(NSArray<NSString *> *names) {}
 double landscapeSeek = -1;
+void SGKaraokeSeek(NSInteger ms) { landscapeSeek = ms / 1000.0; }
+NSInteger SGKaraokePositionMs(void) { return state.position * 1000; }
+BOOL SGRPlayerCoveredBySheet(void) { return NO; }
+UIView *SGRPlayerSpotifyView(void) { return nil; }
+BOOL SGRPlayerVideoShowing(void) { return NO; }
+BOOL SGRAppTurns(void) { return getenv("LANDSCAPE_DEVICE") && !strcmp(getenv("LANDSCAPE_DEVICE"), "both"); }
+BOOL SGRSideways(UIView *view) { return NO; }
+CGFloat SGRSidewaysHeaderHeight(void) { return 0; }
+void SGRTabBarTurned(void) {}
+BOOL SGHidden(NSString *key) { return NO; }
+BOOL SGRSystemMenuHolds(UIViewController *sheet) { return NO; }
+BOOL SGOpenSpotifyURI(NSURL *uri) { return NO; }
+BOOL SGRPlayerVolumeOn(void) { return YES; }
+UIView *SGRPlayerMakeVolumeRow(void) { return [UIView new]; }
+UIButton *SGRPlayerMenuIn(UIView *host, dispatch_block_t turnBack) {
+    UIButton *more = [UIButton new];
+    more.accessibilityLabel = @"More";
+    [host addSubview:more];
+    return more;
+}
+SGRGlyphButton *SGRPlayerLyricsGlyphIn(UIView *host) {
+    SGRGlyphButton *glyph = [SGRGlyphButton buttonWithSymbol:@"quote.bubble" pointSize:20 title:@"Lyrics"];
+    glyph.onTap = ^{ SGTitleHarnessLyricsClosed = !SGTitleHarnessLyricsClosed; SGRPlayerLandscapeLinesChanged(); };
+    [host addSubview:glyph];
+    return glyph;
+}
+UIView *SGRPlayerFooterGlyph(SGRGlyphButton *button, NSString *name) { return button.glyph; }
+void SGRPlayerOpenConnect(void) {}
+void SGRPlayerShowRoute(SGRGlyphView *glyph) {}
+NSString *SGRPlayerRouteName(void) { return nil; }
+UIColor *SGRPlayerLitColor(void) { return UIColor.systemGreenColor; }
+CGFloat SGRPlayerCoverScale(void) { return 1; }
+SGRSavedMark SGRSavedMarkChosen(void) { return 0; }
+SGSingState SGSingCurrentState(void) { return 0; }
+void SGPlayFeedback(SGFeedback feedback) {}
+void SGScrubBegan(float position) {}
+void SGScrubMoved(float position) {}
+NSURL *SGRPlayerMotionClip(UIImage **poster) { return nil; }
+NSNotificationName const SGRPlayerMotionDidChangeNotification = @"harness.motion";
+NSNotificationName const SGRPlayerRouteDidChangeNotification = @"harness.route";
+NSNotificationName const SGTrackColorsChanged = @"harness.ink";
+NSNumber *SGTrackColorRGB(NSString *field, NSString *track, NSString *album) { return nil; }
+UIColor *SGColorRGB(NSInteger rgb) { return nil; }
 @interface LandscapePlayer : NSObject
 @end
 @implementation LandscapePlayer
@@ -140,9 +197,13 @@ void SGRPlayerToggleShuffle(void) { [state.options setValue:@YES forKey:@"shuffl
 #include "repeat.inc"
 UIImage *SGTitleHarnessArtwork;
 NSString *SGTitleHarnessArtworkOwner;
+NSNotificationName const SGCurrentArtworkDidChange = @"harness.currentArtwork";
+UIImage *SGCurrentArtwork(void) {
+    return [SGTitleHarnessArtworkOwner isEqual:SGURIString(state.track.URI)] ? SGTitleHarnessArtwork : nil;
+}
 NSString *SGRTrackArtworkSource(SPTPlayerTrack *track, NSURL **url) {
     NSString *uri = SGURIString(track.URI);
-    return [uri isEqual:@"spotify:track:no-source"] ? nil : uri;
+    return [uri isEqual:@"spotify:track:no-source"] || [uri hasPrefix:@"spotify:local:"] ? nil : uri;
 }
 UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) {
     if (uri) *uri = SGTitleHarnessArtwork ? (SGTitleHarnessArtworkOwner ?: SGURIString(state.track.URI)) : nil;

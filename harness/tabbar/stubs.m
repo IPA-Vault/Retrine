@@ -77,6 +77,11 @@ void SGTapActionsChanged(void) {}
 NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"SGRPlayerVisibilityDidChange";
 CGRect SGRSettledPlayerRect(UIWindow *window) { return CGRectNull; }
 BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
+@class SGRLook;
+SGRLook *SGRLookNow(void) { return nil; }
+void SGRLookDressTabBar(UITabBar *bar, UIView *platter, UITabBarItem *chosen) {}
+void SGRLookDressCard(UIView *glass, UIView *bar, CGFloat radius) {}
+UIFont *SGRLookFont(UIFont *font) { return font; }
 void SGRObserveVisibility(UIView *view, dispatch_block_t changed) {}
 
 #import "../shared/placeholder-artwork.m"
@@ -127,6 +132,7 @@ void SGRPlayerShowLyricsOnOpen(void) {}
 void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {}
 // Shared/Player/PlayerEvents.x
 NSString *const SGPlayerTransitionNotification = @"spotifyglass.playerTransition";
+BOOL SGRSideways(UIView *view) { return NO; }
 NSString *const SGPlayerTransitionEndedNotification = @"spotifyglass.playerTransitionEnded";
 NSUInteger sgHarnessSelections;
 void SGPlayFeedback(SGFeedback feedback) {

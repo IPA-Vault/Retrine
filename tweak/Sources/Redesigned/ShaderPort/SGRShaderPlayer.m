@@ -7,6 +7,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Theme/PlayerSkin.h"
 #import "Core/SGCore.h"
 
 static NSMapTable<UIView *, UIView *> *landscapeCovers;
@@ -92,7 +93,7 @@ void SGRShaderElements(UIView *view, SGPortFrame *frame, SGPortRenderer *rendere
 
 BOOL SGRShaderHostVisible(UIView *host, SGShaderPortSpot spot) {
     if (spot == SGShaderPortSpotTabBar && SGRPlayerIsVisible()) return NO;
-    return !SGRPlayerLandscapeCovers(host.window) && (host != SGRPlayerField() || SGRPlayerIsVisible());
+    return !SGRPlayerLandscapeCovers(host.window) && (host != SGRPlayerField() || (SGRPlayerIsVisible() && !SGRPlayerSkinShowing()));
 }
 
 static UIImage *artwork(NSString *track, NSString **identity) {

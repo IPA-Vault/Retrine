@@ -256,6 +256,10 @@ int main(int argc, const char **argv) {
         });
         CHECK(answers == 4);
         [NSURLProtocol unregisterClass:TopSongsCatalog.class];
+        // The size read follows the outstanding artist-album writes on the catalog's serial queue.
+        __block BOOL persisted = NO;
+        SGMotionCacheBytes(^(uint64_t bytes) { CHECK(bytes > 0); persisted = YES; });
+        CatalogWait(^BOOL { return persisted; });
         CatalogFinish();
         puts("artist artwork: namesakes, insufficient/tied evidence, motion/still independence, shared logo query, Low Data requests and playback gates passed");
     }

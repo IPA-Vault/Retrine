@@ -162,6 +162,8 @@ NSArray *SGDJMatchSettingsSections(void) { return @[]; }
 SGModSection *SGDJLabsSection(void) { return nil; }
 SGModSection *SGSponsorBlockSettingsSection(void) { return SGSection(nil, @[]); }
 SGModSection *SGRPlayerButtonsSection(void) { return SGSection(nil, @[]); }
+BOOL SGRLibraryPinnedRowAvailable(void) { return NO; }
+void SGRLibraryRestorePinLayout(void) {}
 void SGMotionCacheBytes(void (^done)(uint64_t bytes)) { done(0); }
 void SGMotionCacheClear(void (^done)(BOOL complete)) { done(YES); }
 SGAppFont SGAppFontChosen(void) { return SGAppFontSpotify; }

@@ -94,6 +94,7 @@ void SGRNavbarForgetTab(void);
 #define SGRKeyNavbarLensAccent @"spotifyglass.redesign.tabbar.accent"
 BOOL SGRLegacyNowPlayingHeld(void);
 BOOL SGRTabBarMinimized(void);
+void SGRTabBarTurned(void);
 // TabBar.x lays both bars out for it, the now playing bar in the same animation, at once; asked for inside an
 // animation, on the main queue's next turn (SGRTabBarMinimized changes then too). `animated` NO is a cut, made
 // at once.

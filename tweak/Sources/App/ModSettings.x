@@ -24,6 +24,7 @@
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Player/PlayerBackgroundSheet.h"
 #import "Redesigned/Lyrics/LyricsLook.h"
+#import "Redesigned/Library/Library.h"
 #import "Shared/AdBlock/AdBlock.h"
 #import "Shared/Flags/Flags.h"
 #import "Shared/AudioEffects/AudioEffectsPage.h"
@@ -674,6 +675,7 @@ static void attachDrawerRow(UICollectionView *list) {
 %end
 
 %ctor {
+    if (!SGRedesignedUI()) SGRLibraryRestorePinLayout();
     SGWarmSigningProfile();
     sg_drawerList = SGFileprivateViewClass("_TtC23SideDrawer_ListPageImplP33_EC26843CE7F7B34D401C435D0D00839328SideDrawerListCollectionView", UICollectionView.class);
     %init;

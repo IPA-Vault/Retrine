@@ -6,6 +6,7 @@
 // it is watched afterward, because Spotify swaps play for pause without laying the header out again.
 #import "Core/SGCore.h"
 #import "SGRActionRow.h"
+#import "SGRSideways.h"
 #import "SGRField.h"
 #import "SGRGlass.h"
 #import "SGRRestyle.h"
@@ -1189,6 +1190,7 @@ static UINavigationBar *shownBarOver(UIView *page) {
 }
 
 static CGFloat pinnedTop(UIView *page, UINavigationBar *bar) {
+    if (SGRSideways(page)) return SGRSidewaysCornerTop;
     if (bar) return [page convertPoint:CGPointZero fromView:bar].y;
     UIWindow *window = page.window;
     if (!window) return page.safeAreaInsets.top;
@@ -1399,7 +1401,9 @@ static void placePinned(UIView *page, SGRMirrorButton *button, CGFloat along, BO
     if (changed) button.hidden = !visible;
     if (button.superview != page) return;
     CGFloat side = SGRGlassCircleSize;
-    CGFloat x = SGRHeaderX(SGRHeaderBounds(page), !laidOutRightToLeft(page), kCornerSide + along, side);
+    BOOL sideways = SGRSideways(page);
+    CGFloat edge = sideways ? SGRSidewaysCornerSide(page) : kCornerSide;
+    CGFloat x = SGRHeaderX(sideways ? page.bounds : SGRHeaderBounds(page), !laidOutRightToLeft(page), edge + along, side);
     UINavigationBar *bar = shownBarOver(page);
     CGFloat y = pinnedTop(page, bar);
     CGRect frame = CGRectMake(x, y, side, side);

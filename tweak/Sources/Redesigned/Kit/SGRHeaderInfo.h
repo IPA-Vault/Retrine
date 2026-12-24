@@ -19,6 +19,7 @@
 #import "Shared/AnimatedArtwork/SGArtistLogos.h"
 
 extern const CGFloat SGRHeaderInfoBottom;     // 14, under the content
+extern const CGFloat SGRHeaderColumn;
 extern const CGFloat SGRHeaderInfoTitleRise;  // 56, of the content over the picture
 // The width of the text in a header `width` wide, its cover above it: 20pt in from the edges, and on an iPad from the
 // edges of the column the songs stand in.
@@ -51,6 +52,8 @@ BOOL SGRPageFullCover(NSString *key);
 typedef struct { CGFloat titleTop, playTop; } SGRHeaderPlacement;
 
 @interface SGRHeaderInfo : UIView
+@property (nonatomic) BOOL leading;
+- (void)fadeUnderBarOf:(UIView *)page;
 - (void)sgr_refreshTheme;
 // YES when anything shown changed. nil or empty hides that line.
 - (BOOL)showTitle:(NSString *)title creator:(NSString *)creator length:(NSString *)length about:(NSString *)about;

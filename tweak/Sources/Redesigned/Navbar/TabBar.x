@@ -13,8 +13,10 @@
 //   ElementContentView<TabBarItemElement>, each with an SPTEncoreIconView and an SPTEncoreLabel.
 #import "Core/SGCore.h"
 #import "Navbar.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "BarBackdrop.h"
 #import "Redesigned/Kit/SGRTokens.h"
+#import "Redesigned/Kit/SGRSideways.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "BarTint.h"
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
@@ -55,6 +57,7 @@ static BOOL sg_keepApart;
 
 @interface SGRSystemTabBar : UITabBar <UITabBarDelegate, UIGestureRecognizerDelegate>
 @property (nonatomic, weak) UIView *stockBar;
+@property (nonatomic) BOOL wasSideways;
 @property (nonatomic, copy) NSArray<UIView *> *sources;
 // Only the main bar schedules retries, including missing glyphs on its partner.
 @property (nonatomic, copy) NSArray<UIView *> *retrySources;
@@ -499,6 +502,7 @@ static void syncBarSoon(UIView *stockBar, dispatch_block_t then) {
         if (![NSStringFromClass(sub.class) hasSuffix:@"PlatterView"]) continue;
         SGRGlassRestyle(sub);
         SGRTintTabPane(sub, YES);
+        SGRLookDressTabBar(self, sub, self.selectedItem ?: self.shown);
     }
     speakTaps(self);
     noteGlassRow();
@@ -907,7 +911,7 @@ static UIViewController *containerOf(UIView *stockBar);
 // (bottom-aligned in the bar) and extend to whichever foot is lower, the glass or the page.
 static void placeFade(UIView *stockBar, CGFloat glassHeightPt) {
     SGRBarFade *fade = objc_getAssociatedObject(stockBar, &kFadeKey);
-    UIView *container = SGEnabled(SGRKeyNavbarFade) || SGRBarAmbienceEnabled() ? containerOf(stockBar).viewIfLoaded : nil;
+    UIView *container = !SGRLookNow() && (SGEnabled(SGRKeyNavbarFade) || SGRBarAmbienceEnabled()) ? containerOf(stockBar).viewIfLoaded : nil;
     if (!container || ![stockBar isDescendantOfView:container]) {
         if (!fade) return;
         [NSLayoutConstraint deactivateConstraints:fade.placement];
@@ -1165,7 +1169,9 @@ static CGRect inlineSlot(UIView *stockBar, UIView *row, BOOL trailing) {
     CGFloat circle = SGRBarApartItemWidthPt + SGRGrid;
     CGFloat left = SGRBarPlatterInsetPt + circle;
     CGFloat right = row.bounds.size.width - SGRBarPlatterInsetPt - (trailing ? circle : 0);
-    CGRect slot = CGRectMake(left, (SGRBarApartItemWidthPt - height) / 2, right - left, height);
+    // Sideways UIKit's circle is as tall as the row above its bottom inset.
+    CGFloat diameter = SGRSideways(window) ? row.bounds.size.height - SGRBarPlatterInsetPt : SGRBarApartItemWidthPt;
+    CGRect slot = CGRectMake(left, (diameter - height) / 2, right - left, height);
     CGRect inWindow = [row convertRect:slot toView:window];
     BOOL visible = !stockBar.hidden && stockBar.alpha >= 0.01;
     return SGRBarValidSlot(sg_visual, inWindow, window.bounds, visible) ? inWindow : CGRectNull;
@@ -1303,6 +1309,14 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     CGFloat height = MAX(bounds.size.height, SGRTabBarGlassHeight(bar, stockBar));
     CGRect frame = CGRectMake(0, CGRectGetMaxY(bounds) - height, width, height);
     if (!CGRectEqualToRect(host.frame, frame)) host.frame = frame;
+    BOOL sideways = SGRSideways(stockBar.window);
+    if (sideways != bar.wasSideways && host.window && !SGRBarCovered(sg_visual)) {
+        if (minimized != sideways) {
+            SGRSetTabBarMinimized(sideways, NO);
+            if (generation != sg_syncGeneration) return;
+        }
+        bar.wasSideways = SGRTabBarMinimized();
+    }
     if (minimized && CGRectIsNull(inlineSlot(stockBar, host, trailing != nil))) {
         detachCard();
         return;
@@ -1358,7 +1372,7 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     if (host.superview != stockBar) [stockBar addSubview:host];
     else if (stockBar.subviews.lastObject != host) [stockBar bringSubviewToFront:host];
 #if SG_CLOVER
-    if (SGRBarAmbienceEnabled()) {
+    if (!SGRLookNow() && SGRBarAmbienceEnabled()) {
         if (!bar.rail) bar.rail = [SGRRail new];
         [bar.rail place:bar sources:sources active:active];
     } else if (bar.rail) {
@@ -1890,6 +1904,16 @@ static void setMinimized(BOOL minimized, BOOL animated) {
     }
 }
 
+void SGRTabBarTurned(void) {
+    SGRSystemTabBar *bar = sg_stockBar ? objc_getAssociatedObject(sg_stockBar, &kBarKey) : nil;
+    if (bar) syncBar(sg_stockBar, nil);
+    for (UITabBarItem *item in bar.items) {
+        NSString *title = item.title;
+        item.title = nil;
+        item.title = title;
+    }
+}
+
 static CGRect currentInlineSlot(void) {
     if (!SGRTabBarMinimized()) return CGRectNull;
     UIView *stockBar = sg_stockBar;
@@ -1919,13 +1943,14 @@ static void playerTransition(NSNotification *note) {
     if (!ended && open) return;
     [UIView performWithoutAnimation:^{
         if (!ended) [sg_stockBar layoutIfNeeded];
-        if (SGRTabBarMinimized() && ((open && !SGBelowiOS26()) || CGRectIsNull(sg_visual.slotInWindow) ||
+        if (SGRTabBarMinimized() && ((open && !SGBelowiOS26() && !SGRSideways(sg_stockBar.window)) || CGRectIsNull(sg_visual.slotInWindow) ||
             !CGRectEqualToRect(sg_visual.slotInWindow, currentInlineSlot()))) {
             SGRSetTabBarMinimized(NO, NO);
         } else if (!open) {
             SGRNowPlayingBarFollowTabBar();
             if (ended) SGRRestoreInlineGlass();
         }
+        if (ended && !open && SGRSideways(sg_stockBar.window)) SGRSetTabBarMinimized(YES, NO);
     }];
 }
 
@@ -1960,8 +1985,9 @@ static void noteGlassRow(void) {
         UIView *stockBar = sg_stockBar;
         UIView *host = stockBar ? objc_getAssociatedObject(stockBar, &kHostKey) : nil;
         if (!host) return;
-#if SG_CLOVER
         SGRSystemTabBar *main = objc_getAssociatedObject(stockBar, &kBarKey);
+        if (SGRSideways(stockBar.window) && !main.wasSideways && !SGRBarCovered(sg_visual)) SGRSetTabBarMinimized(YES, NO);
+#if SG_CLOVER
         [main.rail layout:main];
 #endif
         CGRect row = SGRTabBarGlassRow(stockBar.window);

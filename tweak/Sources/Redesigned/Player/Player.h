@@ -451,6 +451,20 @@ BOOL SGRPlayerInteractiveMorph(void);
 // The playing track's lines came in, or turned out to be none: the landscape screen lays out for it.
 void SGRPlayerLandscapeLinesChanged(void);
 void SGRPlayerLandscapeCoverStyleChanged(void);
+void SGRPlayerLandscapeVideoChanged(void);
+void SGRPlayerLandscapeBackgroundChanged(void);
+UIView *SGRPlayerSpotifyView(void);
+BOOL SGRPlayerCoveredBySheet(void);
+BOOL SGRPlayerVideoShowing(void);
+NSURL *SGRPlayerMotionClip(UIImage **poster);
+extern NSNotificationName const SGRPlayerMotionDidChangeNotification;
+UIView *SGRPlayerMakeVolumeRow(void);
+UIView *SGRPlayerVolumeRowInked(UIColor *ink, UIColor *empty);
+UIColor *SGRPlayerLitColor(void);
+UIButton *SGRPlayerMenuIn(UIView *host, dispatch_block_t turnBack);
+void SGRPlayerOpenConnect(void);
+NSString *SGRPlayerRouteName(void);
+extern NSNotificationName const SGRPlayerRouteDidChangeNotification;
 
 // Animated's full-screen cover (PlayerMotion.x): a track with no clip shows its cover behind the player the way a clip
 // is shown, as a still, in place of the ordinary cover. Off until switched on; the open player follows the switch at
@@ -617,6 +631,7 @@ void SGRPlayerPlayGlyphIn(UIView *host);
 // Transport glyph creation and placement shared by the ordinary and DJ controls (PlayerControls.x).
 // Each caller keeps its own association key; the symbol and size apply only when first created.
 @class SGRGlyphView;
+void SGRPlayerShowRoute(SGRGlyphView *glyph);
 SGRGlyphView *SGRPlayerGlyphFor(UIView *owner, const void *key, NSString *symbol, CGFloat size);
 void SGRPlayerPlaceGlyph(UIView *view, UIView *host, CGFloat dy);
 

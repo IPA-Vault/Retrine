@@ -55,8 +55,8 @@ static BOOL accentPlay(void) {
 // The text kSide in from the edges; Play at least kPlayWidth wide, the Music app's; the gaps between.
 static const CGFloat kSide = 20, kPlayWidth = 148, kRowSpacing = 16, kRowAbove = 16, kAboutAbove = 14;
 // The songs under a header stand in a column this wide in the middle of an iPad's page, wider than any phone.
-static const CGFloat kSongColumn = 672;
-static CGFloat insetOf(CGFloat width) { return kSide + MAX(0, round((width - kSongColumn) / 2)); }
+const CGFloat SGRHeaderColumn = 672;
+static CGFloat insetOf(CGFloat width) { return kSide + MAX(0, round((width - SGRHeaderColumn) / 2)); }
 CGFloat SGRHeaderTextWidth(CGFloat width) { return MAX(0, width - 2 * insetOf(width)); }
 // Round Play: the row as tall as the circle, the Music app's artist Play, and the round buttons either side this far off it.
 static const CGFloat kRoundRow = 72, kRoundSpacing = 20;
@@ -1104,6 +1104,17 @@ BOOL SGRCoverBesideEligible(UIView *space) {
     [self clipUnderTopBar];
 }
 
+- (void)fadeUnderBarOf:(UIView *)page {
+    static const CGFloat kBarMiddle = 36, kSpan = 24;
+    for (UIView *sub in self.subviews) {
+        if (sub == (_showingLogo ? _title : _logo) || !CGRectIntersectsRect(sub.frame, self.bounds)) continue;
+        CGFloat top = CGRectGetMinY([self convertRect:sub.frame toView:page]);
+        CGFloat alpha = page ? MAX(0, MIN(1, (top - kBarMiddle) / kSpan)) : 1;
+        if (sub == _title || sub == _logo) alpha = MIN(alpha, 1 - _collapsed);
+        if (fabs(sub.alpha - alpha) > 0.01) sub.alpha = alpha;
+    }
+}
+
 - (void)clipUnderTopBar {
     [self sgr_updateHeroStatus];
     CALayer *mask = self.layer.mask;
@@ -1116,12 +1127,14 @@ BOOL SGRCoverBesideEligible(UIView *space) {
                              : window.safeAreaInsets.top + kTopBar;
     CGFloat line = [self convertPoint:CGPointMake(0, bottom) fromView:nil].y;
     BOOL active = window && _clipsUnderBar && _laidOut;
+    CGFloat scrolled = _clipScroll.contentOffset.y + _clipScroll.adjustedContentInset.top - _reservedTopInset;
+    // A two-line playlist title can start between the corner buttons before any scroll.
+    if (_leading && scrolled <= 0) active = NO;
     CGFloat remaining = _contentTop - line;
     BOOL enabled = !compact || SGEnabled(SGRKeyPageTitleWhenScrolled);
     BOOL under = active && (enabled ? -remaining >= kUnderBar : remaining < kBarFade);
     CGFloat collapsed = 0;
     if (active && enabled) {
-        CGFloat scrolled = _clipScroll.contentOffset.y + _clipScroll.adjustedContentInset.top - _reservedTopInset;
         // A short header has less than a bar's height to travel before its title reaches the clip.
         CGFloat span = compact ? MIN(kTopBar, remaining + scrolled) : kTopBar;
         if (!compact || scrolled > 0) collapsed = remaining <= 0 ? 1 : SGRHeroVeilRamp(1 - remaining / span);
@@ -1140,6 +1153,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
         }];
     }
     SGRSetPinnedTitleProgress(_clipPage, collapsed);
+    if (_leading) [self fadeUnderBarOf:active ? _clipPage : nil];
     if (!under) {
         if (mask) self.layer.mask = nil;
     } else {
@@ -1188,15 +1202,22 @@ BOOL SGRCoverBesideEligible(UIView *space) {
     return [self sgr_textAboveRow:text] + [self sgr_heightFromRow:text];
 }
 
+- (void)setLeading:(BOOL)leading {
+    if (_leading == leading) return;
+    _leading = leading;
+    if (!leading) [self fadeUnderBarOf:nil];
+    [self setNeedsLayout];
+}
+
 - (CGFloat)sgr_textWidth:(CGFloat)width {
-    if (_beside) return MAX(0, width);
+    if (_beside || _leading) return MAX(0, width);
     CGFloat leading = CGRectIsEmpty(_leadingArt) ? 0 : _leadingArt.size.width + kRowSpacing;
     return MAX(0, SGRHeaderTextWidth(width) - leading);
 }
 
 - (CGRect)sgr_styleCover:(SGRPageStyle)style top:(CGFloat)top {
     _leadingArt = CGRectZero;
-    if (!style || _beside) return CGRectZero;
+    if (!style || _beside || _leading) return CGRectZero;
     CGSize size = self.bounds.size;
     CGFloat width = SGRHeaderTextWidth(size.width);
     CGFloat bottom = size.height - SGRHeaderInfoBottom - [self sgr_heightFromRow:width] - kRowAbove;
@@ -1272,15 +1293,17 @@ BOOL SGRCoverBesideEligible(UIView *space) {
 }
 
 - (void)sgr_layout {
-    CGFloat width = self.bounds.size.width, inset = _beside ? 0 : insetOf(width), text = [self sgr_textWidth:width];
+    BOOL column = _beside || _leading;
+    CGFloat width = self.bounds.size.width, inset = column ? 0 : insetOf(width), text = [self sgr_textWidth:width];
     [self sgr_presentLogo:[self sgr_logoAt:text] animated:NO];
-    BOOL paired = !_beside && !CGRectIsEmpty(_leadingArt);
+    BOOL paired = !column && !CGRectIsEmpty(_leadingArt);
     BOOL rtl = paired ? _coverRTL : self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     NSTextAlignment leading = rtl ? NSTextAlignmentRight : NSTextAlignmentLeft;
     // Only the column beside the cover is laid out from the leading edge; stacked, the artist's large name is centred too.
-    BOOL atLeading = _beside || paired;
+    BOOL atLeading = column || paired;
     if (paired && !rtl) inset += _leadingArt.size.width + kRowSpacing;
-    CGFloat y = _beside ? round((self.bounds.size.height - [self contentHeightForWidth:width]) / 2)
+    CGFloat y = _leading ? round(self.bounds.size.height - SGRHeaderInfoBottom - [self contentHeightForWidth:width])
+              : _beside ? round((self.bounds.size.height - [self contentHeightForWidth:width]) / 2)
                         : [self stackedPlacementForSize:self.bounds.size pinnedTop:_pinnedTop].titleTop;
     if (paired) y = round(CGRectGetMidY(_leadingArt) - ([self sgr_textAboveRow:text] - kRowAbove) / 2);
     _contentTop = y;
@@ -1319,7 +1342,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
             label.frame = CGRectMake(rtl ? x : x + picture, y, named, height);
         }
         CGRect visible = CGRectMake((width - size.width) / 2, y, size.width, height);
-        if (paired) visible.origin.x = rtl ? inset + text - size.width : inset;
+        if (paired || _leading) visible.origin.x = rtl ? inset + text - size.width : inset;
         if (label == _title && _showingLogo) {
             CGFloat x = atLeading ? (rtl ? inset + text - size.width : inset) : round((width - size.width) / 2);
             _logo.frame = CGRectMake(x, y, size.width, height);
@@ -1380,7 +1403,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
             _trailing.frame = leading;
         }
     }
-    if (_beside) {
+    if (column) {
         NSMutableArray<UIView *> *buttons = [NSMutableArray array];
         for (UIView *button in @[_shuffle, _play, _trailing]) if (!button.hidden) [buttons addObject:button];
         if (_besideDownload && !_besideDownload.hidden) [buttons addObject:_besideDownload];
@@ -1388,7 +1411,8 @@ BOOL SGRCoverBesideEligible(UIView *space) {
         CGFloat x = 0;
         for (NSUInteger i = 0; i < buttons.count; i++) {
             UIView *button = buttons[i];
-            CGFloat height = button == _besideDownload || button == _besideMore ? SGRGlassCircleSize : row;
+            CGFloat height = button == _besideDownload || button == _besideMore ? SGRGlassCircleSize :
+                             (_leading && _roundPlay && button != _play ? SGRActionHeight : row);
             CGFloat w = button == _play ? _play.bounds.size.width : height;
             CGRect place = CGRectMake(rtl ? width - x - w : x, y + (row - height) / 2, w, height);
             CGRect target = [self convertRect:place toView:button.superview];
@@ -1401,7 +1425,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
 
     if (!_about.hidden) {
         y += kAboutAbove;
-        _about.textAlignment = _beside ? leading : NSTextAlignmentNatural;
+        _about.textAlignment = column ? leading : NSTextAlignmentNatural;
         _about.frame = CGRectMake(inset, y, text, ceil([self sgr_sizeOf:_about width:text].height));
     }
     if (_clipsUnderBar) [self clipUnderTopBar];
