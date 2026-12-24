@@ -1964,8 +1964,13 @@
 "settings.lockscreen.lyrics_size.subtitle" = "Kích thước lời bài hát và bản dịch trên màn hình khóa.";
 "settings.lockscreen.lyrics_size.title" = "Cỡ lời bài hát trên màn hình khóa";
 "settings.lockscreen.lyrics_style.choice.animated" = "Chuyển động";
+"settings.lockscreen.lyrics_style.choice.chat" = "Trò chuyện";
+"settings.lockscreen.lyrics_style.choice.poster" = "Áp phích";
+"settings.lockscreen.lyrics_style.choice.record" = "Đĩa than";
 "settings.lockscreen.lyrics_style.choice.still" = "Tĩnh";
-"settings.lockscreen.lyrics_style.subtitle" = "Tĩnh vẽ mỗi dòng một lần; Chuyển động di chuyển nhẹ nhàng nền đã chọn. Áp dụng khi không có ảnh bìa động.";
+"settings.lockscreen.lyrics_style.sample.line" = "Thành phố hát trong đêm";
+"settings.lockscreen.lyrics_style.sample.next" = "và ta cùng hát theo";
+"settings.lockscreen.lyrics_style.subtitle" = "Cách hiển thị từng dòng khi không có ảnh bìa động.";
 "settings.lockscreen.lyrics_style.title" = "Kiểu lời bài hát";
 "settings.lockscreen.needs_ios26.alert.message" = "iPhone này đang chạy iOS %@. Màn hình khóa nhận ảnh bìa động từ ứng dụng kể từ iOS 26, nên Canvas và ảnh bìa động Apple Music sẽ hiển thị tại đó sau khi bạn cập nhật iPhone.";
 "settings.lockscreen.needs_ios26.alert.title" = "Cần iOS 26";

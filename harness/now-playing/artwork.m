@@ -354,7 +354,7 @@ CGImageRef SGLyricsClipBackdrop(CGImageRef cover, CGSize size) {
 }
 CGImageRef harnessPublicationFrame(NSString *, CGImageRef);
 CGImageRef SGLyricsClipFrameWithFont(CGImageRef backdrop, CGImageRef cover, NSString *previous, NSString *line,
-                                       NSString *translation, NSString *next, CGSize size, SGLyricsClipLayout layout, SGLyricsClipTextSize textSize, SGLyricsClipFont face) {
+                                       NSString *translation, NSString *next, CGSize size, SGLyricsClipStyle style, SGLyricsClipLayout layout, SGLyricsClipTextSize textSize, SGLyricsClipFont face) {
     return harnessPublicationFrame(line, backdrop);
 }
 CGImageRef SGLyricsClipDimmedArtwork(CGImageRef cover, CGSize size) {

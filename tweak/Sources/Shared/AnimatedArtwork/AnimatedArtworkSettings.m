@@ -5,6 +5,7 @@
 #import "Settings/SGModPage.h"
 #import "Settings/SGPageStyle.h"
 #import "AnimatedArtwork.h"
+#import "SGLyricsClipPicture.h"
 #import "Shared/ArtworkManager/SGArtworkStudio.h"
 #import "Shared/LockScreenLyrics/SGLyricsClip.h"
 #import "Shared/LyricsBackground/LyricsBackgroundSettings.h"
@@ -38,15 +39,25 @@ static NSArray<SGModRow *> *atOnce(NSArray<SGModRow *> *rows) {
 NSArray *SGLockScreenMotionRows(void) {
     if (@available(iOS 26.0, *)) {
         SGLockScreenArtwork();   // moves the old switch over before the row reads the new key
-        SGModRow *style = SGChoiceRow(SGL(@"settings.lockscreen.lyrics_style.title", @"Lyrics style"), SGL(@"settings.lockscreen.lyrics_style.subtitle", @"Still draws each line once; Animated gently moves the selected background. Applies when moving artwork is unavailable."),
-                                      SGKeyLockScreenLyricsStyle, @[SGL(@"settings.lockscreen.lyrics_style.choice.still", @"Still"), SGL(@"settings.lockscreen.lyrics_style.choice.animated", @"Animated")], 0);
+        NSString *title = SGL(@"settings.lockscreen.lyrics_style.title", @"Lyrics style");
+        NSArray *choices = @[SGL(@"settings.lockscreen.lyrics_style.choice.still", @"Still"),
+                             SGL(@"settings.lockscreen.lyrics_style.choice.animated", @"Animated"),
+                             SGL(@"settings.lockscreen.lyrics_style.choice.poster", @"Poster"),
+                             SGL(@"settings.lockscreen.lyrics_style.choice.record", @"Record"),
+                             SGL(@"settings.lockscreen.lyrics_style.choice.chat", @"Chat")];
+        SGModRow *style = SGChoiceRow(title, SGL(@"settings.lockscreen.lyrics_style.subtitle", @"How each line looks when moving artwork is unavailable."),
+                                      SGKeyLockScreenLyricsStyle, choices, SGLyricsClipStill);
+        style.page = ^UIViewController *{ return SGLyricsClipStylePage(title, choices); };
         style.visible = ^BOOL { return SGLockArtworkShowsLyrics(SGLockScreenArtwork()); };
         SGModRow *layout = SGChoiceRow(SGL(@"settings.lockscreen.lyrics_layout.title", @"Layout"), SGL(@"settings.lockscreen.lyrics_layout.subtitle", @"Where the lyrics sit. Poster shows the line alone, larger."),
                                        SGKeyLockScreenLyricsLayout, @[SGL(@"settings.lockscreen.lyrics_layout.choice.left", @"Left"), SGL(@"settings.lockscreen.lyrics_layout.choice.centered", @"Centered"), SGL(@"settings.lockscreen.lyrics_layout.choice.poster", @"Poster"), SGL(@"settings.lockscreen.lyrics_layout.choice.messages", @"Messages"), SGL(@"settings.lockscreen.lyrics_layout.choice.vinyl", @"Vinyl"), SGL(@"settings.lockscreen.lyrics_layout.choice.over_artwork", @"Over the artwork")], 0);
-        layout.visible = style.visible;
+        BOOL (^usesLayout)(void) = ^BOOL {
+            return SGLockArtworkShowsLyrics(SGLockScreenArtwork()) && !SGLyricsClipHasDesign(SGInt(SGKeyLockScreenLyricsStyle, SGLyricsClipStill));
+        };
+        layout.visible = usesLayout;
         SGModRow *dim = SGOptionRow(SGL(@"settings.lockscreen.dim_artwork.title", @"Dim the whole artwork"), SGL(@"settings.lockscreen.dim_artwork.subtitle", @"Blurs and darkens the whole artwork, moving artwork included, and floats the lyrics over it instead of shading only around them."), SGKeyLockScreenDimArtwork);
         dim.visible = ^BOOL {
-            return SGLockArtworkShowsLyrics(SGLockScreenArtwork()) && SGInt(SGKeyLockScreenLyricsLayout, SGLyricsClipLeft) == SGLyricsClipOverArtwork;
+            return usesLayout() && SGInt(SGKeyLockScreenLyricsLayout, SGLyricsClipLeft) == SGLyricsClipOverArtwork;
         };
         SGModRow *size = SGChoiceRow(SGL(@"settings.lockscreen.lyrics_size.title", @"Lock Screen lyrics size"),
                                      SGL(@"settings.lockscreen.lyrics_size.subtitle", @"Size of the lyrics and translation on the lock screen."),
@@ -94,7 +105,7 @@ NSArray *SGLockScreenMotionRows(void) {
             BOOL (^visible)(void) = row.visible;
             row.visible = ^BOOL {
                 SGLockArtwork picked = SGLockScreenArtwork();
-                return (picked == SGLockArtworkEverySong || SGLockArtworkShowsLyrics(picked)) && (!visible || visible());
+                return (picked == SGLockArtworkEverySong || usesLayout()) && (!visible || visible());
             };
         }
         [rows insertObjects:background atIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(3, background.count)]];

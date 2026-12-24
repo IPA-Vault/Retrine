@@ -2022,8 +2022,13 @@
 "settings.lockscreen.lyrics_size.subtitle" = "Розмір текстів і перекладу на екрані блокування.";
 "settings.lockscreen.lyrics_size.title" = "Розмір тексту пісні на екрані блокування";
 "settings.lockscreen.lyrics_style.choice.animated" = "Анімований";
+"settings.lockscreen.lyrics_style.choice.chat" = "Чат";
+"settings.lockscreen.lyrics_style.choice.poster" = "Плакат";
+"settings.lockscreen.lyrics_style.choice.record" = "Платівка";
 "settings.lockscreen.lyrics_style.choice.still" = "Нерухомий";
-"settings.lockscreen.lyrics_style.subtitle" = "«Нерухомий» малює кожен рядок один раз; «Анімований» легко рухає вибраний фон. Діє, коли рухома обкладинка недоступна.";
+"settings.lockscreen.lyrics_style.sample.line" = "Місто співає вночі";
+"settings.lockscreen.lyrics_style.sample.next" = "і ми підспівуємо";
+"settings.lockscreen.lyrics_style.subtitle" = "Як виглядає кожен рядок, коли немає анімованої обкладинки.";
 "settings.lockscreen.lyrics_style.title" = "Стиль текстів";
 "settings.lockscreen.needs_ios26.alert.message" = "На цьому iPhone iOS %@. Екран блокування бере рухомі обкладинки від застосунків починаючи з iOS 26, тож Canvas і анімовані обкладинки Apple Music зможуть показуватися там після оновлення iPhone.";
 "settings.lockscreen.needs_ios26.alert.title" = "Потрібна iOS 26";

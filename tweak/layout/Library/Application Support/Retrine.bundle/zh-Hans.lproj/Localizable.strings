@@ -2042,8 +2042,13 @@
 "settings.lockscreen.lyrics_size.subtitle" = "锁屏上歌词和翻译的文字大小。";
 "settings.lockscreen.lyrics_size.title" = "锁屏歌词字号";
 "settings.lockscreen.lyrics_style.choice.animated" = "动态";
+"settings.lockscreen.lyrics_style.choice.chat" = "聊天";
+"settings.lockscreen.lyrics_style.choice.poster" = "海报";
+"settings.lockscreen.lyrics_style.choice.record" = "唱片";
 "settings.lockscreen.lyrics_style.choice.still" = "静态";
-"settings.lockscreen.lyrics_style.subtitle" = "“静态”每行只绘制一次；“动态”会轻柔地移动所选背景。没有动态封面时生效。";
+"settings.lockscreen.lyrics_style.sample.line" = "城市在夜里歌唱";
+"settings.lockscreen.lyrics_style.sample.next" = "我们跟着一起唱";
+"settings.lockscreen.lyrics_style.subtitle" = "没有动态封面时每行歌词的呈现方式。";
 "settings.lockscreen.lyrics_style.title" = "歌词样式";
 "settings.lockscreen.needs_ios26.alert.message" = "此 iPhone 运行 iOS %@。锁屏从 iOS 26 起才支持应用的动态封面，因此升级系统后，Canvas 和 Apple Music 的动态封面即可在锁屏显示。";
 "settings.lockscreen.needs_ios26.alert.title" = "需要 iOS 26";

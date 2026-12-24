@@ -2043,8 +2043,13 @@
 "settings.lockscreen.lyrics_size.subtitle" = "Размер текста песни и перевода на экране блокировки.";
 "settings.lockscreen.lyrics_size.title" = "Размер текста песни на экране блокировки";
 "settings.lockscreen.lyrics_style.choice.animated" = "Анимированный";
+"settings.lockscreen.lyrics_style.choice.chat" = "Чат";
+"settings.lockscreen.lyrics_style.choice.poster" = "Плакат";
+"settings.lockscreen.lyrics_style.choice.record" = "Пластинка";
 "settings.lockscreen.lyrics_style.choice.still" = "Статичный";
-"settings.lockscreen.lyrics_style.subtitle" = "«Статичный» рисует каждую строку один раз; «Анимированный» плавно двигает выбранный фон. Действует, когда движущаяся обложка недоступна.";
+"settings.lockscreen.lyrics_style.sample.line" = "Ночной город поёт";
+"settings.lockscreen.lyrics_style.sample.next" = "и мы подпеваем";
+"settings.lockscreen.lyrics_style.subtitle" = "Как выглядит каждая строка, когда нет анимированной обложки.";
 "settings.lockscreen.lyrics_style.title" = "Стиль текста";
 "settings.lockscreen.needs_ios26.alert.message" = "На этом iPhone установлена iOS %@. Экран блокировки поддерживает движущиеся обложки от приложений начиная с iOS 26 — после обновления там смогут показываться Canvas и анимированные обложки Apple Music.";
 "settings.lockscreen.needs_ios26.alert.title" = "Требуется iOS 26";

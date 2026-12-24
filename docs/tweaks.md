@@ -95,7 +95,7 @@ Features that work identically under both Native and Redesigned UI (plus top-lev
 | `ListeningStats/` | On-device listening play counter, history aggregation, and statistics UI. |
 | `LiveActivity/` | Live Activity and Dynamic Island state publisher for current lyrics, queue, and controls. |
 | `LocalFiles/` | Local audio file import, folder/artist/album browsing, and local `.lrc`/`.ttml`/`.xml`/`.txt` lyrics import (`LocalLyrics`). |
-| `LockScreenLyrics/` | Lock Screen / Now Playing single-line lyric display and metadata integration. |
+| `LockScreenLyrics/` | Lock Screen / Now Playing single-line lyrics and metadata. On iOS 26 and later, Lock screen → Lyrics style previews five ways to show a line when there’s no moving artwork. Still (default) and Animated use the selected layout and background. Poster uses bold type on the cover’s dominant color, Record puts the cover on a record above serif lettering, and Chat shows sent and received bubbles. In these three styles, a translation replaces the next line when available. |
 | `Lossless/` | Streaming quality controls and local FLAC/ALAC lossless stream replacement matching. |
 | `Lyrics/` | Core karaoke data model (`SGKaraokeLine`, `SGKaraokeWord`), timing clock (`KaraokeTiming`), offline store (`LyricsStore`), language detection, offline romanization and furigana (`Romanise`), and `KaraokeSource.x`. Words fold CJK radicals to ordinary kanji without shifting timed ranges. Furigana follow a matching source pronunciation or use the Japanese tokenizer, leaving kana between kanji runs unmarked. |
 | `LyricsBackground/` | Shared CPU fallback background renderer used by Lock Screen artwork and Lyrics PiP. |

@@ -2042,8 +2042,13 @@
 "settings.lockscreen.lyrics_size.subtitle" = "Tamaño de las letras y la traducción en la pantalla de bloqueo.";
 "settings.lockscreen.lyrics_size.title" = "Tamaño de la letra en la pantalla de bloqueo";
 "settings.lockscreen.lyrics_style.choice.animated" = "Animado";
+"settings.lockscreen.lyrics_style.choice.chat" = "Chat";
+"settings.lockscreen.lyrics_style.choice.poster" = "Póster";
+"settings.lockscreen.lyrics_style.choice.record" = "Disco";
 "settings.lockscreen.lyrics_style.choice.still" = "Estático";
-"settings.lockscreen.lyrics_style.subtitle" = "Estático dibuja cada línea una vez; Animado mueve suavemente el fondo elegido. Se aplica cuando no hay portada animada.";
+"settings.lockscreen.lyrics_style.sample.line" = "La ciudad canta de noche";
+"settings.lockscreen.lyrics_style.sample.next" = "y cantamos con ella";
+"settings.lockscreen.lyrics_style.subtitle" = "Cómo se muestra cada línea cuando no hay portada animada.";
 "settings.lockscreen.lyrics_style.title" = "Estilo de letras";
 "settings.lockscreen.needs_ios26.alert.message" = "Este iPhone tiene iOS %@. La pantalla de bloqueo admite portadas animadas de apps a partir de iOS 26, así que Canvas y las portadas animadas de Apple Music podrán mostrarse allí al actualizar el iPhone.";
 "settings.lockscreen.needs_ios26.alert.title" = "Requiere iOS 26";

@@ -2053,8 +2053,13 @@
 "settings.lockscreen.lyrics_size.subtitle" = "Velikost textu a překladu na zamykací obrazovce.";
 "settings.lockscreen.lyrics_size.title" = "Velikost textu skladby na zamčené obrazovce";
 "settings.lockscreen.lyrics_style.choice.animated" = "Animovaný";
+"settings.lockscreen.lyrics_style.choice.chat" = "Chat";
+"settings.lockscreen.lyrics_style.choice.poster" = "Plakát";
+"settings.lockscreen.lyrics_style.choice.record" = "Deska";
 "settings.lockscreen.lyrics_style.choice.still" = "Statický";
-"settings.lockscreen.lyrics_style.subtitle" = "Statický vykreslí každý řádek jednou; Animovaný jemně hýbe vybraným pozadím. Platí, když není k dispozici pohyblivý obal.";
+"settings.lockscreen.lyrics_style.sample.line" = "Město v noci zpívá";
+"settings.lockscreen.lyrics_style.sample.next" = "a my zpíváme s ním";
+"settings.lockscreen.lyrics_style.subtitle" = "Jak vypadají jednotlivé řádky, když není k dispozici pohyblivý obal.";
 "settings.lockscreen.lyrics_style.title" = "Styl textu";
 "settings.lockscreen.needs_ios26.alert.message" = "Tento iPhone má iOS %@. Zamykací obrazovka přijímá od aplikací pohyblivé obaly až od iOS 26, takže Canvas a animované obaly z Apple Music se tam zobrazí po aktualizaci iPhonu.";
 "settings.lockscreen.needs_ios26.alert.title" = "Vyžaduje iOS 26";
