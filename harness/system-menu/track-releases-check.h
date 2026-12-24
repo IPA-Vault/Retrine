@@ -272,21 +272,26 @@ static void checkReleaseEditions(dispatch_block_t done) {
     SGPBField *artist = msg(4, @[gid(2)]), *guest = msg(4, @[gid(8)]);
     SGPBField *disc = msg(11, @[msg(3, @[code])]);
     SGPBField *year = msg(6, @[SGPBVarint(1, 4048), SGPBVarint(2, 20), SGPBVarint(3, 22)]);
-    NSArray *current = @[gid(3), SGPBString(2, @"Brat"), SGPBVarint(4, 1),
+    NSString *title = @"Brat and it’s completely different but also still brat";
+    SGPBField *linkedCover = msg(9, @[SGPBBytes(1, [NSData dataWithBytes:"01234567890123456789" length:20])]);
+    SGPBField *groupCover = msg(9, @[SGPBBytes(1, [NSData dataWithBytes:"98765432109876543210" length:20])]);
+    NSArray *current = @[gid(3), SGPBString(2, title), SGPBVarint(4, 1),
                          msg(6, @[SGPBVarint(1, 4048), SGPBVarint(2, 20), SGPBVarint(3, 28)])];
     NSMutableDictionary *entries = [@{
         releaseTrack:@[gid(1), song, artist, guest, code, msg(3, current), msg(13, @[gid(9)])],
         @"spotify:track:0000000000000000000009":@[gid(9), code, msg(3, @[gid(4)])],
         @"spotify:album:0000000000000000000003":current,
-        @"spotify:album:0000000000000000000004":@[gid(4), SGPBString(2, @"Brat"), SGPBVarint(4, 1), year],
-        @"spotify:album:0000000000000000000005":@[gid(5), SGPBString(2, @"Brat"), SGPBVarint(4, 1), year, disc],
-        @"spotify:album:0000000000000000000006":@[gid(6), SGPBString(2, @"Brat (Deluxe)"), SGPBVarint(4, 1), year, disc],
-        @"spotify:album:0000000000000000000007":@[gid(7), SGPBString(2, @"Brat"), SGPBVarint(4, 2), year, disc],
+        @"spotify:album:0000000000000000000004":@[gid(4), SGPBString(2, title), SGPBVarint(4, 1), year, linkedCover],
+        @"spotify:album:0000000000000000000005":@[gid(5), SGPBString(2, @" BRAT  and it's completely different but also still brat "),
+                                                SGPBVarint(4, 1), year, groupCover, disc],
+        @"spotify:album:0000000000000000000006":@[gid(6), SGPBString(2, [title stringByAppendingString:@" (Deluxe)"]), SGPBVarint(4, 1), year, disc],
+        @"spotify:album:0000000000000000000007":@[gid(7), SGPBString(2, title), SGPBVarint(4, 2), year, disc],
+        @"spotify:album:000000000000000000000q":@[gid(26), SGPBString(2, title), SGPBVarint(4, 1), msg(6, @[SGPBVarint(1, 4050)]), disc],
         @"spotify:artist:0000000000000000000008":@[gid(8), msg(6, @[msg(1, @[gid(10)])])],
         @"spotify:album:000000000000000000000a":@[gid(10), song, SGPBVarint(4, 2), year, msg(11, @[msg(3, @[gid(11)])])],
         @"spotify:track:000000000000000000000b":@[gid(11), song, guest, artist]
     } mutableCopy];
-    NSMutableArray *lead = [@[gid(2), msg(5, @[msg(1, @[gid(5)]), msg(1, current), msg(1, @[gid(6)])])] mutableCopy];
+    NSMutableArray *lead = [@[gid(2), msg(5, @[msg(1, @[gid(5)]), msg(1, current), msg(1, @[gid(6)]), msg(1, @[gid(26)])])] mutableCopy];
     for (unsigned index = 12; index < 25; index++) {
         entries[SGSpotifyURIFromGID([NSString stringWithFormat:@"%032x", index], @"album")] = @[gid(index), SGPBString(2, @"Other")];
         [lead addObject:msg(6, @[msg(1, @[gid(index)])])];
@@ -304,9 +309,9 @@ static void checkReleaseEditions(dispatch_block_t done) {
             UIListContentConfiguration *row = (id)[sheet tableView:table cellForRowAtIndexPath:path].contentConfiguration;
             [rows addObject:@[row.text ?: @"", row.secondaryText ?: @""]];
         }
-        check([rows isEqual:@[@[@"Brat", @"Current release · Album · 2024"], @[@"Brat (Deluxe)", @"Album · 2024"],
-                              @[@"Brat", @"Single · 2024"], @[@"Rewind featuring bladee", @"Single · 2024"]]] && !statusFor(sheet),
-              [NSString stringWithFormat:@"linked and grouped editions collapse, keeping Deluxe, deep single and collaborator single: %@", rows]);
+        check([rows isEqual:@[@[title, @"Current release · Album · 2024"], @[[title stringByAppendingString:@" (Deluxe)"], @"Album · 2024"],
+                              @[title, @"Album · 2025"], @[title, @"Single · 2024"], @[@"Rewind featuring bladee", @"Single · 2024"]]] && !statusFor(sheet),
+              [NSString stringWithFormat:@"different covers and title variants collapse, keeping current, Deluxe, distinct year and singles: %@", rows]);
         checkReleaseBudget(done);
     });
 }

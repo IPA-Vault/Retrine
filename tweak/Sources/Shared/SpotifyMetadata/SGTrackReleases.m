@@ -28,6 +28,12 @@ static NSString *name(NSArray *fields) {
     return SGLikedNormalized(SGPBText(SGPBFirst(fields, 2)));
 }
 
+static NSString *releaseTitleKey(NSString *title) {
+    NSString *key = SGLikedNormalized(title.precomposedStringWithCompatibilityMapping);
+    key = [key stringByReplacingOccurrencesOfString:@"[‘’ʼ]" withString:@"'" options:NSRegularExpressionSearch range:NSMakeRange(0, key.length)];
+    return [key stringByReplacingOccurrencesOfString:@"\\s+" withString:@" " options:NSRegularExpressionSearch range:NSMakeRange(0, key.length)];
+}
+
 static BOOL creditsArtist(NSArray *track, NSArray *artist) {
     NSString *uri = SGSpotifyEntityURI(artist, @"artist");
     for (SGPBField *entry in SGTrackFields(track, TrackArtist, 2)) {
@@ -341,7 +347,7 @@ static NSArray *albumURIs(NSArray *artist, BOOL lead, NSString *song, NSMutableO
     for (NSString *uri in [_recordingAlbums.array arrayByAddingObjectsFromArray:_catalog.array]) {
         SGTrackRelease *item = _results[uri];
         if (!item) continue;
-        NSArray *identity = @[item.title, @(item.type), item.year ?: @"", item.cover.absoluteString ?: @""];
+        NSArray *identity = @[releaseTitleKey(item.title), @(item.type), item.year ?: @""];
         if ([seen containsObject:identity]) continue;
         [seen addObject:identity];
         [rows addObject:item];
