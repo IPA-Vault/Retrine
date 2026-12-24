@@ -13,12 +13,8 @@ BOOL SGRPlaylistModelIsLiked(id model) {
     return [SGRPageURI(model, @"formatListType") isEqual:@"liked-songs"];
 }
 
-static BOOL modelIsLocalFiles(id model) {
+BOOL SGRPlaylistModelIsLocalFiles(id model) {
     return [SGRPageURI(model, @"formatListType") isEqual:@"local-list"];
-}
-
-BOOL SGRPlaylistModelHasDrawnCover(id model) {
-    return SGRPlaylistModelIsLiked(model) || modelIsLocalFiles(model);
 }
 
 #pragma mark - the artwork
@@ -82,7 +78,7 @@ static UIImage *likedArtwork(UIView *layout) {
 }
 
 UIImage *SGRPlaylistDrawnCover(id model, UIView *layout) {
-    return modelIsLocalFiles(model) ? SGRLocalFilesCover() : likedArtwork(layout);
+    return SGRPlaylistModelIsLocalFiles(model) ? SGRLocalFilesCover() : likedArtwork(layout);
 }
 
 #pragma mark - an artist's photo

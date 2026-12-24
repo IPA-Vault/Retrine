@@ -294,6 +294,11 @@ static void runCoverChoices(void) {
     SGRPagePreview *card = show(^UIViewController *{ return SGRAlbumSettingsPage(); });
     UIView *sleeve = identified(card, @"retrine.preview.header.artwork");
     CGRect beforeDisc = sleeve.frame;
+    HARNESS_CHECK(SGRPageStyleFor(SGRKeyAlbumHeaderStyle) == SGRPageClassic &&
+                  SGRPageStyleFor(SGRKeyPlaylistHeaderStyle) == SGRPageClassic);
+    HARNESS_CHECK(!SGHidden(SGRKeyAlbumDisc) && !SGHidden(SGRKeyAlbumDiscVideo) &&
+                  SGEnabled(SGRKeyAlbumDiscShine) && SGEnabled(SGRKeyAlbumDiscEntrance));
+    HARNESS_CHECK(!showsRow(tableOf(SGRAlbumSettingsPage()), @"Disc style"));
     SGSetEnabled(SGRKeyAlbumDisc, YES);
     HARNESS_AWAIT(!CGRectEqualToRect(beforeDisc, sleeve.frame) && !animating(sleeve));
     SGRDiscView *disc = (id)SGFirstView(sleeve.superview, ^BOOL(UIView *v) { return [v isKindOfClass:SGRDiscView.class]; });
@@ -302,6 +307,29 @@ static void runCoverChoices(void) {
     HARNESS_CHECK(rtlRun ? CGRectGetMinX(disc.frame) < CGRectGetMinX(sleeve.frame)
                          : CGRectGetMaxX(disc.frame) > CGRectGetMaxX(sleeve.frame));
     writePNG(card, @"album-disc");
+    UIViewController *settings = SGRAlbumSettingsPage();
+    HARNESS_CHECK(showsRow(tableOf(settings), @"Disc style") && showsRow(tableOf(settings), @"Slide out on open") &&
+                  showsRow(tableOf(settings), @"Shine with tilt") && showsRow(tableOf(settings), @"Animated cover on disc"));
+    HARNESS_CHECK(disc.print == SGRDiscArtwork);
+    SGSetInt(SGRKeyAlbumDiscPrint, 1);
+    HARNESS_AWAIT(disc.print == SGRDiscColour && !disc.hidden);
+    SGSetInt(SGRKeyAlbumDiscPrint, 2);
+    HARNESS_AWAIT(disc.print == SGRDiscSilver && !disc.hidden);
+    SGSetInt(SGRKeyAlbumDiscPrint, 3);
+    HARNESS_AWAIT(disc.hidden && CGRectEqualToRect(beforeDisc, sleeve.frame) && !animating(sleeve));
+    SGSetInt(SGRKeyAlbumHeaderStyle, 1);
+    HARNESS_AWAIT(sleeve.layer.cornerRadius == sleeve.frame.size.width / 2 && !animating(sleeve));
+    settings = SGRAlbumSettingsPage();
+    HARNESS_CHECK(!showsRow(tableOf(settings), @"CD cover") && !showsRow(tableOf(settings), @"Cover layout") &&
+                  !showsRow(tableOf(settings), @"Disc style") && !showsRow(tableOf(settings), @"Picture-aware cover"));
+    SGSetInt(SGRKeyPlaylistHeaderStyle, 2);
+    HARNESS_CHECK(!showsRow(tableOf(SGRPlaylistSettingsPage()), @"Cover layout"));
+    SGSetInt(SGRKeyAlbumHeaderStyle, 2);
+    HARNESS_AWAIT((rtlRun ? CGRectGetMidX(sleeve.frame) > CGRectGetMidX(beforeDisc)
+                          : CGRectGetMidX(sleeve.frame) < CGRectGetMidX(beforeDisc)) && !animating(sleeve));
+    SGSetInt(SGRKeyAlbumHeaderStyle, 0);
+    SGSetInt(SGRKeyPlaylistHeaderStyle, 0);
+    SGSetInt(SGRKeyAlbumDiscPrint, 0);
     SGSetEnabled(SGRKeyAlbumDisc, NO);
     HARNESS_AWAIT(disc.hidden && CGRectEqualToRect(beforeDisc, sleeve.frame) && !animating(sleeve));
     if (!visibleText(card, @"Your plays: 12")) HARNESS_FAIL(@"personal counts remain the default");

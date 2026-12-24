@@ -30,6 +30,11 @@
 // Apple Music's animated cover at the top of an album; on until switched off (AlbumSettings.m).
 #define SGRKeyAlbumMotion @"spotifyglass.redesign.album.motion"
 #define SGRKeyAlbumDisc @"spotifyglass.redesign.album.disc"
+#define SGRKeyAlbumHeaderStyle @"spotifyglass.redesign.album.headerStyle"
+#define SGRKeyAlbumDiscEntrance @"spotifyglass.redesign.album.discEntrance"
+#define SGRKeyAlbumDiscShine @"spotifyglass.redesign.album.discShine"
+#define SGRKeyAlbumDiscVideo @"spotifyglass.redesign.album.discVideo"
+#define SGRKeyAlbumDiscPrint @"spotifyglass.redesign.album.discPrint"
 #define SGRKeyAlbumCountdown @"spotifyglass.redesign.album.countdown"
 #define SGRKeyAlbumCompactMetadata @"spotifyglass.redesign.album.compactMetadata"
 #define SGRKeyAlbumGenre @"spotifyglass.redesign.album.genre"

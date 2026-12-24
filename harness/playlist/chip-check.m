@@ -588,12 +588,34 @@ static void checkDrawnCovers(UIView *host) {
     HARNESS_CHECK(blueCover(loader.delivered));
     [tile removeFromSuperview];
     UIImage *ocean = hero.picture.image;
+    NSDictionary *arguments = [prefs volatileDomainForName:NSArgumentDomain];
+    void (^style)(NSInteger) = ^(NSInteger value) {
+        NSMutableDictionary *domain = [arguments mutableCopy];
+        domain[SGRKeyPlaylistHeaderStyle] = @(value);
+        [prefs setVolatileDomain:domain forName:NSArgumentDomain];
+        SGPrefsChanged();
+        [layout setNeedsLayout];
+        [layout layoutIfNeeded];
+        [hero layoutIfNeeded];
+    };
     page.headerController = makeHeader(LocalFiles_LocalFilesHeaderImplFixture.class);
     page.headerController.formatListType = @"local-list";
     HARNESS_CHECK(page.headerController.headerHeight > 238 && makeHeader(SPTFreeTierPlaylistEncoreBaseHeaderControllerImplementation.class).headerHeight == 238);
-    [layout setNeedsLayout];
-    [layout layoutIfNeeded];
+    style(0);
     HARNESS_CHECK(!hero.hidden && hero.picture.image && hero.picture.image != ocean);
+    UIView *info = block.subviews.lastObject;
+    HARNESS_CHECK([info isKindOfClass:SGRHeaderInfo.class]);
+    CGRect art = hero.frame, text = info.frame;
+    CALayer *mask = hero.layer.mask;
+    CGFloat radius = hero.picture.superview.layer.cornerRadius;
+    for (NSInteger choice = 1; choice <= 2; choice++) {
+        style(choice);
+        HARNESS_CHECK(info.superview == block && CGRectEqualToRect(info.frame, text));
+        HARNESS_CHECK(!hero.hidden && CGRectEqualToRect(hero.frame, art) && hero.layer.mask == mask &&
+                      hero.picture.superview.layer.cornerRadius == radius);
+    }
+    [prefs setVolatileDomain:arguments forName:NSArgumentDomain];
+    SGPrefsChanged();
     HARNESS_CHECK([SGRPlaylistArtistCount([ArtistList new]) isEqual:@"7 songs • 1 release"]);
     [page.view removeFromSuperview];
     [prefs setObject:saved forKey:SGRKeyLikedStyle];

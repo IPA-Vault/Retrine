@@ -617,17 +617,22 @@ SGRPreviewHeader *SGRPreviewAddHeader(SGRPagePreview *card, NSUInteger cover, NS
     UIView *part = [card addPartWithLayout:^CGFloat(UIView *view, CGFloat width, CGFloat unit) {
         CGFloat artworkHeight = round(kArtworkHeight * unit);
         CGFloat coverSide = MIN(artworkHeight, width - 2 * SGRPagePreviewMargin);
+        BOOL beside = header.pageStyle == SGRPageBeside;
+        if (beside) coverSide = MIN(coverSide, width * 0.38);
         artwork.frame = header.fullCover ? CGRectMake(0, 0, width, artworkHeight)
             : CGRectMake((width - coverSide) / 2, 0, coverSide, coverSide);
         if (header.disc && !header.disc.hidden) {
             if (header.disc.superview != view) [view insertSubview:header.disc belowSubview:artwork];
-            artwork.frame = SGRDiscPair(header.disc, artwork.frame, width, SGRPagePreviewMargin);
+            artwork.frame = SGRDiscPair(header.disc, artwork.frame, width, SGRPagePreviewMargin, NO);
         }
-        artwork.layer.cornerRadius = header.fullCover ? 0 : 8 * unit;
+        if (beside) artwork.frame = CGRectMake(SGRPagePreviewMargin, 0, coverSide, coverSide);
+        artwork.layer.cornerRadius = header.pageStyle == SGRPageRound ? coverSide / 2 : header.fullCover ? 0 : 8 * unit;
         dissolve.alpha = header.fullCover;
         dissolve.frame = CGRectMake(0, artworkHeight * kDissolveFrom, width, artworkHeight * (1 - kDissolveFrom) + 1);
         CGFloat badgeSide = kBadge * unit;
         badge.frame = CGRectMake(SGRPagePreviewMargin, artworkHeight * kDissolveFrom - badgeSide, badgeSide, badgeSide);
+        if (header.badgeOnDisc) badge.center = CGPointMake(CGRectGetMaxX(header.disc.frame) - badgeSide, header.disc.center.y);
+        else if (beside) badge.center = CGPointMake(artwork.center.x, coverSide - badgeSide / 2);
         badge.layer.cornerRadius = badgeSide / 2;
         SGRPreviewCenter(badgeGlyph, badge.bounds, kBadgeGlyph * unit);
         CGFloat y = CGRectGetMaxY(centered(title, width, artworkHeight, kTitleShare, kTitleBar * unit).frame) + kTextGap * unit;
@@ -643,6 +648,20 @@ SGRPreviewHeader *SGRPreviewAddHeader(SGRPagePreview *card, NSUInteger cover, NS
             header.face.frame = CGRectMake(CGRectGetMinX(detail.frame) - lead, y, face, face);
             y += (kDetailBar + kTextGap) * unit;
             y = CGRectGetMaxY(centered(length, width, y, kLengthShare, kLengthBar * unit).frame) + kControlsGap * unit;
+        }
+        if (beside) {
+            CGFloat edge = SGRPagePreviewMargin + coverSide + kTextGap * unit;
+            CGFloat dy = (coverSide - (y - artworkHeight - kControlsGap * unit)) / 2 - artworkHeight;
+            for (UIView *bar in @[title, detail, length]) {
+                CGFloat w = (width - edge - SGRPagePreviewMargin) * bar.frame.size.width / width;
+                bar.frame = CGRectMake(edge, bar.frame.origin.y + dy, w, bar.bounds.size.height);
+            }
+            if (header.face && !header.face.hidden) {
+                CGFloat lead = header.face.bounds.size.width + kTextGap * unit;
+                detail.frame = CGRectOffset(detail.frame, lead, 0);
+                header.face.frame = CGRectOffset(header.face.bounds, edge, detail.frame.origin.y);
+            }
+            y = coverSide + kControlsGap * unit;
         }
         CGFloat side = kControl * unit, playWidth = kPlayWidth * unit, spacing = kControlSpacing * unit;
         CGFloat x = (width - 2 * side - playWidth - 2 * spacing) / 2;

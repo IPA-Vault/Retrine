@@ -47,6 +47,7 @@ static SGRPagePreview *albumPreview(NSDictionary<NSString *, NSString *> *names)
     SGRDiscView *disc = [SGRDiscView new];
     disc.covered = YES;
     disc.artwork = SGRPreviewArt(kCover);
+    disc.albumColour = SGRPreviewColor(kCover);
     header.disc = disc;
     UIView *notesUnderPlay = SGRPreviewAddParagraph(card, kNoteLines);
     SGRPreviewTracks *tracks = SGRPreviewAddTracks(card, kTracks, NO, 0);
@@ -71,6 +72,9 @@ static SGRPagePreview *albumPreview(NSDictionary<NSString *, NSString *> *names)
         state[SGRKeyAlbumMotion] = @(SGEnabled(SGRKeyAlbumMotion) && SGMotionAppleMusicOn());
         state[SGRKeyAlbumFullCover] = @(SGRPageFullCover(SGRKeyAlbumFullCover));
         state[SGRKeyAlbumDisc] = @(SGHidden(SGRKeyAlbumDisc));
+        state[SGRKeyAlbumHeaderStyle] = @(SGRPageStyleFor(SGRKeyAlbumHeaderStyle));
+        state[SGRKeyAlbumDiscPrint] = @(SGRDiscPrintFor(SGRKeyAlbumDiscPrint));
+        state[SGRKeyAlbumDiscVideo] = @(SGHidden(SGRKeyAlbumDiscVideo));
         state[SGRKeyAlbumNotesPlace] = @(SGRAlbumNotesWhere());
         state[SGRKeyAlbumPlayCountsPlace] = @(SGRAlbumPlayCountsWhere());
         state[SGRKeyAlbumPlayCountsSource] = @(SGRAlbumUsesSpotifyCounts());
@@ -80,10 +84,17 @@ static SGRPagePreview *albumPreview(NSDictionary<NSString *, NSString *> *names)
     };
     card.apply = ^(SGRPagePreview *preview, NSDictionary *state) {
         BOOL motion = [state[SGRKeyAlbumMotion] boolValue];
-        BOOL cd = [state[SGRKeyAlbumDisc] boolValue];
-        BOOL fullCover = !cd && [state[SGRKeyAlbumFullCover] boolValue];
-        if (header.fullCover != fullCover || disc.covered == cd) [preview revealPart:header.part];
-        disc.covered = !cd;
+        SGRPageStyle style = [state[SGRKeyAlbumHeaderStyle] integerValue];
+        BOOL cd = style == SGRPageClassic && [state[SGRKeyAlbumDisc] boolValue];
+        BOOL fullCover = style == SGRPageClassic && !cd && [state[SGRKeyAlbumFullCover] boolValue];
+        BOOL video = cd && motion && [state[SGRKeyAlbumDiscVideo] boolValue];
+        SGRDiscPrint print = video ? SGRDiscArtwork : [state[SGRKeyAlbumDiscPrint] integerValue];
+        if (header.fullCover != fullCover || disc.covered == cd || header.pageStyle != style ||
+            disc.print != print || header.badgeOnDisc != video) [preview revealPart:header.part];
+        header.pageStyle = style;
+        header.badgeOnDisc = video;
+        disc.print = print;
+        disc.covered = !cd || print == SGRDiscNone;
         header.fullCover = fullCover;
         if (header.badge.alpha != motion) [preview revealPart:header.part];
         header.badge.alpha = motion;
@@ -115,13 +126,27 @@ static SGModRow *drawn(SGModRow *row, SGRMiniature kind) {
 }
 
 UIViewController *SGRAlbumSettingsPage(void) {
+    SGModRow *style = SGAppliesAtOnce(SGChoiceRow(SGL(@"settings.album.header_style", @"Header style"), nil, SGRKeyAlbumHeaderStyle,
+        @[SGL(@"settings.album.header_classic", @"Classic"), SGL(@"settings.album.header_round", @"Round"),
+          SGL(@"settings.album.header_beside", @"Beside")], SGRPageStyleFor(SGRKeyAlbumHeaderStyle)));
     SGModRow *cover = SGRCoverPictureRow(SGL(@"settings.album.cover_layout", @"Cover layout"), SGRKeyAlbumFullCover);
     // Only the Full screen cover has a picture to read for the page and to keep sharp under the title. In a section of
     // its own, so its footer goes with it.
     SGModRow *adaptive = SGOptionRow(SGL(@"settings.album.adaptive_cover.title", @"Picture-aware cover"), nil, SGRKeyAlbumAdaptiveCover);
-    adaptive.visible = ^BOOL { return !SGHidden(SGRKeyAlbumDisc) && SGRPageFullCover(SGRKeyAlbumFullCover); };
+    adaptive.visible = ^BOOL { return SGRPageStyleFor(SGRKeyAlbumHeaderStyle) == SGRPageClassic &&
+        !SGHidden(SGRKeyAlbumDisc) && SGRPageFullCover(SGRKeyAlbumFullCover); };
     SGModRow *disc = SGOptionRow(SGL(@"settings.album.disc.title", @"CD cover"),
-                                SGL(@"settings.album.disc.subtitle", @"A square cover with a disc of it that slides out from behind; an animated cover still fills the top"), SGRKeyAlbumDisc);
+                                SGL(@"settings.album.disc.subtitle", @"Show a square sleeve. Tap the disc to zoom in or spin it."), SGRKeyAlbumDisc);
+    cover.visible = disc.visible = ^BOOL { return SGRPageStyleFor(SGRKeyAlbumHeaderStyle) == SGRPageClassic; };
+    SGModRow *print = SGChoiceRow(SGL(@"settings.album.disc.print", @"Disc style"), nil, SGRKeyAlbumDiscPrint,
+        @[SGL(@"settings.album.disc.art", @"Cover art"), SGL(@"settings.album.disc.colour", @"Album colour"),
+          SGL(@"settings.album.disc.silver", @"Silver"), SGL(@"settings.album.disc.none", @"None")], SGRDiscPrintFor(SGRKeyAlbumDiscPrint));
+    SGModRow *entrance = SGSwitchRow(SGL(@"settings.album.disc.entrance", @"Slide out on open"), nil, SGRKeyAlbumDiscEntrance);
+    SGModRow *shine = SGSwitchRow(SGL(@"settings.album.disc.shine", @"Shine with tilt"), nil, SGRKeyAlbumDiscShine);
+    SGModRow *video = SGOptionRow(SGL(@"settings.album.disc.video", @"Animated cover on disc"), nil, SGRKeyAlbumDiscVideo);
+    print.visible = entrance.visible = shine.visible = video.visible = ^BOOL {
+        return SGRPageStyleFor(SGRKeyAlbumHeaderStyle) == SGRPageClassic && SGHidden(SGRKeyAlbumDisc);
+    };
     // Read on every pass of the header, so unlike the page's other switches it applies to the albums open.
     SGModRow *artistPicture = SGSwitchRow(SGL(@"settings.album.artist_picture.title", @"Artist picture"),
                                           SGL(@"settings.album.artist_picture.subtitle", @"Shows the artists' pictures beside their names."),
@@ -154,7 +179,8 @@ UIViewController *SGRAlbumSettingsPage(void) {
     names[SGRKeyAlbumPlayCountsPlace] = plays.title;
 
     return SGRPagePreviewPage(SGL(@"settings.album.title", @"Albums"), albumPreview(names), SGRestartNote, @[
-        SGSection(SGL(@"settings.album.cover.header", @"Cover"), @[cover, drawn(SGAppliesAtOnce(disc), SGRMiniatureDiscCover)]),
+        SGSection(SGL(@"settings.album.cover.header", @"Cover"), @[style, cover, drawn(SGAppliesAtOnce(disc), SGRMiniatureDiscCover),
+            SGAppliesAtOnce(print), SGAppliesAtOnce(entrance), SGAppliesAtOnce(shine), SGAppliesAtOnce(video)]),
         SGNotedSection(nil, @[adaptive], SGL(@"settings.album.adaptive_cover.footer",
                                              @"Picks the page colour from the cover and keeps it sharp under the title.")),
         SGSection(nil, @[SGAppliesAtOnce(artistPicture),

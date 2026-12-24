@@ -296,10 +296,10 @@ static void findHeaderOverlays(UIView *header, SGRHeaderInfo **outInfo, SGRStret
     HARNESS_CHECK(*outInfo && *outHero);
 }
 
-static void setAlbumLaunchFlag(NSString *key, BOOL on, BOOL notify) {
+static void setAlbumLaunchFlag(NSString *key, NSInteger value, BOOL notify) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSMutableDictionary *arguments = [[defaults volatileDomainForName:NSArgumentDomain] mutableCopy] ?: [NSMutableDictionary dictionary];
-    arguments[key] = @(on);
+    arguments[key] = @(value);
     [defaults setVolatileDomain:arguments forName:NSArgumentDomain];
     SGPrefsChanged();
     if (notify) [NSNotificationCenter.defaultCenter postNotificationName:NSUserDefaultsDidChangeNotification object:defaults];
@@ -1170,7 +1170,12 @@ static void checkTallPage(UIWindow *window, BOOL unused) {
     [window makeKeyAndVisible];
     if ([NSProcessInfo.processInfo.arguments containsObject:@"template-pages"]) {
         checkTemplatePages(window);
-        exit(0);
+        HarnessWhen(@"foreground disc", ^BOOL {
+            return scene.activationState == UISceneActivationStateForegroundActive;
+        }, ^{
+            checkDisc(window, ^{ exit(0); });
+        });
+        return;
     }
     if ([NSProcessInfo.processInfo.arguments containsObject:@"countdown"]) {
         HarnessWhen(@"foreground album", ^BOOL {

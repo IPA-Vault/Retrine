@@ -459,6 +459,7 @@ static UICollectionViewCell *mountTrack(Page p, id<UICollectionViewDataSource> r
 #import "Redesigned/Album/Album.h"
 #import "Redesigned/Album/AlbumNotes.h"
 #import "Redesigned/Kit/SGRDiscView.h"
+#import "header-style-check.h"
 #import "Redesigned/Kit/SGRDrawnCover.h"
 
 // A navigation item that counts what is written to its four appearances.
@@ -592,7 +593,7 @@ static void checkRowSettle(void) {
     NSLog(@"[harness] PASS separator on the settled row's bottom");
 }
 
-static void setAlbumLaunchFlag(NSString *key, BOOL on, BOOL notify);
+static void setAlbumLaunchFlag(NSString *key, NSInteger value, BOOL notify);
 
 static void checkOpeningPixel(Page p, BOOL hidden, BOOL moving) {
     [p.page layoutIfNeeded];
@@ -1628,6 +1629,7 @@ static void finishCheck(int status) {
 static void checkOpeningPlayback(UIWindow *window, NSURL *file, dispatch_block_t done);
 static void checkEdges(UIWindow *window);
 static void checkTemplatePages(UIWindow *window);
+static void checkDisc(UIWindow *window, dispatch_block_t done);
 #define exit(status) finishCheck(status)
 #import "tall-page-check.h"
 #undef exit
@@ -1637,6 +1639,97 @@ static UIView *fixturePart(UIView *parent, Class cls, CGRect frame, NSString *id
     part.accessibilityIdentifier = identifier;
     [parent addSubview:part];
     return part;
+}
+
+static void checkDisc(UIWindow *window, dispatch_block_t done) {
+    setAlbumLaunchFlag(SGRKeyAlbumDisc, YES, NO);
+    setAlbumLaunchFlag(SGRKeyAlbumDiscVideo, YES, NO);
+    AlbumPageFixture f = makeAlbumPageFixture(solidRedCover());
+    FixtureAlbumController *owner = [FixtureAlbumController new];
+    owner.view = f.page;
+    window.rootViewController = owner;
+    f.page.traitOverrides.displayScale = 2;
+    layoutAlbumFixture(f);
+    layoutAlbumFixture(f);
+    SGRHeaderInfo *info = nil;
+    SGRStretchHero *hero = nil;
+    findHeaderOverlays(f.header, &info, &hero);
+    [SGRAlbumField(hero) sgr_revealImmediately];
+    SGRDiscView *disc = (id)hero.content.subviews.firstObject;
+    HARNESS_CHECK([disc isKindOfClass:SGRDiscView.class] && disc.isAccessibilityElement && disc.accessibilityLabel.length);
+    CABasicAnimation *slide = (id)[disc.layer animationForKey:@"slide"];
+    if (!SGRReduceMotion()) {
+        CATransform3D start = [slide.fromValue CATransform3DValue];
+        UIView *picture = [hero valueForKey:@"picture"];
+        CGRect sleeve = [picture convertRect:picture.bounds toView:hero.content];
+        HARNESS_CHECK(slide && start.m12 && fabs(CGRectGetMidX(sleeve) - disc.center.x - start.m41) < 0.5);
+        HARNESS_CHECK(disc.subviews.lastObject.motionEffects.count);
+    }
+    [disc.layer removeAnimationForKey:@"slide"];
+    f.cover.image = solidLightCover();
+    layoutAlbumFixture(f);
+    HARNESS_CHECK(![disc.layer animationForKey:@"slide"] && CATransform3DIsIdentity(disc.layer.transform));
+    HARNESS_CHECK(fabs(SGRDiscTurn(CGPointMake(100, 0), CGPointMake(0, 100)) - M_PI_2) < 0.001);
+    HARNESS_CHECK(SGRDiscAngularVelocity(CGPointMake(0, 100), CGPointMake(200, 0), 100) == -2);
+    HARNESS_CHECK(SGRDiscAngularVelocity(CGPointZero, CGPointMake(200, 0), 100) == 0);
+    NSURL *directory = SGDataRoot(NSCachesDirectory);
+    HARNESS_CHECK([NSFileManager.defaultManager createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:nil]);
+    NSURL *file = writeBandedMovie([directory URLByAppendingPathComponent:@"disc.mp4"],
+                                    96, 128, CGAffineTransformIdentity, NO);
+    UIImage *print = disc.artwork;
+    disc.artwork = nil;
+    [hero showMotion:file];
+    SGRHeaderClip *clip = [hero valueForKey:@"clip"];
+    HARNESS_CHECK(clip && ![clip valueForKey:@"player"]);
+    disc.artwork = print;
+    [hero setNeedsLayout];
+    [hero layoutIfNeeded];
+    HarnessWhen(@"animated disc ready", ^BOOL {
+        return clip.layer.opacity == 1 && ((AVPlayer *)[clip valueForKey:@"player"]).rate > 0;
+    }, ^{
+        layoutAlbumFixture(f);
+        AVPlayer *player = [clip valueForKey:@"player"];
+        HARNESS_CHECK(!hero.dissolves && clip.layer.superlayer == disc.printLayer && !disc.hidden &&
+                      !clip.layer.hidden && disc.printLayer.mask && CGRectEqualToRect(clip.layer.frame, disc.bounds));
+        HARNESS_CHECK([disc accessibilityActivate]);
+        HarnessWhen(@"disc viewer appeared", ^BOOL {
+            return [owner.presentedViewController isKindOfClass:SGRDiscViewer.class] && ((SGRDiscViewer *)owner.presentedViewController).visible;
+        }, ^{
+            SGRDiscViewer *viewer = (id)owner.presentedViewController;
+            HARNESS_CHECK(viewer.disc.bounds.size.width > disc.bounds.size.width && clip.layer.superlayer == viewer.disc.printLayer);
+            HARNESS_CHECK([clip valueForKey:@"player"] == player && !disc.subviews.lastObject.motionEffects.count);
+            HARNESS_CHECK([viewer accessibilityPerformEscape]);
+            HarnessWhen(@"disc viewer dismissed", ^BOOL { return !owner.presentedViewController; }, ^{
+                HARNESS_CHECK(disc.alpha == 1 && clip.layer.superlayer == disc.printLayer);
+                setAlbumLaunchFlag(SGRKeyAlbumDiscPrint, 3, NO);
+                layoutAlbumFixture(f);
+                HARNESS_CHECK(!disc.hidden && disc.print == SGRDiscNone);
+                CGRect slot = [disc convertRect:disc.bounds toView:f.scroll];
+                f.scroll.contentOffset = CGPointMake(0, CGRectGetMaxY(slot) + 1);
+                HARNESS_CHECK(!CGRectIntersectsRect(slot, f.scroll.bounds) &&
+                              CGRectIntersectsRect([hero convertRect:hero.bounds toView:f.scroll], f.scroll.bounds));
+                for (int pass = 0; pass < 3; pass++) {
+                    [hero setNeedsLayout];
+                    [hero layoutIfNeeded];
+                    HARNESS_CHECK(disc.hidden && ![clip valueForKey:@"player"]);
+                }
+                f.scroll.contentOffset = CGPointZero;
+                AVPlayer *resumed = [clip valueForKey:@"player"];
+                HARNESS_CHECK(resumed);
+                [hero setNeedsLayout];
+                [hero layoutIfNeeded];
+                HARNESS_CHECK(resumed == [clip valueForKey:@"player"]);
+                NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+                [center postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+                HARNESS_CHECK(![clip valueForKey:@"player"] && !disc.subviews.lastObject.motionEffects.count);
+                [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
+                HARNESS_CHECK(![disc.layer animationForKey:@"slide"] && [clip valueForKey:@"player"]);
+                [f.page removeFromSuperview];
+                HARNESS_CHECK(![clip valueForKey:@"player"] && !disc.subviews.lastObject.motionEffects.count);
+                done();
+            });
+        });
+    });
 }
 
 static void checkTemplatePages(UIWindow *window) {
@@ -1656,6 +1749,28 @@ static void checkTemplatePages(UIWindow *window) {
     HARNESS_CHECK(!hero.dissolves && !renderOf(hero) && CGRectGetMaxX(disc.frame) > 330 && CGRectGetMaxX(disc.frame) <= 374);
     f.cover.image = solidLightCover();
     HARNESS_CHECK(disc.artwork == f.cover.image);
+    f.title.text = [@"Title" stringByPaddingToLength:160 withString:@" and more" startingAtIndex:0];
+    f.artHeight.constant = 114;
+    info.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryAccessibilityExtraExtraExtraLarge;
+    [info updateTraitsIfNeeded];
+    setAlbumLaunchFlag(SGRKeyAlbumHeaderStyle, 1, NO);
+    layoutAlbumFixture(f); layoutAlbumFixture(f);
+    UIView *picture = [hero valueForKey:@"picture"];
+    UIView *holder = [hero valueForKey:@"extension"] ?: picture;
+    HARNESS_CHECK(!disc.superview && !hero.dissolves && holder.bounds.size.width > 0 &&
+                  holder.layer.cornerRadius == holder.bounds.size.width / 2);
+    checkStyledHeader(info, holder);
+    setAlbumLaunchFlag(SGRKeyAlbumHeaderStyle, 2, NO);
+    for (NSNumber *rtl in @[@NO, @YES]) {
+        f.page.semanticContentAttribute = rtl.boolValue ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+        layoutAlbumFixture(f);
+        checkStyledHeader(info, holder);
+        CGRect art = [holder convertRect:holder.bounds toView:info];
+        UIView *name = [info valueForKey:@"title"];
+        if (!(rtl.boolValue ? CGRectGetMinX(art) > CGRectGetMaxX(name.frame) : CGRectGetMaxX(art) < CGRectGetMinX(name.frame)))
+            HARNESS_FAIL(@"Beside RTL %@: artwork %@, title %@", rtl, NSStringFromCGRect(art), NSStringFromCGRect(name.frame));
+    }
+    setAlbumLaunchFlag(SGRKeyAlbumHeaderStyle, 0, NO);
     setAlbumLaunchFlag(SGRKeyAlbumDisc, NO, YES);
     layoutAlbumFixture(f); layoutAlbumFixture(f);
     HARNESS_CHECK(!disc.superview && hero.dissolves);
@@ -1969,6 +2084,7 @@ __attribute__((constructor(101))) static void harnessDefaults(void) {
     [NSUserDefaults.standardUserDefaults setBool:YES forKey:@"spotifyglass.redesign"];
     [NSUserDefaults.standardUserDefaults setInteger:SGRAlbumNotesOff forKey:SGRKeyAlbumNotesPlace];
 #if !SGR_COVER_BASELINE
+    setAlbumLaunchFlag(SGRKeyAlbumHeaderStyle, 0, NO);
     if ([NSProcessInfo.processInfo.arguments containsObject:@"countdown"])
         setAlbumLaunchFlag(SGRKeyAlbumTrackNumbers, YES, NO);
 #endif

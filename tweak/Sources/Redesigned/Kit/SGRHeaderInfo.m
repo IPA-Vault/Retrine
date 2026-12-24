@@ -339,7 +339,8 @@ static UIView *fullBleedBehind(UIView *info) {
     __weak UIView *_clipHero;
     BOOL _coversStatusBar;
     CGFloat _collapsed;
-    BOOL _beside, _besideFonts;
+    BOOL _beside, _besideFonts, _coverRTL;
+    CGRect _leadingArt;
     BOOL _themed;
     // Laid out once at a size: until then every pass runs outside any animation (-layoutSubviews).
     BOOL _laidOut;
@@ -511,6 +512,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
                       more:(UIView *)more download:(UIView *)download
                    refresh:(dispatch_block_t)refresh {
     _besideRefresh = [refresh copy];
+    _coverRTL = direction == UIUserInterfaceLayoutDirectionRightToLeft;
     if (!_besideDefaultsObserver) {
         __weak SGRHeaderInfo *weakSelf = self;
         __block BOOL enabled = SGEnabled(SGRKeyCoverBeside);
@@ -573,7 +575,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
     _besideDownload = beside ? download : nil;
     CGRect cover = CGRectZero;
     if (beside) {
-        BOOL rtl = direction == UIUserInterfaceLayoutDirectionRightToLeft;
+        BOOL rtl = _coverRTL;
         self.semanticContentAttribute = rtl ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
         CGFloat top = CGRectGetMinY(available) + (available.size.height - side) / 2;
         cover = CGRectMake(rtl ? CGRectGetMaxX(available) - side : CGRectGetMinX(available), top, side, side);
@@ -1180,7 +1182,27 @@ BOOL SGRCoverBesideEligible(UIView *space) {
 }
 
 - (CGFloat)sgr_textWidth:(CGFloat)width {
-    return _beside ? MAX(0, width) : SGRHeaderTextWidth(width);
+    if (_beside) return MAX(0, width);
+    CGFloat leading = CGRectIsEmpty(_leadingArt) ? 0 : _leadingArt.size.width + kRowSpacing;
+    return MAX(0, SGRHeaderTextWidth(width) - leading);
+}
+
+- (CGRect)sgr_styleCover:(SGRPageStyle)style top:(CGFloat)top {
+    _leadingArt = CGRectZero;
+    if (!style || _beside) return CGRectZero;
+    CGSize size = self.bounds.size;
+    CGFloat width = SGRHeaderTextWidth(size.width);
+    CGFloat bottom = size.height - SGRHeaderInfoBottom - [self sgr_heightFromRow:width] - kRowAbove;
+    if (style == SGRPageRound) {
+        bottom -= [self sgr_textAboveRow:width];
+        CGFloat side = MAX(0, MIN(width * 0.75, bottom - top));
+        return CGRectMake((size.width - side) / 2, bottom - side, side, side);
+    }
+    CGFloat available = MAX(0, bottom - top);
+    CGFloat side = MIN(width * 0.42, available);
+    CGFloat inset = insetOf(size.width);
+    _leadingArt = CGRectMake(_coverRTL ? size.width - inset - side : inset, top + (available - side) / 2, side, side);
+    return _leadingArt;
 }
 
 - (SGRHeaderPlacement)stackedPlacementForSize:(CGSize)size pinnedTop:(CGFloat)pinnedTop {
@@ -1245,12 +1267,15 @@ BOOL SGRCoverBesideEligible(UIView *space) {
 - (void)sgr_layout {
     CGFloat width = self.bounds.size.width, inset = _beside ? 0 : insetOf(width), text = [self sgr_textWidth:width];
     [self sgr_presentLogo:[self sgr_logoAt:text] animated:NO];
-    BOOL rtl = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+    BOOL paired = !_beside && !CGRectIsEmpty(_leadingArt);
+    BOOL rtl = paired ? _coverRTL : self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
     NSTextAlignment leading = rtl ? NSTextAlignmentRight : NSTextAlignmentLeft;
     // Only the column beside the cover is laid out from the leading edge; stacked, the artist's large name is centred too.
-    BOOL atLeading = _beside;
+    BOOL atLeading = _beside || paired;
+    if (paired && !rtl) inset += _leadingArt.size.width + kRowSpacing;
     CGFloat y = _beside ? round((self.bounds.size.height - [self contentHeightForWidth:width]) / 2)
                         : [self stackedPlacementForSize:self.bounds.size pinnedTop:_pinnedTop].titleTop;
+    if (paired) y = round(CGRectGetMidY(_leadingArt) - ([self sgr_textAboveRow:text] - kRowAbove) / 2);
     _contentTop = y;
     // No name, no picture: it belongs to the line.
     _picture.hidden = !_picture.image || _creator.hidden;
@@ -1287,6 +1312,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
             label.frame = CGRectMake(rtl ? x : x + picture, y, named, height);
         }
         CGRect visible = CGRectMake((width - size.width) / 2, y, size.width, height);
+        if (paired) visible.origin.x = rtl ? inset + text - size.width : inset;
         if (label == _title && _showingLogo) {
             CGFloat x = atLeading ? (rtl ? inset + text - size.width : inset) : round((width - size.width) / 2);
             _logo.frame = CGRectMake(x, y, size.width, height);
@@ -1305,6 +1331,12 @@ BOOL SGRCoverBesideEligible(UIView *space) {
         previous = label;
     }
     if (previous) y += kRowAbove;
+
+    if (paired) {
+        inset = insetOf(width);
+        text = SGRHeaderTextWidth(width);
+        y = self.bounds.size.height - SGRHeaderInfoBottom - [self sgr_heightFromRow:text];
+    }
 
     // Play on the middle of the page, the other two hung off its sides, so it holds its place whether both
     // are there or not.

@@ -27,6 +27,7 @@
 // Read at launch, each on until switched off (PlaylistSettings.m). PlaylistHeader.x: a tap on the header's
 // picture opens the cover full screen (Kit/SGRCoverViewer.h).
 #define SGRKeyPlaylistCoverViewer @"spotifyglass.redesign.playlist.coverViewer"
+#define SGRKeyPlaylistHeaderStyle @"spotifyglass.redesign.playlist.headerStyle"
 #define SGRKeyGlassAddButtons @"spotifyglass.redesign.playlist.glassAddButtons"
 #define SGRKeyPlaylistMotion @"spotifyglass.redesign.playlist.motion"
 #define SGRKeyPlaylistCreatorLine @"spotifyglass.redesign.playlist.creatorLine"
@@ -83,7 +84,7 @@ void SGRPlaylistBindFind(UIScrollView *list, UIView *field);
 
 static inline CGFloat SGRPlaylistSquareSide(CGFloat width) { return MIN(width - 160, 287); }
 BOOL SGRPlaylistModelIsLiked(id model);
-BOOL SGRPlaylistModelHasDrawnCover(id model);
+BOOL SGRPlaylistModelIsLocalFiles(id model);
 BOOL SGRPlaylistLikedFit(id controller, UIView *layout, CGFloat bar);
 UIImage *SGRPlaylistDrawnCover(id model, UIView *layout);
 UIImage *SGRLikedSongsCover(NSInteger style);

@@ -82,6 +82,7 @@ static void checkCollapsingCover(void) {
 
 #ifdef SGR_PLAYLIST_DETAIL
 #import "../album/detail-style-check.h"
+#import "../album/header-style-check.h"
 static void checkShuffle(SGRHeaderInfo *info, BOOL rtl) {
     info.semanticContentAttribute = rtl ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
     UIButton *button = [UIButton new];
@@ -260,11 +261,11 @@ static void checkDescriptionHit(SGRPlaylistHeaderInfo *info, UIView *button) {
 }
 @end
 
-@interface FreeTierPlaylistFixture : _TtC35ListUXPlatform_FreeTierPlaylistImpl17FTPViewController
+@interface FreeTierPlaylistFixtureFTPViewController : _TtC35ListUXPlatform_FreeTierPlaylistImpl17FTPViewController
 @property(nonatomic, copy) NSString *playlistName;
 @property(nonatomic, strong) NSString *playlistDescription;
 @end
-@implementation FreeTierPlaylistFixture
+@implementation FreeTierPlaylistFixtureFTPViewController
 - (BOOL)isOwnedBySelf { return NO; }
 - (id)headerController { return self; }
 - (id)defaultHeaderViewModel { return self; }
@@ -301,11 +302,19 @@ static void checkDescriptionHit(SGRPlaylistHeaderInfo *info, UIView *button) {
 
 static void checkPlaylistCard(void) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSDictionary *arguments = [defaults volatileDomainForName:NSArgumentDomain];
+    void (^style)(NSInteger) = ^(NSInteger value) {
+        NSMutableDictionary *domain = [arguments mutableCopy];
+        domain[SGRKeyPlaylistHeaderStyle] = @(value);
+        [defaults setVolatileDomain:domain forName:NSArgumentDomain];
+        SGPrefsChanged();
+    };
+    style(0);
     NSArray<NSString *> *keys = @[SGRKeyPlaylistFullCover, SGRKeyAlbumFullCover, SGRKeyFullCoverMigrated];
     NSMutableDictionary *previous = [NSMutableDictionary dictionary];
     for (NSString *key in keys) previous[key] = [defaults objectForKey:key];
     BOOL creator = sg_creatorLine, description = sg_description;
-    FreeTierPlaylistFixture *page = [FreeTierPlaylistFixture new];
+    FreeTierPlaylistFixtureFTPViewController *page = [FreeTierPlaylistFixtureFTPViewController new];
     page.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 390, 844)];
     page.view.traitOverrides.displayScale = 3;
     UIView *background = [[UIView alloc] initWithFrame:page.view.bounds];
@@ -315,6 +324,7 @@ static void checkPlaylistCard(void) {
     [background addSubview:plane];
     FixtureHeaderContentLayout *layout = [[FixtureHeaderContentLayout alloc] initWithFrame:page.view.bounds];
     [page.view addSubview:layout];
+    HARNESS_CHECK(SGRPlaylistPageOf(layout) == page.view);
     CGRect native = CGRectMake(76, 188, 238, 238);
     UIView *cover = [[UIView alloc] initWithFrame:native];
     cover.accessibilityIdentifier = @"Components.Header.UI.ArtworkImage";
@@ -348,6 +358,7 @@ static void checkPlaylistCard(void) {
     SGSetEnabled(SGRKeyPlaylistFullCover, YES);
     [layout settle];
     SGRPlaylistHeaderInfo *info = (id)block.subviews.lastObject;
+    HARNESS_CHECK([info isKindOfClass:SGRPlaylistHeaderInfo.class]);
     [info layoutIfNeeded];
     UILabel *title = [info valueForKey:@"title"];
     SGRPlaylistHero *hero = (id)plane.subviews.firstObject;
@@ -422,6 +433,35 @@ static void checkPlaylistCard(void) {
     HARNESS_CHECK(!hero.squareOnly && cover.layer.hidden && CGRectEqualToRect(cover.frame, native) && CGRectGetMaxY(hero.frame) == y + 56);
     HARNESS_CHECK(CGRectEqualToRect([image.layer convertRect:image.bounds toLayer:layout.layer], native));
     HARNESS_CHECK(CGPathEqualToPath(cover.layer.shadowPath, shadow.CGPath));
+    NSString *shortName = page.playlistName;
+    page.playlistName = [@"A long playlist" stringByPaddingToLength:180 withString:@" with many words" startingAtIndex:0];
+    info.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryAccessibilityExtraExtraExtraLarge;
+    [info updateTraitsIfNeeded];
+    layout.frame = CGRectMake(0, 0, 390, 340);
+    style(1);
+    [layout settle];
+    [hero layoutIfNeeded];
+    checkStyledHeader(info, hero);
+    UIView *surface = [hero valueForKey:@"surface"];
+    HARNESS_CHECK(!hero.layer.mask && surface.clipsToBounds && hero.layer.shadowOpacity > 0 &&
+                  surface.layer.cornerRadius == hero.bounds.size.width / 2 && CGRectGetMidX(hero.frame) == 195);
+    HARNESS_CHECK(CGRectGetMaxY(hero.frame) < CGRectGetMinY(title.frame));
+    style(2);
+    for (NSNumber *rtl in @[@NO, @YES]) {
+        page.view.semanticContentAttribute = rtl.boolValue ? UISemanticContentAttributeForceRightToLeft : UISemanticContentAttributeForceLeftToRight;
+        [layout settle];
+        checkStyledHeader(info, hero);
+        CGRect art = [hero convertRect:hero.bounds toView:info];
+        if (!(rtl.boolValue ? CGRectGetMaxX(title.frame) < CGRectGetMinX(art) : CGRectGetMinX(title.frame) > CGRectGetMaxX(art)))
+            HARNESS_FAIL(@"Beside RTL %@: artwork %@, title %@", rtl, NSStringFromCGRect(art), NSStringFromCGRect(title.frame));
+    }
+    page.view.semanticContentAttribute = UISemanticContentAttributeUnspecified;
+    [info.traitOverrides removeTrait:UITraitPreferredContentSizeCategory.class];
+    [info updateTraitsIfNeeded];
+    layout.frame = page.view.bounds;
+    page.playlistName = shortName;
+    style(0);
+    [layout settle];
     [hero sgr_loadClip];
     HARNESS_CHECK(!cover.layer.hidden && CGRectEqualToRect([image.layer convertRect:image.bounds toLayer:layout.layer], fitted));
 
@@ -455,6 +495,7 @@ static void checkPlaylistCard(void) {
     HARNESS_CHECK(CGRectIsEmpty([image.layer convertRect:image.bounds toLayer:layout.layer]) && CGRectGetMaxY(info.frame) <= 136);
     sg_creatorLine = creator;
     sg_description = description;
+    [defaults setVolatileDomain:arguments forName:NSArgumentDomain];
     for (NSString *key in keys) {
         if (previous[key]) [defaults setObject:previous[key] forKey:key];
         else [defaults removeObjectForKey:key];

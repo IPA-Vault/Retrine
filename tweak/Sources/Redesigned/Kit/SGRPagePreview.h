@@ -32,6 +32,7 @@
 //
 // Threading: main thread only.
 #import <UIKit/UIKit.h>
+#import "SGRPageStyle.h"
 
 @class SGModSection;
 @class SGRPagePreview;
@@ -112,6 +113,8 @@ extern const CGFloat SGRPreviewTitleTop, SGRPreviewTitleRowHeight, SGRPreviewTit
 // Info) and `trailing`, in that order right to left too, as the real header keeps it. A glass badge of `badge` sits over
 // the artwork's lower leading corner, hidden until its alpha is set.
 @interface SGRPreviewHeader : NSObject
+@property (nonatomic) SGRPageStyle pageStyle;
+@property (nonatomic) BOOL badgeOnDisc;
 @property (nonatomic, weak, readonly) UIView *part;
 @property (nonatomic, readonly) UIView *badge;
 // The cover the artwork is drawn in, and the page's field and the artwork's dissolve take their color from.
