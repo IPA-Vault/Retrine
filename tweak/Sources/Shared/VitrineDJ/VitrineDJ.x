@@ -1089,9 +1089,10 @@ static SGDJNow *nowOf(SPTPlayerState *state) {
 
 // Whether the session is a DJ's, by which Spotify's DJ screen shows itself. Spotify reads it from the context's metadata
 // (lexicon_set_type, your_dj), which the core writes anew when it restores a session, so it cannot be set there.
+// Ours is asked first: Logos drops, without a word, whatever follows a bare %orig on its line.
 %hook SPTPlayerState
 - (BOOL)isEndless {
-    return %orig || isOurs(self);
+    return isOurs(self) || %orig;
 }
 %end
 
