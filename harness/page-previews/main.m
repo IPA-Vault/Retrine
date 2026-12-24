@@ -32,6 +32,8 @@
 #import "Redesigned/Album/Album.h"
 #import "Redesigned/Album/AlbumNotes.h"
 #import "Redesigned/Artist/Artist.h"
+#import "Redesigned/Artist/ArtistLogoEffect.h"
+#import "Redesigned/Artist/ArtistPhotoShape.h"
 
 static NSString *outDir;
 static UIWindow *window;
@@ -521,6 +523,10 @@ static void runMirrors(void) {
     runMirror(@"album-disc", ^UIViewController *{ return SGRAlbumSettingsPage(); }, ^{ SGSetEnabled(SGRKeyAlbumDisc, YES); });
     runMirror(@"album-menu", ^UIViewController *{ return SGRAlbumSettingsPage(); }, ^{ SGSetInt(SGRKeyAlbumPlayCountsPlace, SGRAlbumPlayCountsInMenu); });
     runMirror(@"artist", ^UIViewController *{ return SGRArtistSettingsPage(); }, nil);
+    runMirror(@"artist-circle", ^UIViewController *{ return SGRArtistSettingsPage(); }, ^{
+        SGSetInt(SGRKeyArtistPhotoStyle, SGRArtistPhotoCircle);
+        SGSetInt(SGRKeyArtistLogoEffect, SGRLogoEffectChrome);
+    });
     if (!rtlRun) {
         if (![layouts writeToFile:layoutsPath() atomically:YES]) HARNESS_FAIL(@"could not write %@", layoutsPath());
         printf("noted the left to right layouts for the mirror check\n");

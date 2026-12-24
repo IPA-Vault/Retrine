@@ -74,6 +74,9 @@ typedef NS_ENUM(NSUInteger, SGRPreviewTab) {
 @property (nonatomic, copy) id<NSObject> (^state)(void);
 // Draws what `state` read on `card`, inside the change's animation; the parts are laid out again after it.
 @property (nonatomic, copy) void (^apply)(SGRPagePreview *card, id state);
+// After the card has laid its page out, left its window or been scrolled with the settings page: any part of it may have
+// come into sight or gone out of it.
+@property (nonatomic, copy) dispatch_block_t moved;
 @end
 
 // What a mock is drawn with. The placeholder art comes in a few colors, picked by index (wrapping round).
@@ -123,6 +126,11 @@ extern const CGFloat SGRPreviewTitleTop, SGRPreviewTitleRowHeight, SGRPreviewTit
 @property (nonatomic) BOOL showsLogo;
 // Defaults YES for existing callers (including the artist). NO draws the static square Card cover.
 @property (nonatomic) BOOL fullCover;
+// Another shape for that cover (the artist's Portrait and Circle): its width over its height, 1 until set, and its corner
+// radius as a share of its width, the card's own while 0.
+@property (nonatomic) CGFloat coverAspect, coverRounding;
+// The wordmark `showsLogo` shows, for a page that draws it another way.
+@property (nonatomic, readonly) UIImageView *logoView;
 @property (nonatomic, strong) UIView *disc;
 // Only playlist previews have a face beside the creator and a description below the controls.
 - (void)setCreatorLine:(BOOL)line picture:(BOOL)picture description:(BOOL)description;

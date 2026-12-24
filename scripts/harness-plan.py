@@ -165,6 +165,8 @@ HARNESSES = [
      "run": "bash harness/artist-profile/check.sh"},
     {"name": "Artist photo", "dir": "artist-artwork", "theos": True,
      "run": "sh harness/artist-artwork/photo-check.sh"},
+    {"name": "Artist logo effects", "dir": "artist-logo", "theos": True,
+     "run": "bash harness/artist-logo/effect-check.sh"},
     {"name": "Artist cut-out Play", "dir": "artist",
      "run": "bash harness/artist/cutout-check.sh"},
     {"name": "Album credits", "dir": "album-credits",

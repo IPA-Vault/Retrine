@@ -93,6 +93,13 @@ typedef struct { CGFloat titleTop, playTop; } SGRHeaderPlacement;
 // draws the title again.
 - (void)showTitleImage:(UIImage *)image;
 - (void)showTitleImage:(UIImage *)image trimRect:(CGRect)rect adjustments:(SGArtistLogoAdjustments)a;
+// After a pass that drew or placed the picture in the title's place: the view it is cut to, and the picture in it, with
+// no image once it has gone. The artist's logo effect draws over it from here (Artist/ArtistLogoEffectHost.m).
+@property (nonatomic, copy) void (^titleImagePlaced)(UIView *room, UIImageView *picture);
+// After each pass of the cut under the page's bar (-clipUnderTopBarFollowing:onPage:hero:), and whether that cut has taken
+// all of `rect`, in the header's coordinates.
+@property (nonatomic, copy) dispatch_block_t barCutMoved;
+- (BOOL)barCutsAway:(CGRect)rect;
 @property (nonatomic, copy) dispatch_block_t chooseLogo;
 @property (nonatomic, copy) dispatch_block_t titleGeometryChanged;
 @property (nonatomic, copy) dispatch_block_t titleOwnerMoved;

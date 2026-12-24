@@ -225,7 +225,7 @@ static void mirrorSubviews(UIView *root) {
 
 @interface SGRPagePreview ()
 // The page tells the card as it scrolls: a change noted while out of sight is drawn once it is back in sight.
-- (void)drawIfStaleInSight;
+- (void)scrolled;
 @end
 
 @implementation SGRPagePreview {
@@ -412,6 +412,7 @@ static void orient(SGRPreviewPart *part, BOOL rtl) {
     ((CAGradientLayer *)_fade.layer).locations = @[@0, @(fade / fadeHeight)];
     [names addObjectsFromArray:overlayNames];
     self.accessibilityValue = SGRPreviewList(names);
+    if (_moved) _moved();
 }
 
 // From the top of the page, or following the change: the topmost part that came or went, or that `apply` revealed.
@@ -455,7 +456,8 @@ static void orient(SGRPreviewPart *part, BOOL rtl) {
     [self draw:state animated:YES fromTop:NO];
 }
 
-- (void)drawIfStaleInSight {
+- (void)scrolled {
+    if (_moved) _moved();
     if (!_stale || !self.window || ![self inSight]) return;
     _stale = NO;
     id state = self.state();
@@ -467,6 +469,7 @@ static void orient(SGRPreviewPart *part, BOOL rtl) {
     if (!self.window) {
         if (_observer) [NSNotificationCenter.defaultCenter removeObserver:_observer];
         _observer = nil;
+        if (_moved) _moved();
         return;
     }
     _stale = NO;
@@ -580,6 +583,10 @@ static const CGFloat kLogoHeightInBars = 3, kLogoDetailGap = 4;
     self.artwork.image = SGRPreviewArt(cover);
 }
 
+- (UIImageView *)logoView {
+    return (UIImageView *)self.logo;
+}
+
 - (void)setShowsLogo:(BOOL)showsLogo {
     _showsLogo = showsLogo;
     self.logo.alpha = showsLogo;
@@ -597,6 +604,7 @@ SGRPreviewHeader *SGRPreviewAddHeader(SGRPagePreview *card, NSUInteger cover, NS
                                       NSString *trailingSymbol) {
     SGRPreviewHeader *header = [SGRPreviewHeader new];
     header.fullCover = YES;
+    header.coverAspect = 1;
     UIImageView *artwork = SGRPreviewCover(cover);
     artwork.accessibilityIdentifier = @"retrine.preview.header.artwork";
     UIView *dissolve = SGRPreviewGradient(@[], CGPointMake(0.5, 0), CGPointMake(0.5, 1));
@@ -616,17 +624,25 @@ SGRPreviewHeader *SGRPreviewAddHeader(SGRPagePreview *card, NSUInteger cover, NS
     UIImageView *playGlyph = SGRPreviewAddSymbol(play, @"play.fill", UIColor.blackColor);
     UIView *part = [card addPartWithLayout:^CGFloat(UIView *view, CGFloat width, CGFloat unit) {
         CGFloat artworkHeight = round(kArtworkHeight * unit);
-        CGFloat coverSide = MIN(artworkHeight, width - 2 * SGRPagePreviewMargin);
+        CGFloat coverSide = MIN(artworkHeight, width - 2 * SGRPagePreviewMargin), coverTop = 0;
         BOOL beside = header.pageStyle == SGRPageBeside;
         if (beside) coverSide = MIN(coverSide, width * 0.38);
+        if (header.coverRounding) {
+            // Clear of the card's top edge and of the logo, which is taller than the title bar it is centered on.
+            coverTop = kTextGap * unit;
+            CGFloat logoRise = header.showsLogo ? kTitleBar * (kLogoHeightInBars - 1) / 2 * unit : 0;
+            coverSide = MIN(coverSide, artworkHeight - coverTop - logoRise - kTextGap * unit);
+        }
         artwork.frame = header.fullCover ? CGRectMake(0, 0, width, artworkHeight)
-            : CGRectMake((width - coverSide) / 2, 0, coverSide, coverSide);
+            : CGRectMake((width - coverSide * header.coverAspect) / 2, coverTop, coverSide * header.coverAspect, coverSide);
         if (header.disc && !header.disc.hidden) {
             if (header.disc.superview != view) [view insertSubview:header.disc belowSubview:artwork];
             artwork.frame = SGRDiscPair(header.disc, artwork.frame, width, SGRPagePreviewMargin, NO);
         }
         if (beside) artwork.frame = CGRectMake(SGRPagePreviewMargin, 0, coverSide, coverSide);
-        artwork.layer.cornerRadius = header.pageStyle == SGRPageRound ? coverSide / 2 : header.fullCover ? 0 : 8 * unit;
+        artwork.layer.cornerRadius = header.pageStyle == SGRPageRound ? coverSide / 2 : header.fullCover ? 0
+            : header.coverRounding ? artwork.bounds.size.width * header.coverRounding : 8 * unit;
+        artwork.layer.cornerCurve = header.pageStyle == SGRPageRound || header.coverRounding >= 0.5 ? kCACornerCurveCircular : kCACornerCurveContinuous;
         dissolve.alpha = header.fullCover;
         dissolve.frame = CGRectMake(0, artworkHeight * kDissolveFrom, width, artworkHeight * (1 - kDissolveFrom) + 1);
         CGFloat badgeSide = kBadge * unit;
@@ -953,7 +969,7 @@ UIView *SGRPreviewAddShelf(SGRPagePreview *card, NSString *headingText, NSUInteg
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
-    [_card drawIfStaleInSight];
+    [_card scrolled];
 }
 
 - (void)pickCard {

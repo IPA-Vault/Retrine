@@ -403,6 +403,7 @@ static UIView *fullBleedBehind(UIView *info) {
     if (![_logoPixels.tintColor isEqual:ink]) _logoPixels.tintColor = ink;
     if (_logoPixels.image.renderingMode != mode || _logoPixels.image.CGImage != _titleImage.CGImage)
         _logoPixels.image = [_titleImage imageWithRenderingMode:mode];
+    if (_titleImagePlaced) _titleImagePlaced(_logo, _logoPixels);
 }
 
 - (void)sgr_refreshTheme {
@@ -717,6 +718,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
         if (self->_showingLogo) return;
         if (!self->_titleImage) self->_logoPixels.image = nil;
         self->_logo.hidden = YES;
+        if (self->_titleImagePlaced) self->_titleImagePlaced(self->_logo, self->_logoPixels);
     };
     if (!self.window || !UIView.areAnimationsEnabled || !animated) {
         fade();
@@ -1158,6 +1160,11 @@ BOOL SGRCoverBesideEligible(UIView *space) {
         if (!mask) self.layer.mask = _barClip;
     }
     [CATransaction commit];
+    if (_barCutMoved) _barCutMoved();
+}
+
+- (BOOL)barCutsAway:(CGRect)rect {
+    return _barClip && self.layer.mask == _barClip && CGRectGetMaxY(rect) <= CGRectGetMinY(_barClip.frame);
 }
 
 - (CGFloat)sgr_textAboveRow:(CGFloat)text {
@@ -1318,6 +1325,7 @@ BOOL SGRCoverBesideEligible(UIView *space) {
             _logo.frame = CGRectMake(x, y, size.width, height);
             LogoLayout logo = logoLayout(_titleImage.size, _ink, _adjustments, text);
             _logoPixels.frame = logo.pixels;
+            if (_titleImagePlaced) _titleImagePlaced(_logo, _logoPixels);
             _logo.accessibilityLabel = _title.text;
             visible = [_logo convertRect:logo.visible toView:self];
         }
