@@ -504,6 +504,8 @@
 "album.countdown.released" = "발매됨";
 "settings.album.cover.header" = "커버";
 "settings.album.cover_layout" = "커버 레이아웃";
+"settings.album.disc.title" = "CD 커버";
+"settings.album.disc.subtitle" = "정사각형 커버 뒤에서 같은 그림의 디스크가 미끄러져 나옵니다. 애니메이션 커버는 그대로 상단을 채워요";
 "settings.album.cover_viewer.cover" = "앨범 커버";
 "settings.album.download_menu" = "다운로드 버튼을 ⋯ 메뉴로 이동";
 "settings.album.cover_choice.action" = "커버 선택";
@@ -1629,6 +1631,8 @@
 "settings.library.compact.note" = "폴더에서는 필터 칩이 유지됩니다. 메뉴가 Spotify 컨트롤에 액세스할 수 없을 때마다 칩이 계속 표시됩니다.";
 "settings.library.compact.subtitle" = "제목 아래의 필터 칩을 숨깁니다. 제목 옆 메뉴에서 Spotify 기본 컨트롤을 통해 정렬, 목록 및 그리드 전환, 필터 해제를 할 수 있습니다.";
 "settings.library.compact.title" = "컴팩트 라이브러리";
+"settings.library.glass_add.title" = "유리 추가 버튼";
+"settings.library.glass_add.subtitle" = "플레이리스트의 곡 추가와 로컬 파일의 가져오기 버튼을 Liquid Glass로 표시해요";
 "settings.library.menu.a11y" = "정렬 및 보기";
 "settings.library.menu.change_view" = "보기 변경";
 "settings.library.menu.clear_filter" = "필터 지우기";
@@ -1647,6 +1651,16 @@
 "settings.library.liked.light" = "하늘색";
 "settings.library.liked.cobalt" = "코발트 블루";
 "settings.library.liked.navy" = "네이비";
+"settings.library.liked.sunset" = "노을";
+"settings.library.liked.ocean" = "바다";
+"settings.library.liked.forest" = "숲";
+"settings.library.liked.berry" = "베리";
+"settings.library.liked.graphite" = "흑연";
+"settings.library.liked.accent" = "강조";
+"playlist.liked.song" = "%lu곡";
+"playlist.liked.songs" = "%lu곡";
+"playlist.liked.release" = "릴리스 %lu개";
+"playlist.liked.releases" = "릴리스 %lu개";
 "settings.library.preview.a11y" = "내 라이브러리 미리보기";
 "settings.library.preview.chips" = "필터 칩";
 "settings.library.preview.menu" = "정렬 및 보기 메뉴";
@@ -3471,6 +3485,8 @@
 "settings.playlist.hide.more.title" = "더 보기";
 "settings.playlist.hide.pills.subtitle" = "첫 곡 위의 추가, 믹스, 정렬 등";
 "settings.playlist.hide.pills.title" = "큐레이션 버튼";
+"settings.playlist.glass_chips.title" = "유리 플레이리스트 칩";
+"settings.playlist.glass_chips.subtitle" = "좋아요 표시한 곡의 장르와 플레이리스트의 추가, 믹스, 수정 버튼을 Liquid Glass로 표시해요";
 "settings.playlist.hide.recommendations.subtitle" = "곡 목록 아래의 추천 곡과 새로 고침 버튼을 숨깁니다. 플레이리스트를 다시 열면 적용됩니다";
 "settings.playlist.hide.recommendations.title" = "추천 곡";
 "settings.playlist.hide.share.title" = "공유";
@@ -3635,6 +3651,11 @@
 "settings.search_tab.preview.a11y" = "검색 미리보기";
 "settings.search_tab.result_color.subtitle" = "첫 번째 결과의 아트워크로 검색 결과 페이지에 색조를 더합니다";
 "settings.search_tab.result_color.title" = "상위 결과의 색상";
+"settings.search_tab.top_card.title" = "최상위 결과 카드";
+"settings.search_tab.top_card.subtitle" = "첫 번째 검색 결과를 카드로 돋보이게 합니다";
+"settings.search_tab.completion.title" = "검색어 자동 완성";
+"settings.search_tab.completion.subtitle" = "가장 가능성 높은 검색어가 입력을 완성하고 나머지는 한 줄로 표시됩니다";
+"settings.search_tab.completion.action" = "%@(으)로 완성";
 "settings.search_tab.results.header" = "검색 결과";
 "settings.search_tab.spotify_codes.subtitle" = "Spotify 코드를 스캔하는 Spotify 카메라를 프로필 사진 옆에 표시합니다";
 "settings.search_tab.spotify_codes.title" = "Spotify 코드";

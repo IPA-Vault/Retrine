@@ -417,6 +417,10 @@
 
 "player.volume" = "Volume";
 
+"playlist.liked.release" = "%lu release";
+"playlist.liked.releases" = "%lu releases";
+"playlist.liked.song" = "%lu song";
+"playlist.liked.songs" = "%lu songs";
 "podcast.back" = "Back 15 seconds";
 
 "podcast.forward" = "Forward 15 seconds";
@@ -560,6 +564,8 @@
 "settings.album.cover_choice.unsupported" = "Choose a picture or a video.";
 "settings.album.cover_layout" = "Cover layout";
 "settings.album.cover_viewer.cover" = "Album cover";
+"settings.album.disc.subtitle" = "A square cover with a disc of it that slides out from behind; an animated cover still fills the top";
+"settings.album.disc.title" = "CD cover";
 "settings.album.download_menu" = "Move Download to the ⋯ menu";
 "settings.album.genre" = "Album genre";
 "settings.album.header" = "Header";
@@ -1882,14 +1888,22 @@
 "settings.library.compact.note" = "Folders keep their chips. Whenever the menu cannot reach Spotify's controls, the chips stay.";
 "settings.library.compact.subtitle" = "Hides the filter chips under the title. A menu beside it sorts, switches between list and grid, and clears a filter, through Spotify's own controls.";
 "settings.library.compact.title" = "Compact library";
+"settings.library.glass_add.subtitle" = "Add songs in a playlist and Import in Local Files on Liquid Glass";
+"settings.library.glass_add.title" = "Glass add buttons";
+"settings.library.liked.accent" = "Accent";
+"settings.library.liked.berry" = "Berry";
 "settings.library.liked.cobalt" = "Cobalt";
 "settings.library.liked.default" = "Default";
+"settings.library.liked.forest" = "Forest";
+"settings.library.liked.graphite" = "Graphite";
 "settings.library.liked.light" = "Light Blue";
 "settings.library.liked.navy" = "Navy";
+"settings.library.liked.ocean" = "Ocean";
 "settings.library.liked.pin" = "Pin search and sort";
 "settings.library.liked.pin_hint" = "Keep the search bar at the top when scrolling through albums, EPs or an artist’s Liked Songs.";
 "settings.library.liked.pull" = "Pull down to search playlists and Liked Songs";
 "settings.library.liked.pull_hint" = "Pull down at the top of the list to search by title, artist or album.";
+"settings.library.liked.sunset" = "Sunset";
 "settings.library.liked.title" = "Liked Songs artwork";
 "settings.library.menu.a11y" = "Sort and view";
 "settings.library.menu.change_view" = "Change view";
@@ -3830,6 +3844,8 @@
 "settings.playlist.creator_picture" = "Creator picture";
 "settings.playlist.description" = "Description";
 "settings.playlist.full_screen_cover.subtitle" = "Tap the picture at the top of a playlist to zoom in or share it";
+"settings.playlist.glass_chips.subtitle" = "Liked Songs' genres and a playlist's Add, Mix and Edit on Liquid Glass";
+"settings.playlist.glass_chips.title" = "Glass playlist chips";
 "settings.playlist.header" = "Header";
 "settings.playlist.header_details" = "Playlist details";
 "settings.playlist.hide.add_to_library.title" = "Add to library";
@@ -4001,6 +4017,9 @@
 "settings.search.wireguard.keywords" = "lyrics requests Genius direct blocked sources tunnel proxy VPN";
 
 "settings.search_tab.cards.header" = "Category cards";
+"settings.search_tab.completion.action" = "Complete to %@";
+"settings.search_tab.completion.subtitle" = "The likeliest search completes what you type, the others are a row of pills";
+"settings.search_tab.completion.title" = "Search completion";
 "settings.search_tab.glass_cards.subtitle" = "Each card as Liquid Glass in its own color. Off, the cards are Spotify's own.";
 "settings.search_tab.glass_cards.title" = "Tinted glass";
 "settings.search_tab.header.header" = "Header";
@@ -4017,6 +4036,8 @@
 "settings.search_tab.spotify_codes.subtitle" = "Spotify's camera beside the avatar, to scan a Spotify Code";
 "settings.search_tab.spotify_codes.title" = "Spotify Codes";
 "settings.search_tab.title" = "Search";
+"settings.search_tab.top_card.subtitle" = "The first search result stands out as a card";
+"settings.search_tab.top_card.title" = "Top result card";
 
 "settings.signing.action.copy_bundle_id" = "Copy the bundle id";
 "settings.signing.action.read_more" = "Read more";

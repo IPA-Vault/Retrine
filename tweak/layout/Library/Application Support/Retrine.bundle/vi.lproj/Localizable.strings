@@ -400,6 +400,8 @@
 "settings.album.cover_choice.unavailable" = "Hiện không thể phát ảnh bìa động của phiên bản này.";
 "settings.album.cover_choice.unsupported" = "Hãy chọn một ảnh hoặc video.";
 "settings.album.cover_layout" = "Bố cục ảnh bìa";
+"settings.album.disc.title" = "Ảnh bìa kèm đĩa CD";
+"settings.album.disc.subtitle" = "Ảnh bìa vuông, phía sau trượt ra một chiếc đĩa in cùng hình; ảnh bìa động vẫn lấp đầy phần trên";
 "settings.album.cover_viewer.cover" = "Ảnh bìa album";
 "settings.album.download_menu" = "Chuyển nút Tải xuống vào menu ⋯";
 "settings.album.genre" = "Thể loại album";
@@ -1765,6 +1767,8 @@
 "settings.library.compact.note" = "Thư mục vẫn giữ các thẻ lọc. Bất cứ khi nào menu không điều khiển được Spotify, các thẻ lọc sẽ giữ nguyên.";
 "settings.library.compact.subtitle" = "Ẩn các thẻ lọc dưới tiêu đề. Một menu bên cạnh dùng để sắp xếp, chuyển đổi giữa danh sách và lưới, và xóa bộ lọc thông qua điều khiển gốc của Spotify.";
 "settings.library.compact.title" = "Thư viện gọn";
+"settings.library.glass_add.title" = "Nút thêm bằng kính";
+"settings.library.glass_add.subtitle" = "Thêm bài hát trong playlist và Nhập trong Tệp trên thiết bị trên Liquid Glass";
 "settings.library.menu.a11y" = "Sắp xếp và xem";
 "settings.library.menu.change_view" = "Đổi kiểu xem";
 "settings.library.menu.clear_filter" = "Xóa bộ lọc";
@@ -1783,6 +1787,16 @@
 "settings.library.liked.light" = "Xanh da trời nhạt";
 "settings.library.liked.cobalt" = "Xanh coban";
 "settings.library.liked.navy" = "Xanh hải quân";
+"settings.library.liked.sunset" = "Hoàng hôn";
+"settings.library.liked.ocean" = "Đại dương";
+"settings.library.liked.forest" = "Rừng";
+"settings.library.liked.berry" = "Quả mọng";
+"settings.library.liked.graphite" = "Than chì";
+"settings.library.liked.accent" = "Màu nhấn";
+"playlist.liked.song" = "%lu bài hát";
+"playlist.liked.songs" = "%lu bài hát";
+"playlist.liked.release" = "%lu bản phát hành";
+"playlist.liked.releases" = "%lu bản phát hành";
 "settings.library.preview.a11y" = "Xem trước Thư viện của bạn";
 "settings.library.preview.chips" = "Thẻ lọc";
 "settings.library.preview.menu" = "Menu sắp xếp và xem";
@@ -3736,6 +3750,8 @@
 "settings.playlist.hide.more.title" = "Thêm";
 "settings.playlist.hide.pills.subtitle" = "Thêm, Hòa âm, Sắp xếp và các mục khác, phía trên bài đầu tiên";
 "settings.playlist.hide.pills.title" = "Nút viên thuốc tuyển chọn";
+"settings.playlist.glass_chips.title" = "Chip playlist bằng kính";
+"settings.playlist.glass_chips.subtitle" = "Các thể loại trong Bài hát đã thích và nút Thêm, Mix, Chỉnh sửa của playlist trên Liquid Glass";
 "settings.playlist.hide.recommendations.subtitle" = "Ẩn đề xuất và nút Làm mới bên dưới danh sách bài. Mở lại playlist để áp dụng";
 "settings.playlist.hide.recommendations.title" = "Bài hát đề xuất";
 "settings.playlist.hide.share.title" = "Chia sẻ";
@@ -3904,6 +3920,11 @@
 "settings.search_tab.preview.a11y" = "Xem trước Tìm kiếm";
 "settings.search_tab.result_color.subtitle" = "Phủ màu trang kết quả theo ảnh bìa của kết quả đầu tiên";
 "settings.search_tab.result_color.title" = "Màu kết quả hàng đầu";
+"settings.search_tab.top_card.title" = "Thẻ kết quả đầu";
+"settings.search_tab.top_card.subtitle" = "Kết quả tìm kiếm đầu tiên nổi bật dưới dạng thẻ";
+"settings.search_tab.completion.title" = "Hoàn thành tìm kiếm";
+"settings.search_tab.completion.subtitle" = "Tìm kiếm khả dĩ nhất hoàn thành nội dung bạn gõ, các gợi ý khác nằm trên một hàng";
+"settings.search_tab.completion.action" = "Hoàn thành thành %@";
 "settings.search_tab.results.header" = "Kết quả tìm kiếm";
 "settings.search_tab.spotify_codes.subtitle" = "Máy ảnh của Spotify bên cạnh ảnh đại diện, để quét Spotify Code";
 "settings.search_tab.spotify_codes.title" = "Spotify Codes";

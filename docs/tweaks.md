@@ -137,7 +137,8 @@ Liquid Glass UI redesign (iOS 26+), active only when Redesigned UI is ON:
 
 | Module | Responsibility |
 |---|---|
-| `Album/` | Redesigned album header, tracklist layout, glass actions, and field styling. |
+| `Album/` | Redesigned album header, tracklist layout, glass actions, and field styling. Albums → CD cover (off by default) shows the static square and its printed disc instead of the full-screen still; an animated cover still fills the header. Local Files on the same template uses a drawn cover and playlist-style rows. Podcast shows get a square cover, publisher, segmented tabs and episode play buttons with duration. The header asks Spotify for the largest show cover (metadata kind 11, then `i.scdn.co`), keeping the thumbnail until it arrives. |
+| `Album/AlbumNotes.m`, `ArtworkStudio/` | Album notes use the edition-matched Apple Music summary or the start of the full note when there is no summary. The genre switch remains independent. Hold an album title or its logo to open Cover & Logo Studio. A new album logo is isolated when possible, trimmed and previewed before saving; the White effect keeps its transparency. |
 | `Artist/` | Redesigned artist page layout, decluttering, and header controls. |
 | `ArtworkStudio/` | Redesigned artwork manager UI and cover-binding flows (`SGRArtworkManager`, `SGRArtworkBinding`). |
 | `BulkTranslation/` | Batch album/playlist lyric translation session manager and progress UI. |
@@ -145,7 +146,7 @@ Liquid Glass UI redesign (iOS 26+), active only when Redesigned UI is ON:
 | `CoverArt/` | Redesigned cover-art presentation hook (`CoverArt.x`). |
 | `Home/` | Redesigned decluttered Home sections, Friday accent border, and glass header. |
 | `Kit/` | Shared Liquid Glass design system (`SGRTokens`, `SGRGlass`, `SGRGlassDesign`, `SGRAccent`, `SGRHeroVeil`, `SGRPress`, `SGRRollingDigits`, `SGRRestyle`, and reusable layout/control primitives). |
-| `Library/` | Redesigned Your Library header, compact mode, and create-menu integration. |
+| `Library/` | Redesigned Your Library header, compact mode, and create-menu integration. Liked Songs artwork keeps Default, Light Blue, Cobalt and Navy, and adds Sunset, Ocean, Forest, Berry, Graphite and the chosen accent. The selection applies immediately. |
 | `Lyrics/` | Apple Music-style redesigned karaoke lyrics view and tooling: core view lifecycle/chrome (`SGRKaraokeView.m`, `SGRKaraokeViewPrivate.h`) decomposed into cohesive categories (`+Actions`, `+Browsing`, `+Layout`, `+Menu`, `+Playback`, `+Translations`, `+Viewport`), shared layout/row primitives (`SGRKaraokeLayout`, `SGRKaraokeRows`, `SGRKaraokeFade.inc`), appearance/style settings (`LyricsLook`, `LyricsStyle`, `LyricsText`), Sing mic button (`SGRSingButton`), lyric card sharing (`LyricCardPicker`), word study (`WordStudy`), meaning sheet (`MeaningSheet`), auto-translation status (`AutoTranslation`, `TranslationStatusView`), and page hooks (`KaraokePage.x`, `LyricsPage.x`). |
 | `Navbar/` | Redesigned Liquid Glass tab bar, split-tab geometry, and settings preview. |
 | `Navigation/` | Redesigned tab selection and navigation stack coordination. |
@@ -153,10 +154,10 @@ Liquid Glass UI redesign (iOS 26+), active only when Redesigned UI is ON:
 | `NowPlayingBar/` | Redesigned glass mini-player card and iPad regular-width capsule bar. |
 | `Pages/` | Glass styling and header/bar adaptations for secondary Spotify pages (chat, pickers, equalizer, web browser, create/save sheets). |
 | `Player/` | Redesigned full-screen player: cover/lyrics/queue stage (`PlayerLyrics.x`, `PlayerLandscape.x`), background modes & audio/lyric visualizers, Apple Music-style queue, controls, progress bar, and settings. `PlayerLyricsTap.x` gives the bar's taps their Lyrics action. |
-| `Playlist/` | Redesigned playlist header, list styling, and saved-indicator alignment. |
+| `Playlist/` | Redesigned playlist header, list styling, and saved-indicator alignment. `PlaylistLiked.x` gives Liked Songs, Local Files and an artist’s liked songs a cover and colors the page from it. The artist photo comes from Spotify’s public oEmbed and is cached for a week. `LikedCovers.x` updates loaded covers and newly delivered artwork without changing Spotify’s cache. Glass playlist chips (iOS 26+, off by default) styles genres and visible curation controls; hiding curation pills still takes precedence. |
 | `Podcast/` | Redesigned podcast episode pages, chapter sheets, and podcast view styling. |
 | `Profile/` | Redesigned user profile header and playlists styling. |
-| `Search/` | Redesigned Browse/Search glass categories, search bar, and Spotify Code header button. |
+| `Search/` | Redesigned Browse/Search glass categories, search bar and Spotify Code header button. Search completion adds a gray suffix and arrow while typing and puts the other suggestions in one row. Suggestions and filter chips use Liquid Glass from iOS 26. Top result card enlarges the first result while typing and after submitting. Both switches default on, apply at launch and are independent of the artwork wash. |
 | `ShaderPort/` | Redesigned player Metal shader canvas integration, lyric atlas/line uniforms, and audio reactivity (`SGRShaderPlayer`, `SGRShaderSound`). |
 | `SongDNA/` | Redesigned SongDNA popup and report styling. |
 | `Theme/` | Redesigned theme palette selection, persistence (`SGRThemeStore`), and settings. |

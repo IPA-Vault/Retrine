@@ -19,6 +19,8 @@
 #import <UIKit/UIKit.h>
 #import "../reduce-motion-fixture.h"
 #import "../harness-fail.h"
+#import "../harness-wait.h"
+#import "Redesigned/Kit/SGRDiscView.h"
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
 #import "Redesigned/Kit/SGRAccent.h"
@@ -270,6 +272,14 @@ static void runCoverChoices(void) {
     }
     reset();
     SGRPagePreview *card = show(^UIViewController *{ return SGRAlbumSettingsPage(); });
+    UIView *sleeve = identified(card, @"retrine.preview.header.artwork");
+    CGRect beforeDisc = sleeve.frame;
+    SGSetEnabled(SGRKeyAlbumDisc, YES);
+    HARNESS_AWAIT(!CGRectEqualToRect(beforeDisc, sleeve.frame));
+    SGRDiscView *disc = (id)SGFirstView(sleeve.superview, ^BOOL(UIView *v) { return [v isKindOfClass:SGRDiscView.class]; });
+    HARNESS_CHECK(disc && !disc.hidden && CGRectGetMaxX(disc.frame) > CGRectGetMaxX(sleeve.frame));
+    SGSetEnabled(SGRKeyAlbumDisc, NO);
+    HARNESS_AWAIT(disc.hidden && CGRectEqualToRect(beforeDisc, sleeve.frame));
     if (!visibleText(card, @"Your plays: 12")) HARNESS_FAIL(@"personal counts remain the default");
     SGSetInt(SGRKeyAlbumPlayCountsSource, 1);
     spin(0.4);

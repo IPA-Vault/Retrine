@@ -7,6 +7,7 @@
 #import "Shared/AlbumQueue/AlbumQueue.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Redesigned/Kit/SGRPagePreview.h"
+#import "Redesigned/Kit/SGRDiscView.h"
 #import "Redesigned/Kit/SGRHeaderInfo.h"
 #import "Album.h"
 #import "AlbumNotes.h"
@@ -42,6 +43,10 @@ static const NSUInteger kSectionCount = sizeof(kSections) / sizeof(kSections[0])
 static SGRPagePreview *albumPreview(NSDictionary<NSString *, NSString *> *names) {
     SGRPagePreview *card = [[SGRPagePreview alloc] initWithLabel:SGL(@"settings.album.preview.a11y", @"Preview of an album")];
     SGRPreviewHeader *header = SGRPreviewAddHeader(card, kCover, @"livephoto", @"shuffle", @"plus");
+    SGRDiscView *disc = [SGRDiscView new];
+    disc.covered = YES;
+    disc.artwork = SGRPreviewArt(kCover);
+    header.disc = disc;
     UIView *notesUnderPlay = SGRPreviewAddParagraph(card, kNoteLines);
     SGRPreviewTracks *tracks = SGRPreviewAddTracks(card, kTracks, NO, 0);
     UIView *notesUnderTracks = SGRPreviewAddParagraph(card, kNoteLines);
@@ -64,6 +69,7 @@ static SGRPagePreview *albumPreview(NSDictionary<NSString *, NSString *> *names)
         // As AlbumHeader.x asks: the switch, and Apple Music among the animated artwork's sources.
         state[SGRKeyAlbumMotion] = @(SGEnabled(SGRKeyAlbumMotion) && SGMotionAppleMusicOn());
         state[SGRKeyAlbumFullCover] = @(SGRPageFullCover(SGRKeyAlbumFullCover));
+        state[SGRKeyAlbumDisc] = @(SGHidden(SGRKeyAlbumDisc));
         state[SGRKeyAlbumNotesPlace] = @(SGRAlbumNotesWhere());
         state[SGRKeyAlbumPlayCountsPlace] = @(SGRAlbumPlayCountsWhere());
         state[SGRKeyAlbumPlayCountsSource] = @(SGRAlbumUsesSpotifyCounts());
@@ -73,12 +79,14 @@ static SGRPagePreview *albumPreview(NSDictionary<NSString *, NSString *> *names)
     };
     card.apply = ^(SGRPagePreview *preview, NSDictionary *state) {
         BOOL motion = [state[SGRKeyAlbumMotion] boolValue];
-        BOOL fullCover = [state[SGRKeyAlbumFullCover] boolValue];
-        if (header.fullCover != fullCover) [preview revealPart:header.part];
+        BOOL cd = [state[SGRKeyAlbumDisc] boolValue];
+        BOOL fullCover = !cd && [state[SGRKeyAlbumFullCover] boolValue];
+        if (header.fullCover != fullCover || disc.covered == cd) [preview revealPart:header.part];
+        disc.covered = !cd;
         header.fullCover = fullCover;
         if (header.badge.alpha != motion) [preview revealPart:header.part];
         header.badge.alpha = motion;
-        header.part.accessibilityLabel = motion ? names[SGRKeyAlbumMotion] : nil;
+        header.part.accessibilityLabel = cd ? names[SGRKeyAlbumDisc] : motion ? names[SGRKeyAlbumMotion] : nil;
         SGRAlbumNotesPlace notes = [state[SGRKeyAlbumNotesPlace] integerValue];
         [preview setPart:notesUnderPlay shown:notes == SGRAlbumNotesUnderPlay];
         [preview setPart:notesUnderTracks shown:notes == SGRAlbumNotesUnderTracks];
@@ -107,7 +115,9 @@ UIViewController *SGRAlbumSettingsPage(void) {
     // Only the Full screen cover has a picture to read for the page and to keep sharp under the title. In a section of
     // its own, so its footer goes with it.
     SGModRow *adaptive = SGOptionRow(SGL(@"settings.album.adaptive_cover.title", @"Picture-aware cover"), nil, SGRKeyAlbumAdaptiveCover);
-    adaptive.visible = ^BOOL { return SGRPageFullCover(SGRKeyAlbumFullCover); };
+    adaptive.visible = ^BOOL { return !SGHidden(SGRKeyAlbumDisc) && SGRPageFullCover(SGRKeyAlbumFullCover); };
+    SGModRow *disc = SGOptionRow(SGL(@"settings.album.disc.title", @"CD cover"),
+                                SGL(@"settings.album.disc.subtitle", @"A square cover with a disc of it that slides out from behind; an animated cover still fills the top"), SGRKeyAlbumDisc);
     // Read on every pass of the header, so unlike the page's other switches it applies to the albums open.
     SGModRow *artistPicture = SGSwitchRow(SGL(@"settings.album.artist_picture.title", @"Artist picture"),
                                           SGL(@"settings.album.artist_picture.subtitle", @"Shows the artists' pictures beside their names."),
@@ -136,10 +146,11 @@ UIViewController *SGRAlbumSettingsPage(void) {
     NSMutableDictionary<NSString *, NSString *> *names = [NSMutableDictionary dictionary];
     for (SGModRow *row in [@[motion, trackArtists] arrayByAddingObjectsFromArray:underTracks]) names[row.key] = row.title;
     names[SGRKeyAlbumNotesPlace] = notes.title;
+    names[SGRKeyAlbumDisc] = disc.title;
     names[SGRKeyAlbumPlayCountsPlace] = plays.title;
 
     return SGRPagePreviewPage(SGL(@"settings.album.title", @"Albums"), albumPreview(names), SGRestartNote, @[
-        SGSection(SGL(@"settings.album.cover.header", @"Cover"), @[cover]),
+        SGSection(SGL(@"settings.album.cover.header", @"Cover"), @[cover, disc]),
         SGNotedSection(nil, @[adaptive], SGL(@"settings.album.adaptive_cover.footer",
                                              @"Picks the page colour from the cover and keeps it sharp under the title.")),
         SGSection(nil, @[artistPicture,

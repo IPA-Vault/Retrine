@@ -478,6 +478,8 @@
 "settings.album.cover_choice.unavailable" = "目前无法播放该版本的动态封面。";
 "settings.album.cover_choice.unsupported" = "请选择图片或视频。";
 "settings.album.cover_layout" = "封面布局";
+"settings.album.disc.title" = "CD 封面";
+"settings.album.disc.subtitle" = "正方形封面背后滑出一张印着同一图案的唱片；动态封面仍会铺满顶部";
 "settings.album.cover_viewer.cover" = "专辑封面";
 "settings.album.download_menu" = "将“下载”移至 ⋯ 菜单";
 "settings.album.genre" = "专辑流派";
@@ -1843,6 +1845,8 @@
 "settings.library.compact.note" = "文件夹保留其筛选标签。只要菜单无法访问 Spotify 的控件，这些标签就会保留。";
 "settings.library.compact.subtitle" = "隐藏标题下方的筛选标签。旁边的菜单可通过 Spotify 自带控件排序、切换列表与网格视图、清除筛选。";
 "settings.library.compact.title" = "紧凑音乐库";
+"settings.library.glass_add.title" = "玻璃添加按钮";
+"settings.library.glass_add.subtitle" = "播放列表的“添加歌曲”和本地文件的“导入”按钮采用 Liquid Glass";
 "settings.library.menu.a11y" = "排序与视图";
 "settings.library.menu.change_view" = "切换视图";
 "settings.library.menu.clear_filter" = "清除筛选";
@@ -1861,6 +1865,16 @@
 "settings.library.liked.light" = "浅蓝色";
 "settings.library.liked.cobalt" = "钴蓝色";
 "settings.library.liked.navy" = "海军蓝";
+"settings.library.liked.sunset" = "日落";
+"settings.library.liked.ocean" = "海洋";
+"settings.library.liked.forest" = "森林";
+"settings.library.liked.berry" = "浆果";
+"settings.library.liked.graphite" = "石墨";
+"settings.library.liked.accent" = "强调色";
+"playlist.liked.song" = "%lu 首歌曲";
+"playlist.liked.songs" = "%lu 首歌曲";
+"playlist.liked.release" = "%lu 张发行作品";
+"playlist.liked.releases" = "%lu 张发行作品";
 "settings.library.preview.a11y" = "“你的音乐库”预览";
 "settings.library.preview.chips" = "筛选标签";
 "settings.library.preview.menu" = "排序与视图菜单";
@@ -3814,6 +3828,8 @@
 "settings.playlist.hide.more.title" = "更多";
 "settings.playlist.hide.pills.subtitle" = "添加、混排、排序等按钮，覆盖在第一首歌曲上方";
 "settings.playlist.hide.pills.title" = "歌单操作按钮";
+"settings.playlist.glass_chips.title" = "玻璃播放列表标签";
+"settings.playlist.glass_chips.subtitle" = "“已点赞的歌曲”中的流派以及播放列表的添加、混音和编辑按钮采用 Liquid Glass";
 "settings.playlist.hide.recommendations.subtitle" = "隐藏歌曲下方的推荐和“刷新”。重新打开歌单后生效";
 "settings.playlist.hide.recommendations.title" = "推荐歌曲";
 "settings.playlist.hide.share.title" = "分享";
@@ -3982,6 +3998,11 @@
 "settings.search_tab.preview.a11y" = "搜索预览";
 "settings.search_tab.result_color.subtitle" = "以首个结果的封面颜色为结果页着色";
 "settings.search_tab.result_color.title" = "首个结果的颜色";
+"settings.search_tab.top_card.title" = "首个结果卡片";
+"settings.search_tab.top_card.subtitle" = "第一个搜索结果以卡片形式突出显示";
+"settings.search_tab.completion.title" = "搜索补全";
+"settings.search_tab.completion.subtitle" = "最可能的搜索会补全你输入的内容，其他建议排成一行";
+"settings.search_tab.completion.action" = "补全为 %@";
 "settings.search_tab.results.header" = "搜索结果";
 "settings.search_tab.spotify_codes.subtitle" = "头像旁的 Spotify 扫码相机，用于扫描 Spotify Code";
 "settings.search_tab.spotify_codes.title" = "Spotify Codes";

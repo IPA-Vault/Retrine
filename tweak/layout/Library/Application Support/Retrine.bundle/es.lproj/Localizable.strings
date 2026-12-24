@@ -478,6 +478,8 @@
 "settings.album.cover_choice.unavailable" = "La portada animada de esta edición no se puede reproducir ahora.";
 "settings.album.cover_choice.unsupported" = "Elige una imagen o un vídeo.";
 "settings.album.cover_layout" = "Diseño de portada";
+"settings.album.disc.title" = "Portada con CD";
+"settings.album.disc.subtitle" = "Una portada cuadrada de la que sale por detrás un disco con su imagen; una portada animada sigue ocupando la parte superior";
 "settings.album.cover_viewer.cover" = "Portada del álbum";
 "settings.album.download_menu" = "Mover «Descargar» al menú ⋯";
 "settings.album.genre" = "Género del álbum";
@@ -1843,6 +1845,8 @@
 "settings.library.compact.note" = "Las carpetas mantienen sus filtros. Cuando el menú no alcanza los controles de Spotify, los filtros permanecen.";
 "settings.library.compact.subtitle" = "Oculta los chips de filtro bajo el título. Un menú al lado ordena, cambia entre lista y cuadrícula y borra un filtro mediante los propios controles de Spotify.";
 "settings.library.compact.title" = "Biblioteca compacta";
+"settings.library.glass_add.title" = "Botones de añadir de cristal";
+"settings.library.glass_add.subtitle" = "Añadir canciones en una playlist e Importar en Archivos locales en Liquid Glass";
 "settings.library.menu.a11y" = "Orden y vista";
 "settings.library.menu.change_view" = "Cambiar vista";
 "settings.library.menu.clear_filter" = "Quitar filtro";
@@ -1861,6 +1865,16 @@
 "settings.library.liked.light" = "Azul claro";
 "settings.library.liked.cobalt" = "Azul cobalto";
 "settings.library.liked.navy" = "Azul marino";
+"settings.library.liked.sunset" = "Atardecer";
+"settings.library.liked.ocean" = "Océano";
+"settings.library.liked.forest" = "Bosque";
+"settings.library.liked.berry" = "Frutos rojos";
+"settings.library.liked.graphite" = "Grafito";
+"settings.library.liked.accent" = "Acento";
+"playlist.liked.song" = "%lu canción";
+"playlist.liked.songs" = "%lu canciones";
+"playlist.liked.release" = "%lu lanzamiento";
+"playlist.liked.releases" = "%lu lanzamientos";
 "settings.library.preview.a11y" = "Vista previa de Tu biblioteca";
 "settings.library.preview.chips" = "Chips de filtro";
 "settings.library.preview.menu" = "Menú de orden y vista";
@@ -3814,6 +3828,8 @@
 "settings.playlist.hide.more.title" = "Más";
 "settings.playlist.hide.pills.subtitle" = "Añadir, Mezcla, Ordenar y el resto, sobre la primera pista";
 "settings.playlist.hide.pills.title" = "Botones de selección";
+"settings.playlist.glass_chips.title" = "Chips de playlist de cristal";
+"settings.playlist.glass_chips.subtitle" = "Los géneros de Canciones que te gustan y Añadir, Mezclar y Editar de una playlist en Liquid Glass";
 "settings.playlist.hide.recommendations.subtitle" = "Oculta recomendaciones y Actualizar bajo las pistas. Vuelve a abrir la playlist para aplicar";
 "settings.playlist.hide.recommendations.title" = "Canciones recomendadas";
 "settings.playlist.hide.share.title" = "Compartir";
@@ -3982,6 +3998,11 @@
 "settings.search_tab.preview.a11y" = "Vista previa de Buscar";
 "settings.search_tab.result_color.subtitle" = "Tiñe la página de resultados con la portada del primer resultado";
 "settings.search_tab.result_color.title" = "Color del resultado principal";
+"settings.search_tab.top_card.title" = "Tarjeta del primer resultado";
+"settings.search_tab.top_card.subtitle" = "El primer resultado de la búsqueda destaca como una tarjeta";
+"settings.search_tab.completion.title" = "Completar la búsqueda";
+"settings.search_tab.completion.subtitle" = "La búsqueda más probable completa lo que escribes; las demás forman una fila de botones";
+"settings.search_tab.completion.action" = "Completar con %@";
 "settings.search_tab.results.header" = "Resultados de búsqueda";
 "settings.search_tab.spotify_codes.subtitle" = "La cámara de Spotify junto al avatar, para escanear un código de Spotify";
 "settings.search_tab.spotify_codes.title" = "Códigos de Spotify";

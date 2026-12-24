@@ -816,7 +816,24 @@ static void checkAppearanceBackups(NSUserDefaults *store, NSString *suite) {
         @"spotifyglass.lockscreen.background.other":@1, @"spotifyglass.lyrics.pip.background.other":@1};
     importSettings(invalid, store, saved);
     HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:saved] && !exportSettings(invalid).count);
+    NSDictionary *accent = @{@"spotifyglass.redesign.library.likedStyle":@9};
+    importSettings(exportSettings(accent), store, saved);
+    HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:accent]);
+    HARNESS_CHECK(!exportSettings(@{@"spotifyglass.redesign.library.likedStyle":@10}).count);
     [store removePersistentDomainForName:suite];
+    NSDictionary *pages = @{
+        @"spotifyglass.redesign.album.disc":@YES,
+        @"spotifyglass.redesign.playlist.glassAddButtons":@YES,
+        @"spotifyglass.redesign.playlist.glassChips":@YES,
+        @"spotifyglass.redesign.search.topCard":@NO,
+        @"spotifyglass.redesign.search.completion":@NO,
+    };
+    json = [NSJSONSerialization dataWithJSONObject:exportSettings(pages) options:0 error:NULL];
+    importSettings([NSJSONSerialization JSONObjectWithData:json options:0 error:NULL], store, @{});
+    NSDictionary *restored = [store persistentDomainForName:suite];
+    HARNESS_CHECK([restored isEqual:pages]);
+    importSettings(@{}, store, restored);
+    HARNESS_CHECK(![store persistentDomainForName:suite].count);
 }
 
 static void runChecks(UIWindowScene *scene) {
