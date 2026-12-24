@@ -239,7 +239,7 @@ static char kBadgeVisibility, kTitleLayout, kLabelFrames, kEncoreLayout;
 
 @interface SGRAlbumLabelFrame : NSObject
 @property (nonatomic) CGRect natural, settled;
-@property (nonatomic) BOOL wrapped;
+@property (nonatomic, copy) NSAttributedString *wrappedText;
 @property (nonatomic, copy) NSParagraphStyle *sourceParagraph, *alignedParagraph;
 @end
 @implementation SGRAlbumLabelFrame @end
@@ -255,7 +255,7 @@ static BOOL fitsTrackLine(UILabel *label, CGFloat width, CGSize *measured) {
 }
 
 static BOOL singleLineSource(SGRAlbumFrames *frames, UILabel *label) {
-    return label.numberOfLines == 1 || ([frames objectForKey:label].wrapped && label.numberOfLines == kTrackLines);
+    return label.numberOfLines == 1 || ([frames objectForKey:label].wrappedText && label.numberOfLines == kTrackLines);
 }
 
 static CGRect layoutFrame(UILabel *label) {
@@ -1125,7 +1125,12 @@ static SGRAlbumFrames *beginLabelLayout(UIView *cell) {
         SGRAlbumLabelFrame *frame = [frames objectForKey:label];
         [label.superview layoutIfNeeded];
         CGRect current = layoutFrame(label);
-        if (!CGRectEqualToRect(current, frame.settled)) frame.natural = current;
+        if (!CGRectEqualToRect(current, frame.settled)) {
+            // Encore can resolve a new width with our multiline intrinsic height.
+            // Only the original single-line height is a baseline for wrapping.
+            if (frame.wrappedText && label.numberOfLines == kTrackLines) current.size.height = frame.natural.size.height;
+            frame.natural = current;
+        }
         frame.settled = frame.natural;
     }
     return frames ?: [NSMapTable weakToStrongObjectsMapTable];
@@ -1160,7 +1165,7 @@ static void restoreLabels(UIView *cell) {
     for (UILabel *label in frames) {
         SGRAlbumLabelFrame *frame = [frames objectForKey:label];
         alignContinuation(label, frame, NO);
-        if (frame.wrapped && label.numberOfLines == kTrackLines) label.numberOfLines = 1;
+        if (frame.wrappedText && label.numberOfLines == kTrackLines) label.numberOfLines = 1;
         if (CGRectEqualToRect(layoutFrame(label), frame.settled)) {
             CGRect bounds = label.bounds;
             bounds.size = frame.natural.size;
@@ -1692,6 +1697,13 @@ static void applyRow(UIView *cell, UIView *page) {
     objc_setAssociatedObject(row, &kRowSizeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (!local) SGRWatchBarsRow(cell, SGRBarsAlbum);
     BOOL bars = SGRPlayingBarsEnabled() && cell.window && [row.accessibilityIdentifier isEqual:@"Components.UI.RetrievalRowElementUI_Loaded"];
+    // Rebinding can change line metrics without reuse. Let Encore solve the new single line first.
+    SGRAlbumFrames *previous = objc_getAssociatedObject(cell, &kLabelFrames);
+    for (UILabel *label in previous) {
+        NSAttributedString *wrapped = [previous objectForKey:label].wrappedText;
+        if (wrapped && label.numberOfLines == kTrackLines && ![wrapped isEqualToAttributedString:label.attributedText])
+            label.numberOfLines = 1;
+    }
     [((UICollectionViewCell *)cell).contentView layoutIfNeeded];
     UIView *container = subtitleOf(row);
     UIView *subtitle = [container.accessibilityIdentifier isEqual:@"EncoreConsumerMobile.View.Granular.Subtitle"] ? container
@@ -1753,8 +1765,8 @@ static void applyRow(UIView *cell, UIView *page) {
             SGRAlbumLabelFrame *frame = [frames objectForKey:label];
             BOOL wrapped = frame.settled.size.height > frame.natural.size.height;
             if (!wrapped || label != number.titleLabel || !number.inGutter) alignContinuation(label, frame, NO);
-            if (!wrapped && frame.wrapped && label.numberOfLines == kTrackLines) label.numberOfLines = 1;
-            frame.wrapped = wrapped;
+            if (!wrapped && frame.wrappedText && label.numberOfLines == kTrackLines) label.numberOfLines = 1;
+            frame.wrappedText = wrapped ? label.attributedText : nil;
             BOOL restored = CGRectEqualToRect(frame.natural, frame.settled);
             keepLabelLayout(cell, label, frame, restored ? nil : checks);
             if (restored) [frames removeObjectForKey:label];

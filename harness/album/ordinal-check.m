@@ -19,7 +19,13 @@ static NSString *const firstURI = @"spotify:track:0000000000000000000001";
 @end
 NSURL *SGDataRoot(NSSearchPathDirectory directory) { return [NSURL fileURLWithPath:@(getenv("ORDINAL_CACHE"))]; }
 dispatch_block_t SGSpotifyMetadataRequest(NSString *path, NSData *body, SGSpotifyMetadataReply done) {
-    HARNESS_CHECK(!body);
+    if (body) {
+        HARNESS_CHECK(SGRAlbumUsesSpotifyCounts());
+        NSData *any = SGPBSerialize(@[SGPBString(1, @"fixture.PlayCount"), SGPBBytes(2, SGPBSerialize(@[SGPBVarint(3, 45289155)]))]);
+        NSData *entry = SGPBSerialize(@[SGPBString(2, firstURI), SGPBBytes(1, SGPBSerialize(@[SGPBVarint(1, 200)])), SGPBBytes(3, any)]);
+        done(SGPBSerialize(@[SGPBBytes(2, SGPBSerialize(@[SGPBVarint(2, 185), SGPBBytes(3, entry)]))]), 200, nil);
+        return ^{};
+    }
     NSDictionary *album = @{@"disc": @[@{@"track": @[@{@"uri": firstURI}, @{@"uri": @"spotify:track:0000000000000000000002"}]}]};
     done([NSJSONSerialization dataWithJSONObject:album options:0 error:nil], 200, nil);
     return ^{};
@@ -39,6 +45,7 @@ UIColor *SGRSecondary(void) { return UIColor.lightGrayColor; }
 UIColor *SGRHairline(void) { return UIColor.grayColor; }
 CGRect SGRSettledPlayerRect(UIWindow *window) { return CGRectNull; }
 UIFont *SGCategoryCappedFont(UIFontTextStyle style, UIFontWeight weight, UIContentSizeCategory largest) {
+    if (SGRAlbumUsesSpotifyCounts()) return [UIFont systemFontOfSize:12 weight:weight];
     return [UIFont preferredFontForTextStyle:style];
 }
 UIFont *SGMonospacedDigitsFont(UIFont *font) { return [UIFont monospacedDigitSystemFontOfSize:font.pointSize weight:UIFontWeightRegular]; }
@@ -114,11 +121,16 @@ static __weak CALayer *watchRow, *watchCell;
 - (void)layoutSubviews {
     if (++titlePasses > 32) HARNESS_FAIL(@"title failed to settle");
     [super layoutSubviews];
-    self.subviews.firstObject.frame = self.bounds;
+    if (self.subviews.firstObject.translatesAutoresizingMaskIntoConstraints) self.subviews.firstObject.frame = self.bounds;
 }
 @end
 @interface FixtureStatefulAnimationView : UIView @end
 @implementation FixtureStatefulAnimationView @end
+
+@interface SPTEncoreLabel : UIView @end
+@implementation SPTEncoreLabel
+- (void)layoutSubviews { [super layoutSubviews]; }
+@end
 
 @interface AlbumSource : NSObject <UICollectionViewDataSource>
 @property (nonatomic, copy) void (^configure)(UICollectionViewCell *);
@@ -150,21 +162,146 @@ static void layout(UICollectionViewCell *cell) {
     HARNESS_CHECK(!cell.layer.needsLayout);
 }
 
-static void checkOpening(UIView *page, dispatch_block_t finished) {
+static UIView *trackRow(UICollectionViewCell *cell) {
+    UIView *track = child(cell.contentView, RetrievalListStructuredData.class, cell.bounds, nil);
+    UIView *slot = child(track, CreativeWorkRowSlotElementUI.class, track.bounds, nil);
+    UIView *pad = child(slot, HorizontallyPaddedElementUI.class, slot.bounds, nil);
+    return child(pad, _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow.class, pad.bounds, @"Components.UI.RetrievalRowElementUI_Loaded");
+}
+
+static UILabel *intrinsicLabel(UIView *container, CGFloat inset, NSString *identifier, NSString *text, CGFloat pointSize) {
+    UIView *owner = child(container, SPTEncoreLabel.class, container.bounds, identifier);
+    UILabel *label = child(owner, UILabel.class, owner.bounds, nil);
+    label.text = text;
+    label.font = [UIFont systemFontOfSize:pointSize];
+    // Encore's wrapper takes its height from the inner label, not the allocated row height.
+    owner.translatesAutoresizingMaskIntoConstraints = label.translatesAutoresizingMaskIntoConstraints = NO;
+    [NSLayoutConstraint activateConstraints:@[
+        [owner.leadingAnchor constraintEqualToAnchor:container.leadingAnchor constant:inset],
+        [owner.trailingAnchor constraintEqualToAnchor:container.trailingAnchor],
+        [owner.topAnchor constraintEqualToAnchor:container.topAnchor],
+        [label.leadingAnchor constraintEqualToAnchor:owner.leadingAnchor],
+        [label.trailingAnchor constraintEqualToAnchor:owner.trailingAnchor],
+        [label.topAnchor constraintEqualToAnchor:owner.topAnchor],
+        [label.bottomAnchor constraintEqualToAnchor:owner.bottomAnchor],
+    ]];
+    return label;
+}
+
+static UICollectionView *openingList(CGRect frame, CGFloat estimate) {
     NSCollectionLayoutSize *size = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
-                                                                heightDimension:[NSCollectionLayoutDimension estimatedDimension:64]];
+                                                                heightDimension:[NSCollectionLayoutDimension estimatedDimension:estimate]];
     NSCollectionLayoutGroup *group = [NSCollectionLayoutGroup verticalGroupWithLayoutSize:size subitems:@[[NSCollectionLayoutItem itemWithLayoutSize:size]]];
     UICollectionViewLayout *spec = [[UICollectionViewCompositionalLayout alloc] initWithSection:[NSCollectionLayoutSection sectionWithGroup:group]];
-    UICollectionView *list = [[UICollectionView alloc] initWithFrame:page.bounds collectionViewLayout:spec];
+    UICollectionView *list = [[UICollectionView alloc] initWithFrame:frame collectionViewLayout:spec];
     [list registerClass:_TtC12Element_List18CollectionViewCell.class forCellWithReuseIdentifier:@"track"];
+    return list;
+}
+
+static void checkCrowded(UIView *page) {
+    UICollectionView *list = openingList(CGRectMake(0, 0, 428, 300), 60);
+    __attribute__((objc_precise_lifetime)) AlbumSource *source = [AlbumSource new];
+    __block UILabel *artist, *title;
+    __block UIView *heart, *badge, *download, *menu;
+    __block BOOL lateCount = NO;
+    NSString *known = @"Components.UI.ContextMenuButton-0000000000000000000001";
+    __block CGFloat pointSize = 0;
+    void (^bindCredits)(void) = ^{
+        title.text = @"Everything is romantic featuring caroline polachek";
+        title.font = [UIFont systemFontOfSize:pointSize];
+        artist.attributedText = [[NSAttributedString alloc] initWithString:@"Charli xcx, Addison Rae, A. G. Cook, Caroline Polachek"
+                                                               attributes:@{NSFontAttributeName:[UIFont systemFontOfSize:pointSize - 1]}];
+    };
+    source.configure = ^(UICollectionViewCell *cell) {
+        if (!cell.contentView.subviews.count) {
+            UIView *row = trackRow(cell);
+            UIView *box = child(row, _TtCC36CreativeWorkPlatform_RetrievalRowKit21RetrievalRowElementUI9TitleView.class, CGRectMake(16, 10, 288, 20), nil);
+            title = intrinsicLabel(box, 0, nil, @"Mean girls featuring julian casablancas", 17);
+            UIView *line = child(row, _TtCC36CreativeWorkPlatform_RetrievalRowKit21RetrievalRowElementUI12SubtitleView.class, CGRectMake(16, 34, 288, 16), nil);
+            artist = intrinsicLabel(line, 34, @"RetrievalRowElementUI.Subtitle.Label", @"Charli xcx, Julian Casablancas", 13);
+            badge = child(line, UIView.class, CGRectMake(17, 1, 13, 13), @"Components.UI.ExplicitIcon");
+            download = child(line, UIView.class, CGRectMake(0, 1, 13, 13), @"Components.UI.DownloadIcon");
+            heart = child(row, UIControl.class, CGRectMake(324, 6, 48, 48), @"Components.UI.AddToButton");
+            menu = child(row, UIControl.class, CGRectMake(372, 6, 48, 48), nil);
+        }
+        heart.hidden = badge.hidden = download.hidden = !lateCount;
+        menu.accessibilityIdentifier = lateCount && !pointSize ? @"Components.UI.ContextMenuButton-0000000000000000000002" : known;
+        if (pointSize) bindCredits();
+    };
+    list.dataSource = source;
+    [page addSubview:list];
+    NSIndexPath *path = [NSIndexPath indexPathForItem:0 inSection:0];
+    NSArray *(^geometry)(UICollectionView *) = ^NSArray *(UICollectionView *collection) {
+        UICollectionViewCell *cell = [collection cellForItemAtIndexPath:path];
+        UILabel *count = find(heart.superview, UILabel.class);
+        HARNESS_CHECK([count.text isEqual:@"Spotify plays: 45,289,155"]);
+        CGRect heading = [title convertRect:title.bounds toView:cell], credit = [artist convertRect:artist.bounds toView:cell];
+        CGRect plays = [count convertRect:count.bounds toView:cell];
+        HARNESS_CHECK(!cell.layer.needsLayout && !collection.layer.needsLayout && title.numberOfLines == 0 && artist.numberOfLines == (pointSize ? 0 : 1));
+        HARNESS_CHECK(CGRectContainsRect(cell.bounds, heading) && CGRectGetMaxY(heading) <= CGRectGetMinY(credit) &&
+                      CGRectGetMaxY(credit) <= CGRectGetMinY(plays) && CGRectContainsRect(cell.bounds, plays));
+        return @[[NSValue valueWithCGRect:cell.bounds], [NSValue valueWithCGRect:heading],
+                 [NSValue valueWithCGRect:credit], [NSValue valueWithCGRect:plays]];
+    };
+    NSArray *first = nil;
+    for (NSNumber *late in @[@NO, @YES]) {
+        lateCount = late.boolValue;
+        passes = rowPasses = titlePasses = 0;
+        if (lateCount) [list reloadData];
+        [list layoutIfNeeded];
+        UICollectionViewCell *cell = [list cellForItemAtIndexPath:path];
+        UIView *row = heart.superview;
+        UILabel *count = find(row, UILabel.class);
+        if (lateCount) HARNESS_CHECK(!count);
+        else HARNESS_CHECK(count && CGRectGetMaxX([artist convertRect:artist.bounds toView:row]) < CGRectGetMinX(count.frame));
+        menu.accessibilityIdentifier = known;
+        heart.hidden = badge.hidden = download.hidden = NO;
+        [row setNeedsLayout];
+        [row layoutIfNeeded];
+        [list layoutIfNeeded];
+        printf("Crowded album lateCount=%d cell=%lu row=%lu title=%lu height=%.1f\n", lateCount, (unsigned long)passes,
+               (unsigned long)rowPasses, (unsigned long)titlePasses, cell.bounds.size.height);
+        if (first) HARNESS_CHECK([geometry(list) isEqual:first]);
+        else first = geometry(list);
+    }
+    __block UICollectionView *current = list;
+    NSArray *sizes = @[@13, @17, @13];
+    __block NSUInteger next = 0;
+    HarnessWhen(@"collection applies rebound album heights", ^BOOL{
+        UICollectionViewCell *cell = [current cellForItemAtIndexPath:path];
+        UICollectionViewLayoutAttributes *attributes = [current layoutAttributesForItemAtIndexPath:path];
+        if (current.layer.needsLayout || cell.layer.needsLayout ||
+            cell.bounds.size.height != [cell preferredLayoutAttributesFittingAttributes:attributes].size.height) return NO;
+        if (next) {
+            NSArray *updated = geometry(current);
+            [current removeFromSuperview];
+            current = openingList(current.frame, 60);
+            current.dataSource = source;
+            [page addSubview:current];
+            [current layoutIfNeeded];
+            NSArray *fresh = geometry(current);
+            if (![updated isEqual:fresh]) HARNESS_FAIL(@"rebound %.0fpt geometry %@ differs from fresh %@", pointSize, updated, fresh);
+            printf("Rebound %.0fpt album geometry matches fresh: %s\n", pointSize, [fresh.firstObject description].UTF8String);
+        }
+        if (next == sizes.count) return YES;
+        passes = rowPasses = titlePasses = 0;
+        pointSize = [sizes[next++] doubleValue];
+        bindCredits();
+        [[current cellForItemAtIndexPath:path] setNeedsLayout];
+        return NO;
+    }, ^{
+        puts("PASS intrinsic album wrapping and late counts");
+        exit(0);
+    });
+}
+
+static void checkOpening(UIView *page, dispatch_block_t finished) {
+    UICollectionView *list = openingList(page.bounds, 64);
     AlbumSource *source = [AlbumSource new];
     BOOL counted = !SGFlag(SGRKeyAlbumTrackNumbers, NO);
     __block UILabel *artist, *title;
     source.configure = ^(UICollectionViewCell *cell) {
-        UIView *track = child(cell.contentView, RetrievalListStructuredData.class, cell.bounds, nil);
-        UIView *slot = child(track, CreativeWorkRowSlotElementUI.class, track.bounds, nil);
-        UIView *pad = child(slot, HorizontallyPaddedElementUI.class, slot.bounds, nil);
-        UIView *row = child(pad, _TtCE16Encore_LayoutKitO16EncoreFoundation6Encore7ListRow.class, pad.bounds, @"Components.UI.RetrievalRowElementUI_Loaded");
+        UIView *row = trackRow(cell);
         UIView *box = child(row, _TtCC36CreativeWorkPlatform_RetrievalRowKit21RetrievalRowElementUI9TitleView.class, CGRectMake(16, 8, 310, 22), nil);
         title = child(box, UILabel.class, box.bounds, nil);
         title.text = counted ? @"First" : @"Second";
@@ -462,7 +599,12 @@ static void check(UIView *page) {
     host.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryLarge;
     UIView *page = child(host.view, _TtC32CreativeWorkPlatform_TemplateKit28CreativeWorkTemplateListView.class, CGRectMake(0, 0, 390, 300), nil);
     SGRAlbumSetTitle(page, @"Album");
-    if (!SGFlag(SGRKeyAlbumTrackNumbers, NO)) dispatch_async(dispatch_get_main_queue(), ^{
+    if (SGRAlbumUsesSpotifyCounts()) {
+        host.traitOverrides.displayScale = 3;
+        [SGRAlbumSpotifyCountsStore() loadAlbum:[SGAlbumQueuePage albumURI:host] completion:^(NSDictionary *counts) {
+            checkCrowded(page);
+        }];
+    } else if (!SGFlag(SGRKeyAlbumTrackNumbers, NO)) dispatch_async(dispatch_get_main_queue(), ^{
         checkOpening(page, ^{ check(page); });
     });
     else [SGRAlbumSpotifyCountsStore() loadTrackIndex:[SGAlbumQueuePage albumURI:host] completion:^(SGRAlbumTrackIndex *index) {
