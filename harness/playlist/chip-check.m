@@ -4,6 +4,9 @@
 #import "Core/SGUIMode.h"
 #import "Core/SGPrefs.h"
 #import "Shared/LikedSongs/LikedSearch.h"
+#import "Redesigned/Kit/SGRField.h"
+#import "../album/hero-edges.h"
+#import "../harness-wait.h"
 
 #if LEGACY_LIST
 __attribute__((objc_runtime_name("Toolbar_Core.ToolbarBarView")))
@@ -406,6 +409,46 @@ static void check(Class listClass, Class rowClass) {
     }
 }
 
+@interface SGRPlaylistHero : UIView
+@property(nonatomic) CGFloat restHeight;
+@property(nonatomic, copy) UIColor *fieldColor;
+@property(nonatomic, weak) UIScrollView *list;
+- (void)followCover:(UIImageView *)source;
+@end
+
+// The hero of a phone's playlist on a real page: the cover is read by the page's field, whose color comes back to it.
+// The header that carries it moves up beside the list as the list scrolls.
+static void checkEdges(UIView *host) {
+    CGRect frame = CGRectMake(0, 0, 393, 336);
+    [edgeCovers() enumerateKeysAndObjectsUsingBlock:^(NSString *name, UIColor *color, BOOL *stop) {
+        PlaylistController *controller = [PlaylistController new];
+        UIView *page = controller.view;
+        page.traitOverrides.displayScale = kEdgeScale;
+        page.frame = CGRectMake(0, 0, 393, 852);
+        [host addSubview:page];
+        [page layoutIfNeeded];
+        SGRPlaylistHero *hero = [[NSClassFromString(@"SGRPlaylistHero") alloc] initWithFrame:frame];
+        hero.restHeight = frame.size.height;
+        [page addSubview:hero];
+        UIImageView *source = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 243, 243)];
+        source.image = edgeCover(color);
+        [hero followCover:source];
+        HARNESS_AWAIT(SGRPlaylistResolvedColor(hero) != nil);
+        HARNESS_CHECK([hero.fieldColor isEqual:SGRPlaylistFieldColor(hero)]);
+        [hero layoutIfNeeded];
+        InsetList *list = [[InsetList alloc] initWithFrame:page.bounds];
+        list.contentSize = CGSizeMake(393, 1704);
+        [page addSubview:list];
+        hero.list = list;
+        for (size_t i = 0; i < sizeof kEdgeScrolls / sizeof *kEdgeScrolls; i++) {
+            hero.frame = CGRectOffset(frame, 0, -kEdgeScrolls[i]);
+            list.contentOffset = CGPointMake(0, kEdgeScrolls[i]);
+            checkHeroEdges([@"playlist " stringByAppendingString:name], hero, color, SGRPlaylistFieldColor(hero), kEdgeScrolls[i]);
+        }
+        [page removeFromSuperview];
+    }];
+}
+
 @interface ChipPage : UIViewController @end
 @implementation ChipPage
 - (void)viewDidAppear:(BOOL)animated {
@@ -428,6 +471,7 @@ static void check(Class listClass, Class rowClass) {
         puts("Playlist chip row: passed");
         exit(0);
     }
+    checkEdges(self.view);
     checkRecommendations(self.view, 11, NO, 764, 1276);
     checkRecommendations(self.view, 1000, YES, 64060, 64636);
     checkMix(LegacyList.class, MixPage.class, YES);

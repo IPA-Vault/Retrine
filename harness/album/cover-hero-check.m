@@ -35,6 +35,7 @@
 #import "../harness-fail.h"
 #import "cover-fixtures.h"
 #import "dissolve-profile.h"
+#import "hero-edges.h"
 
 // All catalog answers and downloaded files belong to this run, not the Mac's Retrine cache.
 NSURL *SGDataRoot(NSSearchPathDirectory directory) {
@@ -1214,6 +1215,27 @@ static BOOL checkSmoothDissolve(NSString *name, UIImage *cover, CGFloat from, UI
     return creased;
 }
 
+// The plain full-bleed hero on the page color its field reads off each cover, scrolled in the page's own list.
+static void checkEdges(UIWindow *window) {
+    [edgeCovers() enumerateKeysAndObjectsUsingBlock:^(NSString *name, UIColor *color, BOOL *stop) {
+        Page p = makePage(edgeCover(color));
+        p.page.traitOverrides.displayScale = kEdgeScale;
+        HARNESS_AWAIT(fieldOf(p).paletteColor);
+        UIScrollView *list = [[UIScrollView alloc] initWithFrame:p.page.bounds];
+        list.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+        list.contentSize = CGSizeMake(kWidth, 2 * p.page.bounds.size.height);
+        [p.page addSubview:list];
+        [list addSubview:p.hero];
+        [window addSubview:p.page];
+        [p.hero layoutIfNeeded];
+        for (size_t i = 0; i < sizeof kEdgeScrolls / sizeof *kEdgeScrolls; i++) {
+            list.contentOffset = CGPointMake(0, kEdgeScrolls[i]);
+            checkHeroEdges([@"album " stringByAppendingString:name], p.hero, color, fieldColorOf(p), kEdgeScrolls[i]);
+        }
+        [p.page removeFromSuperview];
+    }];
+}
+
 // The light sleeve drawn picture-aware, its title scrim on, its square hero pulled down until the foot is well inside
 // the field's fade to black (which begins at 55% of the window's height), then let go. Pulled, the page's rows just
 // above and just below the foot are the same colour, the field under the foot darker than at rest (so the foot is in
@@ -1602,6 +1624,7 @@ static void finishCheck(int status) {
 
 #if !SGR_COVER_BASELINE
 static void checkOpeningPlayback(UIWindow *window, NSURL *file, dispatch_block_t done);
+static void checkEdges(UIWindow *window);
 #define exit(status) finishCheck(status)
 #import "tall-page-check.h"
 #undef exit
@@ -1736,7 +1759,7 @@ static int runCheck(int argc, char *argv[]) {
 #if !SGR_COVER_BASELINE
         if ([mode isEqual:@"motion-align"]) { checkMotionAlign(); return 0; }
         if ([mode isEqual:@"tall-page"]) { checkTallPage(nil, NO); return 0; }
-        if ([mode isEqual:@"tall-window"] || [mode isEqual:@"countdown"]) return UIApplicationMain(argc, argv, nil, nil);
+        if ([mode isEqual:@"tall-window"] || [mode isEqual:@"countdown"] || [mode isEqual:@"edges"]) return UIApplicationMain(argc, argv, nil, nil);
         if ([mode isEqual:@"motion-verified"]) { checkVerifiedEdition(); return 0; }
         if ([mode isEqual:@"nav-appearance"]) { checkNavigationAppearance(); return 0; }
         if ([mode isEqual:@"row-settle"]) { checkRowSettle(); checkConcertPaint(); return 0; }

@@ -469,7 +469,7 @@ static BOOL adaptivePhotoOn(void) {
     CAGradientLayer *mask = (CAGradientLayer *)self.content.layer.mask;
     CGFloat title = photo.size.height - SGRHeaderInfoTitleRise;
     mask.endPoint = CGPointMake(0.5, custom && title > 0 ? title / bounds.size.height : 1);
-    SGRHeroTitleScrim(_titleShade, shade, SGRHeaderInfoTitleRise + _reflectionHeight,
+    SGRHeroTitleScrim(_titleShade, shade, SGRHeaderInfoTitleRise + _reflectionHeight, SGRHeroScrimLead,
                       light ? palette.canvas : UIColor.blackColor,
                       custom ? 0 : light ? lightShade : _fitHeight ? fittedShade : SGRHeroTitleShade);
     _picture.frame = media;

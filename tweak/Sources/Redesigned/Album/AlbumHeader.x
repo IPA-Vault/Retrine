@@ -734,6 +734,7 @@ static char kScrollContext;
 - (void)setFieldColor:(UIColor *)color {
     if (!color || [_fieldColor isEqual:color]) return;
     _fieldColor = [color copy];
+    self.scrimColor = color;
     if (self.sgr_adaptive) {
         [self sgr_fitDissolve];
         _veil.color = color;
@@ -953,7 +954,7 @@ static UIColor *coverFieldColor(UIColor *color) {
     [CATransaction setDisableActions:YES];
     if (_render && _motion.opacity != 1) {
         self.dissolveHeight = _hasFullBleedLayout ? MAX(_renderDissolveHeight, round(height * SGRStretchHeroDissolve)) : _renderDissolveHeight;
-        SGRHeroTitleScrim(_dissolve, bounds, SGRHeaderInfoTitleRise, color, _scrimAlpha);
+        SGRHeroTitleScrim(_dissolve, bounds, SGRHeaderInfoTitleRise, SGRHeroScrimLead, color, _scrimAlpha);
     } else {
         CGFloat start = round(height * (1 - SGRStretchHeroDissolve));
         if (_motion.opacity == 1 && _stillReading && height > 0) {

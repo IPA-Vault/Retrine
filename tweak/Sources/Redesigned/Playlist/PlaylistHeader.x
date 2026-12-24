@@ -37,6 +37,7 @@
 #import "Redesigned/Kit/SGRHeroVeil.h"
 #import "Redesigned/Kit/SGRHeaderClip.h"
 #import "Redesigned/Kit/SGRMotionBudget.h"
+#import "Redesigned/Theme/SGRTheme.h"
 #import "Redesigned/Player/Player.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "Shared/AnimatedArtwork/SGMotionClip.h"
@@ -57,7 +58,7 @@ static BOOL sg_coverViewer;
 static char kCoverKey, kMetaKey, kPlayKey, kLayoutKey, kToolbarKey, kScrimKey, kBarScrimKey;
 static char kShuffleKey, kAddKey, kDownloadKey, kPlainDownloadKey, kInfoKey, kBlockHeightKey, kBlockWatchedKey;
 static char kHeroKey, kHeroHeightKey, kRestPlaneKey, kRowKey, kRowWatchedKey, kMoreKey, kCreatorKey, kPinnedMoreKey, kPinnedDownloadKey, kSortKey, kTitleKey;
-static char kIndependentActionsKey, kListKey, kMotionListContext;
+static char kIndependentActionsKey, kListKey, kListContext;
 
 #pragma mark - finding things
 
@@ -181,6 +182,7 @@ static void bindBarPlay(UIView *page) {
 // The tap that opens the cover goes on `layout`, the header's content layout over the hero. The same layout
 // again is a no-op; nothing while the switch is off.
 - (void)openFrom:(UIView *)layout;
+- (void)sgr_pinTopScrim;
 - (void)bindContainer:(UIView *)container requestedCard:(BOOL)card playlistURI:(NSString *)uri;
 @property (nonatomic) CGFloat restHeight;
 @property (nonatomic, readonly) CGFloat dissolveHeight;
@@ -189,6 +191,8 @@ static void bindBarPlay(UIView *page) {
 // with a pull, so the veil adds no zoom. Over Spotify's own square (squareOnly) it blurs and dims that square's
 // picture, and moves nothing.
 @property (nonatomic, readonly) SGRHeroVeil *veil;
+// The page's color (SGRPlaylistFieldColor), which the status bar's scrim, the title's and the veil are drawn in.
+@property (nonatomic, copy) UIColor *fieldColor;
 @end
 
 @implementation SGRPlaylistHero {
@@ -206,7 +210,6 @@ static void bindBarPlay(UIView *page) {
     SGRHeaderClip *_clip;
     SGRHeaderPage *_page;
     NSHashTable *_scrolls;
-    __weak UIScrollView *_watchedList;
     UIImage *_poster;
     BOOL _inactive;
 }
@@ -242,9 +245,11 @@ static void bindBarPlay(UIView *page) {
         _veil.art = @[_picture.layer];
         _veil.stretchesItself = YES;
     }
-    // Play and the veil can both be laid out before the palette arrives.
+    self.fieldColor = SGRNeutralField();
+    // Play and the hero can both be laid out before the palette arrives.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sgr_fieldColorDidChange:)
                                                name:SGRFieldColorDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(setNeedsLayout) name:SGPageThemeDidChange object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sgr_coverChanged:) name:SGRPlaylistCoverChanged object:nil];
     return self;
 }
@@ -254,23 +259,26 @@ static void bindBarPlay(UIView *page) {
     // The layout outlives the hero it was given; its tap must not call one that is gone.
     [_tap.view removeGestureRecognizer:_tap];
     [_hold.view removeGestureRecognizer:_hold];
-    [_watchedList removeObserver:self forKeyPath:@"contentOffset" context:&kMotionListContext];
+    [_list removeObserver:self forKeyPath:@"contentOffset" context:&kListContext];
     SGRBindViewportScrolls(nil, _scrolls, self, &_scrolls);
     [_clip invalidate];
 }
 
 - (void)setList:(UIScrollView *)list {
+    if (_list == list) return;
+    [_list removeObserver:self forKeyPath:@"contentOffset" context:&kListContext];
     _list = list;
-    UIScrollView *watch = _clip ? list : nil;
-    if (_watchedList == watch) return;
-    [_watchedList removeObserver:self forKeyPath:@"contentOffset" context:&kMotionListContext];
-    _watchedList = watch;
-    [watch addObserver:self forKeyPath:@"contentOffset" options:0 context:&kMotionListContext];
+    [list addObserver:self forKeyPath:@"contentOffset" options:0 context:&kListContext];
 }
 
 - (void)observeValueForKeyPath:(NSString *)key ofObject:(id)object change:(NSDictionary *)change context:(void *)context {
-    if (context == &_scrolls || context == &kMotionListContext) [self sgr_refreshMotion];
+    if (context == &kListContext) [self sgr_pinTopScrim];
+    if (context == &_scrolls || context == &kListContext) [self sgr_refreshMotion];
     else [super observeValueForKeyPath:key ofObject:object change:change context:context];
+}
+
+- (void)sgr_pinTopScrim {
+    SGRHeroPinTopScrim(_scrim, self);
 }
 
 - (void)sgr_refreshMotion {
@@ -357,7 +365,6 @@ static void bindBarPlay(UIView *page) {
         SGRObserveVisibility(_surface, nil);
         SGRBindViewportScrolls(nil, _scrolls, self, &_scrolls);
     }
-    self.list = _list;
     [self sgr_updatePresentation];
     _needsField = YES;
     [self sgr_publishCoverIfNeeded];
@@ -386,7 +393,7 @@ static void bindBarPlay(UIView *page) {
 - (void)sgr_fieldColorDidChange:(NSNotification *)note {
     SGRArtworkField *field = note.object;
     if (!field.accentPage || ![self isDescendantOfView:field.accentPage]) return;
-    _veil.color = field.fieldColor;
+    self.fieldColor = field.fieldColor;
     if (SGEnabled(SGRKeyPlayInPageColour)) [SGRPlaylistHeaderOf(self).viewIfLoaded setNeedsLayout];
 }
 
@@ -473,7 +480,18 @@ static void bindBarPlay(UIView *page) {
 - (void)sgr_publishCoverIfNeeded {
     if (!_needsField) return;
     _needsField = !SGRPlaylistSetArtwork(self, [self sgr_displayedCover]);
-    _veil.color = SGRPlaylistFieldColor(self);
+    self.fieldColor = SGRPlaylistFieldColor(self);
+}
+
+- (void)setFieldColor:(UIColor *)color {
+    if ([_fieldColor isEqual:color]) return;
+    _fieldColor = [color copy];
+    _veil.color = color;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    SGRHeroTopScrimColor(_scrim, color);
+    [CATransaction commit];
+    [self setNeedsLayout];
 }
 
 - (CGFloat)dissolveHeight {
@@ -491,10 +509,13 @@ static void bindBarPlay(UIView *page) {
     _picture.frame = _surface.bounds;
     [_clip setFrame:_picture.frame];
     SGRHeroTopScrim(_scrim, bounds);
+    [self sgr_pinTopScrim];
     SGRHeroDissolve(_dissolve, bounds, self.dissolveHeight);
     self.layer.mask = CGRectIsEmpty(_besideFrame) ? _dissolve : nil;
     _scrim.hidden = _squareOnly || !CGRectIsEmpty(_besideFrame);
-    SGRHeroTitleScrim(_titleShade, bounds, SGRHeaderInfoTitleRise, UIColor.blackColor, _scrim.hidden ? 0 : SGRHeroTitleShade);
+    // Over the whole dissolve and in the page's own color, so the two ease the picture out as one.
+    SGRHeroTitleScrim(_titleShade, bounds, SGRHeaderInfoTitleRise, MAX(SGRHeroScrimLead, self.dissolveHeight - SGRHeaderInfoTitleRise),
+                      SGRThemeForPage(@"detail").canvas ?: _fieldColor, _scrim.hidden ? 0 : SGRHeroTitleShade);
     [_veil artDidLayOut];
     [CATransaction commit];
     if (_clip) [self sgr_hierarchyChanged];
@@ -678,7 +699,7 @@ static void applyHero(UIView *layout, UIView *cover, UIView *plane, UIView *bloc
     if (!CGRectEqualToRect(hero.frame, frame)) hero.frame = frame;
 
     [hero followCover:SGRHeaderArtworkIn(cover)];
-    hero.veil.color = SGRPlaylistFieldColor(layout);
+    hero.fieldColor = SGRPlaylistFieldColor(layout);
     [hero bindContainer:cover requestedCard:requestedCard playlistURI:info.playlistURI];
     hero.hidden = NO;
 }
@@ -1452,6 +1473,7 @@ static void applyHeader(UIView *layout) {
     // The header sits over the page's list, which is what scrolls; it moves and collapses as the list does.
     SGRPlaylistHero *hero = objc_getAssociatedObject(plane, &kHeroKey);
     hero.list = scroll;
+    [hero sgr_pinTopScrim];
     if (cover) [hero openFrom:layout];
     layout.accessibilityElements = hero && info.sgr_coverBeside ? @[hero, info] : nil;
     if (info.sgr_coverBeside || wasBeside) info.alpha = info.sgr_coverBeside ? plane.superview.alpha : 1;
