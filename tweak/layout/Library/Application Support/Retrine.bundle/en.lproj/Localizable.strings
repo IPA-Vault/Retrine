@@ -1106,6 +1106,10 @@
 
 "settings.common.new" = "New";
 
+"settings.community.beta_help" = "Questions, setup help, and beta news";
+"settings.community.header" = "Community";
+"settings.community.release_help" = "Questions, setup help, and release news";
+
 "settings.context_menu.options_not_loaded" = "Spotify's options did not load";
 "settings.context_menu.quick.add_to_playlist" = "Add to Playlist";
 
@@ -4112,6 +4116,7 @@
 "settings.sponsorblock.subtitle" = "Community-marked segments from SponsorBlock. Music is unchanged.";
 "settings.sponsorblock.title" = "SponsorBlock";
 "settings.sponsorblock.undo" = "Undo";
+
 "settings.startpage.footer" = "The tab Spotify opens on the next time it starts. A link, a notification, a widget or a shortcut still opens its own page. If you hide or remove the tab, Spotify starts where it normally does.";
 "settings.startpage.title" = "Start page";
 
@@ -4354,6 +4359,7 @@
 "settings.tabbar.tabs.header" = "Tabs";
 "settings.tabbar.title" = "Tab bar";
 "settings.tabbar.use_spotify_tabs.title" = "Use Spotify's tabs";
+
 "settings.taps.action.search" = "Search with keyboard";
 "settings.taps.double" = "Double tap";
 "settings.taps.double.footer" = "Where a double tap is set, a single tap waits 0.3 seconds for a second one. With Nothing set, taps are as fast as before.";

@@ -1039,6 +1039,10 @@
 
 "settings.common.new" = "Новое";
 
+"settings.community.beta_help" = "Вопросы, помощь с установкой и новости о бета-версиях";
+"settings.community.header" = "Сообщество";
+"settings.community.release_help" = "Вопросы, помощь с установкой и новости о релизах";
+
 "settings.context_menu.options_not_loaded" = "Пункты Spotify не загрузились";
 "settings.context_menu.quick.add_to_playlist" = "Добавить в плейлист";
 

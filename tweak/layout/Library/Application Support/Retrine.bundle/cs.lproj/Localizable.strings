@@ -1048,6 +1048,10 @@
 
 "settings.common.new" = "Nové";
 
+"settings.community.beta_help" = "Dotazy, pomoc s instalací a novinky o betaverzích";
+"settings.community.header" = "Komunita";
+"settings.community.release_help" = "Dotazy, pomoc s instalací a novinky o vydáních";
+
 "settings.context_menu.options_not_loaded" = "Možnosti Spotify se nenačetly";
 "settings.context_menu.quick.add_to_playlist" = "Přidat do playlistu";
 

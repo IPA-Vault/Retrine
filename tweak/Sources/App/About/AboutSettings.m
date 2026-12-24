@@ -248,9 +248,6 @@ SGModPage *SGStoragePage(void) {
     ] footer:nil];
 }
 
-static NSString *const SGDiscordURL = @"https://discord.gg/mWHvvFhBrz";
-static NSString *const SGTelegramURL = @"https://t.me/RetrineChat";
-
 UIViewController *SGAboutPage(void) {
     __block __weak SGModPage *owner = nil;
     SGModRow *capture = SGOptionRow(SGL(@"settings.mod.capture.title", @"Offer bug reports after captures"),

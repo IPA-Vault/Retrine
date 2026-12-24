@@ -1039,6 +1039,10 @@
 
 "settings.common.new" = "新";
 
+"settings.community.beta_help" = "提问、安装帮助和测试版动态";
+"settings.community.header" = "社区";
+"settings.community.release_help" = "提问、安装帮助和版本发布动态";
+
 "settings.context_menu.options_not_loaded" = "Spotify 的选项未加载";
 "settings.context_menu.quick.add_to_playlist" = "添加到歌单";
 

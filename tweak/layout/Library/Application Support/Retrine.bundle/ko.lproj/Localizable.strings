@@ -1078,6 +1078,10 @@
 
 "settings.common.new" = "신규";
 
+"settings.community.beta_help" = "질문, 설치 도움 및 베타 소식";
+"settings.community.header" = "커뮤니티";
+"settings.community.release_help" = "질문, 설치 도움 및 릴리스 소식";
+
 "settings.context_menu.options_not_loaded" = "Spotify 옵션을 불러오지 못했습니다";
 "settings.context_menu.quick.add_to_playlist" = "플레이리스트에 추가";
 

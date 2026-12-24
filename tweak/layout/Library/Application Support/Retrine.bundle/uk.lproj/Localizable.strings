@@ -1037,6 +1037,9 @@
 "settings.background.mode.title" = "Фон";
 
 "settings.common.new" = "Нове";
+"settings.community.beta_help" = "Запитання, допомога з установленням і новини про бета-версії";
+"settings.community.header" = "Спільнота";
+"settings.community.release_help" = "Запитання, допомога з установленням і новини про релізи";
 "settings.context_menu.options_not_loaded" = "Параметри Spotify не завантажилися";
 "settings.context_menu.quick.add_to_playlist" = "Додати до плейлиста";
 "settings.cover_layout.card" = "Картка";

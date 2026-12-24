@@ -1039,6 +1039,10 @@
 
 "settings.common.new" = "Nuevo";
 
+"settings.community.beta_help" = "Preguntas, ayuda con la instalación y novedades de la beta";
+"settings.community.header" = "Comunidad";
+"settings.community.release_help" = "Preguntas, ayuda con la instalación y novedades de cada versión";
+
 "settings.context_menu.options_not_loaded" = "No se cargaron las opciones de Spotify";
 "settings.context_menu.quick.add_to_playlist" = "Añadir a playlist";
 

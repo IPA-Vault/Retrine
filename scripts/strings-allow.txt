@@ -3,8 +3,8 @@
 GitHub
 Spotify
 Retrine
-App/About/AboutSettings.m	Discord
-App/About/AboutSettings.m	Telegram
+Discord
+Telegram
 App/About/Licenses.m	Vitrine
 App/About/Licenses.m	spoti.pw
 WDL
