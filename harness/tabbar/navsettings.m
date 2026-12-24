@@ -11,12 +11,53 @@
 #import "Redesigned/NowPlayingBar/NowPlayingBar.h"
 #import "tint-pixel.h"
 #import "Shared/Navigation/TabIcons.h"
-#import "Shared/ShaderPort/SGShaderPort.h"
+#import "Settings/SGModPage.h"
+#import "Shared/ShaderPort/SGPortHost.h"
+#import "Shared/Lyrics/KaraokeTiming.h"
 
 static __weak UIView *ambientHost;
-void SGShaderPortAttach(UIView *host, SGShaderPortSpot spot, BOOL onTop) {
-    HARNESS_CHECK(spot == SGShaderPortSpotTabBar && !onTop);
-    ambientHost = host.window ? host : nil;
+void SGShaderPortImport(BOOL forBar, dispatch_block_t refreshed) { HARNESS_FAIL(@"unexpected document picker"); }
+void SGRShaderElements(UIView *host, SGPortFrame *frame, SGPortRenderer *renderer) {}
+BOOL SGRShaderHostVisible(UIView *host, SGShaderPortSpot spot) { return YES; }
+void SGRNeedSpectrumReader(BOOL need) {}
+uint64_t SGRShaderSound(uint64_t previous, float bands[SGPortBands], float spectrum[128], float wave[256]) { return 0; }
+AVPlayerItem *SGRShaderMotionItem(void) { return nil; }
+void SGPortOwnField(UIView *shader, UIView *field) {}
+void SGPortCoverChanged(UIView *field) {}
+NSNotificationName const SGKaraokeLinesKeptNotification = @"fixture.lines";
+NSString *SGKaraokePlayingTrack(void) { return nil; }
+NSArray *SGKaraokeLinesForTrack(NSString *track) { return nil; }
+BOOL SGKaraokeLooking(NSString *track) { return NO; }
+void SGKaraokeRequestLyrics(NSString *track) {}
+NSInteger SGKaraokePositionMs(void) { return -1; }
+NSInteger SGKaraokeDelayMs(void) { return 0; }
+SGKaraokeTiming SGKaraokePublishedTiming(NSArray *lines) { return SGKaraokeTimingNone; }
+NSInteger SGKaraokePublishedLead(NSArray *lines, NSInteger position, NSInteger *next) { return -1; }
+NSString *SGKaraokeLineText(SGKaraokeLine *line) { return nil; }
+
+static UIView<SGPortRailHost> *plateIn(UIView *root, SGPortPlates plate) {
+    return (id)SGFirstView(root, ^BOOL(UIView *view) {
+        return [view conformsToProtocol:@protocol(SGPortRailHost)] && [(id<SGPortRailHost>)view plate] == plate;
+    });
+}
+
+void SGHarnessCheckRail(UIView *root, BOOL minimized) {
+    UIView<SGPortRailHost> *glass = plateIn(root,SGPlateGlass), *front = plateIn(root,SGPlateFront);
+    HARNESS_CHECK(glass && front && glass.superview == front.superview && !front.userInteractionEnabled);
+    UIView *platter = front.superview;
+    HARNESS_CHECK(glass.clipsToBounds && front.alpha < .25 && !glass.userInteractionEnabled);
+    HARNESS_AWAIT(glass.subviews.firstObject && front.subviews.firstObject &&
+        !glass.subviews.firstObject.hidden && !front.subviews.firstObject.hidden &&
+        SGShaderPortFieldCoverage(glass) && SGShaderPortFieldCoverage(front));
+    HARNESS_AWAIT(fabs([glass railAt:CACurrentMediaTime()].fold-minimized) < .01);
+    HARNESS_CHECK([glass railAt:CACurrentMediaTime()].rect.z > 0 && glass.layer.cornerRadius > 0);
+    HARNESS_CHECK(platter.subviews.lastObject == front && [platter.subviews indexOfObject:glass] < [platter.subviews indexOfObject:front]);
+    UIView *glyph = SGFirstView(platter, ^BOOL(UIView *view) {
+        if (![view isKindOfClass:UIImageView.class] || !((UIImageView *)view).image) return NO;
+        for (UIView *v=view; v && v!=platter; v=v.superview) if (v.hidden || v.alpha < .5) return NO;
+        return CGRectIntersectsRect(platter.bounds,[platter convertRect:view.bounds fromView:view]);
+    });
+    HARNESS_CHECK(glyph && [platter hitTest:[platter convertPoint:glyph.center fromView:glyph.superview] withEvent:nil] != front);
 }
 
 @class SGHarnessChrome;
@@ -126,18 +167,31 @@ static void checkTints(UITableView *table, UIView *preview, UIView *root) {
     puts("PASS independent glass tints, preview and reset with shader");
 }
 
-static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root) {
+static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root, UINavigationController *nav) {
     UIView *live = backdrop(root), *sample = backdrop(preview);
     CGFloat liveHeight = live.bounds.size.height, sampleHeight = sample.bounds.size.height;
     checkBackdrop(live, 0.5, 0);
     checkBackdrop(sample, 0.5, 0);
     NSIndexPath *shaderPath = [NSIndexPath indexPathForRow:5 inSection:3];
-    UISwitch *shader = (id)[table.dataSource tableView:table cellForRowAtIndexPath:shaderPath].accessoryView;
-    HARNESS_CHECK(shader && !shader.on && !ambientHost);
-    shader.on = YES;
-    [shader sendActionsForControlEvents:UIControlEventValueChanged];
+    HARNESS_CHECK([table.dataSource tableView:table cellForRowAtIndexPath:shaderPath].accessoryType == UITableViewCellAccessoryDisclosureIndicator);
+    HARNESS_CHECK(!plateIn(root,SGPlateBehind));
+    [UIView performWithoutAnimation:^{ [table.delegate tableView:table didSelectRowAtIndexPath:shaderPath]; }];
+    SGModPage *picker = (id)nav.topViewController;
+    HARNESS_CHECK([picker isKindOfClass:SGModPage.class] && [picker.title isEqual:@"Tab bar shader"]);
+    HARNESS_AWAIT(picker.sections.lastObject.rows.count >= 6 && !nav.transitionCoordinator);
+    SGModRow *tide = picker.sections.lastObject.rows[2];
+    HARNESS_CHECK([tide.title isEqual:@"Tidal rings"]);
+    tide.action();
+    HARNESS_CHECK(tide.checked());
+    [nav popViewControllerAnimated:NO];
     [root layoutIfNeeded];
+    ambientHost = plateIn(root,SGPlateBehind);
     HARNESS_CHECK(ambientHost && ambientHost.superview == live && !ambientHost.userInteractionEnabled);
+    SGHarnessCheckRail(root,NO);
+    SGRSetTabBarMinimized(YES,NO);
+    SGHarnessCheckRail(root,YES);
+    SGRSetTabBarMinimized(NO,NO);
+    SGHarnessCheckRail(root,NO);
     checkTints(table, preview, root);
     NSArray *keys = @[SGRKeyNavbarBlur, SGRKeyNavbarStrength, SGRKeyNavbarRange];
     NSArray *bad = @[@999, @(-10), @"bad"], *bounded = @[@100, @0, @88], *changes = @[@42, @70, @60];
@@ -163,10 +217,9 @@ static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root) {
     HARNESS_CHECK(ambientHost && live.subviews.count == 1 && live.layer.sublayers.firstObject.hidden);
     SGSetEnabled(SGRKeyNavbarFade, YES);
     SGRRefreshBarFade();
-    shader.on = NO;
-    [shader sendActionsForControlEvents:UIControlEventValueChanged];
+    picker.sections.lastObject.rows.firstObject.action();
     [root layoutIfNeeded];
-    HARNESS_CHECK(!ambientHost);
+    HARNESS_CHECK(!ambientHost.superview && !plateIn(root,SGPlateGlass) && !plateIn(root,SGPlateFront));
     checkBackdrop(live, 0.7, 0.42);
     checkBackdrop(sample, 0.7, 0.42);
     HARNESS_CHECK(liveHeight - live.bounds.size.height == 28 && sampleHeight - sample.bounds.size.height == 28);
@@ -192,7 +245,7 @@ void SGHarnessRunNavbarPage(SGHarnessChrome *chrome, void (^barChecked)(BOOL on)
     [nav.view layoutIfNeeded];
     UITableView *table = ((UITableViewController *)nav.topViewController).tableView;
     HARNESS_AWAIT(switchNamed(table, @"Fade under the bar") && previewIn(table.tableHeaderView).window);
-    adjustBackdrop(table, previewIn(table.tableHeaderView), owner.view);
+    adjustBackdrop(table, previewIn(table.tableHeaderView), owner.view, nav);
     UISwitch *toggle = switchNamed(table, @"Fade under the bar");
     UIView *preview = previewIn(table.tableHeaderView);
     if (!toggle || !toggle.on || !preview) HARNESS_FAIL(@"the fade switch %@, the preview %@", toggle ? (toggle.on ? @"on" : @"off") : @"missing", preview);

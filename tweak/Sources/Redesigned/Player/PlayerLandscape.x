@@ -82,7 +82,7 @@ typedef NS_ENUM(NSUInteger, LandscapeScrub) {
     SGRPlayerCoverCDView *_cd;
     SGMarqueeLabel *_title, *_artist;
     UIStackView *_controls;
-    UIButton *_play, *_close;
+    UIButton *_play, *_close, *_previous, *_next;
     NSArray<UIButton *> *_actions;
     UIView *_stage;   // the lines' own view: the karaoke view dims every sibling it has
     SGRKaraokeView *_lyrics;
@@ -169,10 +169,9 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     [self.view addSubview:_close];
 
     _play = controlButton(@"pause.fill", 30, @"Pause", @selector(togglePlay), self);
-    _controls = [[UIStackView alloc] initWithArrangedSubviews:@[
-        controlButton(@"backward.fill", 24, @"Previous track", @selector(previous), self), _play,
-        controlButton(@"forward.fill", 24, @"Next track", @selector(next), self),
-    ]];
+    _previous = controlButton(@"backward.fill", 24, @"Previous track", @selector(previous), self);
+    _next = controlButton(@"forward.fill", 24, @"Next track", @selector(next), self);
+    _controls = [[UIStackView alloc] initWithArrangedSubviews:@[_previous, _play, _next]];
     _controls.distribution = UIStackViewDistributionEqualSpacing;
     _controls.alignment = UIStackViewAlignmentCenter;
     [self.view addSubview:_controls];
@@ -292,6 +291,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
                 [UIImageSymbolConfiguration configurationWithPointSize:18 weight:UIImageSymbolWeightBold]] forState:UIControlStateNormal];
         }
         button.tintColor = on ? (button.tag == SGRLandscapeSave ? SGRAccent() : UIColor.systemGreenColor) : UIColor.whiteColor;
+        button.accessibilityTraits = on ? button.accessibilityTraits | UIAccessibilityTraitSelected :
+                                         button.accessibilityTraits & ~UIAccessibilityTraitSelected;
     }
 }
 
@@ -417,9 +418,6 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     if (!_bare) _stage.frame = CGRectMake(linesLeft, CGRectGetMinY(safe), linesRight - linesLeft, safe.size.height);
     _lyrics.frame = _stage.bounds;
     BOOL decorate = !_cinema && _bare && SGFlag(SGRKeyPlayerCoverCD, NO);
-#if SG_CLOVER
-    SGRShaderLandscape(_field, _cover, _bare);
-#endif
     if (!decorate && _cd) {
         [_cd removeFromSuperview];
         _cd = nil;
@@ -434,6 +432,19 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
         SPTPlayerState *state = SGPlayerState();
         _cd.playbackVisible = state.isPlaying && !state.isPaused;
     }
+#if SG_CLOVER
+    NSMutableDictionary *views = [@{@0:_cover, @1:_title, @2:_artist, @4:_close, @6:_progress, @8:_elapsed, @9:_remaining,
+        @10:_play, @11:_previous, @12:_next, @20:_controls} mutableCopy];
+    for (UIButton *button in _actions) {
+        switch (button.tag) {
+            case SGRLandscapeQueue: views[@17] = button; break;
+            case SGRLandscapeSave: views[@15] = button; break;
+            case SGRLandscapeShuffle: views[@13] = button; break;
+            case SGRLandscapeRepeat: views[@14] = button; break;
+        }
+    }
+    SGRShaderLandscape(_field, views, _bare);
+#endif
     _laidOutSize = self.view.bounds.size;
 }
 

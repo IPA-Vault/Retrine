@@ -6,6 +6,9 @@
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "BarTint.h"
+#if SG_CLOVER
+#import "Shared/ShaderPort/SGPortInput.h"
+#endif
 #import "Redesigned/Kit/SGRTokens.h"
 #import <UIKit/UIGestureRecognizerSubclass.h>
 
@@ -176,6 +179,12 @@
 - (void)finishRoll {
     ++_generation;
     [self.subviews.firstObject.layer removeAnimationForKey:@"roll"];
+#if SG_CLOVER
+    for (UIView *plate in self.subviews) if ([plate conformsToProtocol:@protocol(SGPortRailHost)]) {
+        [plate.layer removeAnimationForKey:@"roll"];
+        [plate.subviews.firstObject.layer removeAnimationForKey:@"roll"];
+    }
+#endif
     [_roll removeFromSuperview];
     _roll = nil;
     _ink = nil;
@@ -242,6 +251,18 @@
     roll.animations = @[slide,width];
     roll.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
     [pane.layer addAnimation:roll forKey:@"roll"];
+#if SG_CLOVER
+    for (UIView *plate in self.subviews) if ([plate conformsToProtocol:@protocol(SGPortRailHost)]) {
+        [plate.layer addAnimation:roll forKey:@"roll"];
+        CABasicAnimation *center = [CABasicAnimation animationWithKeyPath:@"position.x"];
+        center.fromValue = @(previous.size.width/2);
+        center.toValue = @(target.size.width/2);
+        center.duration = roll.duration;
+        CAAnimationGroup *content = [roll copy];
+        content.animations = @[center,width];
+        [plate.subviews.firstObject.layer addAnimation:content forKey:@"roll"];
+    }
+#endif
     for (NSUInteger i=0; i<sources.count; i++) {
         UIButton *button = (id)_white.subviews[i];
         [button layoutIfNeeded];

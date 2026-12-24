@@ -112,7 +112,8 @@ NSArray<NSURL *> *SGShaderPortFontFiles(void) {
 
 static SGShaderPortSpot spotOfFolder(NSString *folder) {
     if ([folder isEqualToString:@"Player"]) return SGShaderPortSpotPlayer;
-    if ([folder isEqualToString:@"TabBar"]) return SGShaderPortSpotTabBar;
+    if ([folder isEqual:@"TabBar"] || [folder isEqual:SGPortBarMetal] || [folder isEqual:SGPortBarPackages])
+        return SGShaderPortSpotTabBar;
     if ([folder isEqualToString:@"Lyrics"]) return SGShaderPortSpotLyrics;
     if ([folder isEqualToString:@"LockScreen"]) return SGShaderPortSpotLockScreen;
     return SGShaderPortSpotPlayer;
@@ -125,7 +126,7 @@ static float sidecarFloat(NSDictionary *dict, NSString *key, float fallback) {
 }
 
 // The sidecar's params, read tolerantly: anything that is not a dict with an id is skipped.
-static NSArray<SGPortShaderParam *> *paramsFromArray(NSArray *array) {
+static NSArray<SGPortShaderParam *> *paramsFromArray(NSArray *array, SGPortShader *shader) {
     NSMutableArray<SGPortShaderParam *> *params = [NSMutableArray array];
     NSUInteger next = 0;
     for (NSDictionary *dict in array) {
@@ -162,6 +163,9 @@ static NSArray<SGPortShaderParam *> *paramsFromArray(NSArray *array) {
             if (!dict[@"default"] && !dict[@"defaultValue"]) param.value = param.minimum;
         }
         param.initial = param.value;
+        param.preference = [NSString stringWithFormat:@"spotifyglass.shaderport.param.%ld.%@.%@", (long)shader.spot, shader.identifier, param.identifier];
+        NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:param.preference];
+        if ([saved isKindOfClass:NSNumber.class]) param.value = fminf(param.maximum, fmaxf(param.minimum, saved.floatValue));
         [params addObject:param];
     }
     return params;
@@ -242,21 +246,36 @@ SGPortShader *SGShaderPortRead(NSURL *url, SGShaderPortSpot folderSpot) {
         NSString *name = [meta[@"name"] description];
         if (name.length) shader.name = name;
         NSString *kind = [[meta[@"kind"] description] lowercaseString];
-        if ([kind isEqualToString:@"player"]) shader.spot = SGShaderPortSpotPlayer;
+        if ([kind isEqualToString:@"player"]) shader.spot = package && folderSpot == SGShaderPortSpotTabBar ? folderSpot : SGShaderPortSpotPlayer;
         else if ([kind isEqual:@"bar"] || [kind isEqualToString:@"tabbar"] || [kind isEqualToString:@"tab_bar"]) shader.spot = SGShaderPortSpotTabBar;
         else if ([kind isEqualToString:@"lyrics"] || [kind isEqualToString:@"lyric"]) shader.spot = SGShaderPortSpotLyrics;
         else if ([kind isEqualToString:@"lockscreen"] || [kind isEqualToString:@"lock_screen"]) shader.spot = SGShaderPortSpotLockScreen;
         else if (kind.length) shader.problem = SGL(@"clover.library.kind", @"Unknown shader kind.");
-        id params = meta[@"params"];
-        if ([params isKindOfClass:[NSArray class]]) shader.params = paramsFromArray(params);
     }
     if (shader.linePass) shader.spot = SGShaderPortSpotLyrics;
+    if ([meta[@"params"] isKindOfClass:NSArray.class]) shader.params = paramsFromArray(meta[@"params"], shader);
+    if (shader.spot == SGShaderPortSpotTabBar) {
+        NSString *code = [source stringByReplacingOccurrencesOfString:@"//[^\\n]*|/\\*(?s:.*?)\\*/" withString:@" "
+            options:NSRegularExpressionSearch range:NSMakeRange(0,source.length)];
+        shader.usesPress = [code rangeOfString:@"(?:\\.|->)\\s*railPress\\b" options:NSRegularExpressionSearch].length != 0;
+        NSArray *layers = meta[@"layers"] ?: @[@"behind"];
+        if ([layers isKindOfClass:NSArray.class]) {
+            for (id layer in layers) {
+                if ([layer isEqual:@"behind"]) shader.plates |= SGPlateBehind;
+                else if ([layer isEqual:@"glass"]) shader.plates |= SGPlateGlass;
+                else if ([layer isEqual:@"front"]) shader.plates |= SGPlateFront;
+                else { shader.plates = 0; break; }
+            }
+        }
+        if (!shader.plates) shader.problem = SGL(@"clover.library.layers", @"Choose at least one valid layer: behind, glass or front.");
+    }
     if (sidecarFloat(meta, @"contract", 1) != 1) shader.problem = SGL(@"clover.library.contract", @"Unsupported shader contract.");
     if ([meta[@"images"] isKindOfClass:NSArray.class]) {
         NSMutableDictionary *files = [NSMutableDictionary dictionary];
         NSMutableArray *missing = [NSMutableArray array];
         NSURL *folder = url.URLByDeletingLastPathComponent;
-        if (![folder.lastPathComponent isEqual:@"CloverPackages"] || ![assetStem isKindOfClass:NSString.class] ||
+        if ((![folder.lastPathComponent isEqual:@"CloverPackages"] && ![folder.lastPathComponent isEqual:SGPortBarPackages]) ||
+            ![assetStem isKindOfClass:NSString.class] ||
             !assetStem.length || [assetStem hasPrefix:@"."] || ![assetStem.lastPathComponent isEqual:assetStem]) assetStem = stem;
         NSString *packageID = [body[@"id"] description];
         if (!packageID.length || ![packageID.lastPathComponent isEqual:packageID] || [packageID hasPrefix:@"."]) packageID = assetStem;
@@ -289,12 +308,6 @@ SGPortShader *SGShaderPortRead(NSURL *url, SGShaderPortSpot folderSpot) {
         shader.imageFiles = files;
         if (missing.count) shader.problem = [NSString stringWithFormat:SGL(@"clover.library.images", @"Missing images: %@"), [missing componentsJoinedByString:@", "]];
     }
-    for (SGPortShaderParam *p in shader.params) {
-        p.preference = [NSString stringWithFormat:@"spotifyglass.shaderport.param.%ld.%@.%@", (long)shader.spot, shader.identifier, p.identifier];
-        NSNumber *saved = [NSUserDefaults.standardUserDefaults objectForKey:p.preference];
-        if ([saved isKindOfClass:NSNumber.class]) p.value = fminf(p.maximum, fmaxf(p.minimum, saved.floatValue));
-    }
-
     // A shader with no entry point is kept but marked, so the picker can say why it will not run.
     if (![source containsString:@"fragment"]) shader.problem = SGL(@"clover.library.fragment", @"No fragment function in the file.");
     else if (![source containsString:@"vertex"]) shader.problem = SGL(@"clover.library.vertex", @"No vertex function in the file (the shader must bring its own).");
@@ -336,10 +349,36 @@ SGPortShader *SGShaderPortTabAmbience(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         ambient = prism(SGShaderPortSpotTabBar);
+        ambient.plates = SGPlateBehind;
         ambient.fps = 24;
         ambient.scale = .5;
     });
     return ambient;
+}
+
+static SGPortShader *barEffect(NSString *identifier, NSString *name, SGPortPlates plates, NSString *inputs, NSString *effect) {
+    SGPortShader *shader = [SGPortShader new];
+    shader.identifier = [@"builtin:rail." stringByAppendingString:identifier];
+    shader.name = name;
+    shader.spot = SGShaderPortSpotTabBar;
+    shader.plates = plates;
+    shader.usesPress = [inputs containsString:@"railPress"];
+    shader.fps = 30;
+    shader.scale = .65;
+    shader.params = paramsFromArray(@[@{@"id":@"light", @"label":SGL(@"clover.library.intensity", @"Intensity"),
+                                        @"default":@.78, @"step":@.02}], shader);
+    shader.source = [NSString stringWithFormat:
+        @"#include <metal_stdlib>\nusing namespace metal;\n"
+         "struct U { float2 viewSize; float4 railRect, railSelection; float railPlane, railFold; "
+         "float4 paramSlots[4]; %@ };\n"
+         "struct V { float4 position [[position]]; float2 uv; };\n"
+         "vertex V port_vertex(uint i [[vertex_id]]) { float2 p=float2((i<<1)&2,i&2); return {float4(2*p-1,0,1),p}; }\n"
+         "fragment float4 port_fragment(V v [[stage_in]],constant U& u [[buffer(0)]]) {"
+         "float2 p=v.uv*u.viewSize; float2 q=(p-u.railRect.xy)/max(u.railRect.zw,float2(1));"
+         "float4 s=u.railSelection;"
+         "float3 ink=mix(float3(.12,.85,1),float3(.97,.34,.76),saturate(q.x));"
+         "%@ float alpha=saturate(light)*u.paramSlots[0].x; return float4(ink*alpha,alpha); }\n",inputs,effect];
+    return shader;
 }
 
 static NSArray<NSURL *> *contents(NSURL *folder) {
@@ -378,6 +417,21 @@ static NSArray<SGPortShader *> *builtins(void) {
         card.spot = SGShaderPortSpotLockScreen;
         card.lockStyle = @{};
         shaders = @[prism(SGShaderPortSpotPlayer), SGShaderPortTabAmbience(),
+                    barEffect(@"tide", SGL(@"clover.library.tide", @"Tidal rings"), SGPlateBehind | SGPlateGlass | SGPlateFront, @"float4 railPress;",
+                        @"float4 h=u.railPress; float d=distance(p,h.xy); float radius=14+min(h.w,1.f)*160;"
+                         "float ring=exp(-abs(d-radius)/6)*(1-smoothstep(.25f,1.f,h.w));"
+                         "float light=ring*(u.railPlane==1?.55:1.)+h.z*exp(-d/32);"),
+                    barEffect(@"signal", SGL(@"clover.library.signal", @"Sound ribbon"), SGPlateGlass, @"float bass, mid, treble, time;",
+                        @"float k=q.x*40; float y=.5+(.04+u.bass*.27)*sin(k+u.time*4)+u.mid*.19*cos(k*2)+u.treble*.09*sin(k*5);"
+                         "float light=exp(-abs(q.y-y)*18)*(.2+u.bass+u.mid);"),
+                    barEffect(@"beads", SGL(@"clover.library.beads", @"Liquid beads"), SGPlateGlass, @"float railOrigin;",
+                        @"float2 delta=(q-float2(mix(u.railOrigin,s.w,smoothstep(0.f,.46f,s.z)),.5))*float2(u.railRect.z/u.railRect.w,1);"
+                         "float a=length(delta), b=length(delta-float2(.32*cos(s.z*11),.16*sin(s.z*11))*(1-smoothstep(0.f,.7f,s.z)));"
+                         "float light=smoothstep(4.f,11.f,1/(a*a+.04)+.48/(b*b+.03));"),
+                    barEffect(@"glint", SGL(@"clover.library.glint", @"Silver glint"), SGPlateFront, @"",
+                        @"float sweep=mix(-.3f,1.3f,smoothstep(0.f,.8f,s.z));"
+                         "float d=q.x+.16*(q.y-.5); ink=float3(1);"
+                         "float light=exp(-abs(d-sweep)*18)+exp(-abs(d-u.railFold)*10)*4*u.railFold*(1-u.railFold);"),
                     prism(SGShaderPortSpotLyrics), prism(SGShaderPortSpotLockScreen), card];
     });
     return shaders;
@@ -476,6 +530,10 @@ static NSString *pickKey(SGShaderPortSpot spot) {
 
 NSString *SGShaderPortPickIdentifier(SGShaderPortSpot spot) {
     NSString *picked = [NSUserDefaults.standardUserDefaults stringForKey:pickKey(spot)];
+    if (spot == SGShaderPortSpotTabBar) {
+        if (![NSUserDefaults.standardUserDefaults boolForKey:SGKeyShaderPortAmbience]) return @"off";
+        if (!picked.length) return SGShaderPortTabAmbience().identifier;
+    }
     return picked.length ? picked : @"off";
 }
 
@@ -509,6 +567,7 @@ void SGShaderPortSetPick(SGShaderPortSpot spot, NSString *identifier) {
     if (![SGShaderPortPickIdentifier(spot) isEqual:(identifier.length ? identifier : @"off")]) {
         NSString *key = pickKey(spot);
         NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+        if (spot == SGShaderPortSpotTabBar) [defaults setBool:identifier.length && ![identifier isEqual:@"off"] forKey:SGKeyShaderPortAmbience];
         if (identifier.length) [defaults setObject:identifier forKey:key];
         else [defaults removeObjectForKey:key];
         SGPrefsChanged();

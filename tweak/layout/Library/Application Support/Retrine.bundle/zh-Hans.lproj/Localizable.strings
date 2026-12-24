@@ -52,7 +52,7 @@
 "clover.draft.export" = "此草稿需要从 Workshop 导出并附带生成的 Metal 代码。请检查库、图片和标签。";
 "clover.draft.feature" = "不支持的草稿功能：%@。请改为导入生成的 Workshop JSON。";
 "clover.draft.params" = "参数或 WGSL 属性无效。着色器入口点和绑定由 Clover 提供。";
-"clover.draft.source" = "需要 Contract 1 播放器清单和 UTF-8 WGSL 源代码。";
+"clover.draft.source" = "需要播放器或标签栏的 Contract 1 清单和 UTF-8 WGSL 源代码。";
 "clover.draft.zip" = "请选择有效的草稿 ZIP，其中包含 manifest.json 和 shader.wgsl（最大分别为 16 KB 和 128 KB）。";
 
 "clover.import.added" = "已将 %@ 添加到 %@。";
@@ -62,7 +62,12 @@
 "clover.import.metal" = "Metal 不可用。";
 "clover.import.size" = "请选择可读、非空且不超过 8 MB 的文件。";
 "clover.import.success" = "已导入";
-"clover.import.tabbar" = "标签栏仅支持内置着色器。";
+"clover.library.beads" = "水珠";
+"clover.library.glint" = "银光";
+"clover.library.intensity" = "强度";
+"clover.library.layers" = "请至少选择一个有效图层：behind、glass 或 front。";
+"clover.library.signal" = "声波飘带";
+"clover.library.tide" = "水波纹";
 "clover.import.unsupported" = "不支持的文件。对于 WGSL，请选择整个草稿 ZIP，而不是其中单个文件。";
 "clover.import.use" = "立即使用";
 
@@ -126,7 +131,8 @@
 "clover.performance.balanced" = "均衡";
 "clover.performance.device" = "此设备使用：%@";
 "clover.performance.full" = "最高 %ld FPS · 着色器原始分辨率";
-"clover.performance.note" = "设备发热时，播放器和歌词特效的帧率会降低。部分着色器的帧率可能更低。";
+"clover.performance.heat" = "忽略发热限制";
+"clover.performance.note" = "默认情况下，设备发热时特效会减速或暂停。即使开启此选项，温度达到危险水平或开启低电量模式时，特效仍会暂停。负载较高的着色器可能运行较慢。";
 "clover.performance.quality" = "画质优先";
 "clover.performance.saver" = "省电";
 "clover.performance.scaled" = "最高 %ld FPS · 播放器分辨率 %ld%%";
@@ -2265,6 +2271,17 @@
 "settings.lyricslook.format.percent" = "%.0f%%";
 "settings.lyricslook.format.pt" = "%g pt";
 "settings.lyricslook.glow.title" = "发光";
+"settings.lyricslook.halo.title" = "光晕范围";
+"settings.lyricslook.edge.title" = "填充边缘柔和度";
+"settings.lyricslook.rise.title" = "字词上浮高度";
+"settings.lyricslook.waiting.title" = "未唱部分亮度";
+"settings.lyricslook.trail.title" = "逐行跟随延迟";
+"settings.lyricslook.harmony.size" = "和声字号";
+"settings.lyricslook.harmony.brightness" = "和声亮度";
+"settings.lyricslook.lines" = "歌词行";
+"settings.lyricslook.words" = "字词";
+"settings.lyricslook.harmony" = "和声";
+"settings.lyricslook.tuning.note" = "设置未唱部分的亮度，以及每行歌词跟随上一行滚动的延迟。还可以调整光晕范围、填充边缘的柔和度和字词上浮的高度。";
 "settings.lyricslook.motion.choice" = "逐词动效：%@";
 "settings.lyricslook.motion.default" = "默认";
 "settings.lyricslook.motion.expressive" = "生动";
@@ -4218,7 +4235,7 @@
 "settings.tabbar.fade.subtitle" = "页面朝屏幕底部逐渐变暗，位于标签栏和正在播放栏后方";
 "settings.tabbar.fade.title" = "在标签栏下方渐隐";
 "settings.tabbar.shader.title" = "标签栏着色器";
-"settings.tabbar.shader.subtitle" = "在标签栏后方显示柔和流动的光晕，关闭渐隐效果后仍可显示";
+"settings.tabbar.shader.subtitle" = "选择显示在玻璃后方、内部或前方的特效。关闭渐隐效果后仍可显示。";
 "settings.tabbar.blur" = "背景模糊强度";
 "settings.tabbar.strength" = "渐隐强度";
 "settings.tabbar.range" = "标签栏上方的渐隐高度";

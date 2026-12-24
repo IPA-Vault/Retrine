@@ -81,7 +81,7 @@
 "clover.draft.export" = "This draft needs a Workshop export with generated Metal. Check libraries, images and labels.";
 "clover.draft.feature" = "Unsupported draft feature: %@. Import a generated Workshop JSON instead.";
 "clover.draft.params" = "Invalid parameters or WGSL attributes. Clover supplies the shader entry points and bindings.";
-"clover.draft.source" = "Expected a Contract 1 player manifest and UTF-8 WGSL source.";
+"clover.draft.source" = "Expected a Contract 1 player or tab bar manifest and UTF-8 WGSL source.";
 "clover.draft.zip" = "Choose a valid draft ZIP containing manifest.json and shader.wgsl (16 KB and 128 KB maximum).";
 
 "clover.import.added" = "Added %@ to %@.";
@@ -91,22 +91,27 @@
 "clover.import.metal" = "Metal is unavailable.";
 "clover.import.size" = "Choose a readable, non-empty file up to 8 MB.";
 "clover.import.success" = "Imported";
-"clover.import.tabbar" = "The tab bar only supports its built-in shader.";
 "clover.import.unsupported" = "Unsupported file. For WGSL, select the entire draft ZIP rather than one file from inside it.";
 "clover.import.use" = "Use now";
 
+"clover.library.beads" = "Liquid beads";
 "clover.library.contract" = "Unsupported shader contract.";
 "clover.library.fragment" = "No fragment function in the file.";
+"clover.library.glint" = "Silver glint";
 "clover.library.image" = "Invalid image slot or filename.";
 "clover.library.images" = "Missing images: %@";
+"clover.library.intensity" = "Intensity";
 "clover.library.kind" = "Unknown shader kind.";
+"clover.library.layers" = "Choose at least one valid layer: behind, glass or front.";
 "clover.library.lyrics" = "Synced lyrics (built-in)";
 "clover.library.missing" = "%@ (missing)";
 "clover.library.package" = "Invalid package or missing generated Metal source.";
 "clover.library.prism" = "Prism (built-in)";
 "clover.library.read" = "The file could not be read.";
 "clover.library.sidecar" = "Invalid JSON sidecar.";
+"clover.library.signal" = "Sound ribbon";
 "clover.library.style" = "Invalid or unsupported Lock Screen style.";
+"clover.library.tide" = "Tidal rings";
 "clover.library.vertex" = "No vertex function in the file (the shader must bring its own).";
 
 "clover.lock.cache" = "Checking cache…";
@@ -147,7 +152,8 @@
 "clover.performance.balanced" = "Balanced";
 "clover.performance.device" = "On this device: %@";
 "clover.performance.full" = "Up to %ld FPS · Original shader resolution";
-"clover.performance.note" = "Player and lyrics effects slow down when the device gets warm. Individual shaders may run at lower frame rates.";
+"clover.performance.heat" = "Ignore heat";
+"clover.performance.note" = "By default, effects slow down or pause as the device heats up. Even with this on, critical heat or Low Power Mode pauses effects. Demanding shaders may run more slowly.";
 "clover.performance.quality" = "Quality";
 "clover.performance.saver" = "Battery Saver";
 "clover.performance.scaled" = "Up to %ld FPS · %ld%% player resolution";
@@ -2348,10 +2354,16 @@
 "settings.lyricslook.context.balanced" = "3 lines each side";
 "settings.lyricslook.context.compact" = "1 line each side";
 "settings.lyricslook.context.full" = "All lines";
+"settings.lyricslook.edge.title" = "Fill softness";
 "settings.lyricslook.footer" = "Blur is how much the lines away from the one sung soften. Glow and Wave are how strongly a held word glows and its letters rise. 100% is Apple Music's.";
 "settings.lyricslook.format.percent" = "%.0f%%";
 "settings.lyricslook.format.pt" = "%g pt";
 "settings.lyricslook.glow.title" = "Glow";
+"settings.lyricslook.halo.title" = "Glow spread";
+"settings.lyricslook.harmony" = "Backing vocals";
+"settings.lyricslook.harmony.brightness" = "Backing brightness";
+"settings.lyricslook.harmony.size" = "Backing size";
+"settings.lyricslook.lines" = "Lines";
 "settings.lyricslook.motion.choice" = "Word motion: %@";
 "settings.lyricslook.motion.default" = "Default";
 "settings.lyricslook.motion.expressive" = "Expressive";
@@ -2362,10 +2374,15 @@
 "settings.lyricslook.place.header" = "Size in each place";
 "settings.lyricslook.place.player" = "In the player";
 "settings.lyricslook.preview.a11y" = "Preview of the lyrics";
+"settings.lyricslook.rise.title" = "Word lift";
 "settings.lyricslook.size.title" = "Base lyrics size";
 "settings.lyricslook.spacing.title" = "Line spacing";
 "settings.lyricslook.title" = "Tune look";
+"settings.lyricslook.trail.title" = "Line cascade";
+"settings.lyricslook.tuning.note" = "Set how bright upcoming words are and how long each line trails the last. Adjust how far the glow spreads, how softly words fill and how high they rise.";
+"settings.lyricslook.waiting.title" = "Unsung brightness";
 "settings.lyricslook.wave.title" = "Wave";
+"settings.lyricslook.words" = "Words";
 
 "settings.lyricssources.alsong.subtitle" = "Line timing, may include pronunciation and Korean translation";
 "settings.lyricssources.amll.subtitle" = "Community word timing, limited catalog";
@@ -4409,7 +4426,7 @@
 "settings.tabbar.reset_alert.message" = "Every tab of Spotify's comes back where Spotify put it, the tabs you added go, and no tab is split apart.";
 "settings.tabbar.reset_alert.title" = "Use Spotify's tabs";
 "settings.tabbar.reset_backdrop" = "Reset blur and fade";
-"settings.tabbar.shader.subtitle" = "Show a soft, animated glow behind the tab bar, even when the fade is off";
+"settings.tabbar.shader.subtitle" = "Choose an effect behind, inside or above the glass, even when the fade is off.";
 "settings.tabbar.shader.title" = "Tab bar shader";
 "settings.tabbar.split.intro" = "Tabs switched on here sit apart from the others at the right end of the bar, the way the Music app sets Search apart. Hidden tabs stay hidden.";
 "settings.tabbar.split.status.default" = "With the others";

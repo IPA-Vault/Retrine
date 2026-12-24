@@ -270,9 +270,17 @@ static UIViewController *modSettingsPage(void) {
                 @"player",
                 SGL(@"settings.search.player.keywords", @"now playing shuffle repeat gestures queue"));
     player.value = ^NSString *{ return SGRedesignedUIStored() ? SGRPlayerPrimaryBackgroundNames()[(NSUInteger)SGRPlayerBackground()] : @""; };
+    NSString *lyricsKeywords = SGL(@"settings.search.lyrics.keywords", @"karaoke translation romanization furigana sync delay");
+    if (SGRedesignedUIStored()) lyricsKeywords = [@[lyricsKeywords, SGL(@"settings.lyricslook.title", @"Tune look"),
+        SGL(@"settings.lyricslook.size.title", @"Base lyrics size"), SGL(@"settings.lyricslook.spacing.title", @"Line spacing"),
+        SGL(@"settings.lyricslook.blur.title", @"Blur"), SGL(@"settings.lyricslook.glow.title", @"Glow"),
+        SGL(@"settings.lyricslook.wave.title", @"Wave"), SGL(@"settings.lyricslook.halo.title", @"Glow spread"),
+        SGL(@"settings.lyricslook.edge.title", @"Fill softness"), SGL(@"settings.lyricslook.rise.title", @"Word lift"),
+        SGL(@"settings.lyricslook.waiting.title", @"Unsung brightness"), SGL(@"settings.lyricslook.trail.title", @"Line cascade"),
+        SGL(@"settings.lyricslook.harmony", @"Backing vocals"), SGL(@"settings.lyricslook.harmony.size", @"Backing size"),
+        SGL(@"settings.lyricslook.harmony.brightness", @"Backing brightness")] componentsJoinedByString:@" "];
     SGModRow *lyrics = foundByLook(looked, pageRow(SGL(@"settings.main.lyrics.title", @"Lyrics"), @"quote.bubble.fill", UIColor.systemOrangeColor, ^UIViewController *{ return SGLyricsSettingsPage(); }),
-                @"lyrics",
-                SGL(@"settings.search.lyrics.keywords", @"karaoke translation romanization furigana sync delay"));
+                @"lyrics", lyricsKeywords);
     lyrics.value = ^NSString *{ return SGRedesignedUIStored() ? SGRLyricsLookSummary() : @""; };
     [sections addObject:SGSection(SGL(@"settings.main.screens.header", @"Screens"), @[
         home, search, player, lyrics,

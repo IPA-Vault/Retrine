@@ -52,7 +52,7 @@
 "clover.draft.export" = "Для этого черновика нужен экспорт из Workshop со сгенерированным кодом Metal. Проверьте библиотеки, изображения и метки.";
 "clover.draft.feature" = "Неподдерживаемая функция черновика: %@. Вместо этого импортируйте сгенерированный Workshop JSON.";
 "clover.draft.params" = "Недопустимые параметры или атрибуты WGSL. Clover предоставляет точки входа и привязки шейдера.";
-"clover.draft.source" = "Ожидался манифест плеера Contract 1 и исходный код WGSL в кодировке UTF-8.";
+"clover.draft.source" = "Требуется манифест Contract 1 для плеера или панели вкладок и исходный код WGSL в UTF-8.";
 "clover.draft.zip" = "Выберите корректный ZIP-архив черновика с файлами manifest.json и shader.wgsl (максимум 16 КБ и 128 КБ).";
 
 "clover.import.added" = "%@ добавлено в «%@».";
@@ -62,7 +62,12 @@
 "clover.import.metal" = "Metal недоступен.";
 "clover.import.size" = "Выберите непустой читаемый файл размером до 8 МБ.";
 "clover.import.success" = "Импортировано";
-"clover.import.tabbar" = "Панель вкладок поддерживает только встроенный шейдер.";
+"clover.library.beads" = "Капли воды";
+"clover.library.glint" = "Серебристый блик";
+"clover.library.intensity" = "Интенсивность";
+"clover.library.layers" = "Укажите хотя бы один допустимый слой: behind, glass или front.";
+"clover.library.signal" = "Звуковая лента";
+"clover.library.tide" = "Круги на воде";
 "clover.import.unsupported" = "Неподдерживаемый файл. Для WGSL выберите весь ZIP-архив черновика, а не отдельный файл из него.";
 "clover.import.use" = "Использовать сейчас";
 
@@ -126,7 +131,8 @@
 "clover.performance.balanced" = "Баланс";
 "clover.performance.device" = "На этом устройстве: %@";
 "clover.performance.full" = "До %ld кадр/с · Исходное разрешение шейдера";
-"clover.performance.note" = "При нагреве устройства эффекты в плеере и тексте песни замедляются. У отдельных шейдеров частота кадров может быть ниже.";
+"clover.performance.heat" = "Игнорировать нагрев";
+"clover.performance.note" = "По умолчанию при нагреве устройства эффекты замедляются или приостанавливаются. Даже с этой настройкой они приостанавливаются при критической температуре или в режиме энергосбережения. Ресурсоёмкие шейдеры могут работать медленнее.";
 "clover.performance.quality" = "Качество";
 "clover.performance.saver" = "Экономия заряда";
 "clover.performance.scaled" = "До %ld кадр/с · Разрешение плеера %ld%%";
@@ -2266,6 +2272,17 @@
 "settings.lyricslook.format.percent" = "%.0f%%";
 "settings.lyricslook.format.pt" = "%g pt";
 "settings.lyricslook.glow.title" = "Свечение";
+"settings.lyricslook.halo.title" = "Радиус свечения";
+"settings.lyricslook.edge.title" = "Мягкость края заливки";
+"settings.lyricslook.rise.title" = "Подъём слов";
+"settings.lyricslook.waiting.title" = "Яркость до начала пения";
+"settings.lyricslook.trail.title" = "Задержка между строками";
+"settings.lyricslook.harmony.size" = "Размер текста бэк-вокала";
+"settings.lyricslook.harmony.brightness" = "Яркость текста бэк-вокала";
+"settings.lyricslook.lines" = "Строки";
+"settings.lyricslook.words" = "Слова";
+"settings.lyricslook.harmony" = "Бэк-вокал";
+"settings.lyricslook.tuning.note" = "Задайте яркость ещё не спетых слов и задержку движения каждой следующей строки. Настройте радиус свечения, мягкость края заливки и высоту подъёма слов.";
 "settings.lyricslook.motion.choice" = "Движение слов: %@";
 "settings.lyricslook.motion.default" = "По умолчанию";
 "settings.lyricslook.motion.expressive" = "Выразительное";
@@ -4223,7 +4240,7 @@
 "settings.tabbar.fade.subtitle" = "Страница затемняется к нижнему краю экрана за панелью вкладок и панелью воспроизведения";
 "settings.tabbar.fade.title" = "Затемнение под панелью";
 "settings.tabbar.shader.title" = "Шейдер панели вкладок";
-"settings.tabbar.shader.subtitle" = "Мягкое переливающееся свечение за панелью вкладок, даже если затемнение отключено";
+"settings.tabbar.shader.subtitle" = "Выберите эффект за стеклом, внутри него или перед ним. Затемнение можно отключить.";
 "settings.tabbar.blur" = "Размытие фона";
 "settings.tabbar.strength" = "Степень затемнения";
 "settings.tabbar.range" = "Высота над панелью";

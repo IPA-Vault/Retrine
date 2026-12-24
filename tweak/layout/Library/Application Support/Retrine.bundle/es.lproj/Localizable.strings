@@ -52,7 +52,7 @@
 "clover.draft.export" = "Este borrador necesita una exportación de Workshop con Metal generado. Revisa bibliotecas, imágenes y etiquetas.";
 "clover.draft.feature" = "Función de borrador no compatible: %@. Importa un Workshop JSON generado en su lugar.";
 "clover.draft.params" = "Parámetros o atributos WGSL no válidos. Clover proporciona los puntos de entrada y los enlaces del shader.";
-"clover.draft.source" = "Se esperaba un manifiesto de reproductor de Contract 1 y código fuente WGSL en UTF-8.";
+"clover.draft.source" = "Se requiere un manifiesto de Contract 1 para el reproductor o la barra de pestañas y código fuente WGSL en UTF-8.";
 "clover.draft.zip" = "Elige un ZIP de borrador válido que contenga manifest.json y shader.wgsl (máximo 16 KB y 128 KB).";
 
 "clover.import.added" = "Se añadió %@ a %@.";
@@ -62,7 +62,12 @@
 "clover.import.metal" = "Metal no está disponible.";
 "clover.import.size" = "Elige un archivo legible y no vacío de hasta 8 MB.";
 "clover.import.success" = "Importado";
-"clover.import.tabbar" = "La barra de pestañas solo admite su shader integrado.";
+"clover.library.beads" = "Gotas de agua";
+"clover.library.glint" = "Destello plateado";
+"clover.library.intensity" = "Intensidad";
+"clover.library.layers" = "Elige al menos una capa válida: behind, glass o front.";
+"clover.library.signal" = "Cinta sonora";
+"clover.library.tide" = "Ondas concéntricas";
 "clover.import.unsupported" = "Archivo no compatible. Para WGSL, selecciona todo el ZIP del borrador en lugar de un archivo suelto de su interior.";
 "clover.import.use" = "Usar ahora";
 
@@ -126,7 +131,8 @@
 "clover.performance.balanced" = "Equilibrado";
 "clover.performance.device" = "En este dispositivo: %@";
 "clover.performance.full" = "Hasta %ld FPS · Resolución original del shader";
-"clover.performance.note" = "Los efectos del reproductor y la letra se ralentizan cuando el dispositivo se calienta. Algunos shaders pueden usar menos fotogramas por segundo.";
+"clover.performance.heat" = "Ignorar el calentamiento";
+"clover.performance.note" = "Por defecto, los efectos se ralentizan o se pausan si el dispositivo se calienta. Incluso con esta opción activa, se pausan a temperaturas críticas o en modo de bajo consumo. Los shaders exigentes pueden funcionar más despacio.";
 "clover.performance.quality" = "Calidad";
 "clover.performance.saver" = "Ahorro de batería";
 "clover.performance.scaled" = "Hasta %ld FPS · Resolución del reproductor al %ld%%";
@@ -2265,6 +2271,17 @@
 "settings.lyricslook.format.percent" = "%.0f%%";
 "settings.lyricslook.format.pt" = "%g pt";
 "settings.lyricslook.glow.title" = "Brillo";
+"settings.lyricslook.halo.title" = "Alcance del brillo";
+"settings.lyricslook.edge.title" = "Suavidad del relleno";
+"settings.lyricslook.rise.title" = "Elevación de las palabras";
+"settings.lyricslook.waiting.title" = "Brillo antes de cantar";
+"settings.lyricslook.trail.title" = "Retardo entre líneas";
+"settings.lyricslook.harmony.size" = "Tamaño de los coros";
+"settings.lyricslook.harmony.brightness" = "Brillo de los coros";
+"settings.lyricslook.lines" = "Líneas";
+"settings.lyricslook.words" = "Palabras";
+"settings.lyricslook.harmony" = "Coros";
+"settings.lyricslook.tuning.note" = "Elige el brillo de las palabras que aún no se han cantado y el retardo entre líneas. Ajusta el alcance del brillo, la suavidad del relleno y cuánto se elevan las palabras.";
 "settings.lyricslook.motion.choice" = "Movimiento: %@";
 "settings.lyricslook.motion.default" = "Predeterminado";
 "settings.lyricslook.motion.expressive" = "Expresivo";
@@ -4218,7 +4235,7 @@
 "settings.tabbar.fade.subtitle" = "La página se oscurece hacia la parte inferior de la pantalla, detrás de la barra de pestañas y la de reproducción";
 "settings.tabbar.fade.title" = "Difuminar bajo la barra";
 "settings.tabbar.shader.title" = "Shader de la barra de pestañas";
-"settings.tabbar.shader.subtitle" = "Muestra un suave resplandor animado detrás de la barra de pestañas, incluso sin difuminado";
+"settings.tabbar.shader.subtitle" = "Elige un efecto detrás, dentro o delante del cristal, incluso sin difuminado.";
 "settings.tabbar.blur" = "Desenfoque del fondo";
 "settings.tabbar.strength" = "Intensidad del degradado";
 "settings.tabbar.range" = "Altura sobre la barra";

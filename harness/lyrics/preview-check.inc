@@ -200,6 +200,22 @@ static void vocalChecks(UIWindow *window) {
     style.drawingStyle = SGRLyricsDrawingAppleMusic;
     SGRSetLyricsColorMode(SGRLyricsColorWhite);
     checkPalette(0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0.3, 0.49);
+    id savedLook = [defaults objectForKey:SGRKeyLyricsLook];
+    [defaults setObject:@{@"waitingInk":@1.8, @"harmonyInk":@0.6} forKey:SGRKeyLyricsLook];
+    SGRKaraokeStyle *bright = measure(lines);
+    [defaults setObject:savedLook forKey:SGRKeyLyricsLook];
+    SGHarnessContrast = @YES;
+    bright.drawingStyle = SGRLyricsDrawingShimmer;
+    SGRKaraokeLineView *shimmer = [[SGRKaraokeLineView alloc] initWithLine:lead width:360 style:bright under:nil blurred:NO sweepsEstimates:YES];
+    for (SGRKaraokeLineView *row in @[shimmer, [shimmer valueForKey:@"backing"]]) {
+        UIView *lit = [firstMotionWord(row) valueForKey:@"lit"];
+        CAGradientLayer *gradient = (id)lit.layer.sublayers.firstObject;
+        CGFloat edge = 0, dim = CGColorGetAlpha(ink(row, @"dim").CGColor);
+        BOOL white = [[UIColor colorWithCGColor:(__bridge CGColorRef)gradient.colors.firstObject] getWhite:&edge alpha:NULL];
+        check(white && dim > 0.7 && dim < edge && fabs(edge - 0.9) < 0.001,
+              @"maximum waiting ink stays below the white shimmer outside the highlight");
+    }
+    SGHarnessContrast = @NO;
     check(matches(render(third), 0xFFFFFF, 0.3) && matches(render(chorus), 0xFFFFFF, 0.3), @"white overrides all singers");
     for (NSString *identifier in SGRLyricsStyleIDs()) {
         style.drawingStyle = SGRLyricsDrawingStyleForID(identifier);
@@ -258,6 +274,17 @@ static void vocalChecks(UIWindow *window) {
     UIColor *greenCover = [UIColor colorWithRed:30./255 green:215./255 blue:96./255 alpha:1];
     method_setImplementation(method, substitute);
     @try {
+        SGRSetLyricsColorMode(SGRLyricsColorDefault);
+        SGHarnessContrast = @YES;
+        bright.drawingStyle = SGRLyricsDrawingNeon;
+        SGRKaraokeLineView *neon = [[SGRKaraokeLineView alloc] initWithLine:lead width:360 style:bright under:nil blurred:NO sweepsEstimates:YES];
+        for (SGRKaraokeLineView *row in @[neon, [neon valueForKey:@"backing"]]) {
+            CGFloat r, g, b, dim = CGColorGetAlpha(ink(row, @"dim").CGColor);
+            BOOL rgb = [ink(row, @"lit") getRed:&r green:&g blue:&b alpha:NULL];
+            check(rgb && r > g && b > g && dim > 0.2 && dim < 0.2126 * r + 0.7152 * g + 0.0722 * b,
+                  @"maximum waiting white stays legible below a dark purple Neon accent");
+        }
+        SGHarnessContrast = @NO;
         SGRSetLyricsColorMode(SGRLyricsColorCover);
         SGRSetLyricsCoverColor(greenCover);
         check(matches(render(other), 0x4EFF8D, 0.78), @"bright green cover ink survives the global accent factory hook");

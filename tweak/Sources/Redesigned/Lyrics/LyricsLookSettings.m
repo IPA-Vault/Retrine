@@ -19,7 +19,7 @@ static SGModRow *sizeRow(NSString *title, SGRLyricsPlace place) {
                      ^(NSInteger index) { SGRSetLyricsSizeChoice(place, index); });
 }
 
-// A page of the five sliders, each storing as it moves. A preset picked on the page while the sheet is up
+// A page of sliders, each storing as it moves. A preset picked on the page while the sheet is up
 // is read back into them; their own changes are not, so a slider is never reloaded under the finger.
 @interface SGRLyricsStyleSheet : SGModPage
 @property (nonatomic, readonly) CGFloat fittedHeight;   // the table's content once laid out, 0 before
@@ -89,19 +89,41 @@ static SGModRow *lookSlider(NSString *title, double least, double most, double s
 
 static void presentStyleSheet(UIViewController *owner) {
     static __weak id sheetPage;
-    NSArray<SGModRow *> *rows = @[
-        lookSlider(SGL(@"settings.lyricslook.size.title", @"Base lyrics size"), 22, 40, 1, ^CGFloat(SGRLyricsLook l) { return l.size; },
+    SGRLyricsLook low = SGRLyricsLookMin, high = SGRLyricsLookMax;
+    NSString *(^percent)(double) = ^NSString *(double v) { return share(v); };
+    NSArray *lines = @[
+        lookSlider(SGL(@"settings.lyricslook.size.title", @"Base lyrics size"), low.size, high.size, 1, ^CGFloat(SGRLyricsLook l) { return l.size; },
                    ^(SGRLyricsLook *l, double v) { l->size = v; }, ^NSString *(double v) { return SGRLyricsPoints(v); }, &sheetPage),
-        lookSlider(SGL(@"settings.lyricslook.spacing.title", @"Line spacing"), 12, 40, 2, ^CGFloat(SGRLyricsLook l) { return l.spacing; },
+        lookSlider(SGL(@"settings.lyricslook.spacing.title", @"Line spacing"), low.spacing, high.spacing, 2, ^CGFloat(SGRLyricsLook l) { return l.spacing; },
                    ^(SGRLyricsLook *l, double v) { l->spacing = v; }, ^NSString *(double v) { return SGRLyricsPoints(v); }, &sheetPage),
-        lookSlider(SGL(@"settings.lyricslook.blur.title", @"Blur"), 0, 2, 0.1, ^CGFloat(SGRLyricsLook l) { return l.blur; },
-                   ^(SGRLyricsLook *l, double v) { l->blur = v; }, ^NSString *(double v) { return share(v); }, &sheetPage),
-        lookSlider(SGL(@"settings.lyricslook.glow.title", @"Glow"), 0, 2, 0.1, ^CGFloat(SGRLyricsLook l) { return l.glow; },
-                   ^(SGRLyricsLook *l, double v) { l->glow = v; }, ^NSString *(double v) { return share(v); }, &sheetPage),
-        lookSlider(SGL(@"settings.lyricslook.wave.title", @"Wave"), 0, 2, 0.1, ^CGFloat(SGRLyricsLook l) { return l.wave; },
-                   ^(SGRLyricsLook *l, double v) { l->wave = v; }, ^NSString *(double v) { return share(v); }, &sheetPage),
+        lookSlider(SGL(@"settings.lyricslook.blur.title", @"Blur"), low.blur, high.blur, 0.1, ^CGFloat(SGRLyricsLook l) { return l.blur; },
+                   ^(SGRLyricsLook *l, double v) { l->blur = v; }, percent, &sheetPage),
+        lookSlider(SGL(@"settings.lyricslook.waiting.title", @"Unsung brightness"), low.waitingInk, high.waitingInk, 0.1, ^CGFloat(SGRLyricsLook l) { return l.waitingInk; },
+                   ^(SGRLyricsLook *l, double v) { l->waitingInk = v; }, percent, &sheetPage),
+        lookSlider(SGL(@"settings.lyricslook.trail.title", @"Line cascade"), low.lineTrail, high.lineTrail, 0.1, ^CGFloat(SGRLyricsLook l) { return l.lineTrail; },
+                   ^(SGRLyricsLook *l, double v) { l->lineTrail = v; }, percent, &sheetPage),
     ];
-    for (NSUInteger i = 2; i < rows.count; i++) rows[i].neutral = @1;
+    NSArray *words = @[
+        lookSlider(SGL(@"settings.lyricslook.glow.title", @"Glow"), low.glow, high.glow, 0.1, ^CGFloat(SGRLyricsLook l) { return l.glow; },
+                   ^(SGRLyricsLook *l, double v) { l->glow = v; }, percent, &sheetPage),
+        lookSlider(SGL(@"settings.lyricslook.halo.title", @"Glow spread"), low.haloReach, high.haloReach, 0.1, ^CGFloat(SGRLyricsLook l) { return l.haloReach; },
+                   ^(SGRLyricsLook *l, double v) { l->haloReach = v; }, percent, &sheetPage),
+        lookSlider(SGL(@"settings.lyricslook.edge.title", @"Fill softness"), low.sweepEdge, high.sweepEdge, 0.1, ^CGFloat(SGRLyricsLook l) { return l.sweepEdge; },
+                   ^(SGRLyricsLook *l, double v) { l->sweepEdge = v; }, percent, &sheetPage),
+        lookSlider(SGL(@"settings.lyricslook.rise.title", @"Word lift"), low.rise, high.rise, 0.1, ^CGFloat(SGRLyricsLook l) { return l.rise; },
+                   ^(SGRLyricsLook *l, double v) { l->rise = v; }, percent, &sheetPage),
+        lookSlider(SGL(@"settings.lyricslook.wave.title", @"Wave"), low.wave, high.wave, 0.1, ^CGFloat(SGRLyricsLook l) { return l.wave; },
+                   ^(SGRLyricsLook *l, double v) { l->wave = v; }, percent, &sheetPage),
+    ];
+    NSArray *backing = @[
+        lookSlider(SGL(@"settings.lyricslook.harmony.size", @"Backing size"), low.harmonyScale, high.harmonyScale, 0.05, ^CGFloat(SGRLyricsLook l) { return l.harmonyScale; },
+                   ^(SGRLyricsLook *l, double v) { l->harmonyScale = v; }, percent, &sheetPage),
+        lookSlider(SGL(@"settings.lyricslook.harmony.brightness", @"Backing brightness"), low.harmonyInk, high.harmonyInk, 0.05, ^CGFloat(SGRLyricsLook l) { return l.harmonyInk; },
+                   ^(SGRLyricsLook *l, double v) { l->harmonyInk = v; }, percent, &sheetPage),
+    ];
+    for (NSArray *section in @[lines, words, backing])
+        for (SGModRow *row in section) if (row.minimum <= 1) row.neutral = @1;
+    NSString *note = SGL(@"settings.lyricslook.tuning.note", @"Set how bright upcoming words are and how long each line trails the last. Adjust how far the glow spreads, how softly words fill and how high they rise.");
     NSString *footer = SGL(@"settings.lyricslook.footer", @"Blur is how much the lines away from the one sung soften. Glow and Wave are how strongly a held "
                        @"word glows and its letters rise. 100% is Apple Music's.");
     NSArray<SGModRow *> *places = @[
@@ -131,7 +153,9 @@ static void presentStyleSheet(UIViewController *owner) {
         }),
     ];
     SGRLyricsStyleSheet *page = [[SGRLyricsStyleSheet alloc] initWithTitle:SGL(@"settings.lyricslook.title", @"Tune look") intro:nil
-                                                                 sections:@[SGNotedSection(nil, rows, footer),
+                                                                 sections:@[SGNotedSection(SGL(@"settings.lyricslook.lines", @"Lines"), lines, note),
+                                                                            SGNotedSection(SGL(@"settings.lyricslook.words", @"Words"), words, footer),
+                                                                            SGNotedSection(SGL(@"settings.lyricslook.harmony", @"Backing vocals"), backing, nil),
                                                                             SGNotedSection(nil, follow, nil),
                                                                             SGNotedSection(SGL(@"settings.lyricslook.place.header", @"Size in each place"),
                                                                                            places, placesFooter)]

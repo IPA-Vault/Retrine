@@ -97,10 +97,20 @@ static void runChecks(UIViewController *page) {
         NSArray<SGModRow *> *controls = sheet.sections.firstObject.rows;
         expect([controls.firstObject.title isEqual:@"Base lyrics size"] && [player.value() isEqual:@"Default · 32 pt"],
                @"the place default follows the base lyrics size");
-        for (SGModRow *row in controls) {
-            if (row.maximum == 2) expect([row.format(1) isEqual:@"100%"] && [row.format(0) isEqual:@"Off"], row.title);
+        NSMutableArray<SGModRow *> *effects = [NSMutableArray array];
+        for (SGModSection *section in sheet.sections) for (SGModRow *row in section.rows) {
+            if (!row.number || !row.neutral) continue;
+            [effects addObject:row];
+            expect([row.format(1) isEqual:@"100%"] && (row.minimum > 0 || [row.format(0) isEqual:@"Off"]), row.title);
         }
-        expect(sliders.count == 5, [NSString stringWithFormat:@"the sheet has five sliders (%lu)", (unsigned long)sliders.count]);
+        expect(effects.count == 10 && sheet.tableView.contentSize.height > sheet.tableView.bounds.size.height,
+               @"ten percentage sliders follow the two point sliders in a scrollable sheet");
+        for (SGModRow *effect in effects) {
+            double before = effect.number();
+            effect.setNumber(effect.minimum);
+            expect(effect.number() == effect.minimum && lit(adjust), effect.title);
+            effect.setNumber(before);
+        }
         UISlider *spacing = nil, *base = nil;
         for (UISlider *slider in sliders) {
             if (slider.maximumValue == 40 && slider.minimumValue == 12) spacing = slider;
@@ -116,7 +126,9 @@ static void runChecks(UIViewController *page) {
                [NSString stringWithFormat:@"a slider moves the preview's lines apart (%@ pt) and the look reads Custom",
                 [preview valueForKey:@"lineGap"]]);
         // A preset picked over the sheet is read back into its sliders.
+        effects.lastObject.setNumber(0.6);
         [chips[0] sendActionsForControlEvents:UIControlEventPrimaryActionTriggered];
+        expect(effects.lastObject.number() == 1, @"the preset resets backing brightness");
         [sheet.tableView layoutIfNeeded];
         UISlider *again = nil;
         for (UISlider *slider in find(sheet.tableView, UISlider.class)) {

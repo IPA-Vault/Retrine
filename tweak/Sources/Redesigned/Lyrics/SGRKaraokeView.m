@@ -247,8 +247,6 @@ static char kExtrasGlassKey;
     free(_breaks);
 }
 
-// The Lyrics page's look: the size and the room are the lines' layout, the blur their placing, the glow
-// and the wave every held word's, so a change is the song measured again in it and crossfaded over.
 - (void)takeLook {
     SGRLyricsLook look = SGRLyricsLookNow();
     // The size chosen for the place the view shows in, the look's own until one is.
@@ -259,7 +257,6 @@ static char kExtrasGlassKey;
     _maxBlur = kMaxBlur * look.blur;
     _anchor = look.anchor;
     _contextRadius = look.context == SGRLyricsContextCompact ? 1 : look.context == SGRLyricsContextBalanced ? 3 : NSIntegerMax;
-    SGRKaraokeSetWordScales(look.glow, look.wave);
 }
 
 - (void)playerPaletteChanged:(NSNotification *)note {

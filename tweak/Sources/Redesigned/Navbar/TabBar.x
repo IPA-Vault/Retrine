@@ -31,6 +31,10 @@
 #import "TabBarLegacy.h"
 #import "Shared/Navigation/TabItems.h"
 #import <objc/message.h>
+#if SG_CLOVER
+#import "Shared/ShaderPort/SGPortInput.h"
+@class SGRRail;
+#endif
 
 static char kBarKey, kApartBarKey, kHostKey, kFadeKey, kItemIconKey;
 static char kItemPresentationKey;
@@ -66,6 +70,9 @@ static BOOL sg_keepApart;
 // The item last shown selected, so a tap on it can be told from a tap that changes the tab.
 @property (nonatomic, weak) UITabBarItem *shown;
 @property (nonatomic, strong) SGRLegacyPlatterView *legacy;
+#if SG_CLOVER
+@property (nonatomic, strong) SGRRail *rail;
+#endif
 @end
 
 static void syncBar(UIView *stockBar, SGRTabItemPass *pass);
@@ -684,19 +691,51 @@ static void logBarOnce(UITabBar *bar) {
 // stock bar's own subview, behind the glass, so it slides away with the bar when a page hides it; Spotify's
 // bar does not clip, or the glass bar would not have stood over the now playing bar before the room was made.
 #if SG_CLOVER
-@interface SGRBarAmbience : UIView
+@interface SGRRailPlate : UIView <SGPortRailHost>
+@property (nonatomic) SGPortPlates plate;
+@property (nonatomic, weak) SGRRail *rail;
+@property (nonatomic, weak) UIView *pane;
+@property (nonatomic) float origin, destination;
 @end
 
-@implementation SGRBarAmbience
-- (instancetype)initWithFrame:(CGRect)frame {
-    if (!(self = [super initWithFrame:frame])) return nil;
-    self.userInteractionEnabled = NO;
-    self.alpha = .4;
-    CAGradientLayer *mask = [CAGradientLayer layer];
-    mask.colors = @[(id)UIColor.clearColor.CGColor, (id)UIColor.blackColor.CGColor];
-    mask.locations = @[@0, @0.55];
-    self.layer.mask = mask;
-    return self;
+@interface SGRRail : NSObject
+@property (nonatomic, weak) UIView *mainPane;
+@property (nonatomic) CGFloat fullWidth, foldedWidth;
+@property (nonatomic) NSInteger from, to;
+@property (nonatomic) CFTimeInterval selected, pressed;
+@property (nonatomic) CGPoint point;
+@property (nonatomic) BOOL down, minimized;
+@property (nonatomic, strong) SGPortObserver *observer;
+@property (nonatomic, strong) NSMutableDictionary<NSNumber *, SGRRailPlate *> *plates;
+@property (nonatomic, copy) NSArray<UIView *> *sources;
+@property (nonatomic, weak) UIView *active;
+- (void)layout:(SGRSystemTabBar *)bar;
+- (void)place:(SGRSystemTabBar *)bar sources:(NSArray *)sources active:(UIView *)active;
+- (void)clear;
+@end
+
+@implementation SGRRailPlate
+- (SGPortRail)railAt:(CFTimeInterval)now {
+    SGRRail *rail = self.rail;
+    CALayer *main = rail.mainPane.layer;
+    CGFloat span = rail.fullWidth-rail.foldedWidth;
+    CGFloat fraction = span > 0 ? (rail.fullWidth-(main.presentationLayer ?: main).bounds.size.width)/span : rail.minimized;
+    CALayer *pane = self.pane.layer, *local = self.layer;
+    if (pane.presentationLayer && local.presentationLayer) {
+        pane = pane.presentationLayer;
+        local = local.presentationLayer;
+    }
+    CGRect box = [pane convertRect:pane.bounds toLayer:local];
+    CGFloat radius = pane.cornerRadius ?: box.size.height/2;
+    CGPoint press = [self convertPoint:rail.point fromView:self.window];
+    return (SGPortRail){
+        .plane = self.plate == SGPlateBehind ? 0 : self.plate == SGPlateGlass ? 1 : 2,
+        .rect = {box.origin.x, self.bounds.size.height-CGRectGetMaxY(box), box.size.width, box.size.height},
+        .corners = {radius,radius,radius,radius},
+        .fold = MIN(1,MAX(0,fraction)), .origin = self.origin,
+        .selection = {rail.from,rail.to,rail.selected ? now-rail.selected : 10000,self.destination},
+        .press = {press.x,self.bounds.size.height-press.y,rail.down,rail.pressed ? now-rail.pressed : 10000}
+    };
 }
 - (void)didMoveToWindow {
     [super didMoveToWindow];
@@ -708,6 +747,132 @@ static void logBarOnce(UITabBar *bar) {
     SGShaderPortAttach(self, SGShaderPortSpotTabBar, NO);
 }
 @end
+
+@implementation SGRRail
+- (void)clear {
+    for (UIView *plate in self.plates.allValues) [plate removeFromSuperview];
+    [self.plates removeAllObjects];
+    [self.observer.view removeGestureRecognizer:self.observer];
+    self.observer = nil;
+    self.sources = nil;
+    self.active = nil;
+    self.down = NO;
+}
+- (void)wake {
+    for (UIView *plate in self.plates.allValues) SGPortWakeRail(plate);
+}
+- (void)place:(SGRSystemTabBar *)bar sources:(NSArray *)sources active:(UIView *)active {
+    self.sources = sources;
+    self.active = active;
+    [self layout:bar];
+}
+- (void)layout:(SGRSystemTabBar *)bar {
+    SGPortShader *pick = SGShaderPortPick(SGShaderPortSpotTabBar);
+    SGPortPlates layers = pick.plates;
+    if (!layers || !bar.window || !self.sources) { [self clear]; return; }
+    NSArray *sources = self.sources;
+    UIView *active = self.active;
+    if (!self.plates) {
+        self.plates = [NSMutableDictionary dictionary];
+        self.to = self.from = -1;
+    }
+    if (!pick.usesPress && self.observer) {
+        [self.observer.view removeGestureRecognizer:self.observer];
+        self.observer = nil;
+        self.down = NO;
+    }
+    if (pick.usesPress && !self.observer) {
+        self.observer = [SGPortObserver new];
+        __weak SGRRail *weak = self;
+        self.observer.sample = ^(UITouch *touch, UITouchPhase phase) {
+            SGRRail *rail = weak;
+            if (phase == UITouchPhaseMoved) return;
+            rail.down = phase == UITouchPhaseBegan;
+            rail.point = [touch locationInView:touch.window];
+            rail.pressed = CACurrentMediaTime();
+            [rail wake];
+        };
+        [bar.superview addGestureRecognizer:self.observer];
+    }
+    NSUInteger index = active ? [sources indexOfObjectIdenticalTo:active] : NSNotFound;
+    BOOL changed = index != NSNotFound && (NSInteger)index != self.to;
+    if (changed) {
+        self.from = self.to < 0 ? (NSInteger)index : self.to;
+        self.to = index;
+        self.selected = CACurrentMediaTime();
+    }
+    BOOL fold = self.minimized != SGRTabBarMinimized();
+    self.minimized = SGRTabBarMinimized();
+    NSMutableSet *stale = [NSMutableSet setWithArray:self.plates.allKeys];
+    for (SGRSystemTabBar *part = bar; part; part = part == bar ? bar.partner : nil) {
+        if (part.hidden) continue;
+        UIView *platter = part.legacy ?: platterOf(part);
+        if (!platter || platter.hidden) continue;
+        UIView *pane = part.legacy ? platter.subviews.firstObject : platter;
+        if (part == bar) {
+            self.mainPane = pane;
+            if (self.minimized) self.foldedWidth = pane.bounds.size.width;
+            else self.fullWidth = pane.bounds.size.width;
+        }
+        NSUInteger slot = active ? [part.sources indexOfObjectIdenticalTo:active] : NSNotFound;
+        CGFloat target = slot == NSNotFound ? -1 : (slot+.5)/part.sources.count;
+        if (target >= 0 && part.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft) target = 1-target;
+        for (SGPortPlates plate = SGPlateBehind; plate <= SGPlateFront; plate <<= 1) {
+            BOOL behind = plate == SGPlateBehind;
+            if (!(layers & plate) || (behind && part != bar && pick.builtInPrism)) continue;
+            UIView *parent = behind ? objc_getAssociatedObject(bar.stockBar, &kFadeKey) : platter;
+            if (!parent) continue;
+            NSNumber *key = @(plate + (part == bar ? 0 : SGPlateFront));
+            [stale removeObject:key];
+            SGRRailPlate *view = self.plates[key];
+            if (!view) {
+                view = [SGRRailPlate new];
+                view.plate = plate;
+                view.rail = self;
+                view.userInteractionEnabled = NO;
+                view.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+                view.alpha = behind ? .4 : plate == SGPlateFront ? .18 : .5;
+                view.clipsToBounds = !behind;
+                if (behind) {
+                    CAGradientLayer *mask = [CAGradientLayer layer];
+                    mask.colors = @[(id)UIColor.clearColor.CGColor, (id)UIColor.blackColor.CGColor];
+                    mask.locations = @[@0, @0.55];
+                    view.layer.mask = mask;
+                }
+                view.destination = target;
+                self.plates[key] = view;
+            }
+            view.pane = pane;
+            if (changed || fold || view.destination != target) {
+                view.origin = view.destination;
+                view.destination = target;
+            }
+            if (!CGRectEqualToRect(view.frame,parent.bounds)) view.frame = parent.bounds;
+            if (!behind) {
+                view.layer.cornerCurve = pane.layer.cornerCurve;
+                view.layer.cornerRadius = pane.layer.cornerRadius ?: pane.bounds.size.height/2;
+            }
+            if (plate == SGPlateGlass) {
+                UIView *base = part.legacy ? pane : objc_getAssociatedObject(platter, SGRBarFilmKey());
+                if (base.superview == parent) {
+                    if ([parent.subviews indexOfObject:view] != [parent.subviews indexOfObject:base]+1)
+                        [parent insertSubview:view aboveSubview:base];
+                } else if (parent.subviews.firstObject != view) [parent insertSubview:view atIndex:0];
+            } else if (view.superview != parent || (behind
+                    ? ![parent.layer.sublayers.lastObject.delegate isKindOfClass:SGRRailPlate.class]
+                    : parent.layer.sublayers.lastObject != view.layer)) {
+                [parent addSubview:view];
+            }
+            SGShaderPortAttach(view, SGShaderPortSpotTabBar, NO);
+        }
+    }
+    for (NSNumber *key in stale) {
+        [self.plates[key] removeFromSuperview];
+        [self.plates removeObjectForKey:key];
+    }
+    if (changed || fold) [self wake];
+}
+@end
 #endif
 
 @interface SGRBarFade : SGRBarBackdrop
@@ -715,26 +880,7 @@ static void logBarOnce(UITabBar *bar) {
 @property (nonatomic, strong) NSLayoutConstraint *glassTop;
 @end
 
-@implementation SGRBarFade {
-#if SG_CLOVER
-    SGRBarAmbience *_ambience;
-#endif
-}
-#if SG_CLOVER
-- (void)refresh {
-    [super refresh];
-    if (!SGRBarAmbienceEnabled()) {
-        [_ambience removeFromSuperview];
-        _ambience = nil;
-    } else if (!_ambience) {
-        _ambience = [[SGRBarAmbience alloc] initWithFrame:self.bounds];
-        _ambience.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        [self addSubview:_ambience];
-    } else if (self.layer.sublayers.lastObject != _ambience.layer) {
-        [self.layer addSublayer:_ambience.layer];
-    }
-}
-#endif
+@implementation SGRBarFade
 @end
 
 // The now playing card (56), its gap over the bar (8) and 24 more, whether a song is playing or not.
@@ -1028,6 +1174,9 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     NSUInteger generation = ++sg_syncGeneration;
     if (!pass) pass = [NSMapTable strongToStrongObjectsMapTable];
     if (sg_stockBar != stockBar) {
+#if SG_CLOVER
+        [((SGRSystemTabBar *)objc_getAssociatedObject(sg_stockBar, &kBarKey)).rail clear];
+#endif
         retryMissingGlyphs(objc_getAssociatedObject(sg_stockBar, &kBarKey), nil, NO);
         ++sg_barChange;
         handOver();
@@ -1044,6 +1193,9 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     NSMapTable<UIView *, NSArray<NSNumber *> *> *stockAppearance = objc_getAssociatedObject(stockBar, &kStockAppearanceKey);
     NSMapTable<CALayer *, id> *parentColors = objc_getAssociatedObject(stockBar, &kParentColorsKey);
     if (!canForward) {
+#if SG_CLOVER
+        [((SGRSystemTabBar *)objc_getAssociatedObject(stockBar, &kBarKey)).rail clear];
+#endif
         if (stockAppearance) {
             retryMissingGlyphs(objc_getAssociatedObject(stockBar, &kBarKey), nil, NO);
             ++sg_barChange;
@@ -1199,6 +1351,15 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
     retryMissingGlyphs(bar, sources, missing);
     if (host.superview != stockBar) [stockBar addSubview:host];
     else if (stockBar.subviews.lastObject != host) [stockBar bringSubviewToFront:host];
+#if SG_CLOVER
+    if (SGRBarAmbienceEnabled()) {
+        if (!bar.rail) bar.rail = [SGRRail new];
+        [bar.rail place:bar sources:sources active:active];
+    } else if (bar.rail) {
+        [bar.rail clear];
+        bar.rail = nil;
+    }
+#endif
     noteGlassRow();
     logBarOnce(bar);
     SGRMakeTabBarRoom(containerOf(stockBar), stockBar, bar);
@@ -1793,6 +1954,10 @@ static void noteGlassRow(void) {
         UIView *stockBar = sg_stockBar;
         UIView *host = stockBar ? objc_getAssociatedObject(stockBar, &kHostKey) : nil;
         if (!host) return;
+#if SG_CLOVER
+        SGRSystemTabBar *main = objc_getAssociatedObject(stockBar, &kBarKey);
+        [main.rail layout:main];
+#endif
         CGRect row = SGRTabBarGlassRow(stockBar.window);
         BOOL moved = CGRectIsNull(row) != CGRectIsNull(sg_glassRow)
             || (!CGRectIsNull(row) && (fabs(CGRectGetMinX(row) - CGRectGetMinX(sg_glassRow)) >= 0.5
@@ -1913,6 +2078,12 @@ static void itemDidLayOut(UIView *item) {
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
+#if SG_CLOVER
+    [NSNotificationCenter.defaultCenter addObserverForName:SGShaderPortDidChangeNotification object:nil queue:NSOperationQueue.mainQueue
+        usingBlock:^(NSNotification *note) {
+            if (!note.object || [note.object isEqual:@(SGShaderPortSpotTabBar)]) SGRRefreshBarFade();
+        }];
+#endif
     // The start page taps the hidden row directly. Mirror UIKit's selection, not its tap delegate or feedback.
     [NSNotificationCenter.defaultCenter addObserverForName:SGStartPageOpenedNotification object:nil queue:nil
                                                usingBlock:^(NSNotification *note) {

@@ -20,7 +20,7 @@ static const NSInteger kBreakMinMs = 7000;
 // A position that has not moved for this long is a paused player, not two frames between readings.
 static const CFTimeInterval kStillFor = 0.1;
 // How long after the last thing set moving the page's link drops its rate: past the longest placement
-// (0.3 s of delay and a 0.7 s spring) and a sung line's 0.9 s sink.
+// (0.6 s of delay and a 0.7 s spring) and a sung line's 0.9 s sink.
 static const CFTimeInterval kCalmAfter = 1.5;
 
 typedef struct {

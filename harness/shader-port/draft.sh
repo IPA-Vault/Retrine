@@ -22,5 +22,11 @@ with zipfile.ZipFile(sys.argv[1], 'w', compression=zipfile.ZIP_DEFLATED) as draf
 with zipfile.ZipFile(sys.argv[1]+'.unsupported', 'w') as draft:
     draft.writestr('manifest.json', '{"contract":1,"name":"Key","kind":"player"}')
     draft.writestr('shader.wgsl', 'fn demo(uv:vec2f)->vec4f {return vec4f(demoKey(1));}')
+with zipfile.ZipFile(sys.argv[1]+'.bar', 'w') as draft:
+    draft.writestr('manifest.json', '{"contract":1,"name":"Rail","kind":"tabbar","layers":["glass","front"],"uses":["touch"]}')
+    draft.writestr('shader.wgsl', 'fn demo(uv:vec2f)->vec4f {return vec4f(frame.railPress.z,frame.downCount,frame.newDowns,1.);}')
+with zipfile.ZipFile(sys.argv[1]+'.quiet', 'w') as draft:
+    draft.writestr('manifest.json', '{"contract":1,"name":"Quiet","kind":"tabbar"}')
+    draft.writestr('shader.wgsl', 'fn demo(uv:vec2f)->vec4f {return vec4f(frame.railFold,frame.railPlane,uv.x,1.);}')
 PY
 "$OUT/clover-draft" "$OUT/draft.zip"

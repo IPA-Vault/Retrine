@@ -18,6 +18,7 @@
 #import "Redesigned/Radio/RadioBrowser.h"
 #import "Redesigned/Radio/RadioPlayer.h"
 #import "Shared/Navigation/TabIcons.h"
+#import "Shared/ShaderPort/SGPortInput.h"
 #import "Shared/Navigation/StartPage.h"
 
 #pragma mark - Spotify's classes, by the names the hooks look for

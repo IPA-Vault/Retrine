@@ -29,7 +29,7 @@
 "clover.draft.export" = "Bản nháp này cần bản xuất từ Workshop có mã Metal được tạo sẵn. Hãy kiểm tra thư viện, hình ảnh và nhãn.";
 "clover.draft.feature" = "Tính năng bản nháp không được hỗ trợ: %@. Hãy nhập tệp Workshop JSON được tạo sẵn để thay thế.";
 "clover.draft.params" = "Tham số hoặc thuộc tính WGSL không hợp lệ. Clover tự cung cấp điểm vào và liên kết cho shader.";
-"clover.draft.source" = "Cần tệp manifest trình phát Contract 1 và mã nguồn WGSL UTF-8.";
+"clover.draft.source" = "Cần tệp manifest Contract 1 cho trình phát hoặc thanh tab và mã nguồn WGSL UTF-8.";
 "clover.draft.zip" = "Chọn tệp ZIP bản nháp hợp lệ chứa manifest.json và shader.wgsl (tối đa 16 KB và 128 KB).";
 
 "clover.import.added" = "Đã thêm %@ vào %@.";
@@ -39,7 +39,12 @@
 "clover.import.metal" = "Metal không khả dụng.";
 "clover.import.size" = "Chọn tệp không rỗng, có thể đọc được và dung lượng tối đa 8 MB.";
 "clover.import.success" = "Đã nhập";
-"clover.import.tabbar" = "Thanh tab chỉ hỗ trợ shader tích hợp sẵn.";
+"clover.library.beads" = "Giọt nước";
+"clover.library.glint" = "Ánh bạc";
+"clover.library.intensity" = "Cường độ";
+"clover.library.layers" = "Chọn ít nhất một lớp hợp lệ: behind, glass hoặc front.";
+"clover.library.signal" = "Dải âm thanh";
+"clover.library.tide" = "Gợn sóng tròn";
 "clover.import.unsupported" = "Tệp không được hỗ trợ. Với WGSL, hãy chọn toàn bộ tệp ZIP bản nháp thay vì một tệp riêng lẻ bên trong.";
 "clover.import.use" = "Dùng ngay";
 
@@ -103,7 +108,8 @@
 "clover.performance.balanced" = "Cân bằng";
 "clover.performance.device" = "Trên thiết bị này: %@";
 "clover.performance.full" = "Tối đa %ld FPS · Độ phân giải gốc của shader";
-"clover.performance.note" = "Hiệu ứng trên trình phát và lời bài hát sẽ chậm lại khi thiết bị nóng lên. Một số shader có thể chạy ở tốc độ khung hình thấp hơn.";
+"clover.performance.heat" = "Bỏ qua nhiệt độ cao";
+"clover.performance.note" = "Theo mặc định, hiệu ứng sẽ chậm lại hoặc tạm dừng khi thiết bị nóng lên. Dù bật tùy chọn này, hiệu ứng vẫn tạm dừng khi nhiệt độ đến mức nguy hiểm hoặc khi bật chế độ nguồn điện thấp. Shader nặng có thể chạy chậm hơn.";
 "clover.performance.quality" = "Chất lượng";
 "clover.performance.saver" = "Tiết kiệm pin";
 "clover.performance.scaled" = "Tối đa %ld FPS · Độ phân giải trình phát %ld%%";
@@ -2187,6 +2193,17 @@
 "settings.lyricslook.format.percent" = "%.0f%%";
 "settings.lyricslook.format.pt" = "%g pt";
 "settings.lyricslook.glow.title" = "Phát sáng";
+"settings.lyricslook.halo.title" = "Độ lan của quầng sáng";
+"settings.lyricslook.edge.title" = "Độ mềm của viền tô màu";
+"settings.lyricslook.rise.title" = "Độ nâng của từ";
+"settings.lyricslook.waiting.title" = "Độ sáng của từ chưa hát";
+"settings.lyricslook.trail.title" = "Độ trễ giữa các dòng";
+"settings.lyricslook.harmony.size" = "Cỡ chữ phần bè";
+"settings.lyricslook.harmony.brightness" = "Độ sáng phần bè";
+"settings.lyricslook.lines" = "Dòng lời";
+"settings.lyricslook.words" = "Từ";
+"settings.lyricslook.harmony" = "Giọng bè";
+"settings.lyricslook.tuning.note" = "Chọn độ sáng của các từ chưa hát và độ trễ khi từng dòng di chuyển theo dòng trước. Điều chỉnh độ lan của quầng sáng, độ mềm của viền tô màu và độ cao khi từ nổi lên.";
 "settings.lyricslook.motion.choice" = "Chuyển động từ: %@";
 "settings.lyricslook.motion.default" = "Mặc định";
 "settings.lyricslook.motion.expressive" = "Biểu cảm";
@@ -4140,7 +4157,7 @@
 "settings.tabbar.fade.subtitle" = "Trang sẽ tối dần về phía cuối màn hình, phía sau thanh tab và thanh đang phát";
 "settings.tabbar.fade.title" = "Làm mờ dần dưới thanh";
 "settings.tabbar.shader.title" = "Shader thanh tab";
-"settings.tabbar.shader.subtitle" = "Hiển thị ánh sáng chuyển động nhẹ nhàng sau thanh tab, ngay cả khi tắt hiệu ứng mờ dần";
+"settings.tabbar.shader.subtitle" = "Chọn hiệu ứng phía sau, bên trong hoặc phía trước lớp kính, kể cả khi tắt hiệu ứng mờ dần.";
 "settings.tabbar.blur" = "Độ mờ nền";
 "settings.tabbar.strength" = "Độ đậm của lớp chuyển màu";
 "settings.tabbar.range" = "Chiều cao phía trên thanh";

@@ -20,7 +20,8 @@ xcrun clang -target "$(uname -m)-apple-ios26.0-macabi" -isysroot "$SDK" \
     -framework UIKit -framework AVFoundation -framework CoreMedia -framework CoreVideo -framework QuartzCore \
     -framework Metal -framework CoreGraphics -framework CoreText -framework ImageIO -framework Accelerate \
     "$HERE/store.m" "$ART/SGMotionStore.m" "$ART/SGMotionTicket.m" "$SRC/Core/SGFileHash.m" \
-    "$PORT/SGShaderPortSettings.m" "$SRC/Settings/SGSettingsIndex.m" "$SRC/Settings/SGSettingsSearch.m" \
+    "$PORT/SGShaderPortSettings.m" "$PORT/SGPortInput.m" "$SRC/Redesigned/ShaderPort/SGRShaderElements.m" \
+    "$SRC/Settings/SGSettingsIndex.m" "$SRC/Settings/SGSettingsSearch.m" \
     "$SRC/Settings/SGModPage.m" "$SRC/Settings/SGPictureCell.m" "$SRC/Settings/SGPage.m" "$SRC/Settings/SGRestartBar.m" "$SRC/Settings/SGPageStyle.m" "$SRC/Settings/SGGlowSwitch.m" \
     "$SRC/Core/SGPrefs.m" "$SRC/Core/SGFlagForce.m" "$SRC/Core/SGUIMode.m" "$SRC/Core/SGViewTree.m" \
     "$SRC"/Core/SG*Glass*.m -Wl,-dead_strip \

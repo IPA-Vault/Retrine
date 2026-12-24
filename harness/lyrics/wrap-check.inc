@@ -296,10 +296,11 @@ static void wrapChecks(void) {
     NSNumber *savedReduced = SGHarnessReducedMotion;
     SGRLyricsLook savedLook = SGRLyricsLookNow();
     SGHarnessReducedMotion = @NO;
-    SGRKaraokeSetWordScales(1, 1);
     SGRLyricsLook motionLook = savedLook;
+    motionLook.glow = motionLook.wave = 1;
     motionLook.motion = SGRLyricsMotionNatural;
     SGRSetLyricsLook(motionLook, nil);
+    style = [[SGRKaraokeStyle alloc] initWithSize:30 order:SGRLyricsTextOrder() pronunciation:NO translation:NO romanised:NO];
 
     // 1) Held word (1200 ms >= 900 ms) split into two fragments each < 900 ms still glows and waves continuously.
     SGKaraokeLine *shortHeld = wrapLine(@[cjkLine], NSIndexSet.indexSet);

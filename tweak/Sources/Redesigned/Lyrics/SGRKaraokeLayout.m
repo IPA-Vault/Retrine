@@ -64,6 +64,7 @@ static UIFontWeight lighterWeight(NSInteger weight) {
 - (instancetype)initWithSize:(CGFloat)size order:(NSArray<NSNumber *> *)order pronunciation:(BOOL)pronunciation translation:(BOOL)translation
                    romanised:(BOOL)romanised {
     if (!(self = [super init])) return nil;
+    _look = SGRLyricsLookNow();
     SGRLyricsTextLook looks[3] = {SGRLyricsTextLookOf(SGRLyricsTextLyrics), SGRLyricsTextLookOf(SGRLyricsTextPronunciation),
                                   SGRLyricsTextLookOf(SGRLyricsTextTranslation)};
     _lyricsWeight = SGRLyricsTextFontWeight(looks[SGRLyricsTextLyrics].weight);
@@ -111,6 +112,7 @@ static UIFontWeight lighterWeight(NSInteger weight) {
 
 - (SGRKaraokeStyle *)backing {
     SGRKaraokeStyle *backing = [SGRKaraokeStyle new];
+    backing->_look = _look;
     backing.playerPalette = _playerPalette;
     backing.drawingStyle = _drawingStyle;
     backing->_lyricsWeight = _lyricsWeight;
@@ -123,8 +125,9 @@ static UIFontWeight lighterWeight(NSInteger weight) {
     backing->_noteDim = _noteDim;
     backing->_noteLit = _noteLit;
     backing.extras = _extras;
-    backing->_lyrics = [UIFont systemFontOfSize:round(_lyrics.pointSize * kBackingScale) weight:_lyricsWeight];
-    if (_pronunciation) backing->_pronunciation = [UIFont systemFontOfSize:round(_pronunciation.pointSize * kBackingScale) weight:_spokenWeight];
+    CGFloat scale = kBackingScale * _look.harmonyScale;
+    backing->_lyrics = [UIFont systemFontOfSize:round(_lyrics.pointSize * scale) weight:_lyricsWeight];
+    if (_pronunciation) backing->_pronunciation = [UIFont systemFontOfSize:round(_pronunciation.pointSize * scale) weight:_spokenWeight];
     NSMutableArray<NSNumber *> *order = [_order mutableCopy];
     [order removeObject:@(SGRLyricsTextTranslation)];
     backing->_order = order;

@@ -89,7 +89,7 @@
 "clover.draft.export" = "Ця чернетка потребує експорту Workshop зі згенерованим Metal. Перевірте бібліотеки, зображення та мітки.";
 "clover.draft.feature" = "Непідтримувана функція чернетки: %@. Натомість імпортуйте згенерований Workshop JSON.";
 "clover.draft.params" = "Недійсні параметри або атрибути WGSL. Clover надає точки входу шейдера та прив'язки.";
-"clover.draft.source" = "Очікується маніфест плеєра Contract 1 і вихідний код WGSL у UTF-8.";
+"clover.draft.source" = "Потрібні маніфест Contract 1 для програвача або панелі вкладок і вихідний код WGSL у UTF-8.";
 "clover.draft.zip" = "Виберіть дійсний ZIP чернетки з manifest.json і shader.wgsl (максимум 16 КБ і 128 КБ).";
 
 "clover.import.added" = "Додано %@ до %@.";
@@ -99,7 +99,12 @@
 "clover.import.metal" = "Metal недоступний.";
 "clover.import.size" = "Виберіть читабельний непорожній файл до 8 МБ.";
 "clover.import.success" = "Імпортовано";
-"clover.import.tabbar" = "Панель вкладок підтримує лише вбудований шейдер.";
+"clover.library.beads" = "Краплі води";
+"clover.library.glint" = "Сріблястий відблиск";
+"clover.library.intensity" = "Інтенсивність";
+"clover.library.layers" = "Виберіть принаймні один допустимий шар: behind, glass або front.";
+"clover.library.signal" = "Звукова стрічка";
+"clover.library.tide" = "Кола на воді";
 "clover.import.unsupported" = "Непідтримуваний файл. Для WGSL виберіть увесь ZIP чернетки, а не окремий файл усередині.";
 "clover.import.use" = "Використати зараз";
 
@@ -155,7 +160,8 @@
 "clover.performance.balanced" = "Збалансовано";
 "clover.performance.device" = "На цьому пристрої: %@";
 "clover.performance.full" = "До %ld FPS · оригінальна роздільність шейдера";
-"clover.performance.note" = "Ефекти плеєра й текстів сповільнюються, коли пристрій нагрівається. Окремі шейдери можуть працювати з нижчою частотою кадрів.";
+"clover.performance.heat" = "Ігнорувати нагрівання";
+"clover.performance.note" = "Зазвичай під час нагрівання пристрою ефекти сповільнюються або призупиняються. Навіть якщо ввімкнути цю опцію, ефекти зупиняться за критичної температури або в режимі низького енергоспоживання. Вимогливі шейдери можуть працювати повільніше.";
 "clover.performance.quality" = "Якість";
 "clover.performance.saver" = "Економія батареї";
 "clover.performance.scaled" = "До %ld FPS · %ld%% роздільності плеєра";
@@ -2243,6 +2249,17 @@
 "settings.lyricslook.format.percent" = "%.0f%%";
 "settings.lyricslook.format.pt" = "%g pt";
 "settings.lyricslook.glow.title" = "Сяйво";
+"settings.lyricslook.halo.title" = "Радіус сяйва";
+"settings.lyricslook.edge.title" = "М’якість краю заливки";
+"settings.lyricslook.rise.title" = "Підняття слів";
+"settings.lyricslook.waiting.title" = "Яскравість до початку співу";
+"settings.lyricslook.trail.title" = "Затримка між рядками";
+"settings.lyricslook.harmony.size" = "Розмір тексту бек-вокалу";
+"settings.lyricslook.harmony.brightness" = "Яскравість тексту бек-вокалу";
+"settings.lyricslook.lines" = "Рядки";
+"settings.lyricslook.words" = "Слова";
+"settings.lyricslook.harmony" = "Бек-вокал";
+"settings.lyricslook.tuning.note" = "Виберіть яскравість ще не проспіваних слів і затримку руху кожного наступного рядка. Налаштуйте радіус сяйва, м’якість краю заливки й висоту підняття слів.";
 "settings.lyricslook.motion.choice" = "Рух слів: %@";
 "settings.lyricslook.motion.default" = "Типовий";
 "settings.lyricslook.motion.expressive" = "Виразний";
@@ -4210,7 +4227,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.tabbar.reset_alert.message" = "Усі вкладки Spotify повертаються туди, де їх поставив Spotify, додані вами вкладки зникають, і жодна вкладка не відокремлена.";
 "settings.tabbar.reset_alert.title" = "Використати вкладки Spotify";
 "settings.tabbar.reset_backdrop" = "Скинути розмиття й згасання";
-"settings.tabbar.shader.subtitle" = "Показувати м'яке анімоване сяйво позаду панелі вкладок, навіть коли згасання вимкнене";
+"settings.tabbar.shader.subtitle" = "Виберіть ефект за склом, усередині нього або перед ним. Згасання можна вимкнути.";
 "settings.tabbar.shader.title" = "Шейдер панелі вкладок";
 "settings.tabbar.split.intro" = "Вкладки, увімкнені тут, розташовуються окремо від інших на правому краю панелі, як застосунок Music відокремлює Пошук. Приховані вкладки залишаються прихованими.";
 "settings.tabbar.split.status.default" = "З іншими";

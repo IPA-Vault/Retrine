@@ -577,7 +577,11 @@ static BOOL tabSection(NSInteger section) {
 - (NSArray<SGModRow *> *)sg_searchPageRows {
     return @[SGSearchIdentified(SGPageRow(SGL(@"settings.startpage.title", @"Start page"), ^UIViewController *{
         return SGStartPageSettingsPage(SGRNavbarShownTabs());
-    }), @"page.startpage")];
+    }), @"page.startpage"),
+#if SG_CLOVER
+        SGShaderPortBarRow(),
+#endif
+    ];
 }
 
 - (void)reload {
@@ -851,18 +855,18 @@ static BOOL tabSection(NSInteger section) {
                 cell.accessibilityTraits = UIAccessibilityTraitButton;
                 break;
             }
-            UISwitch *toggle = [UISwitch new];
-            toggle.onTintColor = SGGreen();
 #if SG_CLOVER
             if (path.row == 5) {
-                SGFillCell(cell, SGL(@"settings.tabbar.shader.title", @"Tab bar shader"),
-                           SGL(@"settings.tabbar.shader.subtitle", @"Show a soft, animated glow behind the tab bar, even when the fade is off"), nil, nil);
-                toggle.on = SGRBarAmbienceEnabled();
-                [toggle addTarget:self action:@selector(shaderToggled:) forControlEvents:UIControlEventValueChanged];
-                cell.accessoryView = toggle;
+                SGModRow *row = SGShaderPortBarRow();
+                SGFillCell(cell, row.title, row.value(), nil, row.symbol);
+                cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+                cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+                cell.accessibilityTraits = UIAccessibilityTraitButton;
                 break;
             }
 #endif
+            UISwitch *toggle = [UISwitch new];
+            toggle.onTintColor = SGGreen();
             SGFillCell(cell, SGL(@"settings.tabbar.fade.title", @"Fade under the bar"),
                        SGL(@"settings.tabbar.fade.subtitle", @"The page darkens toward the foot of the screen, behind the tab bar and the now playing bar"), nil, nil);
             toggle.on = SGEnabled(SGRKeyNavbarFade);
@@ -1001,6 +1005,9 @@ static BOOL tabSection(NSInteger section) {
             break;
         }
         case SGRNavbarSectionFade:
+#if SG_CLOVER
+            if (path.row == 5) [self.navigationController pushViewController:SGShaderPortBarRow().page() animated:YES];
+#endif
             if (path.row == 4) {
                 for (NSString *key in @[SGRKeyNavbarBlur, SGRKeyNavbarStrength, SGRKeyNavbarRange, SGRKeyNavbarFade])
                     [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
@@ -1088,13 +1095,6 @@ static BOOL tabSection(NSInteger section) {
     SGRRefreshTabBar();
     [self showChoices];
 }
-
-#if SG_CLOVER
-- (void)shaderToggled:(UISwitch *)toggle {
-    SGSetEnabled(SGKeyShaderPortAmbience, toggle.on);
-    SGRRefreshBarFade();
-}
-#endif
 
 - (void)fadeToggled:(UISwitch *)toggle {
     SGSetEnabled(SGRKeyNavbarFade, toggle.on);

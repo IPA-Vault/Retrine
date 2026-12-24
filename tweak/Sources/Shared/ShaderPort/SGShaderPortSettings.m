@@ -37,7 +37,7 @@ UIImage *SGCloverTile(void) {
 static NSString *spotTitle(SGShaderPortSpot spot) {
     switch (spot) {
         case SGShaderPortSpotPlayer: return SGL(@"clover.settings.player", @"Player shader");
-        case SGShaderPortSpotTabBar: return nil;
+        case SGShaderPortSpotTabBar: return SGL(@"settings.tabbar.shader.title", @"Tab bar shader");
         case SGShaderPortSpotLyrics: return SGL(@"clover.settings.lyrics", @"Lyrics shader");
         case SGShaderPortSpotLockScreen: return SGL(@"clover.settings.lock", @"Lock Screen shader");
     }
@@ -46,7 +46,7 @@ static NSString *spotTitle(SGShaderPortSpot spot) {
 static NSString *spotSubtitle(SGShaderPortSpot spot) {
     switch (spot) {
         case SGShaderPortSpotPlayer: return SGL(@"clover.settings.player_note", @"Draws over the player background");
-        case SGShaderPortSpotTabBar: return nil;
+        case SGShaderPortSpotTabBar: return SGL(@"settings.tabbar.shader.subtitle", @"Choose an effect behind, inside or above the glass, even when the fade is off.");
         case SGShaderPortSpotLyrics: return SGL(@"clover.settings.lyrics_note", @"Styles lyrics or their background in the player, full screen and landscape");
         case SGShaderPortSpotLockScreen: return SGL(@"clover.settings.lock_note", @"Replaces Lock Screen artwork and lyrics until turned off");
     }
@@ -139,6 +139,15 @@ static void fillPicker(SGShaderPortSpot spot, SGModPage *page, SGModSection *cho
     choices.rows = rows;
 }
 
+static SGModRow *importRow(BOOL forBar, dispatch_block_t refreshed) {
+    SGModRow *row = SGActionRow(SGL(@"clover.settings.import", @"Import shader from Files"),
+        SGL(@"clover.settings.formats", @"WGSL draft ZIP, Workshop JSON or Metal source"),
+        ^{ SGShaderPortImport(forBar, refreshed); });
+    row.symbol = @"square.and.arrow.down";
+    row.tint = UIColor.systemGreenColor;
+    return row;
+}
+
 static UIViewController *pickPage(SGShaderPortSpot spot) {
     NSMutableArray<SGModSection *> *sections = [NSMutableArray array];
     if (spot != SGShaderPortSpotLockScreen)
@@ -151,14 +160,18 @@ static UIViewController *pickPage(SGShaderPortSpot spot) {
     }
     SGModSection *choices = SGSection(nil, @[]);
     [sections addObject:choices];
-    SGModPage *page = [[SGModPage alloc] initWithTitle:spotTitle(spot) intro:nil sections:sections footer:nil];
+    NSString *intro = spot == SGShaderPortSpotTabBar ? spotSubtitle(spot) : nil;
+    SGModPage *page = [[SGModPage alloc] initWithTitle:spotTitle(spot) intro:intro sections:sections footer:nil];
     __weak SGModPage *picker = page;
-    SGShaderPortWhenReady(^{
+    dispatch_block_t refresh = ^{
         SGModPage *current = picker;
         if (!current) return;
         fillPicker(spot, current, choices);
         if (current.isViewLoaded) [current tick];
-    });
+    };
+    if (spot == SGShaderPortSpotTabBar)
+        sections.firstObject.rows = [sections.firstObject.rows arrayByAddingObject:importRow(YES,refresh)];
+    SGShaderPortWhenReady(refresh);
     return page;
 }
 
@@ -175,8 +188,12 @@ static SGModRow *pickRow(SGShaderPortSpot spot, NSString *symbol, UIColor *tint)
         }
         return SGShaderPortPickName(spot);
     };
-    row.waitsOn = SGKeyShaderPort;
+    if (spot != SGShaderPortSpotTabBar) row.waitsOn = SGKeyShaderPort;
     return row;
+}
+
+SGModRow *SGShaderPortBarRow(void) {
+    return SGSearchIdentified(pickRow(SGShaderPortSpotTabBar, @"rectangle.3.group.fill", UIColor.systemIndigoColor), SGKeyShaderPortTabBar);
 }
 
 static SGModRow *performanceRow(void) {
@@ -201,7 +218,14 @@ static SGModRow *performanceRow(void) {
             row.checked = ^BOOL{ return SGSelectedMode() == mode; };
             [rows addObject:row];
         }
-        NSArray *sections = @[SGNotedSection(nil, rows, SGL(@"clover.performance.note", @"Player and lyrics effects slow down when the device gets warm. Individual shaders may run at lower frame rates."))];
+        SGModRow *heat = SGOptionRow(SGL(@"clover.performance.heat", @"Ignore heat"), nil, SGKeyShaderPortHeatOverride);
+        heat.symbol = @"thermometer.sun.fill";
+        heat.tint = UIColor.systemOrangeColor;
+        heat.changed = ^(BOOL on) {
+            [NSNotificationCenter.defaultCenter postNotificationName:SGPerformanceChanged object:nil];
+        };
+        NSArray *sections = @[SGSection(nil, rows), SGNotedSection(nil, @[heat],
+            SGL(@"clover.performance.note", @"By default, effects slow down or pause as the device heats up. Even with this on, critical heat or Low Power Mode pauses effects. Demanding shaders may run more slowly."))];
         SGModPage *page = [[SGModPage alloc] initWithTitle:title intro:nil sections:sections footer:nil];
         picker = page;
         return page;
@@ -249,17 +273,12 @@ NSArray<SGModSection *> *SGShaderPortSections(void) {
     ] mutableCopy];
     if (@available(iOS 26.0, *))
         [rows addObject:pickRow(SGShaderPortSpotLockScreen, @"lock.fill", UIColor.systemBlueColor)];
-    SGModRow *import = SGActionRow(SGL(@"clover.settings.import", @"Import shader from Files"),
-        SGL(@"clover.settings.formats", @"WGSL draft ZIP, Workshop JSON or Metal source"),
-        ^{ SGShaderPortImport(); });
-    import.symbol = @"square.and.arrow.down";
-    import.tint = UIColor.systemGreenColor;
     rescan.symbol = @"arrow.clockwise";
     rescan.tint = UIColor.systemOrangeColor;
     return @[
         SGSection(nil, @[toggle, performanceRow(), hdr]),
         SGSection(nil, rows),
-        SGNotedSection(nil, @[import, rescan], SGL(@"clover.settings.power", @"Effects pause in Low Power Mode or when the device gets too hot.")),
+        SGNotedSection(nil, @[importRow(NO,nil), rescan], SGL(@"clover.settings.power", @"Effects pause in Low Power Mode or when the device gets too hot.")),
         SGSection(nil, @[
             SGWithSymbol(SGLinkRow(SGL(@"clover.settings.github", @"GitHub"), nil, @"https://github.com/SpyGdev/Clover"), @"chevron.left.forwardslash.chevron.right"),
             SGWithSymbol(SGLinkRow(SGL(@"clover.settings.telegram", @"Telegram"), nil, @"https://t.me/spyg_vault"), @"paperplane"),

@@ -463,7 +463,7 @@ __attribute__((constructor)) static void installLockScreen(void) {
         }
         for (NSString *name in @[SGShaderPortDidChangeNotification, SGShaderPortPaletteReadyNotification,
                                  SGKaraokeLinesKeptNotification, SGPlayerSpeedDidChangeNotification, UIApplicationDidBecomeActiveNotification,
-                                 SGLyricsOffsetsDidChangeNotification, NSProcessInfoThermalStateDidChangeNotification,
+                                 SGLyricsOffsetsDidChangeNotification, NSProcessInfoThermalStateDidChangeNotification, SGPerformanceChanged,
                                  NSProcessInfoPowerStateDidChangeNotification]) {
             [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
                 if (NSThread.isMainThread && ![name isEqual:UIApplicationDidBecomeActiveNotification] && !SGShaderPortOn()) {

@@ -17,7 +17,7 @@ python3 - "$device" <<'PY'
 import subprocess, sys
 for args in [('start-page','-spotifyglass.startPage','tab:search'), ('start-page','-spotifyglass.startPage','custom'),
              ('trio','material'), ('trio','material','scrub','cancel'), ('trio','material','scrub','commit'),
-             ('single',), ('five',), ('regular','five','material'), ('five','opaque'), ('five','material','opaque')]:
+             ('single',), ('five',), ('five','rail'), ('regular','five','material'), ('five','opaque'), ('five','material','opaque')]:
     try:
         # Leave room for the app's 60-second HARNESS_AWAIT diagnostic after launch.
         r = subprocess.run(['xcrun','simctl','launch','--console',sys.argv[1],'com.vojta.tabbarharness','legacy',*args],

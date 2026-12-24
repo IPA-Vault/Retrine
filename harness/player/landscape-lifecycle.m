@@ -16,6 +16,11 @@ extern double landscapeSeek;
 @end
 
 static NSInteger subscriptions = 1; // An independent UIKit client stays subscribed.
+static NSMapTable<NSNumber *, UIView *> *shaderViews;
+void SGRShaderLandscape(UIView *field, NSDictionary<NSNumber *, UIView *> *views, BOOL bare) {
+    shaderViews = [NSMapTable strongToWeakObjectsMapTable];
+    for (NSNumber *slot in views) [shaderViews setObject:views[slot] forKey:slot];
+}
 @implementation LandscapeDevice
 + (instancetype)currentDevice {
     static LandscapeDevice *device;
@@ -131,6 +136,14 @@ static void checkManual(UIWindow *window) {
     [screen loadViewIfNeeded];
     UIStackView *controls = [screen valueForKey:@"_controls"];
     HARNESS_CHECK(controls.arrangedSubviews.count == 3);
+    NSArray *transport = controls.arrangedSubviews;
+    buttons(SGRLandscapeQueue, SGRLandscapeRepeat);
+    [screen.view layoutIfNeeded];
+    HARNESS_CHECK(controls.arrangedSubviews.count == 5);
+    HARNESS_CHECK([shaderViews objectForKey:@11] == transport[0] && [shaderViews objectForKey:@10] == transport[1] &&
+                  [shaderViews objectForKey:@12] == transport[2]);
+    HARNESS_CHECK([shaderViews objectForKey:@17] == controls.arrangedSubviews.firstObject &&
+                  [shaderViews objectForKey:@14] == controls.arrangedSubviews.lastObject);
     buttons(1, 1);
     HARNESS_CHECK(controls.arrangedSubviews.count == 4);
     UIButton *queue = (id)controls.arrangedSubviews.firstObject;

@@ -69,6 +69,8 @@ static NSString *const contract =
 " paramSlots:array<vec4f,4>, paramSlotsMore:array<vec4f,4>, safeArea:vec4f, isTablet:f32,\n"
 " aspectRatio:f32, pixelsPerPoint:f32, landscape:f32, tiltSmooth:vec2f, levelSmooth:f32, bassSmooth:f32,\n"
 " beatPhase:f32, beatConfidence:f32, tap:vec4f, tapElement:i32, sinceTouch:f32, tapCount:f32, newTaps:f32,\n"
+" touches:array<vec4f,4>, touchTimes:array<vec4f,4>, touchCount:f32, touchDown:f32, pinch:f32, downCount:f32, newDowns:f32,\n"
+" railRect:vec4f, railCorners:vec4f, railSelection:vec4f, railPress:vec4f, railPlane:f32, railFold:f32, railOrigin:f32,\n"
 "}\n"
 "@group(0) @binding(0) var<uniform> frame:CloverFrame;\n"
 "@group(0) @binding(1) var cloverSampler:sampler;\n"
@@ -158,8 +160,6 @@ static NSString *layoutCode(void) {
     NSMutableString *code = [NSMutableString string];
     for (NSUInteger i=0;i<names.count;i++)
         [code appendFormat:@"const CLOVER_ELEMENT_%@=%lui;\n",names[i],(unsigned long)i];
-    // The host exposes the actual cover but no stable title or transport views.
-    // Estimate their bands beneath it in portrait; absent elements have zero area.
     [code appendString:
     @"fn cloverRectSdf(uv:vec2f,r:vec4f,radius:f32)->f32 {"
     "if(any(r.zw<=vec2f(0))){return 10000.;}"
@@ -207,8 +207,8 @@ NSData *CloverDraftPackage(NSData *zip, NSString **problem) {
     NSString *source = [[NSString alloc] initWithData:files[@"shader.wgsl"] encoding:NSUTF8StringEncoding];
     if (![meta isKindOfClass:NSDictionary.class] || ![meta[@"contract"] isEqual:@1] ||
         ![meta[@"name"] isKindOfClass:NSString.class] || ![meta[@"name"] length] || [meta[@"name"] length]>40 ||
-        !source.length || [source containsString:@"\0"] || (meta[@"kind"] && ![meta[@"kind"] isEqual:@"player"])) {
-        *problem = SGL(@"clover.draft.source", @"Expected a Contract 1 player manifest and UTF-8 WGSL source."); return nil;
+        !source.length || [source containsString:@"\0"] || (meta[@"kind"] && ![@[@"player",@"tabbar",@"tab_bar",@"bar"] containsObject:meta[@"kind"]])) {
+        *problem = SGL(@"clover.draft.source", @"Expected a Contract 1 player or tab bar manifest and UTF-8 WGSL source."); return nil;
     }
     NSArray *uses = meta[@"uses"] ?: @[], *params = meta[@"params"] ?: @[];
     NSString *libraries = libraryCode(meta[@"libs"] ?: @[]);

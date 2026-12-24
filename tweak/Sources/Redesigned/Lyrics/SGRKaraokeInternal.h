@@ -20,6 +20,7 @@ static const double kBreakCollapse = 0.5;
 // under the lyrics gets more room than one under a pronunciation.
 @class SGRThemePalette;
 @interface SGRKaraokeStyle : NSObject
+@property (nonatomic, readonly) SGRLyricsLook look;
 @property (nonatomic, strong) SGRThemePalette *playerPalette;
 @property (nonatomic) SGRLyricsDrawingStyle drawingStyle;
 @property (nonatomic, readonly) NSArray<NSNumber *> *order;   // SGRLyricsText, largest first, shown ones only
@@ -151,7 +152,6 @@ BOOL SGRKaraokeSamePresentedLines(NSArray<SGKaraokeLine *> *a, NSArray<SGKaraoke
 BOOL SGRKaraokeSameSourceLines(NSArray<SGKaraokeLine *> *a, NSArray<SGKaraokeLine *> *b);
 NSArray<NSNumber *> *SGRKaraokeLineTops(NSArray<SGKaraokeLine *> *lines, CGFloat width, SGRKaraokeStyle *style, CGFloat gap,
                                        BOOL progressive, NSArray<NSNumber *> **backingRooms);
-void SGRKaraokeSetWordScales(CGFloat glow, CGFloat wave);
 #pragma GCC visibility pop
 
 // Laid against the right edge: a line written right to left, or a second voice's written left to right.

@@ -131,11 +131,12 @@ static const NSUInteger kLinesPerFrame = 4;
         if (rowLayer.animationKeys.count) return YES;
         rowShown = rowLayer;
     }
-    CGFloat marginY = kGlowReach + ceil(_font.lineHeight) + kLift + 16;
+    CGFloat reach = kGlowReach * MAX(1, _style.look.haloReach);
+    CGFloat marginY = reach + ceil(_font.lineHeight) + kLift * _style.look.rise + 16;
     if (_backingRooms && index >= 0 && index < (NSInteger)_backingRooms.count) {
         marginY += _backingRooms[(NSUInteger)index].doubleValue;
     }
-    CGRect paddedViewport = CGRectInset(viewport, -kGlowReach, -marginY);
+    CGRect paddedViewport = CGRectInset(viewport, -reach, -marginY);
     return CGRectIntersectsRect(paddedViewport, rowShown.frame) || CGRectIntersectsRect(paddedViewport, row.frame);
 }
 
@@ -281,17 +282,17 @@ static const NSUInteger kLinesPerFrame = 4;
         view.alpha = self->_browsing || distance <= self->_contextRadius ? 1 : 0.16;
     };
     NSTimeInterval delay = below > 0 ? MIN(kCascadeMaxSeconds, below * kCascadeStepSeconds) : 0;
-    placeInCascade(near ? budget : 0, delay, place);
+    placeInCascade(near ? budget : 0, delay, _style.look.lineTrail, place);
 }
 
-static void placeInCascade(NSTimeInterval budget, NSTimeInterval delay, void (^place)(void)) {
+static void placeInCascade(NSTimeInterval budget, NSTimeInterval delay, CGFloat trail, void (^place)(void)) {
     if (!budget) {
         place();
         return;
     }
     // Compress the whole wave together so the last row settles before the next lead.
-    double scale = MIN(1, budget / (kPlacementSeconds + kCascadeMaxSeconds));
-    [UIView animateWithDuration:kPlacementSeconds * scale delay:delay * scale usingSpringWithDamping:0.86 initialSpringVelocity:0
+    double scale = MIN(1, budget / (kPlacementSeconds + kCascadeMaxSeconds * trail));
+    [UIView animateWithDuration:kPlacementSeconds * scale delay:delay * trail * scale usingSpringWithDamping:0.86 initialSpringVelocity:0
                         options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
                      animations:place completion:nil];
 }
@@ -402,7 +403,7 @@ static void shortenCascade(CALayer *layer, CFTimeInterval time, NSTimeInterval b
     CGFloat top = anchor + [self effectiveTopOfLine:_tops.count] - _focusTop + (openBreak >= 0 ? [self breakRoom] : 0) + kCreditGap;
     CGRect frame = CGRectMake(_margin, top, MIN(ceil(size.width), width), ceil(size.height));
     if (CGRectEqualToRect(_credit.frame, frame)) return;
-    placeInCascade(_credit.hidden ? 0 : budget, kCascadeMaxSeconds, ^{ self->_credit.frame = frame; });
+    placeInCascade(_credit.hidden ? 0 : budget, kCascadeMaxSeconds, _style.look.lineTrail, ^{ self->_credit.frame = frame; });
 }
 
 // What a break is called: before the first line the intro; before a last line with no words, which some
@@ -462,7 +463,7 @@ static NSString *breakName(NSInteger line, NSArray<SGKaraokeLine *> *lines) {
     if (tap || focus != _focus || openBreak != _openBreak) _tapGlide = tap;
     else if (!_tapGlide && _clockRate > _cascadeRate && !_browsing && !SGRReduceMotion()) {
         NSTimeInterval budget = [self placementBudgetAt:now];
-        if (budget < kPlacementSeconds + kCascadeMaxSeconds) {
+        if (budget < kPlacementSeconds + kCascadeMaxSeconds * _style.look.lineTrail) {
             CFTimeInterval time = [_scroll.layer convertTime:CACurrentMediaTime() fromLayer:nil];
             for (SGRKaraokeLineView *row in _shown.allValues) shortenCascade(row.layer, time, budget);
             shortenCascade(_credit.layer, time, budget);

@@ -160,6 +160,8 @@ CGRect SGRPlayerCoverFrameIn(UIView *host);
 CGRect SGRPlayerOpeningCoverIn(UIView *host);
 void SGRPlayerLandOpeningCover(UIView *host);
 CGRect SGRPlayerCoverCDFrameIn(UIView *host, CFTimeInterval *phase);
+@class SGRPlayerCoverCDView;
+SGRPlayerCoverCDView *SGRPlayerShowingDisc(void);
 
 // An attachment to the transitioning view, so detaching it retires the visual in the same turn.
 @interface SGRMorphAttachment : UIView

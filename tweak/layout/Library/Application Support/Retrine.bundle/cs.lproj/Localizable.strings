@@ -81,7 +81,7 @@
 "clover.draft.export" = "Tento koncept potřebuje export z Workshopu s vygenerovaným kódem Metal. Zkontroluj knihovny, obrázky a popisky.";
 "clover.draft.feature" = "Nepodporovaná funkce konceptu: %@. Importuj místo něj vygenerovaný soubor JSON z Workshopu.";
 "clover.draft.params" = "Neplatné parametry nebo atributy WGSL. Vstupní body a vazby shaderu dodává Clover.";
-"clover.draft.source" = "Očekává se manifest přehrávače Contract 1 a zdrojový kód WGSL v UTF-8.";
+"clover.draft.source" = "Je potřeba manifest Contract 1 pro přehrávač nebo lištu panelů a zdrojový kód WGSL v UTF-8.";
 "clover.draft.zip" = "Vyber platný ZIP s konceptem, který obsahuje manifest.json a shader.wgsl (nejvýš 16 KB a 128 KB).";
 
 "clover.import.added" = "%@ přidáno do: %@.";
@@ -91,7 +91,12 @@
 "clover.import.metal" = "Metal není k dispozici.";
 "clover.import.size" = "Vyber čitelný neprázdný soubor do 8 MB.";
 "clover.import.success" = "Import dokončen";
-"clover.import.tabbar" = "Lišta panelů podporuje jen svůj vestavěný shader.";
+"clover.library.beads" = "Kapky vody";
+"clover.library.glint" = "Stříbrný odlesk";
+"clover.library.intensity" = "Intenzita";
+"clover.library.layers" = "Vyberte alespoň jednu platnou vrstvu: behind, glass nebo front.";
+"clover.library.signal" = "Zvuková stuha";
+"clover.library.tide" = "Kruhy na vodě";
 "clover.import.unsupported" = "Nepodporovaný soubor. U WGSL vyber celý ZIP s konceptem, ne jen jeden soubor z něj.";
 "clover.import.use" = "Použít hned";
 
@@ -147,7 +152,8 @@
 "clover.performance.balanced" = "Vyvážený";
 "clover.performance.device" = "V tomto zařízení: %@";
 "clover.performance.full" = "Až %ld FPS · Původní rozlišení shaderu";
-"clover.performance.note" = "Efekty přehrávače a textu se zpomalí, když se zařízení zahřeje. Jednotlivé shadery můžou mít nižší snímkovou frekvenci.";
+"clover.performance.heat" = "Ignorovat zahřívání";
+"clover.performance.note" = "Při zahřívání zařízení se efekty běžně zpomalí nebo pozastaví. I se zapnutou volbou se při kritické teplotě nebo v režimu nízké spotřeby pozastaví. Náročné shadery můžou běžet pomaleji.";
 "clover.performance.quality" = "Kvalita";
 "clover.performance.saver" = "Úspora baterie";
 "clover.performance.scaled" = "Až %ld FPS · %ld %% rozlišení přehrávače";
@@ -2276,6 +2282,17 @@
 "settings.lyricslook.format.percent" = "%.0f %%";
 "settings.lyricslook.format.pt" = "%g pt";
 "settings.lyricslook.glow.title" = "Záře";
+"settings.lyricslook.halo.title" = "Dosah záře";
+"settings.lyricslook.edge.title" = "Jemnost okraje výplně";
+"settings.lyricslook.rise.title" = "Zvednutí slov";
+"settings.lyricslook.waiting.title" = "Jas před zazpíváním";
+"settings.lyricslook.trail.title" = "Zpoždění mezi řádky";
+"settings.lyricslook.harmony.size" = "Velikost doprovodného zpěvu";
+"settings.lyricslook.harmony.brightness" = "Jas doprovodného zpěvu";
+"settings.lyricslook.lines" = "Řádky";
+"settings.lyricslook.words" = "Slova";
+"settings.lyricslook.harmony" = "Doprovodné vokály";
+"settings.lyricslook.tuning.note" = "Nastavte jas slov, která teprve zazní, a zpoždění pohybu řádků za sebou. Upravte dosah záře, jemnost okraje výplně a výšku, do které se slova zvednou.";
 "settings.lyricslook.motion.choice" = "Pohyb slov: %@";
 "settings.lyricslook.motion.default" = "Výchozí";
 "settings.lyricslook.motion.expressive" = "Výrazný";
@@ -4269,7 +4286,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.tabbar.reset_alert.message" = "Všechny panely Spotify se vrátí na původní místo, panely, které máš přidané, zmizí a žádný nebude zvlášť.";
 "settings.tabbar.reset_alert.title" = "Použít panely Spotify";
 "settings.tabbar.reset_backdrop" = "Obnovit rozostření a ztmavení";
-"settings.tabbar.shader.subtitle" = "Za lištou panelů zobrazí jemnou animovanou záři, i když je ztmavení vypnuté";
+"settings.tabbar.shader.subtitle" = "Vyberte efekt za sklem, uvnitř něj nebo před ním. Funguje i s vypnutým ztmavením.";
 "settings.tabbar.shader.title" = "Shader lišty panelů";
 "settings.tabbar.split.intro" = "Tady zapnuté panely budou stranou od ostatních na pravém konci lišty, jako má aplikace Hudba zvlášť Hledat. Skryté panely zůstanou skryté.";
 "settings.tabbar.split.status.default" = "S ostatními";

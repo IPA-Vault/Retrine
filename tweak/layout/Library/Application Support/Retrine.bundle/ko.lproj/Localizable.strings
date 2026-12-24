@@ -189,7 +189,7 @@
 "clover.draft.export" = "이 드래프트는 생성된 Metal이 포함된 Workshop 내보내기 파일이 필요합니다. 라이브러리, 이미지, 라벨을 확인하세요.";
 "clover.draft.feature" = "지원하지 않는 드래프트 기능: %@. 대신 생성된 Workshop JSON을 가져오세요.";
 "clover.draft.params" = "매개변수 또는 WGSL 속성이 올바르지 않습니다. 셰이더 진입점과 바인딩은 Clover가 제공합니다.";
-"clover.draft.source" = "Contract 1 플레이어 매니페스트와 UTF-8 WGSL 소스가 필요합니다.";
+"clover.draft.source" = "플레이어나 탭 막대용 Contract 1 매니페스트와 UTF-8 WGSL 소스가 필요합니다.";
 "clover.draft.zip" = "manifest.json과 shader.wgsl(최대 16 KB 및 128 KB)이 포함된 올바른 드래프트 ZIP을 선택하세요.";
 
 "clover.import.added" = "%@을(를) %@에 추가했습니다.";
@@ -199,7 +199,12 @@
 "clover.import.metal" = "Metal을 사용할 수 없습니다.";
 "clover.import.size" = "읽을 수 있고 비어 있지 않은 8 MB 이하의 파일을 선택하세요.";
 "clover.import.success" = "가져오기 완료";
-"clover.import.tabbar" = "탭 막대에는 내장 셰이더만 사용할 수 있습니다.";
+"clover.library.beads" = "물방울";
+"clover.library.glint" = "은빛 반짝임";
+"clover.library.intensity" = "강도";
+"clover.library.layers" = "behind, glass, front 중 하나 이상의 레이어를 지정하세요.";
+"clover.library.signal" = "소리 물결";
+"clover.library.tide" = "원형 파문";
 "clover.import.unsupported" = "지원하지 않는 파일입니다. WGSL의 경우 내부 파일 하나가 아니라 드래프트 ZIP 전체를 선택하세요.";
 "clover.import.use" = "지금 사용";
 
@@ -263,7 +268,8 @@
 "clover.performance.balanced" = "균형";
 "clover.performance.device" = "이 기기에서 적용되는 모드: %@";
 "clover.performance.full" = "최대 %ld FPS · 셰이더 원본 해상도";
-"clover.performance.note" = "기기가 뜨거워지면 플레이어와 가사 효과의 프레임 속도가 낮아집니다. 셰이더에 따라 최대 프레임 속도가 더 낮을 수 있습니다.";
+"clover.performance.heat" = "발열 제한 무시";
+"clover.performance.note" = "기본적으로 기기가 뜨거워지면 효과가 느려지거나 멈춥니다. 이 옵션을 켜도 기기 온도가 위험 수준에 이르거나 저전력 모드가 켜지면 효과가 멈춥니다. 부하가 큰 셰이더는 더 느리게 실행될 수 있습니다.";
 "clover.performance.quality" = "고화질";
 "clover.performance.saver" = "배터리 절약";
 "clover.performance.scaled" = "최대 %ld FPS · 플레이어 해상도 %ld%%";
@@ -2041,6 +2047,17 @@
 "settings.lyricslook.format.percent" = "%.0f%%";
 "settings.lyricslook.format.pt" = "%g pt";
 "settings.lyricslook.glow.title" = "발광";
+"settings.lyricslook.halo.title" = "빛 번짐 범위";
+"settings.lyricslook.edge.title" = "채우기 경계 부드러움";
+"settings.lyricslook.rise.title" = "단어가 떠오르는 높이";
+"settings.lyricslook.waiting.title" = "부르기 전 밝기";
+"settings.lyricslook.trail.title" = "다음 줄이 따라오는 시차";
+"settings.lyricslook.harmony.size" = "코러스 글자 크기";
+"settings.lyricslook.harmony.brightness" = "코러스 밝기";
+"settings.lyricslook.lines" = "가사 줄";
+"settings.lyricslook.words" = "단어 효과";
+"settings.lyricslook.harmony" = "코러스";
+"settings.lyricslook.tuning.note" = "아직 부르지 않은 가사의 밝기와 줄마다 따라오는 시차를 조절합니다. 단어를 부를 때 빛이 퍼지는 범위, 색이 부드럽게 차오르는 정도와 단어가 떠오르는 높이도 바꿀 수 있습니다.";
 "settings.lyricslook.motion.choice" = "단어 움직임: %@";
 "settings.lyricslook.motion.default" = "기본";
 "settings.lyricslook.motion.expressive" = "풍부하게";
@@ -3822,7 +3839,7 @@
 "settings.tabbar.fade.subtitle" = "화면 하단으로 갈수록 탭 막대와 지금 재생 중 막대 뒤의 페이지가 어두워집니다";
 "settings.tabbar.fade.title" = "막대 아래 페이드 효과";
 "settings.tabbar.shader.title" = "탭 막대 셰이더";
-"settings.tabbar.shader.subtitle" = "페이드 효과를 꺼도 탭 막대 뒤에 은은하게 움직이는 빛을 표시합니다";
+"settings.tabbar.shader.subtitle" = "탭 막대의 유리 뒤나 안쪽, 앞쪽에 표시할 효과를 선택하세요. 페이드 효과를 꺼도 표시됩니다.";
 "settings.tabbar.blur" = "배경 흐림 강도";
 "settings.tabbar.strength" = "페이드 강도";
 "settings.tabbar.range" = "막대 위로 퍼지는 높이";
