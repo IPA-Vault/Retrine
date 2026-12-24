@@ -10,6 +10,7 @@ static void moveVolumeFinger(UITouch *finger, CGPoint to, dispatch_block_t arriv
     SGRDeferredPhoto *photo = [SGRDeferredPhoto new];
     __block BOOL imported = NO;
     id video = [NSClassFromString(@"_TtC22NowPlaying_ElementsKit14VideoElementUI") new];
+    UIView *surface = SGRHarnessVideoSurface();
     void (^pick)(SGRPlayerBackgroundKind) = ^(SGRPlayerBackgroundKind kind) { SGRSelectPlayerBackground(kind, nil, nil); };
     seedWallpaper();
     __block BOOL photoReady = NO;
@@ -23,12 +24,12 @@ static void moveVolumeFinger(UITouch *finger, CGPoint to, dispatch_block_t arriv
             HARNESS_CHECK(field.flows == colors && !field.fluid && !sg_canvasServed);
             pick(SGRPlayerBackgroundBlack);
             HARNESS_CHECK(SGRPlayerArtworkBackground() == initial);
-            [video videoSurfaceDidAttachVideo:nil];
+            [video videoSurfaceDidAttachVideo:surface];
             pick(SGRPlayerBackgroundAnimated);
             HARNESS_CHECK(SGRHarnessMotionTickets().count == 0);
         }],
         @[@0, ^{
-            [video videoSurfaceDidDetachVideo:nil];
+            [video videoSurfaceDidDetachVideo:surface];
             HARNESS_CHECK(SGRHarnessMotionTickets().count == 0);
         }],
         @[@0, ^{

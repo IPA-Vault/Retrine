@@ -809,6 +809,12 @@ void SGRHarnessPreviousCommand(void) {
 @implementation _TtC21NowPlaying_ScrollImpl27NPVBackgroundViewController @end
 
 // One of the units Spotify shows its music video in (Switch to video); PlayerMotion.x hooks its video surface.
+UIView *SGRHarnessVideoSurface(void) {
+    UIView *surface = [UIView new];
+    [surface.layer addSublayer:[AVPlayerLayer layer]];
+    return surface;
+}
+
 @interface _TtC22NowPlaying_ElementsKit14VideoElementUI : NSObject @end
 @implementation _TtC22NowPlaying_ElementsKit14VideoElementUI
 - (void)videoSurfaceDidAttachVideo:(id)surface {}
@@ -1058,6 +1064,19 @@ static UIView *box(UIView *parent, Class cls, CGRect frame, NSString *identifier
     view.accessibilityIdentifier = identifier;
     [parent addSubview:view];
     return view;
+}
+
+static __weak UIView *titleMarquees;
+
+// The frame-based row has no arranged subviews for PlayerTitle.x to narrow beside the thumbnail.
+void SGRShownTitleSlide(CGFloat slide) {
+    UIView *container = titleMarquees;
+    for (UIView *clip in container.subviews) {
+        CGRect frame = clip.frame;
+        frame.size.width = container.bounds.size.width - slide;
+        clip.frame = frame;
+        clip.subviews.firstObject.frame = clip.bounds;
+    }
 }
 
 static UILabel *marquee(UIView *parent, CGRect frame, NSString *text, CGFloat size, UIColor *color, NSString *identifier) {
@@ -1593,6 +1612,7 @@ static void loadLyrics(void) {
     CGFloat titleWidth = infoInner.bounds.size.width - 12 - 60;
     UIView *titleElement = box(infoInner, UIView.class, CGRectMake(12, 2.33, titleWidth, 43.33), nil);
     UIView *titleContainer = box(titleElement, UIView.class, titleElement.bounds, nil);
+    titleMarquees = titleContainer;
     marquee(titleContainer, CGRectMake(0, 0, titleWidth, 25.33), @"We Are The People - southstar Remix (Extended)", 21,
             UIColor.whiteColor, @"now-playing-title-label");
     marquee(titleContainer, CGRectMake(0, 25.33, titleWidth, 18), @"Canon", 13,
@@ -3114,7 +3134,8 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
     SGSetEnabled(SGRKeyLandscapeProgress, YES);
     SGSetInt(SGRKeyLyricsAutoHide, SGRLyricsHideAll);
     runScript(@[
-        @[PLAYER_GATE(self.window.isKeyWindow && SGRPlayerLyricsAvailable() && !SGRPlayerIsTransitioning()), ^{
+        @[PLAYER_GATE(self.window.isKeyWindow && self.window.windowScene.activationState == UISceneActivationStateForegroundActive &&
+                      SGRPlayerLyricsAvailable() && !SGRPlayerIsTransitioning()), ^{
             SGRPlayerShowLandscape(YES);
             UIWindow *window = landscapeScreen().view.window;
             HARNESS_CHECK(window && window.alpha < 1);
@@ -3141,14 +3162,14 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
             SGRShowMeanings(@"Harness line", @[meaning]);
         }],
         @[PLAYER_GATE(landscapeScreen().presentedViewController.viewIfLoaded.window && !landscapeScreen().presentedViewController.transitionCoordinator), ^{
-            NSTimer *timer = [landscapeScreen() valueForKey:@"rest"];
+            NSTimer *timer = [landscapeScreen() valueForKey:@"_rest"];
             HARNESS_CHECK(timer.valid);
             [timer fire];
             logLandscape(@"with the sheet up past the rest", NO);
             [landscapeScreen() dismissViewControllerAnimated:YES completion:nil];
         }],
         @[PLAYER_GATE(!landscapeScreen().presentedViewController), ^{
-            [(NSTimer *)[landscapeScreen() valueForKey:@"rest"] fire];
+            [(NSTimer *)[landscapeScreen() valueForKey:@"_rest"] fire];
         }],
         @[PLAYER_GATE([[landscapeScreen() valueForKey:@"alone"] boolValue]), ^{
             logLandscape(@"rested after the sheet went", YES);
@@ -3158,9 +3179,9 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
             logLandscape(@"paused", NO);
             SGRHarnessSetTrack(@"spotify:track:harnessA", imageURI(@"aaaa"), NO);
         }],
-        @[PLAYER_GATE([[landscapeScreen() valueForKey:@"rest"] isValid] && !SGPlayerState().isPaused), ^{
+        @[PLAYER_GATE([[landscapeScreen() valueForKey:@"_rest"] isValid] && !SGPlayerState().isPaused), ^{
             logLandscape(@"just resumed", NO);
-            [(NSTimer *)[landscapeScreen() valueForKey:@"rest"] fire];
+            [(NSTimer *)[landscapeScreen() valueForKey:@"_rest"] fire];
         }],
         @[PLAYER_GATE([[landscapeScreen() valueForKey:@"alone"] boolValue]), ^{
             logLandscape(@"rested after the resume", YES);
@@ -3202,6 +3223,8 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
         [titles removeAllObjects];
         for (NSMutableSet *set in @[sizes, lines, alphas]) [set removeAllObjects];
         SGRPlayerToggleLyrics();
+        // Commit the overlay before a timer in this same run-loop turn can sample the previous screen.
+        [CATransaction flush];
         looking = YES;
     };
     void (^judge)(NSString *, NSUInteger) = ^(NSString *step, NSUInteger places) {
@@ -3215,6 +3238,10 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
         @[PLAYER_GATE(self.window.isKeyWindow && SGRPlayerLyricsAvailable() && !SGRPlayerIsTransitioning()), look],
         @[PLAYER_GATE(SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && titles.count > 20), ^{
             judge(@"the lyrics fading in", 1);
+            UIView *title = SGRFindByIdentifier(self.window, @"now-playing-title-label", NULL);
+            UIView *save = SGRFindByIdentifier(self.window, @"Components.UI.AddToButton", NULL);
+            HARNESS_CHECK(title && save && CGRectGetMaxX([title convertRect:title.bounds toView:self.window]) <
+                          CGRectGetMinX([save convertRect:save.bounds toView:self.window]));
             look();
         }],
         @[PLAYER_GATE(!SGRPlayerLyricsOpen() && !HarnessLyricsMoving() && titles.count > 20 &&
@@ -3960,13 +3987,14 @@ static BOOL motionDeepensDown(NSURL *file, NSString **detail) {
     });
     // Spotify's music video comes and goes: the clip goes for it, and comes back after.
     __block id video = nil;
+    UIView *surface = SGRHarnessVideoSurface();
     when(@0, ^{
         video = [NSClassFromString(@"_TtC22NowPlaying_ElementsKit14VideoElementUI") new];
-        [video videoSurfaceDidAttachVideo:nil];
+        [video videoSurfaceDidAttachVideo:surface];
     });
     when(PLAYER_GATE(!SGRPlayerMotionShowing()), ^{
         [self expect:!SGRPlayerMotionShowing() step:@"Spotify's video showing" detail:SGRPlayerMotionShowing() ? @"the clip stayed" : @"the clip went"];
-        [video videoSurfaceDidDetachVideo:nil];
+        [video videoSurfaceDidDetachVideo:surface];
     });
     when(PLAYER_GATE(SGRPlayerMotionShowing() && self->_covers.layer.mask), ^{
         [self expect:SGRPlayerMotionShowing() && self->_covers.layer.mask step:@"Spotify's video gone"

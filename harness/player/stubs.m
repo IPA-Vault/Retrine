@@ -476,7 +476,6 @@ void SGRShownTitleRestyle(void) {
     SGRHarnessTitleRestyle = nil;
     if (restyle) restyle();
 }
-void SGRShownTitleSlide(CGFloat slide) {}
 BOOL SGRPlayerTitleSetVideoSwitch(UIControl *control, BOOL videoActive, BOOL (^onTap)(void)) { return NO; }
 void SGRPlayerTitleSetFloatingObserver(void (^observer)(void)) {}
 void SGRPlayerTitleBindDJ(UIView *footerHost, UIView *djHolder, void (^place)(void)) {}
