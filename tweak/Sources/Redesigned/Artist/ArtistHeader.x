@@ -565,7 +565,12 @@ static BOOL adaptivePhotoOn(void) {
     }
     if (header && previous != header) objc_setAssociatedObject(header, &kBoundHeroKey, self, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     _profileHeader = header;
-    SGArtistProfile *local = [SGArtistProfile forArtist:SGArtistIdentity(header)];
+    UIView *more = header ? SGRFindByIdentifier(header, @"Components.UI.ContextMenuButton*", &kMoreKey) : nil;
+    NSString *identifier = more.accessibilityIdentifier;
+    NSString *identity = [identifier hasPrefix:@"Components.UI.ContextMenuButton-"] ? SGRArtistURI(page, identifier) : nil;
+    // Profile and account changes refresh the bound header. Its cells only contribute title evidence.
+    BOOL evidenceOnly = cell && previous == header && !_profile && [_artistIdentity isEqual:identity];
+    SGArtistProfile *local = evidenceOnly ? nil : [SGArtistProfile forArtist:SGArtistIdentity(header)];
     if (local != _profile) {
         _profile = local;
         _request = [SGRArtistArtworkRequest new];
@@ -604,11 +609,6 @@ static BOOL adaptivePhotoOn(void) {
     _artistSources = sources;
     _artistMotion = motion;
     if (!photo && !motion) return;
-    UIView *more = SGRFindByIdentifier(header, @"Components.UI.ContextMenuButton*", &kMoreKey);
-    NSString *identifier = more.accessibilityIdentifier;
-    // A generic identifier is not a page identity.
-    if (![identifier hasPrefix:@"Components.UI.ContextMenuButton-"]) return;
-    NSString *identity = SGRArtistURI(page, identifier);
     if (!identity) return; // a transient missing button must not erase displayed artwork
     if (![_artistIdentity isEqual:identity]) {
         _artistIdentity = [identity copy];
