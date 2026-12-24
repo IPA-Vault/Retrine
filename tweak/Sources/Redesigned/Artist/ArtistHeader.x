@@ -1001,6 +1001,7 @@ void SGRArtistSupplyCellEvidence(UICollectionViewCell *cell) {
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    dispatch_async(dispatch_get_main_queue(), ^{ [SGRArtistLogoBinding preloadChoices:nil]; });
     %init;
     SGRequireClasses(@[@"_TtC35CreativeWorkPlatform_ImageHeaderKit15ImageHeaderView"]);
 }
