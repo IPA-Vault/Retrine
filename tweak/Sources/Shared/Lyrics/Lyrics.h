@@ -269,6 +269,7 @@ BOOL SGEeveeSpotifyInjected(void);
 BOOL SGEeveeLyricsOn(void);
 // The Lyrics page's "Use these sources anyway", for an EeveeSpotify whose settings read wrong.
 #define SGKeyLyricsBesideEevee @"spotifyglass.lyrics.besideEevee"
+void SGKaraokeReaderWillChange(void);
 // Keep received lyrics on disk; absent means on. Read at every request/write.
 #define SGKeyLyricsOffline @"spotifyglass.lyrics.offline"
 // SGEeveeLyricsOn, unless the user asked for the mod's sources beside it.

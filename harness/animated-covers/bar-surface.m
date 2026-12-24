@@ -29,6 +29,9 @@ void SGRProgressVisibilityChanged(void) {}
 void SGRPressAnimateLayer(CALayer *layer, NSString *key, id value, BOOL animated) {}
 BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
 CGRect SGRTabBarGlassRow(UIView *host) { return CGRectNull; }
+CGFloat (^SGPlayerBarDrop)(void);
+CGRect (^SGPlayerBarRow)(UIView *host);
+void SGPlayerBarMoved(void) {}
 CGRect SGRTabBarInlineSlot(UIView *host, CGFloat height) { return CGRectNull; }
 // The bar styling these serve never runs here: SGRedesignedUI() is NO.
 NSHashTable<UIView *> *sgr_nowPlayingPainted;

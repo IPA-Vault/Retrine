@@ -30,6 +30,7 @@
 #import "Redesigned/Kit/SGRPress.h"
 #import "Settings/SGMarquee.h"
 #import "NowPlayingBar.h"
+#import "Settings/SGPageStyle.h"
 #import "BarSwipe.h"
 #import "Shared/Player/TrackArtists.h"
 #import "Redesigned/Kit/SGRAnimatedCovers.h"
@@ -1865,6 +1866,7 @@ void SGRNowPlayingBarFollowTabBar(void) {
     placeInline(container, bar ? buttonRow(bar) : (SGRBarButtons){0});
     [container.view setNeedsLayout];
     [container.view layoutIfNeeded];
+    SGPlayerBarMoved();
 }
 
 // The same bar class also stands at the top of Spotify's sheets (the DJ request one: Up next, device, play).
@@ -2108,6 +2110,11 @@ static SGRBarOptionsWatcher *sg_optionsWatcher;
 
 %ctor {
     if (!SGRedesignedUI()) return;
+    SGPlayerBarDrop = ^CGFloat { return sg_inline.transform.ty; };
+    SGPlayerBarRow = ^CGRect(UIView *host) {
+        CGRect row = SGRTabBarGlassRow(host);
+        return !CGRectIsNull(row) || sg_inline ? row : SGRNowPlayingCardFrameIn(host, NULL);
+    };
     %init;
     sg_swipe = [SGRBarSwipe new];
     [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil usingBlock:^(NSNotification *note) {

@@ -79,7 +79,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -O0 -isysroot "$
     "$SRC/Redesigned/Library/SGRLikedArtwork.m" "$SRC/Redesigned/Kit/SGRDrawnCover.m" "$SRC/Shared/Navigation/TabIcons.m" \
     "$SRC/Redesigned/Kit/SGRAccentSheet.m" "$SRC/Native/Appearance/AccentSheet.m" \
     "$SRC/Redesigned/Kit/SGRSurface.m" "$SRC/Redesigned/Kit/SGRGlass.m" "$SRC/Redesigned/Kit/SGRGlyph.m" \
-    "$SRC/Settings/SGPageStyle.m" "$SRC/Settings/SGPage.m" "$SRC/Settings/SGModPage.m" "$SRC/Settings/SGGlowSwitch.m" \
+    "$SRC/Settings/SGPageStyle.m" "$SRC/Settings/SGPage.m" "$SRC/Settings/SGRestartBar.m" "$SRC/Settings/SGModPage.m" "$SRC/Settings/SGPictureCell.m" "$SRC/Settings/SGGlowSwitch.m" \
     "$SRC/Settings/SGSettingsSearch.m" "$SRC/Settings/SGSettingsIndex.m" \
     "$SRC/Core/SGPrefs.m" "$SRC/Core/SGLog.m" "$SRC/Core/SGFlagForce.m" "$SRC/Core/SGTopController.m" "$SRC/Core/SGLocalize.m" \
     "$SRC/Core/SGViewTree.m" "$SRC/Core/SGGlass.m" "$SRC/Core/SGGlassTouch.m" "$HERE/../glass-choices/legacy-renderer.m" \

@@ -1,5 +1,7 @@
 #import "SGSingModelPicker.h"
 #import "Core/SGCore.h"
+#import "Settings/SGModPage.h"
+#import "Shared/ModelDownload/SGModelPicker.h"
 #import "Sing.h"
 #import <sys/utsname.h>
 
@@ -10,11 +12,31 @@ static BOOL untestedChip(void) {
     return uname(&name) == 0 && sscanf(name.machine, "iPhone%d,", &major) == 1 && major < 13;
 }
 
-@implementation SGSingModelPicker
+@interface SGSingModelPicker : SGModelPicker
+@property (nonatomic, copy) NSString *instrumentsLine;
+@end
 
-- (instancetype)initWithChange:(void (^)(void))changed {
-    return [super initWithStore:SGSingModels() titles:@[SGL(@"settings.karaoke.model.name.full", @"Best quality"), SGL(@"settings.karaoke.model.name.light", @"Light"), SGL(@"settings.karaoke.model.instruments", @"Instruments"), SGL(@"settings.karaoke.model.combined", @"Combined")] name:SGL(@"settings.karaoke.model.row.title", @"Voice model") changed:changed];
+SGModRow *SGSingModelRow(NSString *instrumentsLine, dispatch_block_t changed) {
+    NSString *title = SGL(@"settings.karaoke.model.row.title", @"Voice model");
+    NSArray *titles = @[SGL(@"settings.karaoke.model.name.full", @"Best quality"), SGL(@"settings.karaoke.model.name.light", @"Light"),
+                        SGL(@"settings.karaoke.model.instruments", @"Instruments"), SGL(@"settings.karaoke.model.combined", @"Combined")];
+    SGModRow *row = SGStatRow(title, nil);
+    row.searchIdentifier = SGKeySingModel;
+    row.searchKeywords = [[titles arrayByAddingObjectsFromArray:@[SGL(@"settings.karaoke.model.action.remove", @"Remove voice model"),
+                                                                SGL(@"settings.karaoke.model.others", @"Remove the other models")]] componentsJoinedByString:@" "];
+    __block SGSingModelPicker *picker;
+    row.cell = ^UITableViewCell *(UITableView *table) {
+        if (!picker) {
+            picker = [[SGSingModelPicker alloc] initWithStore:SGSingModels() titles:titles name:title changed:changed];
+            picker.instrumentsLine = instrumentsLine;
+        }
+        [picker refresh];
+        return picker;
+    };
+    return row;
 }
+
+@implementation SGSingModelPicker
 
 // With the old model, its update reads as the model's download, worded as an update.
 - (BOOL)update { return SGSingModelUpdateAvailable(); }

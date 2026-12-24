@@ -1862,6 +1862,12 @@ static void startKeeper(void) {
     SGAddPlayerStateObserver(sg_trackWatcher);
 }
 
+void SGKaraokeReaderWillChange(void) {
+    SGRestartWillChange(@"karaoke.reader", ^id {
+        return @(SGKaraokeRuns() || SGSingFollowsLyrics() || SGLockArtworkShowsLyrics(SGLockScreenArtwork()));
+    });
+}
+
 %ctor {
     // The sources that search by name learn the name from the player, so the player is caught
     // whenever one is on, not only for the redesign's lyrics and the lock screen.

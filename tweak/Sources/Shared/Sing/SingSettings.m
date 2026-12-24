@@ -27,23 +27,11 @@ NSString *SGSingLevelText(double level) {
 @interface SGSingPage : SGModPage
 @end
 
-@implementation SGSingPage {
-    UIView *_card;
-}
+@implementation SGSingPage
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    _card = SGSingCardView();
-    self.tableView.tableHeaderView = _card;
-}
-
-- (void)viewWillLayoutSubviews {
-    [super viewWillLayoutSubviews];
-    UITableView *table = self.tableView;
-    CGSize size = [_card sizeThatFits:CGSizeMake(table.bounds.size.width, 0)];
-    if (CGSizeEqualToSize(_card.bounds.size, size)) return;
-    _card.frame = (CGRect){_card.frame.origin, size};
-    table.tableHeaderView = _card;
+    [self leadWithPreview:SGSingCardView() below:nil];
 }
 
 @end
@@ -66,29 +54,22 @@ UIViewController *SGSingSettingsPage(void) {
     SGModRow *memory = SGOptionRow(SGL(@"settings.karaoke.ignorememory.title", @"Ignore memory warnings"), SGL(@"settings.karaoke.ignorememory.subtitle", @"Keeps Karaoke going when iOS is low on memory, which may then close Spotify"),
                                    SGKeySingIgnoreMemory);
     heat.changed = ^(BOOL on) { SGSetSingIgnoresHeat(on); };
-    SGModRow *model = SGStatRow(SGL(@"settings.karaoke.model.row.title", @"Voice model"), nil);
     __block __weak SGSingPage *page = nil;
-    __block SGSingModelPicker *picker = nil;
-    model.cell = ^UITableViewCell *(UITableView *table) {
-        if (!picker) picker = [[SGSingModelPicker alloc] initWithChange:^{
-            // Sing's switch goes off with a removed model, and the instruments' sliders follow the chosen one.
-            [page.tableView reloadData];
-            [page refreshVisibility];
-        }];
-        [picker refresh];
-        return picker;
-    };
-    SGSearchKeywords(model, [@[SGL(@"settings.karaoke.model.name.full", @"Best quality"), SGL(@"settings.karaoke.model.name.light", @"Light"),
-                               SGL(@"settings.karaoke.model.instruments", @"Instruments"), SGL(@"settings.karaoke.model.combined", @"Combined"),
-                               SGL(@"settings.karaoke.model.action.remove", @"Remove voice model"), SGL(@"settings.karaoke.model.others", @"Remove the other models")] componentsJoinedByString:@" "]);
+    SGModRow *model = SGSingModelRow(nil, ^{
+        [page.tableView reloadData];
+        [page refreshVisibility];
+    });
     SGModRow *(^instrument)(NSString *, NSString *) = ^SGModRow *(NSString *title, NSString *key) {
         SGModRow *row = SGSliderRow(title, nil, 0, 100, 5, ^double { return SGSingInstrument(key) * 100; },
                                     ^(double value) { SGSetSingInstrument(key, value / 100); },
                                     ^NSString *(double value) { return [NSString stringWithFormat:SGL(@"settings.karaoke.status.download_percent", @"%.0f%%"), value]; });
         row.visible = ^BOOL { return SGStagePartsApart(); };
+        row.searchIdentifier = key;
         return row;
     };
-    SGModRow *part = SGChoiceRow(SGL(@"settings.karaoke.part.title", @"Your part"), nil, SGKeySingPart, @[SGL(@"settings.karaoke.part.all", @"All vocals"), SGL(@"settings.karaoke.part.first", @"First singer"), SGL(@"settings.karaoke.part.second", @"Second singer")], 0);
+    NSArray *parts = @[SGL(@"settings.karaoke.part.all", @"All vocals"), SGL(@"settings.karaoke.part.first", @"First singer"), SGL(@"settings.karaoke.part.second", @"Second singer")];
+    SGModRow *part = SGChoiceRow(SGL(@"settings.karaoke.part.title", @"Your part"), nil, SGKeySingPart, parts, 0);
+    part.searchKeywords = [parts componentsJoinedByString:@" "];
     part.choiceNotes = @[SGL(@"settings.karaoke.part.all_note", @"The vocals go down for the whole song"), SGL(@"settings.karaoke.part.first_note", @"The singer heard first goes down for you, and the other stays"),
                          SGL(@"settings.karaoke.part.second_note", @"The singer heard second goes down for you, and the other stays")];
     part.choiceFooter = SGL(@"settings.karaoke.part.footer", @"For duets whose lyrics say who sings each line. Lines everyone sings count as yours, and any other song plays as with All vocals.");
@@ -96,16 +77,18 @@ UIViewController *SGSingSettingsPage(void) {
     SGModRow *backing = SGOptionRow(SGL(@"settings.karaoke.backing.title", @"Keep backing vocals"), SGL(@"settings.karaoke.backing.subtitle", @"They come back between the lines you sing"), SGKeySingKeepBacking);
     SGModRow *breaks = SGOptionRow(SGL(@"settings.karaoke.breaks.title", @"Rest in long breaks"), SGL(@"settings.karaoke.breaks.subtitle", @"Less heat and battery, but singing the lyrics leave out is heard there"), SGKeySingBreaks);
     backing.changed = breaks.changed = ^(BOOL on) { SGSingPartChanged(); };
-    // In the native look with nothing else reading the lyrics, they come in from the next launch.
-    if (!SGKaraokeRuns()) part.subtitle = SGRestartNote;
+    part.willChange = backing.willChange = breaks.willChange = ^{ SGKaraokeReaderWillChange(); };
     // Settings search has it from Mod Settings' main page.
     SGModRow *stage = SGPageRow(SGL(@"settings.stage.title", @"Stage"), ^UIViewController *{ return SGStageSettingsPage(NO); });
     SGSearchIdentified(stage, @"page.stage");
+    stage.searchLinkOnly = YES;
     stage.subtitle = SGL(@"settings.stage.subtitle", @"Places the voice and the instruments around you");
     stage.value = ^NSString *{ return SGStageOn() ? SGL(@"common.on", @"On") : SGL(@"common.off", @"Off"); };
     // A fact about the iPhone, which does not change while the page shows.
     stage.visible = ^BOOL { return SGSingOSSupported(); };
-    SGModRow *units = SGChoiceRow(SGL(@"settings.karaoke.computeunits.title", @"Runs on"), nil, SGKeySingComputeUnits, SGSingComputeUnitNames(), 0);
+    NSArray *unitNames = SGSingComputeUnitNames();
+    SGModRow *units = SGChoiceRow(SGL(@"settings.karaoke.computeunits.title", @"Runs on"), nil, SGKeySingComputeUnits, unitNames, 0);
+    units.searchKeywords = [unitNames componentsJoinedByString:@" "];
     units.choiceNotes = @[SGL(@"settings.karaoke.computeunits.note.auto", @"The Neural Engine, the fastest, with the CPU while it loads"), SGL(@"settings.karaoke.computeunits.note.cpu", @"Slower and warmer, and a little less memory")];
     units.choiceFooter = SGL(@"settings.karaoke.computeunits.footer", @"Karaoke loads the voice model on the CPU first and starts with it. On Automatic a second copy then loads on "
                          @"the Neural Engine and takes over, in the background too. The iPhone prepares it the first time after Retrine "
@@ -120,7 +103,7 @@ UIViewController *SGSingSettingsPage(void) {
         SGNotedSection(SGL(@"settings.karaoke.lyrics.header", @"With the lyrics"), @[part, backing, breaks],
                        SGL(@"settings.karaoke.lyrics.footer", @"These follow the song's lyrics, so they need lyrics with times. The first two also need them to mark the singers or the "
                        @"backing vocals. Two people singing at the same moment cannot be told apart.")),
-        SGNotedSection(SGL(@"settings.karaoke.model.row.title", @"Voice model"), @[model],
+        SGNotedSection(model.title, @[model],
                        SGL(@"settings.karaoke.model.footer", @"Each model is downloaded and kept on its own, and Karaoke needs only the chosen one. Combined runs both Best quality and Instruments. A switch takes effect "
                        @"without restarting Spotify: the model loads in a few seconds, and the song plays as it is until it is in.")),
         SGNotedSection(SGL(@"settings.karaoke.model.instruments", @"Instruments"), @[instrument(SGL(@"settings.karaoke.drums", @"Drums"), SGKeySingDrums), instrument(SGL(@"settings.karaoke.bass", @"Bass"), SGKeySingBass), instrument(SGL(@"settings.karaoke.other", @"Other"), SGKeySingOther)],

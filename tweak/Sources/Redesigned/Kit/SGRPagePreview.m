@@ -897,10 +897,11 @@ UIView *SGRPreviewAddShelf(SGRPagePreview *card, NSString *headingText, NSUInteg
 }
 
 - (instancetype)initWithTitle:(NSString *)title card:(SGRPagePreview *)card note:(NSString *)note sections:(NSArray<SGModSection *> *)sections {
-    if (!(self = [super initWithTitle:title intro:nil sections:sections footer:nil])) return nil;
+    BOOL marked = [note isEqualToString:SGRestartNote];
+    if (!(self = [super initWithTitle:title intro:marked ? SGRestartNote : nil sections:sections footer:nil])) return nil;
     _card = card;
     _note = [UILabel new];
-    _note.text = note;
+    _note.text = marked ? nil : note;
     _note.textColor = SGGrey();
     _note.numberOfLines = 0;
     return self;
@@ -914,30 +915,22 @@ UIView *SGRPreviewAddShelf(SGRPagePreview *card, NSString *headingText, NSUInteg
         [_picker addTarget:self action:@selector(pickCard) forControlEvents:UIControlEventValueChanged];
     }
     [_header addSubview:_card];
-    [_header addSubview:_note];
-    self.tableView.tableHeaderView = _header;
+    [self leadWithPreview:_header below:@[_note]];
 }
 
-// The header keeps the height it is given, so it is measured here and handed back to the table only when that
-// changes, as the Lyrics page does: the card at the table's inset, the note under it.
-- (void)viewWillLayoutSubviews {
-    [super viewWillLayoutSubviews];
-    UITableView *table = self.tableView;
-    CGFloat width = table.bounds.size.width, inset = table.layoutMargins.left, inner = width - 2 * inset;
-    if (inner <= 0) return;
+- (CGFloat)layOutHeaderForWidth:(CGFloat)width {
+    CGFloat inset = self.tableView.layoutMargins.left, inner = width - 2 * inset;
     CGFloat top = 2 * SGRGrid;
     if (_picker) {
         _picker.frame = CGRectMake(inset, top, inner, _picker.intrinsicContentSize.height);
         top = CGRectGetMaxY(_picker.frame) + kNoteGap;
     }
     _card.frame = CGRectMake(inset, top, inner, _card.preferredHeight);
+    _header.frame = CGRectMake(0, 0, width, CGRectGetMaxY(_card.frame));
     _note.font = SGSubtitleFont();
     CGFloat noteHeight = _note.text.length ? ceil([_note sizeThatFits:CGSizeMake(inner, CGFLOAT_MAX)].height) : 0;
     _note.frame = CGRectMake(inset, CGRectGetMaxY(_card.frame) + kNoteGap, inner, noteHeight);
-    CGSize size = CGSizeMake(width, CGRectGetMaxY(_note.frame));
-    if (CGSizeEqualToSize(_header.bounds.size, size)) return;
-    _header.frame = (CGRect){CGPointZero, size};
-    table.tableHeaderView = _header;
+    return CGRectGetMaxY(_note.frame);
 }
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {

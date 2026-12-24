@@ -26,5 +26,5 @@ program settings.m -o "$OUT/sing-settings"
 CFFIXED_USER_HOME="$(mktemp -d)" "$OUT/sing-settings"
 # SG_DRIVER has the stand-in for the voice model, which page.m sets.
 program page.m -o "$OUT/sing-page" -DSG_DRIVER=1 "$SING/SGStageView.m" "$SING/SGStageArt.m" "$SRC/Settings/SGPageStyle.m" "$SRC/Settings/SGPage.m" \
-    "$SRC/Core/SGViewTree.m" "$SRC/Core/SGGlass.m" "$SRC/Core/SGLegacyGlass.m" "$SRC/Core/SGGlassTouch.m" -framework CoreGraphics
+    "$SRC/../../harness/shared/settings-bars.m" "$SRC/Core/SGViewTree.m" "$SRC/Core/SGGlass.m" "$SRC/Core/SGLegacyGlass.m" "$SRC/Core/SGGlassTouch.m" -framework CoreGraphics
 CFFIXED_USER_HOME="$(mktemp -d)" "$OUT/sing-page"

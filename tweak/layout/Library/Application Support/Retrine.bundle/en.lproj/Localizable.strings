@@ -421,6 +421,7 @@
 "playlist.liked.releases" = "%lu releases";
 "playlist.liked.song" = "%lu song";
 "playlist.liked.songs" = "%lu songs";
+
 "podcast.back" = "Back 15 seconds";
 
 "podcast.forward" = "Forward 15 seconds";
@@ -616,6 +617,11 @@
 "settings.album.track_numbers" = "Track numbers";
 "settings.album.tracks.header" = "Tracks";
 
+"settings.api_keys.keywords" = "lyrics translation AI Gemini Claude OpenAI DeepL Spicy Lyrics Deezer";
+"settings.api_keys.lyrics_note" = "Set your translation keys and models in Mod Settings under API keys.";
+"settings.api_keys.provider_key" = "%@ API key";
+"settings.api_keys.timeout" = "How long an AI or a translator may take to answer.";
+
 "settings.appbackground.artwork" = "Now Playing Artwork";
 "settings.appbackground.failed" = "Couldn’t update the background photo";
 "settings.appbackground.keywords" = "wallpaper background photo artwork solid colour color";
@@ -626,11 +632,13 @@
 "settings.appbackground.solid" = "Solid Colour";
 
 "settings.appearance.accent.choice.custom" = "Custom";
+"settings.appearance.accent.classic" = "Apple Music (Classic)";
 "settings.appearance.accent.header" = "Accent";
 "settings.appearance.accent.mode.automatic" = "Automatic";
 "settings.appearance.accent.mode.picked" = "Picked";
 "settings.appearance.accent.mode.subtitle" = "Automatic follows the page in front, then the playing cover. Picked restores your color";
 "settings.appearance.accent.mode.title" = "Accent source";
+"settings.appearance.accent.orange" = "Orange";
 "settings.appearance.accent_color.title" = "Accent color";
 "settings.appearance.accent_picker.title" = "Accent color";
 "settings.appearance.accent_preset.choice.custom" = "Custom";
@@ -669,7 +677,6 @@
 "settings.appearance.hide_explicit.title" = "Hide explicit badge";
 "settings.appearance.intro" = "Explicit badge applies immediately. Restart Spotify to apply Saved mark and some color and layout changes.";
 "settings.appearance.legacy_glass.pending" = "Restart in Redesigned UI to check device support.";
-"settings.appearance.legacy_glass.restart" = "Restart Spotify to apply the glass setting.";
 "settings.appearance.legacy_glass.subtitle" = "Approximate Liquid Glass on this version of iOS. Off uses a dark blur.";
 "settings.appearance.legacy_glass.title" = "Legacy Liquid Glass";
 "settings.appearance.legacy_glass.unavailable" = "Unavailable on this device. Buttons use a dark blur instead.";
@@ -694,6 +701,7 @@
 "settings.appearance.saved_mark.dot" = "Dot";
 "settings.appearance.saved_mark.heart" = "Heart";
 "settings.appearance.saved_mark.plain_checkmark" = "Plain checkmark";
+"settings.appearance.saved_mark.plain_plus" = "Plain checkmark also removes the circle around the plus.";
 "settings.appearance.saved_mark.spotify" = "Spotify's";
 "settings.appearance.saved_mark.subtitle" = "Show Spotify's circled tick on saved songs, or a checkmark, dot, or heart in the accent color";
 "settings.appearance.saved_mark.title" = "Saved mark";
@@ -1427,7 +1435,7 @@
 "settings.flags.action.force" = "Force";
 "settings.flags.edit.hint.unknown" = "true or false, a number, or a text value";
 "settings.flags.forced.format" = "forced %@";
-"settings.flags.header.note" = "Auto keeps Spotify's value. Changes apply after you restart Spotify.";
+"settings.flags.header.note" = "Auto keeps Spotify's value.";
 "settings.flags.search.placeholder" = "Search %lu flags";
 "settings.flags.segment.choice.auto" = "Auto";
 "settings.flags.state.default_off" = "off by default";
@@ -1436,7 +1444,6 @@
 "settings.flags.state.text_value" = "text value";
 "settings.flags.state.type_unknown" = "type unknown";
 
-"settings.font.action.restart_now" = "Restart now";
 "settings.font.add_file.title" = "Add a font file";
 "settings.font.choice.custom" = "Your font";
 "settings.font.choice.default" = "Default";
@@ -1450,8 +1457,6 @@
 "settings.font.free.get.title" = "Get free fonts";
 "settings.font.free.header" = "Free fonts";
 "settings.font.free.more.title" = "More free fonts";
-"settings.font.imported.alert.message" = "%@ becomes the app's font when Spotify starts again.";
-"settings.font.imported.alert.title" = "Font imported";
 "settings.font.library.a11y.download_hint" = "Downloads the font and makes it the app's font";
 "settings.font.library.a11y.downloading" = "Downloading %@";
 "settings.font.library.a11y.stop_hint" = "Stops the download";
@@ -1472,7 +1477,6 @@
 "settings.font.library.intro" = "Families under the SIL Open Font License, free to use, from Google Fonts. Each file is checked before it is kept, and stays on this iPhone. A family you download becomes the app's font when Spotify starts again. Swipe left on one to delete it or read its license.";
 "settings.font.library.korean.header" = "Korean";
 "settings.font.library.latin.header" = "Latin";
-"settings.font.library.ready.alert.title" = "Font ready";
 "settings.font.library.stop.alert.title" = "Stop downloading %@?";
 "settings.font.library.styles.plural" = "%lu styles";
 "settings.font.library.styles.singular" = "%lu style";
@@ -1609,7 +1613,6 @@
 "settings.home.gradient.height.tall" = "Tall";
 "settings.home.gradient.height.title" = "Height";
 "settings.home.gradient.height.whole_screen" = "The whole screen";
-"settings.home.gradient.intro" = "Turning it on or off applies after you restart Spotify.";
 "settings.home.gradient.row.title" = "Gradient";
 "settings.home.gradient.show.title" = "Show";
 "settings.home.gradient.strength.bold" = "Bold";
@@ -1855,7 +1858,7 @@
 "settings.labs.comments_card.title" = "Comments card";
 "settings.labs.dj_auto_mix.title" = "Auto mix";
 "settings.labs.dj_auto_mix_menu.title" = "Auto mix in the context menu";
-"settings.labs.intro" = "Unreleased features; some do nothing on your version. A switch that is on forces the feature on; off leaves it to Spotify, which may still turn it on. Changes apply after you restart Spotify.";
+"settings.labs.intro" = "Unreleased features; some do nothing on your version. A switch that is on forces the feature on; off leaves it to Spotify, which may still turn it on.";
 "settings.labs.library.header" = "Library";
 "settings.labs.likely_ai_badges.title" = "Likely AI badges";
 "settings.labs.local_files.title" = "Local files from the Files app";
@@ -2124,15 +2127,15 @@
 "settings.lyrics.auto_translation.ondevice.note" = "On this iPhone, with both languages downloaded in the Translate app";
 "settings.lyrics.auto_translation.openai" = "Your AI service";
 "settings.lyrics.auto_translation.openai.note" = "Sends the lyrics to the service you set, on your key";
-"settings.lyrics.auto_translation.order.footer" = "When lyrics show without a translation of their own, each service is asked once, from the top: lines one leaves untranslated, or a whole song it fails, go on to the next. Gray ones are skipped until they are set up in Lyrics › Translation & AI. Except on this iPhone, the lyrics go to the service, and one on your own key counts each song toward its usage and charges.";
+"settings.lyrics.auto_translation.order.footer" = "When lyrics show without a translation of their own, each service is asked once, from the top: lines one leaves untranslated, or a whole song it fails, go on to the next. Set up gray ones in Lyrics › Translation & AI or Mod Settings › API keys. Except on this iPhone, the lyrics go to the service, and one on your own key counts each song toward its usage and charges.";
 "settings.lyrics.auto_translation.order.header" = "Asked top to bottom";
 "settings.lyrics.auto_translation.order.none" = "None ready";
 "settings.lyrics.auto_translation.order.title" = "Translation order";
 "settings.lyrics.auto_translation.skip.device" = "Skipped: not available on this iPhone";
 "settings.lyrics.auto_translation.skip.intelligence" = "Skipped: needs Apple Intelligence on, in a language it supports";
-"settings.lyrics.auto_translation.skip.key" = "Skipped: no API key in Lyrics › Translation & AI";
+"settings.lyrics.auto_translation.skip.key" = "Skipped: no API key in Mod Settings › API keys";
 "settings.lyrics.auto_translation.skip.language" = "Skipped: can't translate into the translation language";
-"settings.lyrics.auto_translation.skip.settings" = "Skipped: check its base URL and model in Lyrics › Translation & AI";
+"settings.lyrics.auto_translation.skip.settings" = "Skipped: check its base URL and model in Mod Settings › API keys";
 "settings.lyrics.auto_translation.skip.switch" = "Skipped: switched off in Lyrics › Translation & AI";
 "settings.lyrics.auto_translation.subtitle" = "Translates lyrics that come without a translation";
 "settings.lyrics.auto_translation.title" = "Automatic translation";
@@ -2188,7 +2191,6 @@
 "settings.lyrics.hold.share.line" = "Share line";
 "settings.lyrics.imported_lrc.title" = "Imported lyrics files";
 "settings.lyrics.imported_lrc.value.none" = "None";
-"settings.lyrics.intro" = "The look, romanization, furigana, estimated word timing, delay and automatic translation apply without restarting. Other changes may need a Spotify restart.";
 "settings.lyrics.japanese_reading.hiragana" = "Hiragana";
 "settings.lyrics.japanese_reading.romaji" = "Romaji";
 "settings.lyrics.japanese_reading.title" = "Japanese reading";
@@ -2307,7 +2309,7 @@
 "settings.lyrics.sources.summary.format" = "%@ +%lu";
 "settings.lyrics.study.actions" = "Line actions";
 "settings.lyrics.study.loading" = "Looking up words…";
-"settings.lyrics.study.setup" = "Set up a service in Lyrics › Translation & AI for meanings and usage notes.";
+"settings.lyrics.study.setup" = "Set up a service in Mod Settings › API keys for meanings and usage notes.";
 "settings.lyrics.study.subtitle" = "See readings on the current line. Hold for context. With AI set up, each line is sent for meanings.";
 "settings.lyrics.study.title" = "Word study";
 "settings.lyrics.tap_highlight.subtitle" = "Show a background behind the line you press or tap";
@@ -2614,8 +2616,8 @@
 "settings.mod.language.chinese" = "简体中文";
 "settings.mod.language.czech" = "Čeština";
 "settings.mod.language.english" = "English";
-"settings.mod.language.footer" = "Applies after you restart Spotify.";
 "settings.mod.language.korean" = "한국어";
+"settings.mod.language.polish" = "Polski";
 "settings.mod.language.russian" = "Русский";
 "settings.mod.language.spanish" = "Español";
 "settings.mod.language.system" = "System";
@@ -3766,6 +3768,8 @@
 "settings.player.no_clip.title" = "Song without a clip";
 "settings.player.not_playing" = "Not Playing";
 "settings.player.photo.choose" = "Choose Photo";
+"settings.player.picture_in_picture.subtitle" = "Keep Spotify videos playing in a small window when you leave Spotify. Applies from the next video.";
+"settings.player.picture_in_picture.title" = "Picture in Picture";
 "settings.player.play_next_menu.title" = "Play next in the context menu";
 "settings.player.player_screen.header" = "Player screen";
 "settings.player.preview.a11y" = "Player preview";
@@ -3948,8 +3952,6 @@
 "settings.redesign.confirm_restart.alert.message" = "\n\nSpotify restarts to turn it on.";
 "settings.redesign.info" = "Redesigned uses Retrine's Apple Music-inspired interface. Native keeps Spotify's interface. Appearance settings are separate for each look; shared features work in both. Switching requires a restart.";
 "settings.redesign.restart.alert.title" = "Restart Spotify";
-"settings.redesign.restart_off.alert.message" = "Spotify's own look comes back when Spotify starts again. Spotify closes now; open it again to see it.";
-"settings.redesign.restart_on.alert.message" = "The redesign takes over when Spotify starts again. Spotify closes now; open it again to see it.";
 "settings.redesign.title" = "Redesigned UI";
 "settings.redesign.untested.alert.message" = "On iOS %@ the redesign uses a dark blur. On supported devices you can try Legacy Liquid Glass in Appearance. The redesign is untested here: pages may not fit, and Spotify may freeze at startup. If it cannot start, the next launch goes back to Native.";
 "settings.redesign.untested.subtitle" = "Untested on iOS %@";
@@ -3986,7 +3988,14 @@
 "settings.report.what.placeholder" = "What went wrong?";
 "settings.report.what.title" = "What went wrong";
 
+"settings.restart.button" = "Restart";
+"settings.restart.count" = "%d changes need a restart";
+"settings.restart.message" = "Your changes apply when Spotify starts again. Spotify closes now; open it again to see them.";
+"settings.restart.one" = "1 change needs a restart";
+
 "settings.search.accept" = "Complete search";
+"settings.search.accessibility" = "Search Retrine settings";
+"settings.search.action" = "Search settings";
 "settings.search.airpods.keywords" = "head gestures nod shake headphones airpods";
 "settings.search.albums.keywords" = "album cover notes credits";
 "settings.search.all_flags.keywords" = "remote config feature flags overrides";
@@ -3996,6 +4005,7 @@
 "settings.search.artists.keywords" = "artist header photo bio";
 "settings.search.audio_effects.keywords" = "equalizer eq bass treble crossfeed reverb compressor limiter";
 "settings.search.automix.keywords" = "automix crossfade gapless transition mix";
+"settings.search.close" = "Close settings search";
 "settings.search.dj.keywords" = "AI DJ queue next set home card button beta badge auto mix";
 "settings.search.home.keywords" = "home page gradient";
 "settings.search.labs.keywords" = "experimental experiments flags";
@@ -4488,17 +4498,17 @@
 "settings.translation.bing.title" = "Bing Translator";
 "settings.translation.claude.error.badrequest" = "Claude did not take the request: %@";
 "settings.translation.claude.error.busy" = "Claude is busy right now. Try again in a minute.";
-"settings.translation.claude.error.keyinvalid" = "Claude turned the key down. Check it in Lyrics › Translation & AI.";
-"settings.translation.claude.error.nokey" = "Add a Claude API key in Lyrics › Translation & AI first.";
+"settings.translation.claude.error.keyinvalid" = "Claude turned the key down. Check it in Mod Settings › API keys.";
+"settings.translation.claude.error.nokey" = "Add a Claude API key in Mod Settings › API keys first.";
 "settings.translation.claude.error.status" = "Claude did not complete the request (%ld).";
 "settings.translation.claude.error.unreachable" = "Claude could not be reached.";
 "settings.translation.claude.error.unreadable" = "Claude's answer could not be read. Try again.";
 "settings.translation.claudekey.message" = "The song's lyrics go to Anthropic, on your own API key. The key stays on this iPhone.";
 "settings.translation.claudekey.title" = "Claude API key";
 "settings.translation.deepl.error.busy" = "DeepL is busy right now. Try again in a minute.";
-"settings.translation.deepl.error.keyinvalid" = "DeepL turned the key down. Check it in Lyrics › Translation & AI.";
+"settings.translation.deepl.error.keyinvalid" = "DeepL turned the key down. Check it in Mod Settings › API keys.";
 "settings.translation.deepl.error.language" = "DeepL does not support this translation language.";
-"settings.translation.deepl.error.nokey" = "Add a DeepL API key in Lyrics › Translation & AI first.";
+"settings.translation.deepl.error.nokey" = "Add a DeepL API key in Mod Settings › API keys first.";
 "settings.translation.deepl.error.quota" = "This DeepL key's translation quota is used up.";
 "settings.translation.deepl.error.status" = "DeepL did not translate the song (%ld).";
 "settings.translation.deepl.error.toolong" = "The song is too long to send to DeepL.";
@@ -4516,16 +4526,16 @@
 "settings.translation.error.badrequestformat" = "Gemini did not take the request: %@";
 "settings.translation.error.busy" = "Gemini is busy right now. Try again in a minute.";
 "settings.translation.error.keychanged" = "The API key changed while this was translating. Try again.";
-"settings.translation.error.keyinvalid" = "Gemini turned the key down. Check it in Lyrics › Translation & AI.";
+"settings.translation.error.keyinvalid" = "Gemini turned the key down. Check it in Mod Settings › API keys.";
 "settings.translation.error.linecount" = "Gemini answered %lu lines for the song's %lu. Try again.";
-"settings.translation.error.modelunavailable" = "This Gemini model is unavailable. Choose another model in Mod Settings > Lyrics > Translation & AI > Gemini.";
-"settings.translation.error.nokey" = "Add a Gemini API key in Lyrics › Translation & AI first.";
+"settings.translation.error.modelunavailable" = "This Gemini model is unavailable. Choose another model in Mod Settings > API keys > Gemini.";
+"settings.translation.error.nokey" = "Add a Gemini API key in Mod Settings › API keys first.";
 "settings.translation.error.ratelimit" = "Gemini's limit for this key is reached for now.";
 "settings.translation.error.recitation" = "Gemini stopped because its answer repeated published lyrics.";
 "settings.translation.error.safety" = "Gemini's filters blocked this song's lyrics.";
 "settings.translation.error.status" = "Gemini did not translate the song (%ld).";
 "settings.translation.error.stopped" = "Gemini stopped before translating the song (%@).";
-"settings.translation.error.timeout" = "Gemini timed out. Try a longer timeout or choose another model in Mod Settings > Lyrics > Translation & AI > Gemini.";
+"settings.translation.error.timeout" = "Gemini timed out. Try a longer timeout or choose another model in Mod Settings > API keys.";
 "settings.translation.error.toolong" = "The song is too long for one answer from Gemini.";
 "settings.translation.error.unreachable" = "Gemini could not be reached.";
 "settings.translation.error.unreadable" = "Gemini's answer could not be read. Try again.";
@@ -4620,9 +4630,9 @@
 "settings.translation.openai.diagnose.models.subtitle" = "Checks the address and model list without sending a translation request.";
 "settings.translation.openai.diagnose.models.title" = "Check connection";
 "settings.translation.openai.error.busy" = "The translation service is busy right now. Try again in a minute.";
-"settings.translation.openai.error.keyinvalid" = "The translation service turned the key down. Check it in Lyrics › Translation & AI.";
-"settings.translation.openai.error.nokey" = "Add an OpenAI-compatible API key in Lyrics › Translation & AI first.";
-"settings.translation.openai.error.settings" = "Check the translation service's base URL and model in Lyrics › Translation & AI.";
+"settings.translation.openai.error.keyinvalid" = "The translation service turned the key down. Check it in Mod Settings › API keys.";
+"settings.translation.openai.error.nokey" = "Add an OpenAI-compatible API key in Mod Settings › API keys first.";
+"settings.translation.openai.error.settings" = "Check the translation service's base URL and model in Mod Settings › API keys.";
 "settings.translation.openai.error.status" = "The service did not translate the song (%ld).";
 "settings.translation.openai.error.toolong" = "The song is too long to send to the translation service.";
 "settings.translation.openai.error.unreachable" = "The translation service could not be reached.";
@@ -4634,7 +4644,7 @@
 "settings.translation.openai.test.failed" = "✕ Failed";
 "settings.translation.openai.test.failed.message" = "The service did not translate the test sentence.";
 "settings.translation.openai.test.failed.title" = "Test failed";
-"settings.translation.openai.test.modelstatus" = "The model list was refused (%ld). Check the address and model in Lyrics › Translation & AI.";
+"settings.translation.openai.test.modelstatus" = "The model list was refused (%ld). Check the address and model in Mod Settings › API keys.";
 "settings.translation.openai.test.nokey" = "API key required";
 "settings.translation.openai.test.nomodels" = "This service does not list its models. The connection works; try Test translation to check the model itself.";
 "settings.translation.openai.test.passed" = "✓ Works";
@@ -4684,6 +4694,7 @@
 "settings.translation.timeout.subtitle" = "How long to wait for each AI reply. Unlimited waits until the service answers or the request is cancelled.";
 "settings.translation.timeout.title" = "Timeout";
 "settings.translation.timeout.unlimited" = "Unlimited";
+"settings.translation.title" = "Translation";
 "settings.translation.titles.subtitle" = "The title and artist go to the first translator that is on";
 "settings.translation.titles.title" = "Translate song titles";
 "settings.translation.translateanysong.subtitle" = "The lyrics' translate menu for songs that already read as your language";
@@ -4872,6 +4883,150 @@
 "settings.wireguard.unsupported_title" = "Not supported";
 "settings.wireguard.username" = "User name";
 "settings.wireguard.yes" = "yes";
+
+"sponsorblock.action" = "Action";
+
+"sponsorblock.category" = "Category";
+
+"sponsorblock.changed" = "Something else is playing";
+
+"sponsorblock.clear" = "This also removes all private SponsorBlock IDs. They cannot be recovered.";
+
+"sponsorblock.contribute" = "Contribute";
+
+"sponsorblock.contribute_note" = "Adds SponsorBlock to the player’s ⋯ menu for episodes and a vote button to the skip banner. What you send is public.";
+
+"sponsorblock.delete" = "Delete draft";
+
+"sponsorblock.delete_confirm" = "Delete draft?";
+
+"sponsorblock.draft_note" = "A draft stays on this phone until you submit or delete it. Retrine acts only on Skip segments.";
+
+"sponsorblock.drafts" = "Drafts";
+
+"sponsorblock.empty" = "No segments for this episode yet.";
+
+"sponsorblock.enable" = "Submit and vote";
+
+"sponsorblock.end" = "End";
+
+"sponsorblock.end_now" = "Set end to now";
+
+"sponsorblock.episode" = "Episode";
+
+"sponsorblock.first_use" = "Made at first use";
+
+"sponsorblock.full" = "Whole episode";
+
+"sponsorblock.id_error" = "The Keychain could not update your private ID.";
+
+"sponsorblock.identity" = "Private user ID";
+
+"sponsorblock.invalid_action" = "This category does not allow this action";
+
+"sponsorblock.load_error" = "Segments could not be loaded.";
+
+"sponsorblock.mark_end" = "Mark the end";
+
+"sponsorblock.mark_start" = "Mark the start";
+
+"sponsorblock.mute" = "Mute";
+
+"sponsorblock.new" = "Mark a new segment from here";
+
+"sponsorblock.new_id" = "Make a new ID";
+
+"sponsorblock.no_id" = "No private ID for this server";
+
+"sponsorblock.now" = "Now";
+
+"sponsorblock.order" = "The end must be after the start";
+
+"sponsorblock.other" = "Another server";
+
+"sponsorblock.other_note" = "Your private ID belongs to %@. The server is now %@. The ID controls everything you have submitted, so send it only to a server you trust.";
+
+"sponsorblock.paste" = "Use an existing ID";
+
+"sponsorblock.paste_note" = "Paste your private SponsorBlock user ID. Keep it secret.\nServer: %@";
+
+"sponsorblock.pause" = "Pause";
+
+"sponsorblock.play" = "Play";
+
+"sponsorblock.preview_end" = "Play across the end";
+
+"sponsorblock.preview_start" = "Play across the start";
+
+"sponsorblock.privacy" = "Segment lookups: %@\n\nSubmissions include the full episode ID. Submissions and votes include your private SponsorBlock ID, not your Spotify account.";
+
+"sponsorblock.public" = "Votes are public.";
+
+"sponsorblock.public_server" = "Votes are public.\nServer: %@";
+
+"sponsorblock.publish" = "Submit publicly";
+
+"sponsorblock.range" = "%@ · %@ – %@";
+
+"sponsorblock.refused" = "Submission refused";
+
+"sponsorblock.reset" = "Reset ID";
+
+"sponsorblock.reset_confirm" = "Reset ID?";
+
+"sponsorblock.reset_note" = "A new ID is made at your next submission or vote. The old one cannot be recovered, so your past submissions stop being yours.\n\nServer: %@";
+
+"sponsorblock.reuse" = "Use my existing ID";
+
+"sponsorblock.review" = "Review and submit";
+
+"sponsorblock.right" = "This segment is right";
+
+"sponsorblock.saved" = "Saved";
+
+"sponsorblock.saved_for" = "Saved for %@";
+
+"sponsorblock.segments" = "Submitted segments";
+
+"sponsorblock.server" = "Server";
+
+"sponsorblock.start" = "Start";
+
+"sponsorblock.start_now" = "Set start to now";
+
+"sponsorblock.submit" = "Submit segment";
+
+"sponsorblock.submit_note" = "This segment becomes public in the SponsorBlock database, under a public ID made from your private one. Check the times before you send it.";
+
+"sponsorblock.submitted" = "Segment submitted";
+
+"sponsorblock.suggest" = "Suggest another category";
+
+"sponsorblock.too_long" = "The end is past the end of the episode";
+
+"sponsorblock.too_short" = "A sponsor segment must be at least 1 second long";
+
+"sponsorblock.undo_vote" = "Undo my vote";
+
+"sponsorblock.unknown" = "Submission not confirmed";
+
+"sponsorblock.unknown_note" = "It is not known whether the segment arrived. Check the submitted segments before you send it again.\n\n%@";
+
+"sponsorblock.vote" = "Vote on this segment";
+
+"sponsorblock.vote_hint" = "Tap a segment to vote on it.";
+
+"sponsorblock.vote_note" = "%@, %@\n%@";
+
+"sponsorblock.vote_refused" = "Vote refused";
+
+"sponsorblock.vote_sent" = "Vote sent";
+
+"sponsorblock.vote_unknown" = "Vote not confirmed";
+
+"sponsorblock.wrong" = "This segment is wrong";
+
+"sponsorblock.yours" = "Your segment";
 
 "studio.album_logo" = "Album logo";
 
