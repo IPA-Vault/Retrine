@@ -355,6 +355,16 @@ static void checkRailImport(void) {
             BOOL lit = NO;
             for (int p=0;p<128*32;p++) lit |= pixels[p] != 0;
             HARNESS_CHECK(lit);
+            if ([shader.identifier isEqual:@"builtin:rail.beads"]) {
+                // The native selection lens punches out the middle 52 pixels of this 32-pixel-high glass.
+                frame.rail.selection = (simd_float4){0,1,2,.5};
+                cmd = [r draw:frame into:target opaque:NO];
+                [cmd commit]; [cmd waitUntilCompleted];
+                HARNESS_CHECK(cmd.status == MTLCommandBufferStatusCompleted);
+                uint32_t outside;
+                [target getBytes:&outside bytesPerRow:4 fromRegion:MTLRegionMake2D(91,16,1,1) mipmapLevel:0];
+                HARNESS_CHECK(outside >> 24);
+            }
         }
     }
 }

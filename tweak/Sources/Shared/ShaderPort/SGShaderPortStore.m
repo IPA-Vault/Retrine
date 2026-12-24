@@ -427,7 +427,7 @@ static NSArray<SGPortShader *> *builtins(void) {
                     barEffect(@"beads", SGL(@"clover.library.beads", @"Liquid beads"), SGPlateGlass, @"float railOrigin;",
                         @"float2 delta=(q-float2(mix(u.railOrigin,s.w,smoothstep(0.f,.46f,s.z)),.5))*float2(u.railRect.z/u.railRect.w,1);"
                          "float a=length(delta), b=length(delta-float2(.32*cos(s.z*11),.16*sin(s.z*11))*(1-smoothstep(0.f,.7f,s.z)));"
-                         "float light=smoothstep(4.f,11.f,1/(a*a+.04)+.48/(b*b+.03));"),
+                         "float light=smoothstep(1.5f,2.7f,1/(a*a+.04)+.48/(b*b+.03));"),
                     barEffect(@"glint", SGL(@"clover.library.glint", @"Silver glint"), SGPlateFront, @"",
                         @"float sweep=mix(-.3f,1.3f,smoothstep(0.f,.8f,s.z));"
                          "float d=q.x+.16*(q.y-.5); ink=float3(1);"

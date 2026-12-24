@@ -50,7 +50,9 @@ void SGHarnessCheckRail(UIView *root, BOOL minimized) {
         !glass.subviews.firstObject.hidden && !front.subviews.firstObject.hidden &&
         SGShaderPortFieldCoverage(glass) && SGShaderPortFieldCoverage(front));
     HARNESS_AWAIT(fabs([glass railAt:CACurrentMediaTime()].fold-minimized) < .01);
-    HARNESS_CHECK([glass railAt:CACurrentMediaTime()].rect.z > 0 && glass.layer.cornerRadius > 0);
+    SGPortRail state = [glass railAt:CACurrentMediaTime()];
+    HARNESS_CHECK(state.rect.z > 0 && glass.layer.cornerRadius > 0 && isfinite(glass.layer.cornerRadius));
+    HARNESS_CHECK(state.corners.x > 0 && isfinite(state.corners.x));
     HARNESS_CHECK(platter.subviews.lastObject == front && [platter.subviews indexOfObject:glass] < [platter.subviews indexOfObject:front]);
     UIView *glyph = SGFirstView(platter, ^BOOL(UIView *view) {
         if (![view isKindOfClass:UIImageView.class] || !((UIImageView *)view).image) return NO;
@@ -175,15 +177,18 @@ static void adjustBackdrop(UITableView *table, UIView *preview, UIView *root, UI
     NSIndexPath *shaderPath = [NSIndexPath indexPathForRow:5 inSection:3];
     HARNESS_CHECK([table.dataSource tableView:table cellForRowAtIndexPath:shaderPath].accessoryType == UITableViewCellAccessoryDisclosureIndicator);
     HARNESS_CHECK(!plateIn(root,SGPlateBehind));
-    [UIView performWithoutAnimation:^{ [table.delegate tableView:table didSelectRowAtIndexPath:shaderPath]; }];
+    HARNESS_AWAIT(!nav.transitionCoordinator);
+    [table.delegate tableView:table didSelectRowAtIndexPath:shaderPath];
+    HARNESS_AWAIT(!nav.transitionCoordinator && nav.topViewController.view.window);
     SGModPage *picker = (id)nav.topViewController;
     HARNESS_CHECK([picker isKindOfClass:SGModPage.class] && [picker.title isEqual:@"Tab bar shader"]);
-    HARNESS_AWAIT(picker.sections.lastObject.rows.count >= 6 && !nav.transitionCoordinator);
+    HARNESS_AWAIT(picker.sections.lastObject.rows.count >= 6);
     SGModRow *tide = picker.sections.lastObject.rows[2];
     HARNESS_CHECK([tide.title isEqual:@"Tidal rings"]);
     tide.action();
     HARNESS_CHECK(tide.checked());
     [nav popViewControllerAnimated:NO];
+    HARNESS_AWAIT(!nav.transitionCoordinator && table.window);
     [root layoutIfNeeded];
     ambientHost = plateIn(root,SGPlateBehind);
     HARNESS_CHECK(ambientHost && ambientHost.superview == live && !ambientHost.userInteractionEnabled);

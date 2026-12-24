@@ -714,6 +714,12 @@ static void logBarOnce(UITabBar *bar) {
 - (void)clear;
 @end
 
+static CGFloat railRadius(CALayer *pane) {
+    // UIKit's automatic capsule can report NaN instead of a resolved radius.
+    CGFloat radius = pane.cornerRadius;
+    return isfinite(radius) && radius > 0 ? radius : pane.bounds.size.height/2;
+}
+
 @implementation SGRRailPlate
 - (SGPortRail)railAt:(CFTimeInterval)now {
     SGRRail *rail = self.rail;
@@ -726,7 +732,7 @@ static void logBarOnce(UITabBar *bar) {
         local = local.presentationLayer;
     }
     CGRect box = [pane convertRect:pane.bounds toLayer:local];
-    CGFloat radius = pane.cornerRadius ?: box.size.height/2;
+    CGFloat radius = railRadius(pane);
     CGPoint press = [self convertPoint:rail.point fromView:self.window];
     return (SGPortRail){
         .plane = self.plate == SGPlateBehind ? 0 : self.plate == SGPlateGlass ? 1 : 2,
@@ -850,7 +856,7 @@ static void logBarOnce(UITabBar *bar) {
             if (!CGRectEqualToRect(view.frame,parent.bounds)) view.frame = parent.bounds;
             if (!behind) {
                 view.layer.cornerCurve = pane.layer.cornerCurve;
-                view.layer.cornerRadius = pane.layer.cornerRadius ?: pane.bounds.size.height/2;
+                view.layer.cornerRadius = railRadius(pane.layer);
             }
             if (plate == SGPlateGlass) {
                 UIView *base = part.legacy ? pane : objc_getAssociatedObject(platter, SGRBarFilmKey());
