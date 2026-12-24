@@ -1468,7 +1468,7 @@
 "settings.karaoke.model.download.message" = "%@%@Hugging Face에서 %@을(를) 다운로드합니다. 셀룰러 데이터 사용을 허용하지 않는 한 Wi-Fi 연결을 기다립니다. 파일은 이 iPhone에 보관되며 어떤 오디오도 외부로 전송되지 않습니다.";
 "settings.karaoke.model.download.updatenote" = "새로운 음성 모델은 Neural Engine에서 더 빠르고 발열 없이 실행되며, 다운로드가 완료될 때까지 노래방 기능은 기존 모델을 유지합니다. ";
 "settings.karaoke.model.download.warning.full" = "\n\n노래방 기능은 iPhone 15 Pro에서 테스트되었습니다. iPhone 12 이전 모델에서는 원활히 따라가지 못할 수 있으며, 라이트 모델을 사용하는 편이 좋습니다.";
-"settings.karaoke.model.footer" = "모델은 각각 따로 다운로드해 보관합니다. 노래방에는 선택한 모델만 필요하며, 결합 모델은 최고 음질과 악기 모델을 함께 사용합니다. Spotify를 다시 시작하지 않아도 변경되며, 모델을 불러오는 몇 초 동안은 원곡 그대로 재생됩니다.";
+"settings.karaoke.model.footer" = "모델은 각각 따로 다운로드해 보관합니다. 노래방에는 선택한 모델만 필요하며, 결합 모델은 최고 품질과 악기 모델을 함께 사용합니다. Spotify를 다시 시작하지 않아도 변경되며, 모델을 불러오는 몇 초 동안은 원곡 그대로 재생됩니다.";
 "settings.karaoke.model.name.full" = "최고 품질";
 "settings.karaoke.model.name.light" = "라이트";
 "settings.karaoke.model.remove.alert.message" = "공간 %@이(가) 확보됩니다. 보컬 음량을 줄이려면 노래방 기능에서 음성 모델이 다시 필요합니다.";
@@ -4652,7 +4652,7 @@
 "settings.karaoke.backing.title" = "백 보컬 유지";
 "settings.karaoke.bass" = "베이스";
 "settings.karaoke.breaks.subtitle" = "발열과 배터리 소모가 줄지만 가사에 없는 보컬은 들립니다";
-"settings.karaoke.breaks.title" = "긴 간주 중 일시 정지";
+"settings.karaoke.breaks.title" = "긴 간주에서 음성 모델 쉬기";
 "settings.karaoke.drums" = "드럼";
 "settings.karaoke.levels.footer" = "노래방을 켰을 때 각 파트의 음량입니다. 0%는 음소거, 100%는 원래 음량입니다. ‘나머지’는 보컬, 드럼, 베이스를 제외한 모든 소리입니다.";
 "settings.karaoke.lyrics.footer" = "이 설정에는 재생 시간에 맞춰 표시되는 가사가 필요합니다. 앞의 두 설정에는 가수나 백 보컬 표시도 필요합니다. 동시에 노래하는 두 사람의 목소리는 구분할 수 없습니다.";
@@ -4660,7 +4660,7 @@
 "settings.karaoke.model.clean" = "깔끔함";
 "settings.karaoke.model.cleanest" = "가장 깔끔함";
 "settings.karaoke.model.combined" = "결합";
-"settings.karaoke.model.combined_note" = "최고 음질 모델이 보컬을 제거한 뒤 악기 모델이 나머지 소리를 분리합니다. 배터리 소모가 가장 큽니다";
+"settings.karaoke.model.combined_note" = "최고 품질 모델이 보컬을 제거한 뒤 악기 모델이 나머지 소리를 분리합니다. 배터리 소모가 가장 큽니다";
 "settings.karaoke.model.full_note" = "최신 iPhone용 전체 모델";
 "settings.karaoke.model.instruments" = "악기";
 "settings.karaoke.model.instruments_note" = "드럼과 베이스도 분리해 각각의 음량을 조절할 수 있습니다";
@@ -4672,7 +4672,7 @@
 "settings.karaoke.model.others_note" = "노래방은 선택한 모델만 사용합니다. 다른 모델을 삭제하면 %@의 공간이 확보되며, 다시 선택하면 다시 다운로드합니다.";
 "settings.karaoke.model.others_title" = "다른 모델을 삭제할까요?";
 "settings.karaoke.model.removal" = "보컬 제거";
-"settings.karaoke.model.remove_combined" = "최고 음질과 악기 모델을 모두 삭제해 %@의 공간을 확보합니다. 결합 모델을 다시 사용하려면 두 모델이 모두 필요합니다.";
+"settings.karaoke.model.remove_combined" = "최고 품질과 악기 모델을 모두 삭제해 %@의 공간을 확보합니다. 결합 모델을 다시 사용하려면 두 모델이 모두 필요합니다.";
 "settings.karaoke.model.warning_small" = "\n\n노래방 기능은 iPhone 15 Pro에서 테스트했습니다. iPhone 12 이전 모델에서는 소형 모델도 재생 속도를 따라가지 못할 수 있습니다.";
 "settings.karaoke.other" = "나머지";
 "settings.karaoke.part.all" = "모든 보컬";

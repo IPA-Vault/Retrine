@@ -72,6 +72,9 @@ static UITableViewCell *venueCell(NSString *title, NSArray<NSString *> *choices,
         UIFont *font = SGTitleFont();
         configuration.attributedTitle = [[NSAttributedString alloc] initWithString:choice attributes:@{NSFontAttributeName:font}];
         configuration.contentInsets = NSDirectionalEdgeInsetsMake(5, 5, 5, 5);
+        // The default corners grow with the text size and cut the title.
+        configuration.cornerStyle = UIButtonConfigurationCornerStyleFixed;
+        configuration.background.cornerRadius = 0;
         UIButton *card = [UIButton buttonWithConfiguration:configuration primaryAction:[UIAction actionWithHandler:^(UIAction *action) {
             choose(index);
             select(index);
