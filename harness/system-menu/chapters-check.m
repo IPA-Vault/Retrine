@@ -970,6 +970,14 @@ static void checkSheet(void) {
         [table reloadData];
         [table layoutIfNeeded];
         SGSheetMenuUpdate(table, sample[0], open);
+        [UIView animateWithDuration:0.5 animations:^{
+            UITableViewCell *row = [table.dataSource tableView:table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:2]];
+            UIImageView *glyph = (id)SGFirstView(row, ^BOOL(UIView *v) {
+                return [v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image;
+            });
+            check([glyph.tintColor isEqual:UIColor.orangeColor] && ![glyph.layer animationForKey:@"contentsMultiplyColor"],
+                  @"new song color symbol starts in the neighboring text ink without a tint transition");
+        }];
         [table layoutIfNeeded];
         UITableViewCell *native = [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:2]];
         UITableViewCell *extra = [table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:2 inSection:2]];

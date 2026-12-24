@@ -225,9 +225,11 @@ static UITableViewCell *actionCell(UITableView *table, NSString *identifier) {
     word.text = item.title;
     word.font = style.font ?: [UIFont preferredFontForTextStyle:UIFontTextStyleBody compatibleWithTraitCollection:table.traitCollection];
     word.textColor = style.ink ?: UIColor.labelColor;
-    UIImageView *glyph = [[UIImageView alloc] initWithImage:item.image];
+    UIImageView *glyph = [UIImageView new];
     glyph.contentMode = UIViewContentModeScaleAspectFit;
+    // Installing the symbol first lets an enclosing animation interpolate from UIKit's default tint.
     glyph.tintColor = word.textColor;
+    glyph.image = item.image;
     [button addSubview:glyph];
     [button addSubview:word];
     button.accessibilityLabel = word.text;
