@@ -262,7 +262,7 @@
 "menu.releases.failed" = "未能完成发行作品查询。";
 "menu.releases.only" = "未找到其他发行作品。";
 "menu.releases.partial" = "未找到其他匹配的发行作品。仅查询了部分曲库。";
-"menu.releases.scope" = "仅查询第一位艺人在 Spotify 上的部分发行作品。缺少录音识别码时，将根据曲名和艺人进行匹配。";
+"menu.releases.scope" = "查询 Spotify 上的部分发行作品，包括参与该曲目的艺人发行的单曲。缺少录音识别码时，将根据曲名和艺人进行匹配。";
 
 "menu.custom" = "自定义";
 

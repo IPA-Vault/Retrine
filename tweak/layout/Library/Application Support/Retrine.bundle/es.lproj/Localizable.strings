@@ -262,7 +262,7 @@
 "menu.releases.failed" = "No se pudo terminar de revisar los lanzamientos.";
 "menu.releases.only" = "No se encontraron otros lanzamientos.";
 "menu.releases.partial" = "No se encontraron más coincidencias. Solo se revisó una parte del catálogo.";
-"menu.releases.scope" = "Se busca en parte del catálogo del primer artista en Spotify. Si falta el código de grabación, se comparan el título y el artista.";
+"menu.releases.scope" = "Se busca en parte del catálogo de Spotify, incluidos los sencillos de los artistas de la canción. Si falta el código de grabación, se comparan el título y el artista.";
 
 "menu.custom" = "Personalizado";
 

@@ -308,7 +308,7 @@
 "menu.releases.failed" = "Couldn’t finish checking releases.";
 "menu.releases.only" = "No other releases found.";
 "menu.releases.partial" = "No other matches found. Only part of the catalog was checked.";
-"menu.releases.scope" = "Checks part of the first artist’s Spotify catalog. If a recording code is missing, matches are based on title and artist.";
+"menu.releases.scope" = "Checks part of Spotify’s catalog, including singles by the track’s artists. If a recording code is missing, matches are based on title and artist.";
 
 "menu.reset" = "Reset to default";
 

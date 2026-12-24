@@ -216,7 +216,7 @@
 "menu.releases.failed" = "Không thể hoàn tất việc kiểm tra các bản phát hành.";
 "menu.releases.only" = "Không tìm thấy bản phát hành nào khác.";
 "menu.releases.partial" = "Không tìm thấy kết quả nào khác. Chỉ một phần danh mục được kiểm tra.";
-"menu.releases.scope" = "Tìm trong một phần danh mục Spotify của nghệ sĩ đầu tiên. Nếu thiếu mã bản ghi, kết quả dựa trên tên bài hát và nghệ sĩ.";
+"menu.releases.scope" = "Tìm trong một phần danh mục Spotify, bao gồm đĩa đơn của các nghệ sĩ tham gia bài hát. Nếu thiếu mã bản ghi, kết quả dựa trên tên bài hát và nghệ sĩ.";
 "menu.custom" = "Tùy chỉnh";
 "menu.default" = "Mặc định";
 "menu.dropdown.back" = "Quay lại";

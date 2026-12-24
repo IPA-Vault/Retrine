@@ -7,7 +7,7 @@
 "menu.releases.failed" = "발매작을 끝까지 확인하지 못했어요.";
 "menu.releases.only" = "다른 발매작을 찾지 못했어요.";
 "menu.releases.partial" = "발매작 중 일부만 확인했어요. 확인한 범위에서는 다른 발매작을 찾지 못했어요.";
-"menu.releases.scope" = "첫 번째 아티스트의 Spotify 발매작 중 일부를 확인해요. 녹음 식별 코드가 없으면 곡 제목과 아티스트를 비교해요.";
+"menu.releases.scope" = "참여 아티스트의 싱글을 포함해 Spotify 발매작 중 일부를 확인해요. 녹음 식별 코드가 없으면 곡 제목과 아티스트를 비교해요.";
 "menu.default" = "기본값";
 "menu.dropdown.back" = "뒤로";
 "menu.dropdown.title" = "메뉴";
