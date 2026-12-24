@@ -18,6 +18,7 @@
 #import "Redesigned/Radio/RadioBrowser.h"
 #import "Redesigned/Radio/RadioPlayer.h"
 #import "Shared/Navigation/TabIcons.h"
+#import "Shared/Navigation/StartPage.h"
 
 #pragma mark - Spotify's classes, by the names the hooks look for
 
@@ -144,6 +145,20 @@ static __weak UIView *sgJamStrip;
 @end
 
 #ifdef HARNESS_COMPOSED
+__attribute__((objc_runtime_name("_TtC24MusicApp_ContainerWiring20SpotifySceneDelegate")))
+@interface StockSceneDelegate : NSObject @end
+@implementation StockSceneDelegate
+- (void)scene:(id)scene willConnectToSession:(id)session options:(id)options {}
+- (void)scene:(id)scene openURLContexts:(id)contexts {}
+- (void)scene:(id)scene continueUserActivity:(id)activity {}
+- (void)windowScene:(id)scene performActionForShortcutItem:(id)item completionHandler:(id)done {}
+@end
+__attribute__((objc_runtime_name("_TtC24MusicApp_ContainerWiring18SpotifyAppDelegate")))
+@interface StockAppDelegate : NSObject @end
+@implementation StockAppDelegate
+- (void)userNotificationCenter:(id)center didReceiveNotificationResponse:(id)response withCompletionHandler:(id)done {}
+@end
+
 @interface UITableViewController (HarnessReordering)
 - (void)tableView:(UITableView *)table willBeginReorderingRowAtIndexPath:(NSIndexPath *)path;
 - (void)tableView:(UITableView *)table didCancelReorderingRowAtIndexPath:(NSIndexPath *)path;
@@ -384,9 +399,11 @@ static NSUInteger navigationTaps, unrelatedTaps;
 
 // A tap on a mock item does what Spotify's does to the bar: its label goes white and the others gray.
 + (void)tapped:(UITapGestureRecognizer *)tap {
+    // During launch the page can change while the hidden row still paints Home.
+    BOOL painted = ![NSProcessInfo.processInfo.arguments containsObject:@"start-page"];
     for (UIView *item in tap.view.superview.subviews) {
         for (UIView *sub in item.subviews) {
-            if ([sub isKindOfClass:UILabel.class]) ((UILabel *)sub).textColor = item == tap.view ? UIColor.whiteColor : [UIColor colorWithWhite:0xB3 / 255.0 alpha:1];
+            if (painted && [sub isKindOfClass:UILabel.class]) ((UILabel *)sub).textColor = item == tap.view ? UIColor.whiteColor : [UIColor colorWithWhite:0xB3 / 255.0 alpha:1];
             if (![sub isKindOfClass:SGHarnessGlyphView.class]) continue;
             SGHarnessGlyphView *glyph = (SGHarnessGlyphView *)sub;
             if (!sgSwiftIcons) [glyph show:item == tap.view ? glyph.outline.active : glyph.outline];
@@ -1773,7 +1790,8 @@ static void samplePanel(SGHarnessChrome *chrome, UIViewPropertyAnimator *animati
     self.window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     self.window.traitOverrides.displayScale = 3;
 #ifdef HARNESS_COMPOSED
-    if ([NSProcessInfo.processInfo.arguments containsObject:@"radio"]) runRadio(self.window);
+    if ([NSProcessInfo.processInfo.arguments containsObject:@"start-page"]) runStartPage(self.window);
+    else if ([NSProcessInfo.processInfo.arguments containsObject:@"radio"]) runRadio(self.window);
     else if ([NSProcessInfo.processInfo.arguments containsObject:@"legacy"]) runLegacy(self.window);
     else if ([NSProcessInfo.processInfo.arguments containsObject:@"observation"]) runStockObservation(self.window);
     else if ([NSProcessInfo.processInfo.arguments containsObject:@"organizer"]) runOrganizer(self.window);

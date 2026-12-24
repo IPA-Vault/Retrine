@@ -21,6 +21,7 @@
 #import "Settings/SGPage.h"
 #import "Shared/Gestures/TapActions.h"
 #import "Shared/Navigation/BarTabs.h"
+#import "Shared/Navigation/StartPage.h"
 #import "Headers/SPTEncoreIconView.h"
 #import "Shared/Navigation/TabIcons.h"
 #import "BarGeometry.h"
@@ -58,6 +59,8 @@ static BOOL sg_keepApart;
 @property (nonatomic, weak) UILongPressGestureRecognizer *hold;
 @property (nonatomic) BOOL holding;
 @property (nonatomic, weak) UIView *pendingSelection;
+@property (nonatomic, weak) UIView *launchSelection, *launchPrevious;
+@property (nonatomic, weak) UIViewController *selectedPage;
 // The other bar, when the split tabs have one of their own: a tab picked on one bar clears the other's.
 @property (nonatomic, weak) SGRSystemTabBar *partner;
 // The item last shown selected, so a tap on it can be told from a tap that changes the tab.
@@ -562,12 +565,13 @@ static void syncBarSoon(UIView *stockBar, dispatch_block_t then) {
     }
     // One of Spotify's own takes the light back from a tab of the mod's own.
     UIView *source = self.sources[index];
-    BOOL switching = !again && !destinationActive(source);
+    BOOL switching = !again && (main.launchSelection ? source != main.launchSelection : !destinationActive(source));
     if (!isOwnTab(source)) SGRNavbarForgetTab();
     if (!SGTabRouteTap(source, YES)) {
         syncBar(self.stockBar, nil);
         return;
     }
+    if (source != main.launchSelection) main.launchSelection = nil;
     self.partner.selectedItem = nil;
     self.partner.shown = nil;
     [self.partner.legacy placeLens:NO];
@@ -1123,6 +1127,12 @@ static void syncBar(UIView *stockBar, SGRTabItemPass *pass) {
         bar.pendingSelection = nil;
     if (![sources containsObject:active]) active = nil;
     for (UIView *source in sources) if (!active && SGTabLabelActive(SGRTabViewsFor(source, pass).label)) active = source;
+    // At launch the hidden row can keep painting the old tab even after the page has switched.
+    if (bar.launchSelection) {
+        if ((!active || active == bar.launchPrevious) && [sources containsObject:bar.launchSelection])
+            active = bar.launchSelection;
+        else bar.launchSelection = nil;
+    }
     confirmSelection(bar, active, nil);
     if (!active) {
         UIView *previous = selectedSource(bar);
@@ -1865,6 +1875,9 @@ static void itemDidLayOut(UIView *item) {
 // A tab changed from elsewhere (a link, the side drawer) repaints the labels without a layout pass.
 %hook _TtC23NavigationUI_TabBarImpl19TabBarContainerImpl
 - (void)setSelectedViewController:(UIViewController *)controller {
+    SGRSystemTabBar *current = objc_getAssociatedObject(sg_stockBar, &kBarKey);
+    if (current.selectedPage != controller) current.launchSelection = nil;
+    current.selectedPage = controller;
     %orig;
     BOOL covered = SGRBarCovered(sg_visual);
     if (covered) SGRSetTabBarMinimized(NO, NO);
@@ -1913,6 +1926,19 @@ static void itemDidLayOut(UIView *item) {
 %ctor {
     if (!SGRedesignedUI()) return;
     %init;
+    // The start page taps the hidden row directly. Mirror UIKit's selection, not its tap delegate or feedback.
+    [NSNotificationCenter.defaultCenter addObserverForName:SGStartPageOpenedNotification object:nil queue:nil
+                                               usingBlock:^(NSNotification *note) {
+        UIView *source = note.object;
+        UIView *stock = SGStockBarOfTab(source);
+        SGRSystemTabBar *main = objc_getAssociatedObject(stock, &kBarKey);
+        if (![main.sources containsObject:source] && ![main.partner.sources containsObject:source]) return;
+        if (!isOwnTab(source)) {
+            main.launchPrevious = selectedSource(main) ?: selectedSource(main.partner);
+            main.launchSelection = source;
+        }
+        syncBar(stock, nil);
+    }];
     for (NSString *name in @[SGPlayerTransitionNotification, SGPlayerTransitionEndedNotification]) {
         [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil
                                                    usingBlock:^(NSNotification *note) { playerTransition(note); }];

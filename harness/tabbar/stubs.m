@@ -67,14 +67,11 @@ void SGRRefreshTabBar(void) {
 NSUInteger sgHarnessModSettingsOpens = 0;
 void SGOpenModSettings(UIView *source) { sgHarnessModSettingsOpens++; }
 
-// The double taps and holds (TapActions.x): only that they were performed. No launch has a start page.
+// The double taps and holds (TapActions.x): only that they were performed.
 void SGTapPerform(NSString *place, SGTapKind kind) { SGLog(@"taps: %@ on %@", kind == SGTapDouble ? @"double tap" : @"hold", place); }
 void SGTapHeld(NSString *place) { SGTapPerform(place, SGTapHold); }
 void SGTapSpeak(UIView *view, NSString *place) {}
 void SGTapActionsChanged(void) {}
-BOOL SGStartPagePending = NO;
-void SGStartPageTabsPlaced(void) {}
-void SGStartPageGiveUp(void) {}
 
 // The full player never covers the mini player in this harness.
 NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"SGRPlayerVisibilityDidChange";

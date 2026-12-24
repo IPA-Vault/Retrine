@@ -50,7 +50,8 @@ static void openTab(void) {
         // it opens goes through the hooks below.
         if (!SGTabRouteTap(item, NO)) return;
         SGStartPagePending = NO;
-        SGTabRouteTap(item, YES);
+        if (!SGTabRouteTap(item, YES)) return;
+        [NSNotificationCenter.defaultCenter postNotificationName:SGStartPageOpenedNotification object:item];
         SGLog(@"start page: opened %@", SGBarTabID(item));
     }];
 }

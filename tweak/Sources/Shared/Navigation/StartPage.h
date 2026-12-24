@@ -6,6 +6,7 @@
 
 // The identity of the tab (BarTabs.h). Unset is Spotify's own start.
 #define SGKeyStartPage @"spotifyglass.startPage"
+#define SGStartPageOpenedNotification @"SGStartPageOpened"
 
 // Whether this launch still has a tab to open: NO from the start with none picked, and for good once it was opened or
 // given up.

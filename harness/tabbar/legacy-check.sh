@@ -15,7 +15,8 @@ device=$(python3 "$here/../sim-pool.py" create "LegacyTabs-$$")
 xcrun simctl install "$device" "$work/build/TabBarHarness.app"
 python3 - "$device" <<'PY'
 import subprocess, sys
-for args in [('trio','material'), ('trio','material','scrub','cancel'), ('trio','material','scrub','commit'),
+for args in [('start-page','-spotifyglass.startPage','tab:search'), ('start-page','-spotifyglass.startPage','custom'),
+             ('trio','material'), ('trio','material','scrub','cancel'), ('trio','material','scrub','commit'),
              ('single',), ('five',), ('regular','five','material'), ('five','opaque'), ('five','material','opaque')]:
     try:
         # Leave room for the app's 60-second HARNESS_AWAIT diagnostic after launch.
@@ -25,6 +26,7 @@ for args in [('trio','material'), ('trio','material','scrub','cancel'), ('trio',
         sys.stderr.buffer.write(exc.stdout or b'')
         raise
     expected = '[harness] PASS forced Legacy scrub' if 'scrub' in args else '[harness] PASS forced Legacy'
+    if 'start-page' in args: expected = '[harness] PASS start page'
     if r.returncode or expected not in r.stdout:
         sys.exit(r.stdout)
     print('PASS forced Legacy:',*args)

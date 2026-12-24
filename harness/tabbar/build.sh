@@ -20,7 +20,7 @@ if [ "${HARNESS_LEGACY:-0}" = 1 ]; then
     mode="$(dirname "$0")/legacy-mode.m"
     composed="$composed -DUIAccessibilityIsReduceTransparencyEnabled=SGHarnessReduceTransparency"
 fi
-for f in $navbar Shared/Navigation/Links.x Redesigned/Navbar/TabBar.x Redesigned/Navbar/TabBarLegacy.x Redesigned/Navbar/LegacyNowPlayingTouch.x Redesigned/Navbar/TabBarMinimize.x Redesigned/NowPlayingBar/NowPlayingBar.x Redesigned/NowPlayingBar/BarConnect.x; do
+for f in $navbar Shared/Navigation/StartPage.x Shared/Navigation/Links.x Redesigned/Navbar/TabBar.x Redesigned/Navbar/TabBarLegacy.x Redesigned/Navbar/LegacyNowPlayingTouch.x Redesigned/Navbar/TabBarMinimize.x Redesigned/NowPlayingBar/NowPlayingBar.x Redesigned/NowPlayingBar/BarConnect.x; do
     name=$(basename "$f" .x)
     "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/$f" > "$OUT/gen/$name.m"
 done
