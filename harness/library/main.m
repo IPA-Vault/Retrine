@@ -18,7 +18,7 @@
 #import <UIKit/UIKit.h>
 #import <os/log.h>
 #import <objc/runtime.h>
-#import "../harness-fail.h"
+#import "../harness-wait.h"
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRRestyle.h"
@@ -1229,8 +1229,10 @@ void SGRRunSettingsChecks(UIWindow *window);
     // control fires once it is on screen -- not at the pick, while the list is on its way.
     pick(page, @"Sort");
     HARNESS_CHECK(self.items.sortTaps == 1);
-    spin(1.0);
-    if (self.items.sortTaps != 2 || !near(list.contentOffset.y, top)) {
+    BOOL settled = HarnessRunUntil(^BOOL {
+        return self.items.sortTaps != 1 && near(list.contentOffset.y, top);
+    });
+    if (!settled || self.items.sortTaps != 2) {
         HARNESS_FAIL(@"sorted from the menu with the row away: %lu sorts, the list at %.1f (expected 2 at %.1f)",
                      (unsigned long)self.items.sortTaps, list.contentOffset.y, top);
     }
