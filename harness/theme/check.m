@@ -2,6 +2,7 @@
 #import "Shared/AppBackground/SGAppBackgroundSettings.h"
 #import "Shared/AppBackground/SGAppBackgroundView.h"
 #import "Redesigned/Theme/SGRTheme.h"
+#import "Redesigned/Theme/AppLook.h"
 #import "Redesigned/Theme/PlayerSkin.h"
 #import "Redesigned/Player/Player.h"
 #import "Settings/SGPictureCell.h"
@@ -211,9 +212,14 @@ static __weak id<SGPlayerStateObserver> follower;
 @implementation ThemeState @end
 
 static BOOL themedLaunch(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"themed-launch"]; }
+static BOOL lookLaunch(void) { return [NSProcessInfo.processInfo.arguments containsObject:@"look"]; }
 @interface ThemeLaunchDefaults : NSObject @end
 @implementation ThemeLaunchDefaults
 + (void)load {
+    if (lookLaunch()) {
+        [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGRKeyLook:@(SGRLookGlossyDay)} forName:NSArgumentDomain];
+        SGPrefsChanged();
+    }
     if (themedLaunch()) {
         [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGRKeyAccent:@(-1), SGRKeyAccentAuto:@NO,
             SGRKeyTheme:@{@"active":@"light", @"custom":@[]}} forName:NSArgumentDomain];
@@ -241,6 +247,7 @@ void SGRHomeContentChanged(UIView *view) {}
 NSString *SGRHomeShelfIdentity(UIView *shelf) { return nil; }
 void SGRHomeNoteShelf(NSString *identity) {}
 void SGRInstallHomeThemeAppearance(void) {}
+CGFloat SGRHomeTileRadius;
 static __weak UIView *featuredCard;
 BOOL SGRHomeInTopPicks(UIView *view) { return view == featuredCard; }
 SGRHomePageTint *SGRHomeTintForList(UICollectionView *list) { return nil; }
@@ -2910,6 +2917,8 @@ static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger emp
     }];
 }
 
+#import "navigation.inc"
+
 @interface ThemeScene : UIResponder <UIWindowSceneDelegate>
 @property (nonatomic, strong) UIWindow *window;
 @end
@@ -2922,6 +2931,10 @@ static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger emp
     home.backgroundColor = UIColor.blackColor;
     [self.window makeKeyAndVisible];
     dispatch_async(dispatch_get_main_queue(), ^{
+        if ([NSProcessInfo.processInfo.arguments containsObject:@"navigation"]) {
+            startNavigation(self.window);
+            return;
+        }
         if (themedLaunch()) {
             HARNESS_CHECK(SGRAccentSubstitutionEnabled() && SGRAccentRGB() != SGSpotifyGreen);
             HARNESS_CHECK(rgb(SGRAccentColor()) == rgb(SGRThemeForPage(nil).accent));

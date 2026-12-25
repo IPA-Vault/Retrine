@@ -24,6 +24,10 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
 </dict></plist>
 PLIST
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Theme/SGRTheme.x" > "$OUT/SGRTheme.m"
+printf '\nid FixturePaint(UIView *view) { return [bindings objectForKey:view]; }\n' >> "$OUT/SGRTheme.m"
+"${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Theme/LookPages.x" > "$OUT/LookPages.m"
+sed -n '/^void SGRSkinDraw(/,/^}/p' "$SRC/Redesigned/Theme/SkinView.m" >> "$OUT/LookPages.m"
+sed -n '/^BOOL SGRPictureIsRound(/,/^}/p' "$SRC/Redesigned/Library/LibraryPinnedRow.x" >> "$OUT/LookPages.m"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Navbar/SearchField.x" > "$OUT/SearchField.m"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Search/SearchPage.x" > "$OUT/SearchPage.m"
 "${THEOS:-$HOME/theos}/bin/logos.pl" -c generator=internal "$SRC/Redesigned/Search/SearchResultColor.x" > "$OUT/SearchResultColor.m"
@@ -77,6 +81,8 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -O0 -isysroot "$
     "$SRC/Redesigned/Kit/SGRStretchHero.m" "$SRC/Redesigned/Kit/SGRHeroVeil.m" \
     "$SRC/Redesigned/Theme/SGRThemeStore.m" "$SRC/Redesigned/Theme/SGRThemePalette.m" "$SRC/Redesigned/Theme/SGRThemeSettings.m" \
     "$SRC/Redesigned/Theme/SkinPictures.m" \
+    "$OUT/LookPages.m" "$SRC/Redesigned/Theme/AppLook.m" "$SRC/Redesigned/Theme/LookKit.m" \
+    "$SRC/Redesigned/Theme/LookTextures.m" "$SRC/Redesigned/Theme/SkinTextures.m" \
     "$SRC/Redesigned/Kit/SGRPalette.m" "$SRC/Redesigned/Kit/SGRAccentContext.m" \
     "$SRC/Redesigned/Library/SGRLikedArtwork.m" "$SRC/Redesigned/Kit/SGRDrawnCover.m" "$SRC/Shared/Navigation/TabIcons.m" \
     "$SRC/Redesigned/Kit/SGRAccentSheet.m" "$SRC/Native/Appearance/AccentSheet.m" \
@@ -91,4 +97,6 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -O0 -isysroot "$
     -o "$APP/Contents/MacOS/Theme"
 codesign -f -s - "$APP"
 sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: Spotify pick plus Light launch uses the clamped accent' --args themed-launch
+sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: retained pages and cell reuse passed' --args navigation
+sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: retained pages and cell reuse passed' --args navigation look
 sh "$HERE/../launch-catalyst.sh" "$APP" 'theme: bright, dark, saturated, coverless, cleared and stale artwork passed'

@@ -139,14 +139,24 @@ static NSString *rootPage(UIView *view) {
 @property (nonatomic, strong) NSMapTable<CAShapeLayer *, SGRThemeShape *> *shapes;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, id> *titles, *colors;
 @property (nonatomic) BOOL root, preview, query, sheet;
+@property (nonatomic) BOOL detached;
+@property (nonatomic, weak) SGRThemePaint *parent;
+@property (nonatomic, copy) NSString *identifier;
 @property (nonatomic) UIUserInterfaceStyle style;
-@property (nonatomic, strong) UIView *coverPlate;
+@property (nonatomic, weak) UIView *coverPlate;
 @property (nonatomic) CGFloat opacity;
 @end
 @implementation SGRThemePaint
 @end
 
 static NSMapTable<UIView *, SGRThemePaint *> *bindings;
+
+// A weak-key map can retain its value after the view dies, until the next resize.
+static void setBinding(UIView *view, SGRThemePaint *paint) {
+    if (paint) [bindings setObject:paint forKey:view];
+    else [bindings removeObjectForKey:view];
+    objc_setAssociatedObject(view, &bindings, paint, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
 
 static SGRThemePalette *themeForView(UIView *view) {
     for (UIView *v = view; v; v = v.superview) {
@@ -446,11 +456,48 @@ static void restore(UIView *view, SGRThemePaint *paint, BOOL reapplying) {
     }
     if ([view isKindOfClass:homeTintClass()]) view.layer.opacity = paint.opacity;
     [paint.coverPlate removeFromSuperview];
-    [bindings removeObjectForKey:view];
+    setBinding(view, nil);
 }
 
 static BOOL playerLyricsPanel(UIView *view) {
     return [view.superview.superview isKindOfClass:overlayClass()];
+}
+
+// A retained page or reusable cell leaves as a unit. Separately removed subtrees still need stock ink.
+static BOOL detach(UIView *view, SGRThemePaint *paint) {
+    if (paint.detached) return YES;
+    if (!paint || view.window || paint.sheet || paint.preview) return NO;
+    if (!paint.root) {
+        UIView *parent = view.superview;
+        SGRThemePaint *above = [bindings objectForKey:parent];
+        if (![view isKindOfClass:UICollectionReusableView.class] && ![view isKindOfClass:UITableViewCell.class] &&
+            !detach(parent, above)) return NO;
+        if (above) paint.parent = above;
+        if (!paint.parent) return NO;
+    } else if (!SGBrowsingPage(view)) return NO;
+    paint.detached = YES;
+    return YES;
+}
+
+// UIKit delivers children first. Validate the entire path once, including off-window moves of a container.
+static SGRThemePaint *resumePaint(UIView *view) {
+    SGRThemePaint *paint = [bindings objectForKey:view];
+    if (!paint.detached) return paint;
+    paint.detached = NO;
+    NSString *identifier = view.accessibilityIdentifier;
+    BOOL valid = identifier == paint.identifier || [identifier isEqual:paint.identifier];
+    if (paint.root) {
+        NSString *page = SGBrowsingPage(view);
+        valid = valid && page && SGRThemeForPage(page) == paint.palette;
+    } else {
+        UIView *parent = view.superview;
+        SGRThemePaint *above = resumePaint(parent);
+        valid = valid && above && above == paint.parent &&
+                !([parent isKindOfClass:UIImageView.class] && ((UIImageView *)parent).image);
+    }
+    if (valid) return paint;
+    restore(view, paint, NO);
+    return nil;
 }
 
 // UIKit can notify children before their container. Resolve against actual ancestors, never callback order.
@@ -478,7 +525,7 @@ static SGRThemePalette *attachedPalette(UIView *view, NSString *page, BOOL *shee
         }
         if (v != view && ([v isKindOfClass:fieldClass()] ||
             ([v isKindOfClass:UIImageView.class] && ((UIImageView *)v).image))) return nil;
-        SGRThemePaint *paint = [bindings objectForKey:v];
+        SGRThemePaint *paint = resumePaint(v);
         if (v != view && (paint.preview || [v isKindOfClass:styleCellClass()])) return nil;
         if (paint) return paint.palette;
         NSString *root = (v == view ? page : rootPage(v)) ?: headerPage(v);
@@ -495,7 +542,7 @@ static SGRThemePaint *bindSheetLabel(UILabel *label) {
     paint.sheet = YES;
     paint.palette = darkPanel;
     paint.text = source(label.textColor);
-    [bindings setObject:paint forKey:label];
+    setBinding(label, paint);
     return paint;
 }
 
@@ -534,10 +581,12 @@ static void bindView(UIView *view, SGRThemePalette *theme, BOOL root, UIColor *f
     if (first) paint = [SGRThemePaint new];
     paint.palette = theme;
     if (first) {
+        paint.parent = [bindings objectForKey:view.superview];
+        paint.identifier = view.accessibilityIdentifier;
         captureBackground(paint, view.backgroundColor);
         CGColorRef layer = SGBackgroundPaint ? SGBackgroundUnderlyingFill(view) : view.layer.backgroundColor;
         if (layer && (!view.backgroundColor || !CGColorEqualToColor(layer, view.backgroundColor.CGColor))) paint.layerFill = (__bridge id)layer;
-        [bindings setObject:paint forKey:view];
+        setBinding(view, paint);
     }
     paint.foreground = foreground;
     paint.fill = fill;
@@ -729,9 +778,8 @@ static UIColor *componentInk(UIView *view, SGRThemePalette *palette) {
 }
 
 static void attach(UIView *view) {
+    if (!view.window) return;
     SGRThemePaint *old = [bindings objectForKey:view];
-    if (old && !view.window) restore(view, old, NO);
-    if (!view.window || !SGRThemeEnabled()) return;
     if ([view.accessibilityIdentifier isEqual:SGRLargeTitleIdentifier]) {
         styleView(view, themeForView(view.superview).primary, nil);
         return;
@@ -767,9 +815,26 @@ static void attach(UIView *view) {
         return;
     }
     if (!theme) return;
+    if (!page && ![bindings objectForKey:view.superview] && !headerPage(view)) {
+        attach(view.superview);
+        if ([bindings objectForKey:view]) return;
+    }
     BOOL list = [view isKindOfClass:UICollectionView.class] || [view isKindOfClass:UITableView.class];
     bindView(view, theme, page != nil, componentInk(view, theme), list || listBackground(view.superview) == view ? theme.canvas : nil);
     if (list) styleView(listBackground(view), nil, theme.canvas);
+}
+
+static void moved(UIView *view) {
+    if (view.window) {
+        resumePaint(view);
+        refreshLibraryLayers(view);
+        attach(view);
+    } else {
+        SGRThemePaint *old = [bindings objectForKey:view];
+        if (detach(view, old)) return;
+        refreshLibraryLayers(view);
+        if (old) restore(view, old, NO);
+    }
 }
 
 %group SGRThemePaintHooks
@@ -792,8 +857,7 @@ static void attach(UIView *view) {
     %orig;
     if (!SGRThemeEnabled() || !NSThread.isMainThread || painting) return;
     painting = YES;
-    refreshLibraryLayers(self);
-    attach(self);
+    moved(self);
     painting = NO;
 }
 - (void)setBackgroundColor:(UIColor *)color {
@@ -960,10 +1024,10 @@ static void attach(UIView *view) {
     %orig;
     if (!SGRThemeEnabled() || painting || !NSThread.isMainThread) return;
     // UIImageView can bypass UIView's window callback, including on a retained transport glyph.
-    if (self.window && !objc_getAssociatedObject(self, SGRPlayerGlyphKey()) &&
+    if (self.window && ![bindings objectForKey:self].detached && !objc_getAssociatedObject(self, SGRPlayerGlyphKey()) &&
         !SGRLibraryHeaderAction(self.superview.accessibilityIdentifier)) return;
     painting = YES;
-    attach(self);
+    moved(self);
     painting = NO;
 }
 - (void)setImage:(UIImage *)image {
@@ -1059,7 +1123,11 @@ static void apply(void) {
     applying = YES;
     painting = YES;
     [NSNotificationCenter.defaultCenter postNotificationName:SGBackgroundThemeWillChange object:nil];
-    for (UIView *view in bindings.keyEnumerator.allObjects) restore(view, [bindings objectForKey:view], !stock);
+    for (UIView *view in bindings.keyEnumerator.allObjects) {
+        SGRThemePaint *paint = [bindings objectForKey:view];
+        if (paint.detached) refreshLibraryLayers(view);
+        restore(view, paint, !stock);
+    }
     SGRSetTokenTheme(nil);
     darkPanel = nil;
     NSMutableDictionary *next = stock ? nil : [NSMutableDictionary dictionary];
@@ -1163,7 +1231,7 @@ static SGRThemeFollower *follower;
         }];
         [center addObserverForName:SGRThemeStored object:nil queue:nil usingBlock:^(NSNotification *note) {
             if (!bindings && ![SGRThemeDocument()[@"active"] isEqual:SGRThemeDark]) {
-                bindings = [NSMapTable weakToStrongObjectsMapTable];
+                bindings = [NSMapTable weakToWeakObjectsMapTable];
                 %init(SGRThemePaintHooks);
                 SGRInstallHomeThemeAppearance();
                 [NSNotificationCenter.defaultCenter addObserverForName:SGPageThemeDidChange object:nil queue:nil usingBlock:^(NSNotification *change) {
