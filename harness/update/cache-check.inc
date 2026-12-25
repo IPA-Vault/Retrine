@@ -67,6 +67,6 @@ static void checkCache(BOOL legacy) {
     deadline = [NSDate dateWithTimeIntervalSinceNow:60];
     while (landed == 1 && deadline.timeIntervalSinceNow > 0)
         [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:deadline];
-    HARNESS_CHECK(landed == 2 && [SGUpdateStatus() isEqualToString:@"up to date"]);
+    HARNESS_CHECK(landed == 2 && [SGUpdateStatus() isEqualToString:@"Up to date"]);
     puts("PASS cached page and one build-change request; clock rollback refreshes the cache");
 }
