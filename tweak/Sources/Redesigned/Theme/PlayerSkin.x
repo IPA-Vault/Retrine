@@ -15,8 +15,9 @@ static NSString *const kListIdentifier = @"scrolling_npv_collection_view_accessi
 static const CGFloat kWidest = 500;
 static char kSkinKey;
 
-static SGRPlayerStyle sg_style;   // set once, at launch
+static SGRPlayerStyle sg_style;
 static __weak SGRSkinView *sg_skin;
+static BOOL sg_following;
 
 BOOL SGRPlayerSkinShowing(void) {
     return sg_skin.showing;
@@ -46,6 +47,18 @@ static BOOL wanted(UIView *list) {
         && spotifyControl(list, @"QueueButtonNowPlaying");   // the AI DJ's player has none
 }
 
+static UIScrollView *playerList(void) {
+    for (UIView *view = SGRPlayerSpotifyView(); view; view = view.superview) {
+        if ([view isKindOfClass:UIScrollView.class] && [view.accessibilityIdentifier isEqual:kListIdentifier])
+            return (UIScrollView *)view;
+    }
+    return nil;
+}
+
+BOOL SGRPlayerSkinFits(void) {
+    return wanted(playerList());
+}
+
 static UIViewController *presentedOver(UIView *view) {
     Class container = NSClassFromString(@"_TtC23NowPlaying_ViewPageImpl26NowPlayingOverlayContainer");
     for (UIResponder *owner = view; owner; owner = owner.nextResponder) {
@@ -62,8 +75,11 @@ static void silence(SGRSkinView *skin) {
     }
 }
 
-static void show(SGRSkinView *skin, BOOL shown) {
-    if (skin.showing == shown) return;
+static void show(SGRSkinView *skin, BOOL shown, SGRSkinView *retire) {
+    if (skin.showing == shown) {
+        [retire removeFromSuperview];
+        return;
+    }
     BOOL animated = skin.window && !SGRPlayerIsTransitioning();
     if (shown) {
         if (skin.hidden) skin.alpha = animated ? 0 : 1;
@@ -72,7 +88,10 @@ static void show(SGRSkinView *skin, BOOL shown) {
     skin.showing = shown;
     silence(skin);
     void (^change)(void) = ^{ skin.alpha = shown ? 1 : 0; };
-    void (^done)(BOOL) = ^(BOOL finished) { if (!skin.showing) skin.hidden = YES; };
+    void (^done)(BOOL) = ^(BOOL finished) {
+        if (!skin.showing && skin.alpha == 0) skin.hidden = YES;
+        [retire removeFromSuperview];
+    };
     if (animated) SGRAnimate(SGRMotionFade, change, done);
     else { change(); done(YES); }
     // What moves behind the player stops under it: the field, and the clip and the visualizer, which ask again when
@@ -80,13 +99,13 @@ static void show(SGRSkinView *skin, BOOL shown) {
     SGRPlayerHoldField();
     [NSNotificationCenter.defaultCenter postNotificationName:SGRPlayerVisibilityDidChangeNotification object:nil];
     [presentedOver(skin) setNeedsStatusBarAppearanceUpdate];
-    if (animated && !SGRPlayerLandscapeCovers(skin.window)) UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
+    if (animated && !sg_following && !SGRPlayerLandscapeCovers(skin.window)) UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification, nil);
 }
 
 void SGRPlayerSkinUpdate(void) {
     SGRSkinView *skin = sg_skin;
     if (!skin.superview) return;
-    show(skin, wanted(skin.superview));
+    show(skin, wanted(skin.superview), nil);
     if (skin.showing) [skin refresh];
 }
 
@@ -109,13 +128,27 @@ static SGRSkinView *make(void) {
     return nil;
 }
 
-static void place(UIView *root) {
-    static char kListKey;
-    UIScrollView *list = (UIScrollView *)SGRFindByIdentifier(root, kListIdentifier, &kListKey);
-    if (![list isKindOfClass:UIScrollView.class]) return;
+static void place(UIScrollView *list) {
+    if (!list) return;
     SGRSkinView *skin = objc_getAssociatedObject(list, &kSkinKey);
+    SGRSkinView *retire = nil;
+    if (skin && skin.tag != sg_style) {
+        objc_setAssociatedObject(list, &kSkinKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (sg_skin == skin) sg_skin = nil;
+        skin.userInteractionEnabled = NO;
+        skin.accessibilityElementsHidden = YES;
+        if (sg_style == SGRPlayerStyleStandard) {
+            show(skin, NO, skin);
+            return;
+        }
+        skin.showing = NO;
+        retire = skin;
+        skin = nil;
+    }
+    if (sg_style == SGRPlayerStyleStandard) return;
     if (!skin) {
         skin = make();
+        skin.tag = sg_style;
         skin.hidden = YES;
         __weak UIView *weakList = list;
         skin.spotify = ^UIView *(NSString *identifier) {
@@ -131,7 +164,7 @@ static void place(UIView *root) {
     if (skin.superview != list) [list addSubview:skin];
     else if (list.subviews.lastObject != skin) [list bringSubviewToFront:skin];
     SGGestureAttach(skin);   // the double tap is on the cover, which is under a style
-    show(skin, wanted(list));
+    show(skin, wanted(list), retire);
     silence(skin);
 }
 
@@ -145,7 +178,9 @@ static void place(UIView *root) {
 %hook _TtC21NowPlaying_ScrollImpl23NPVScrollViewController
 - (void)viewDidLayoutSubviews {
     %orig;
-    place(((UIViewController *)self).view);
+    static char kListKey;
+    UIView *list = SGRFindByIdentifier(((UIViewController *)self).view, kListIdentifier, &kListKey);
+    if ([list isKindOfClass:UIScrollView.class]) place((UIScrollView *)list);
 }
 %end
 
@@ -161,28 +196,44 @@ static void place(UIView *root) {
 %hook _TtC23NowPlaying_ViewPageImpl26NowPlayingOverlayContainer
 // Spotify presents the player over the app, whose own controllers keep deciding the status bar without this.
 - (BOOL)modalPresentationCapturesStatusBarAppearance {
+    if (sg_style == SGRPlayerStyleStandard) return %orig;
     return YES;
 }
 - (UIStatusBarStyle)preferredStatusBarStyle {
+    if (sg_style == SGRPlayerStyleStandard) return %orig;
     SGRSkinView *skin = sg_skin;
     // While the player is on its way the app shows behind the status bar.
     return skin.showing && skin.isLight && !SGRPlayerIsTransitioning() ? UIStatusBarStyleDarkContent : UIStatusBarStyleLightContent;
 }
 - (UIViewController *)childViewControllerForStatusBarStyle {
+    if (sg_style == SGRPlayerStyleStandard) return %orig;
     return nil;
 }
 %end
 %end
 
-%ctor {
-    if (!SGRedesignedUI() || UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) return;
-    sg_style = SGInt(SGRKeyPlayerStyle, SGRPlayerStyleStandard);
-    if (sg_style <= SGRPlayerStyleStandard || sg_style > SGRPlayerStyleWater) return;
+static void readStyle(void) {
+    NSInteger choice = SGInt(SGRKeyPlayerStyle, SGRPlayerStyleStandard);
+    sg_style = choice > SGRPlayerStyleStandard && choice <= SGRPlayerStyleWater ? choice : SGRPlayerStyleStandard;
     static SGRSkinWatcher *watcher;
+    if (watcher || sg_style == SGRPlayerStyleStandard) return;
     watcher = [SGRSkinWatcher new];
     SGAddPlayerStateObserver(watcher);
     void (^statusBar)(id) = ^(id owner) { [presentedOver(sg_skin) setNeedsStatusBarAppearanceUpdate]; };
     SGRObservePlayerTransition(watcher, statusBar);
     %init(SGRPlayerSkinHooks);
     SGRequireClasses(@[@"_TtC21NowPlaying_ScrollImpl23NPVScrollViewController", @"_TtC23NowPlaying_ViewPageImpl26NowPlayingOverlayContainer"]);
+}
+
+void SGRPlayerSkinFollowStyle(void) {
+    if (!SGRedesignedUI() || UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) return;
+    readStyle();
+    sg_following = YES;
+    place(playerList());
+    sg_following = NO;
+}
+
+%ctor {
+    if (!SGRedesignedUI() || UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) return;
+    readStyle();
 }

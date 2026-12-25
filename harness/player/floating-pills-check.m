@@ -24,6 +24,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Player/PlayerLyricLine.h"
+#import "progress-line-stub.inc"
 #import "Redesigned/Lyrics/AutoTranslation.h"
 #import "Redesigned/Lyrics/LyricsText.h"
 #import "Settings/SGModPage.h"

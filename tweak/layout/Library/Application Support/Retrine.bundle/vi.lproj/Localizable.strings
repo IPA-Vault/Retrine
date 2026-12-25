@@ -308,6 +308,8 @@
 "player.automix.crossfading.accessibility" = "Đang chuyển mờ sang bài tiếp theo";
 "player.automix.mixing" = "Đang trộn";
 "player.automix.mixing.accessibility" = "Đang trộn với bài tiếp theo";
+"player.chorus.next" = "Điệp khúc tiếp theo";
+"player.chorus.title" = "Điệp khúc";
 "player.grabber.close" = "Đóng trình phát";
 "player.video.add" = "Thêm video";
 "player.video.confirm" = "Xóa video nhạc này?";
@@ -2620,10 +2622,14 @@
 "settings.mod.version.title" = "Phiên bản";
 "settings.mod.whats_new.title" = "Có gì mới";
 
+"settings.nowplayingbar.animated_cover.subtitle" = "Phát một lần cho mỗi album. Gửi tên nghệ sĩ và album tới Apple Music và có thể dùng dữ liệu di động. Hoạt ảnh chỉ trên thiết bị được ưu tiên.";
+"settings.nowplayingbar.animated_cover.title" = "Ảnh bìa động của trình phát thu gọn";
 "settings.nowplayingbar.artists.all" = "Tất cả";
 "settings.nowplayingbar.artists.main" = "Nghệ sĩ chính";
 "settings.nowplayingbar.artists.none" = "Không";
 "settings.nowplayingbar.artists.title" = "Nghệ sĩ";
+"settings.nowplayingbar.compact.subtitle" = "Thanh mảnh hơn với ảnh bìa nhỏ hơn";
+"settings.nowplayingbar.compact.title" = "Trình phát thu gọn";
 "settings.nowplayingbar.artwork_shape.circle" = "Hình tròn";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Vuông bo góc";
 "settings.nowplayingbar.artwork_shape.title" = "Hình dạng ảnh bìa";
@@ -3541,7 +3547,14 @@
 "settings.player.background.black" = "Đen thuần";
 "settings.player.background.colors" = "Màu sắc";
 "settings.player.background.fluid" = "Lưu chuyển";
-"settings.player.background.sheet" = "Nền & Hiệu ứng hình ảnh";
+"settings.player.chorus.subtitle" = "Đánh dấu từng điệp khúc trên thanh tiến trình và chuyển sang điệp khúc tiếp theo khi lời bài hát ghi tên điệp khúc.";
+"settings.player.chorus.title" = "Hiện điệp khúc";
+"settings.player.cover.rounded" = "Bo tròn";
+"settings.player.cover.shape" = "Hình dạng ảnh bìa";
+"settings.player.cover.size" = "Kích thước ảnh bìa";
+"settings.player.cover.square" = "Vuông";
+"settings.player.cover.styled" = "Kiểu này có nền và ảnh bìa riêng";
+"settings.player.customize" = "Tùy chỉnh trình phát";
 "settings.player.background.still" = "Tĩnh";
 "settings.player.background.visualizer" = "Hiệu ứng hình ảnh";
 "settings.player.behind.artwork" = "Ảnh bìa";
@@ -3660,6 +3673,7 @@
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
 "settings.player.lyric_line.subtitle" = "Dòng đang được hát, bên dưới ảnh bìa. Chạm vào đó để mở lời bài hát.";
+"settings.player.lyric_line.progress" = "Hiện lời bài hát phía trên thanh tiến trình";
 "settings.player.lyric_line.title" = "Dòng lời bài hát";
 "settings.player.lyrics.thumb_a11y" = "Hiện trình phát";
 "settings.player.lyrics_line.choice.original" = "Bản gốc";

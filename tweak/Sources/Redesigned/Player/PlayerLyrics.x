@@ -96,7 +96,7 @@ static const CGFloat kColumnCoverInset = 16;
 // The mini player's lyrics button asks for the lyrics of a player that is about to open: the ask holds this long.
 static const NSTimeInterval kLyricsOnOpenWindow = 3;
 
-static char kOverlayKey, kPlateKey, kTitleKey, kStackKey, kQueueKey, kQueuePageKey, kSliderKey;
+static char kOverlayKey, kTitleKey, kStackKey, kQueueKey, kQueuePageKey, kSliderKey;
 // The Music app's lyrics view ends 3 pt over its time control's bar (measured on its player, 402 x 874 pt, 2026-11-25).
 // Its lyrics view starts at the collapsed artwork's bottom (its content layout guide), and its lines' scroll view is
 // inset so the sung line's top stands 12% of the player's height down, less the font's ascent, against the
@@ -457,8 +457,10 @@ static BOOL keepsTitle(void) {
 - (void)sgr_thumbTapped {
     // The kept title's cover doesn't close the lyrics while the controls are hidden. In two columns the player is already visible.
     if (sg_open && !sg_alone && !sg_wide) {
+        UIWindow *window = sg_queuePage ? nil : self.window;
         forgetPreview();
         setOpen(NO, YES);
+        if (window) UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification, SGRPlayerLyricsGlyphInWindow(window));
     }
 }
 
@@ -763,7 +765,7 @@ static void place(SGRPlayerLyricsOverlay *overlay, UIView *host, SGRLyricsLayout
     overlay.thumb.bounds = (CGRect){CGPointZero, cover.size};
     overlay.thumb.center = CGPointMake(CGRectGetMidX(cover), CGRectGetMidY(cover));
     overlay.cover.frame = overlay.thumb.bounds;
-    SGRShadowPlate *plate = SGRShadowPlateIn(overlay.thumb, &kPlateKey);
+    SGRShadowPlate *plate = SGRShadowPlateIn(overlay.thumb, NULL);
     plate.bounds = overlay.thumb.bounds;
     plate.center = CGPointMake(CGRectGetMidX(overlay.thumb.bounds), CGRectGetMidY(overlay.thumb.bounds));
     overlay.stage.bounds = (CGRect){CGPointZero, stage.size};
@@ -801,7 +803,7 @@ static CGFloat pageRideAlpha(SGRLyricsLayout l) {
 
 // The starting bounds already include the sleeve's paused shrink, but the layer radius doesn't.
 static CGFloat thumbRadius(SGRLyricsLayout l, BOOL open) {
-    if (!open) return SGRRadiusArtwork * SGRPlayerCoverScale();
+    if (!open) return SGRPlayerCoverRadius() * SGRPlayerCoverScale();
     CGFloat scale = l.cover.size.width > 0 ? l.thumb.size.width / l.cover.size.width : 1;
     return scale > 0 ? SGRRadiusCover / scale : SGRRadiusArtwork;
 }

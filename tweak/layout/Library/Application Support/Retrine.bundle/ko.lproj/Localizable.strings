@@ -431,6 +431,8 @@
 "player.automix.crossfading.accessibility" = "다음 곡으로 크로스페이드 중입니다";
 "player.automix.mixing" = "믹싱 중";
 "player.automix.mixing.accessibility" = "다음 곡으로 믹싱 중입니다";
+"player.chorus.next" = "다음 후렴구";
+"player.chorus.title" = "후렴구";
 "player.grabber.close" = "플레이어 닫기";
 "player.video.add" = "동영상 추가";
 "player.video.confirm" = "이 뮤직비디오를 삭제할까요?";
@@ -2449,10 +2451,14 @@
 "settings.mod.version.title" = "버전";
 "settings.mod.whats_new.title" = "새로운 기능";
 
+"settings.nowplayingbar.animated_cover.subtitle" = "앨범당 한 번 재생됩니다. 아티스트와 앨범 이름을 Apple Music으로 전송하며 모바일 데이터를 사용할 수 있습니다. 로컬 전용 애니메이션이 우선 적용됩니다.";
+"settings.nowplayingbar.animated_cover.title" = "움직이는 미니 플레이어 커버";
 "settings.nowplayingbar.artists.all" = "모두";
 "settings.nowplayingbar.artists.main" = "대표 아티스트";
 "settings.nowplayingbar.artists.none" = "없음";
 "settings.nowplayingbar.artists.title" = "아티스트";
+"settings.nowplayingbar.compact.subtitle" = "작은 아트워크로 더 얇은 막대를 표시합니다";
+"settings.nowplayingbar.compact.title" = "컴팩트 미니 플레이어";
 "settings.nowplayingbar.artwork_shape.circle" = "원형";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "둥근 사각형";
 "settings.nowplayingbar.artwork_shape.title" = "아트워크 모양";
@@ -3269,7 +3275,14 @@
 "settings.player.background.black" = "완전한 검정";
 "settings.player.background.colors" = "색상";
 "settings.player.background.fluid" = "플루이드";
-"settings.player.background.sheet" = "배경 및 비주얼라이저";
+"settings.player.chorus.subtitle" = "진행 막대에 각 후렴구를 표시하고, 가사에 후렴구가 표시되면 다음 후렴구로 이동합니다.";
+"settings.player.chorus.title" = "후렴구 표시";
+"settings.player.cover.rounded" = "둥글게";
+"settings.player.cover.shape" = "커버 모양";
+"settings.player.cover.size" = "커버 크기";
+"settings.player.cover.square" = "사각형";
+"settings.player.cover.styled" = "이 스타일에는 고유한 배경과 커버가 있습니다";
+"settings.player.customize" = "플레이어 사용자화";
 "settings.player.background.still" = "정지";
 "settings.player.background.visualizer" = "비주얼라이저";
 "settings.player.behind.artwork" = "아트워크";
@@ -3380,6 +3393,7 @@
 "settings.player.lockscreen.title" = "잠금 화면";
 "settings.player.lyric_line.hint" = "가사를 엽니다.";
 "settings.player.lyric_line.subtitle" = "커버 아래에 지금 부르는 가사를 보여 줍니다. 탭하면 가사가 열립니다.";
+"settings.player.lyric_line.progress" = "진행 막대 위에 가사 표시";
 "settings.player.lyric_line.title" = "가사 한 줄";
 "settings.player.lyric_line.size" = "가사 줄 크기";
 "settings.player.lyric_line.size_17" = "17 pt";

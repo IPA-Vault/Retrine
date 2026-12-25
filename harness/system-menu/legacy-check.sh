@@ -18,6 +18,7 @@ for flags, cases in (
     # Quick actions before a header arrives must not inherit live player rows.
     ([], ["beside"]),
     ([], ["star"]),
+    ([], ["lyrics-switch", "lyrics-missing"]),
     # Close releases the request without ever supplying rows.
     ([], ["player-late-header-close", "player-late-header-pick", "player-late-header"]),
     ([], ["delayed-menu-pick", "delayed-menu-close", "player-presenter"]),

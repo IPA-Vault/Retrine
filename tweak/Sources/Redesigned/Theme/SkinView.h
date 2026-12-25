@@ -37,6 +37,7 @@ static const CGFloat SGRSkinPage = 440;
 - (void)put:(UIView *)view x:(CGFloat)x y:(CGFloat)y w:(CGFloat)w h:(CGFloat)h;   // x and y are its middle
 - (CGRect)x:(CGFloat)x y:(CGFloat)y w:(CGFloat)w h:(CGFloat)h;
 - (void)line:(UILabel *)label font:(UIFont *)font x:(CGFloat)x y:(CGFloat)y w:(CGFloat)w;
+- (void)chorusAt:(CGFloat)y above:(CGFloat)above below:(CGFloat)below;
 // The lyrics lines one under another, all of them in the one size at which the longest fits, down to 0.6 of `font`.
 - (void)lines:(NSArray<UILabel *> *)labels font:(UIFont *)font x:(CGFloat)x y:(CGFloat)y step:(CGFloat)step w:(CGFloat)w;
 - (void)titleFont:(UIFont *)font kern:(CGFloat)kern x:(CGFloat)x bottom:(CGFloat)bottom w:(CGFloat)w most:(CGFloat)most;

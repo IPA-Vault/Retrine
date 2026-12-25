@@ -235,6 +235,7 @@ come late, out of order, or not at all.
   one sung line and no chip over the title. Both check the compact slot above the title,
   the live change from the preview font to 17 pt and back, with and without a translation.
   `lyric-line-switch` uses the same clip fixture and checks clip → cover → clip without changing the words.
+  `lyric-line-progress` checks the line between artist and slider, Hide lyrics off and on, and opening lyrics from the line.
   `cover-empty-strip` uses the same retained strip with the line off, `lyric-line-empty-strip` with it on but no synced lines. The shown switch keeps the native
   319 pt tilt; hiding it fills the 345 pt column at the same top without moving the rows; other material
   fading in or reattached in the strip restores 319 without laying out the floating unit. `cover-strip-preview`
@@ -474,7 +475,7 @@ come late, out of order, or not at all.
 - `cold-still` and `cold-colors` launch with those artwork defaults, then switch the existing field to a playing
   clip, Visualizer, Black and Photo. They check stale poster rejection and that a retained, detached field does
   not acquire a visualizer until it returns to the window.
-- `background-sheet` opens the real sheet and exercises its menu controls, slider tracking, presentation and
+- `background-sheet` opens Customize Player and exercises live cover shape and size, style visibility, background controls, slider tracking, presentation and
   dismissal. `sheet-photo` checks cancellation and delayed imports against the visible wallpaper and saved JPEG;
   `sheet-photo-sound` checks that reselecting Animated in the sound panel supersedes an import without restarting the clip.
   Run `python3 harness/player/ui-check.py cold-still cold-colors background-sheet sheet-photo sheet-photo-sound`.

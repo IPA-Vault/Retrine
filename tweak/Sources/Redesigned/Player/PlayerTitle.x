@@ -240,6 +240,21 @@ static void clearAuxViews(void) {
 
 static void placeRow(void);
 
+UIFont *SGRPlayerTitleFont(UIContentSizeCategory largest) {
+    return SGCategoryCappedFont(UIFontTextStyleTitle3, UIFontWeightSemibold, largest);
+}
+
+UIFont *SGRPlayerArtistFont(UIContentSizeCategory largest) {
+    return SGCategoryCappedFont(UIFontTextStyleTitle3, UIFontWeightRegular, largest);
+}
+
+UIColor *SGRPlayerArtistColor(SGRArtworkField *field) {
+    CGFloat r, g, b;
+    if (UIAccessibilityDarkerSystemColorsEnabled() || ![field.fieldColor getRed:&r green:&g blue:&b alpha:NULL]) return SGRSecondary();
+    CGFloat white = 0.93 - (r + g + b) / 3;
+    return [UIColor colorWithRed:MIN(1, white + r) green:MIN(1, white + g) blue:MIN(1, white + b) alpha:0.7];
+}
+
 // The Music app's sizes: Title 3 in the player, Headline and Subheadline beside the lyrics' thumbnail (PlayerLyrics.x;
 // capped at Extra Extra Extra Large), the
 // two column player keeping the player's. Capped where the player's row still holds two lines of it. In the family the
@@ -247,9 +262,10 @@ static void placeRow(void);
 // SGAppFontDrawn); then the family of `given`, the font Spotify set, at the Music app's size and weight.
 static UIFont *shownFont(BOOL title, UIFont *given) {
     BOOL lyrics = SGRPlayerPageOpen() && !SGRPlayerTwoColumns();
-    UIFontTextStyle style = lyrics ? (title ? UIFontTextStyleHeadline : UIFontTextStyleSubheadline) : UIFontTextStyleTitle3;
     UIFontWeight weight = title ? UIFontWeightSemibold : UIFontWeightRegular;
-    UIFont *system = SGCategoryCappedFont(style, weight, UIContentSizeCategoryExtraExtraExtraLarge);
+    UIContentSizeCategory largest = UIContentSizeCategoryExtraExtraExtraLarge;
+    UIFont *system = lyrics ? SGCategoryCappedFont(title ? UIFontTextStyleHeadline : UIFontTextStyleSubheadline, weight, largest)
+                            : title ? SGRPlayerTitleFont(largest) : SGRPlayerArtistFont(largest);
     NSString *family = given.familyName;
     if (SGAppFontDrawn() != SGAppFontSpotify || !family.length) return system;
     UIFontDescriptor *descriptor = [UIFontDescriptor fontDescriptorWithFontAttributes:@{
@@ -331,10 +347,10 @@ static void setShownAttributedText(UILabel *self, SEL _cmd, NSAttributedString *
     NSDictionary *attributes = text.length ? [text attributesAtIndex:0 effectiveRange:NULL] : @{};
     NSAttributedString *drawn = shown ? [[NSAttributedString alloc] initWithString:shown attributes:attributes] : text;
     ((void (*)(id, SEL, NSAttributedString *))spotifys(self, _cmd))(self, _cmd, drawn);
-    SEL font = @selector(setFont:), color = @selector(setTextColor:);
+    SEL font = @selector(setFont:);
     UIFont *given = [attributes[NSFontAttributeName] isKindOfClass:UIFont.class] ? attributes[NSFontAttributeName] : self.font;
     ((void (*)(id, SEL, UIFont *))spotifys(self, font))(self, font, shownFont(title, given));
-    if (!title) ((void (*)(id, SEL, UIColor *))spotifys(self, color))(self, color, SGRSecondary());
+    if (!title) self.textColor = SGRSecondary();
     if (title) placeSoon();
 }
 

@@ -64,10 +64,19 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
     SGModRow *next = SGSwitchRow(SGL(@"settings.nowplayingbar.next_button.title", @"Next button"), SGL(@"settings.nowplayingbar.next_button.subtitle", @"After play on the full mini player"), SGRKeyBarNextButton);
     next.changed = ^(BOOL on) { SGRNowPlayingBarFollowTabBar(); };
     SGRWithLooks(next, SGRMiniatureBar, SGRMiniatureBarNext);
+    SGModRow *compact = (SGRBarCompactByDefault(nil) ? SGSwitchRow : SGOptionRow)(
+        SGL(@"settings.nowplayingbar.compact.title", @"Compact mini player"),
+        SGL(@"settings.nowplayingbar.compact.subtitle", @"A slimmer bar with smaller artwork"), SGRKeyBarCompact);
+    compact.changed = ^(BOOL on) { SGRNowPlayingBarFollowTabBar(); };
     SGModRow *shape = SGChoiceRow(SGL(@"settings.nowplayingbar.artwork_shape.title", @"Artwork shape"), nil, SGRKeyBarArtworkShape,
                                   @[SGL(@"settings.nowplayingbar.artwork_shape.rounded_square", @"Rounded square"), SGL(@"settings.nowplayingbar.artwork_shape.circle", @"Circle")],
-                                  SGRBarArtworkShapeCircle);
+                                  SGRBarDefaultArtworkShape(nil));
     shape.chosen = ^(NSInteger index) { SGRNowPlayingBarFollowTabBar(); };
+    SGModRow *moving = SGAppliesAtOnce(SGSwitchRow(SGL(@"settings.nowplayingbar.animated_cover.title", @"Animated mini player cover"),
+        SGL(@"settings.nowplayingbar.animated_cover.subtitle", @"Plays once per album. Sends artist and album names to Apple Music and may use mobile data. Local-only animation takes priority."), SGRKeyBarMotion));
+    moving.changed = ^(BOOL on) {
+        [NSNotificationCenter.defaultCenter postNotificationName:SGRKeyBarMotion object:nil];
+    };
     // Spotify's own flag for the bar's save button, off unless shown (SGRBarAddFlag): a flip stores the override
     // either way, so a stored choice wins over the redesign's default.
     SGModRow *like = SGBlockSwitchRow(SGL(@"settings.nowplayingbar.hide_like.title", @"Like button"), nil,
@@ -93,7 +102,9 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
         artists,
         SGSwitchRow(SGL(@"settings.nowplayingbar.motion.title", @"Animate song changes"), nil, SGRKeyBarTrackDepth),
         next,
+        compact,
         shape,
+        moving,
         tint, color,
         device,
         progress,

@@ -7,6 +7,8 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Player/PlayerLyricLine.h"
+#import "Redesigned/Lyrics/SGRKaraokeInternal.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Shared/Fonts/Fonts.h"
 #import "Shared/Lyrics/Lyrics.h"
@@ -103,15 +105,35 @@ BOOL SGTitleHarnessMissingLines, SGTitleHarnessLoading, SGTitleHarnessLyricsClos
 BOOL SGRPlayerLyricsAvailable(void) { return !SGTitleHarnessMissingLines && !SGTitleHarnessLoading; }
 BOOL SGRPlayerLyricsNone(void) { return SGTitleHarnessMissingLines; }
 NSString *SGKaraokePlayingTrack(void) { return SGURIString(state.track.URI); }
-NSArray *SGKaraokeLinesForTrack(NSString *trackID) { return trackID && SGRPlayerLyricsAvailable() ? @[(id)@"Verse"] : nil; }
+NSArray *SGKaraokeLinesForTrack(NSString *trackID) {
+    if (!trackID || !SGRPlayerLyricsAvailable()) return nil;
+    return SGRPlayerLyricLineOn() ? SGKaraokeEstimatedLines(@[@30000, @34000], @[@"Verse", @"Next"]) : SGKaraokeStaticLines(@[@"Verse"]);
+}
 NSNotificationName const SGKaraokeLinesKeptNotification = @"harness.kept";
+NSNotificationName const SGLyricsOffsetsDidChangeNotification = @"harness.lyricsOffsets";
+NSNotificationName const SGLyricsWordTimingDidChangeNotification = @"harness.wordTiming";
+NSNotificationName const SGRQueueSheetPlacedNotification = @"harness.queuePlaced";
+NSInteger SGLyricsTrackOffsetMs(NSString *track) { return 0; }
+NSInteger SGLyricsRouteOffsetMs(void) { return 0; }
+void SGRSeekTapForget(void) {}
+BOOL SGRPlayerLyricLineOn(void) { return [NSUserDefaults.standardUserDefaults boolForKey:SGRKeyPlayerLyricLine]; }
+BOOL SGRPlayerLyricLineWanted(void) { return SGRPlayerLyricLineOn() && SGRPlayerLyricsAvailable(); }
+BOOL SGRPlayerLineSmall(void) { return NO; }
+BOOL SGRPlayerSkinShowing(void) { return NO; }
+BOOL SGRKaraokeReadsRightToLeft(NSString *text) { return NO; }
+void SGRedesignForceFlags(NSString *owner, NSDictionary<NSString *, id> *flags) {}
+@implementation SGRKaraokeBreakView
+- (instancetype)initWithFont:(UIFont *)font { return [super initWithFrame:CGRectZero]; }
+- (void)setInk:(UIColor *)ink {}
+- (void)playFrom:(NSInteger)start to:(NSInteger)end {}
+- (void)showTime:(double)ms running:(BOOL)running at:(CFTimeInterval)shown {}
+@end
 NSInteger SGKaraokeDelayMs(void) { return 0; }
-NSInteger SGKaraokeLeadLine(NSArray *lines, NSInteger ms) { return 0; }
-NSInteger SGKaraokeMsToChange(NSArray *lines, NSInteger position, NSInteger wordsOf) { return -1; }
-NSString *SGKaraokeLineText(SGKaraokeLine *line) { return @""; }
-SGKaraokeTiming SGKaraokeLinesTiming(NSArray *lines) { return SGKaraokeTimingNone; }
 void SGRObservePlayerTransition(id owner, void (^changed)(id)) {}
-void SGRPlayerToggleLyrics(void) {}
+void SGRPlayerToggleLyrics(void) {
+    SGTitleHarnessLyricsClosed = !SGTitleHarnessLyricsClosed;
+    SGRPlayerLandscapeLinesChanged();
+}
 UIMenu *SGRPlayerLyricsHoldMenu(UIView *glyph) { return nil; }
 UIView *SGRPlayerVolumeRowInked(UIColor *ink, UIColor *empty) { return [UIView new]; }
 // The lyrics turned sideways: with them closed the screen is the player's, laid out without lines.
@@ -158,7 +180,7 @@ UIButton *SGRPlayerMenuIn(UIView *host, dispatch_block_t turnBack) {
 }
 SGRGlyphButton *SGRPlayerLyricsGlyphIn(UIView *host) {
     SGRGlyphButton *glyph = [SGRGlyphButton buttonWithSymbol:@"quote.bubble" pointSize:20 title:@"Lyrics"];
-    glyph.onTap = ^{ SGTitleHarnessLyricsClosed = !SGTitleHarnessLyricsClosed; SGRPlayerLandscapeLinesChanged(); };
+    glyph.onTap = ^{ SGRPlayerToggleLyrics(); };
     [host addSubview:glyph];
     return glyph;
 }
@@ -168,6 +190,7 @@ void SGRPlayerShowRoute(SGRGlyphView *glyph) {}
 NSString *SGRPlayerRouteName(void) { return nil; }
 UIColor *SGRPlayerLitColor(void) { return UIColor.systemGreenColor; }
 CGFloat SGRPlayerCoverScale(void) { return 1; }
+CGFloat SGRPlayerCoverRadius(void) { return SGRRadiusArtwork; }
 SGRSavedMark SGRSavedMarkChosen(void) { return SGInt(SGRKeySavedMark, SGRSavedMarkSpotify); }
 SGSingState SGSingCurrentState(void) { return 0; }
 void SGPlayFeedback(SGFeedback feedback) {}
@@ -230,7 +253,9 @@ UIView *SGRPlayerBackdropPreview(void) {
 }
 void SGRPlayerBackdropLaidOut(SGRArtworkField *field) { HARNESS_FAIL(@"landscape replaced portrait backdrop"); }
 
+NSNotificationName const SGRFieldColorDidChangeNotification = @"harness.fieldColor";
 @implementation SGRArtworkField
+- (UIColor *)fieldColor { return UIColor.blackColor; }
 - (void)clearArtwork { self.layer.contents = nil; }
 - (void)setArtwork:(UIImage *)image identity:(NSString *)identity animated:(BOOL)animated { if (image) self.layer.contents = (__bridge id)image.CGImage; }
 - (void)setProvisionalColor:(UIColor *)color {}

@@ -4,8 +4,6 @@
 #import "SGRTokens.h"
 #import <objc/runtime.h>
 
-// No phone is this wide upright (440pt at most), and none is narrower on its side (667pt at least).
-static const CGFloat kSidewaysWidth = 500;
 // The cover, level with the back button, and what is left under it before the first song: with 20pt, a playlist's bar
 // began to show its title before the page was scrolled (from a header of 247pt down, 9.2.10, 2026-12-22).
 static const CGFloat kCover = 200, kCoverBelow = 24, kCoverGap = 28;

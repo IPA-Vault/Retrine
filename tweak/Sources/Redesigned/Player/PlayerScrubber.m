@@ -3,12 +3,13 @@
 // plays for it.
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/Haptics/Haptics.h"
+#import "PlayerChorus.h"
 #import "PlayerLandscape.h"
 #import "Settings/SGPageStyle.h"
 #import "Core/SGCore.h"
 
 static const CGFloat kTrackRest = 7, kTrackHeld = 12, kStretch = 5;
-static const CGFloat kTrackMiddle = 14, kTimesTop = 25;   // from the control's top
+static const CGFloat kTrackMiddle = 14, kTimesTop = 30;   // from the control's top
 // Where the player says it is this far from where the finger let go, it has not caught up yet, for so long at most.
 static const double kCaughtUp = 1.5;
 static const CFTimeInterval kCatchUp = 1.5;
@@ -23,6 +24,7 @@ NSString *SGRPlayerTimeText(double seconds) {
 
 @implementation SGRPlayerScrubber {
     UIView *_track, *_fill;
+    SGRChorusMarks *_marks;
     UILabel *_played, *_left;
     double _seconds, _duration;
     double _grabbedAt;        // the position as the finger landed
@@ -40,10 +42,14 @@ NSString *SGRPlayerTimeText(double seconds) {
     _track.layer.cornerCurve = kCACornerCurveContinuous;
     _fill = [UIView new];
     _fill.backgroundColor = UIColor.whiteColor;
+    _marks = [SGRChorusMarks layer];
+    [_track.layer addSublayer:_marks];
     [_track addSubview:_fill];
     [self addSubview:_track];
     _played = [UILabel new];
     _left = [UILabel new];
+    // Playback runs left to right even when the interface is mirrored.
+    _played.textAlignment = NSTextAlignmentLeft;
     _left.textAlignment = NSTextAlignmentRight;
     [self addSubview:_played];
     [self addSubview:_left];
@@ -72,6 +78,7 @@ NSString *SGRPlayerTimeText(double seconds) {
     CGFloat width = self.bounds.size.width, height = _held ? kTrackHeld : kTrackRest, out = _held ? kStretch : 0;
     _track.frame = CGRectMake(-out, kTrackMiddle - height / 2, width + 2 * out, height);
     _track.layer.cornerRadius = height / 2;
+    [_marks placeOn:_track.bounds];
     CGFloat line = ceil(_played.font.lineHeight);
     _played.frame = CGRectMake(0, kTimesTop, width / 2, line);
     _left.frame = CGRectMake(width / 2, kTimesTop, width / 2, line);
@@ -146,6 +153,7 @@ NSString *SGRPlayerTimeText(double seconds) {
 }
 
 - (void)seekTo:(double)seconds {
+    if (_duration <= 0) return;
     _seconds = _seekedTo = MIN(MAX(0, seconds), _duration);
     _seekedAt = CACurrentMediaTime();
     [self showSeconds];

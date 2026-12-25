@@ -382,6 +382,8 @@
 "player.automix.mixing" = "Сведение";
 "player.automix.mixing.accessibility" = "Сведение со следующим треком";
 
+"player.chorus.next" = "Следующий припев";
+"player.chorus.title" = "Припев";
 "player.grabber.close" = "Закрыть плеер";
 "player.video.add" = "Добавить видео";
 "player.video.confirm" = "Удалить этот клип?";
@@ -2700,10 +2702,14 @@
 "settings.mod.version.title" = "Версия";
 "settings.mod.whats_new.title" = "Что нового";
 
+"settings.nowplayingbar.animated_cover.subtitle" = "Воспроизводится один раз для альбома. Отправляет имена исполнителей и названия альбомов в Apple Music и может использовать сотовые данные. Локальная анимация имеет приоритет.";
+"settings.nowplayingbar.animated_cover.title" = "Анимированная обложка мини-плеера";
 "settings.nowplayingbar.artists.all" = "Все";
 "settings.nowplayingbar.artists.main" = "Основной исполнитель";
 "settings.nowplayingbar.artists.none" = "Нет";
 "settings.nowplayingbar.artists.title" = "Исполнители";
+"settings.nowplayingbar.compact.subtitle" = "Более тонкая панель с меньшей обложкой";
+"settings.nowplayingbar.compact.title" = "Компактный мини-плеер";
 "settings.nowplayingbar.artwork_shape.circle" = "Круг";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Скруглённый квадрат";
 "settings.nowplayingbar.artwork_shape.title" = "Форма обложки";
@@ -3623,7 +3629,14 @@
 "settings.player.background.black" = "Чисто чёрный";
 "settings.player.background.colors" = "Цвета";
 "settings.player.background.fluid" = "Живой";
-"settings.player.background.sheet" = "Фон и визуализатор";
+"settings.player.chorus.subtitle" = "Отмечает каждый припев на шкале прогресса и переходит к следующему, когда в тексте указан припев.";
+"settings.player.chorus.title" = "Показывать припевы";
+"settings.player.cover.rounded" = "Скруглённая";
+"settings.player.cover.shape" = "Форма обложки";
+"settings.player.cover.size" = "Размер обложки";
+"settings.player.cover.square" = "Квадратная";
+"settings.player.cover.styled" = "У этого стиля собственные фон и обложка";
+"settings.player.customize" = "Настроить плеер";
 "settings.player.background.still" = "Статичный";
 "settings.player.background.visualizer" = "Визуализатор";
 "settings.player.behind.artwork" = "Обложка";
@@ -3742,6 +3755,7 @@
 "settings.player.lyric_line.size_17" = "17 пт";
 "settings.player.lyric_line.size_19" = "19 пт";
 "settings.player.lyric_line.subtitle" = "Текущая строка под обложкой. Нажмите, чтобы открыть текст песни.";
+"settings.player.lyric_line.progress" = "Показывать текст над шкалой прогресса";
 "settings.player.lyric_line.title" = "Строка текста";
 "settings.player.lyrics.thumb_a11y" = "Показать плеер";
 "settings.player.lyrics_line.choice.original" = "Оригинал";

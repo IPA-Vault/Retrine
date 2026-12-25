@@ -18,6 +18,7 @@ fi
 mkdir -p "$OUT/gen" "$OUT/PlayerHarness.app"
 
 for f in Redesigned/Player/PlayerLyrics.x Redesigned/Player/PlayerLyricLine.x Redesigned/Player/PlayerArtwork.x Redesigned/Player/PlayerCoverSlot.x Redesigned/Player/PlayerMorph.x Redesigned/Player/PlayerFooter.x \
+         Redesigned/Theme/PlayerSkin.x \
          Redesigned/Player/PlayerScroll.x Redesigned/Player/PlayerField.x Redesigned/Player/PlayerMotion.x Redesigned/Player/PlayerLandscape.x Redesigned/Player/PlayerControls.x Redesigned/Player/PlayerHeader.x Redesigned/Player/PlayerCoverAccent.x Redesigned/Player/DJPlayer.x Redesigned/Player/PlayerMix.x Redesigned/Kit/SGRBridges.x \
          Redesigned/Kit/SGRAmoled.x Redesigned/NowPlayingBar/BarTransition.x Redesigned/NowPlaying/MoreSheetsGlass.x Shared/Player/AudioQuality.x Shared/Player/VideoSwitch.x Shared/AnimatedArtwork/SGListCoverHook.x Shared/AutoMix/SGTransitionCommands.x; do
     name=$(basename "$f" .x)
@@ -102,7 +103,7 @@ PY
 }
 # The chip-record and owner scenarios inspect the driver's floating-unit snapshots.
 compile -target $(uname -m)-apple-ios17.0-simulator -fobjc-arc -g -O0 -DSG_DRIVER="${SG_DRIVER:-1}" -DSGR_FLUID_FRAME_PROBE -DSG_MEDIA_CLOCK=SGHarnessMediaTime \
-    -I"$SRC" -I"$SRC/Redesigned/Player" -I"$SRC/Redesigned/Kit" -I"$SRC/Shared/Player" -I"$SRC/Shared/AutoMix" -I"$OUT/gen" -I"$(dirname "$0")" -isysroot "$SDK" \
+    -I"$SRC" -I"$SRC/Redesigned/Player" -I"$SRC/Redesigned/Theme" -I"$SRC/Redesigned/Kit" -I"$SRC/Shared/Player" -I"$SRC/Shared/AutoMix" -I"$OUT/gen" -I"$(dirname "$0")" -isysroot "$SDK" \
     -include "$SRC/Core/SGLocalize.h" -DSG_FIXTURE_REAL_OVERLAY -I"$SRC/Shared/AnimatedArtwork" -I"$SRC/Redesigned/NowPlayingBar" -framework ImageIO \
     -Wno-deprecated-declarations \
     "${PLAYER_MAIN:-$(dirname "$0")/main.m}" "$(dirname "$0")/preview-tap-check.m" "$(dirname "$0")/../scene.m" "$(dirname "$0")/stubs.m" "$(dirname "$0")/../tabbar/touch.m" \
@@ -123,6 +124,10 @@ compile -target $(uname -m)-apple-ios17.0-simulator -fobjc-arc -g -O0 -DSG_DRIVE
     "$SRC"/Redesigned/Player/PlayerLandscapeCover.m "$SRC"/Redesigned/Player/PlayerScrubber.m \
     "$SRC"/Shared/Player/SGPlayingArtwork.m \
     "$SRC"/Redesigned/Player/PlayerTrackMotion.m \
+    "$SRC"/Redesigned/Player/PlayerChorus.m "$SRC"/Redesigned/Theme/SkinPictures.m \
+    "$SRC"/Redesigned/Theme/SkinView.m "$SRC"/Redesigned/Theme/SkinControls.m "$SRC"/Redesigned/Theme/SkinTextures.m \
+    "$SRC"/Redesigned/Theme/SkinPrint.m "$SRC"/Redesigned/Theme/SkinRecord.m "$SRC"/Redesigned/Theme/SkinHandheld.m "$SRC"/Redesigned/Theme/SkinWater.m \
+    "$SRC"/Redesigned/Player/SGRLyricLine.m "$SRC"/Redesigned/Player/LyricLineTiming.m \
     "$SRC"/Redesigned/Kit/SGRRollingDigits.m "$SRC"/Redesigned/Kit/SGRRefinements.m \
     "$SRC"/Redesigned/Kit/SGROrientation.m \
     "$SRC"/Redesigned/Kit/SGRTokens.m "$SRC"/Redesigned/Kit/SGRPalette.m "$SRC"/Redesigned/Kit/SGRField.m "$SRC"/Redesigned/Kit/SGRFlow.m "$SRC"/Redesigned/Kit/SGRFluid.m "$SRC"/Redesigned/Kit/SGRFluidGPU.m "$SRC"/Shared/AnimatedArtwork/SGMotionCatalog.m "$SRC"/Shared/AnimatedArtwork/SGMotionStore.m \

@@ -126,7 +126,7 @@ static BOOL singleNativeCover(UIView *view, UIImageView **host) {
 
 - (void)placePreview {
     _clip.frame = _artwork.frame;
-    _clip.layer.cornerRadius = _artwork.layer.cornerRadius;
+    _clip.layer.cornerRadius = SGRBarDisplayedRadius(_artwork);
     _clip.layer.cornerCurve = _artwork.layer.cornerCurve;
     if (_handoffDeadline) {
         _outgoing.frame = _clip.bounds;
@@ -164,7 +164,7 @@ static BOOL singleNativeCover(UIView *view, UIImageView **host) {
     UIImageView *leaving = [[UIImageView alloc] initWithImage:picture ?: [self ownedPicture:old]];
     leaving.contentMode = UIViewContentModeScaleAspectFill;
     leaving.clipsToBounds = YES;
-    leaving.layer.cornerRadius = _artwork.layer.cornerRadius;
+    leaving.layer.cornerRadius = SGRBarDisplayedRadius(_artwork);
     leaving.layer.cornerCurve = _artwork.layer.cornerCurve;
     UIView *oldText = SGRBarPreviewText(old, _pager, _pager.contentOffset.x);
     UIView *newText = SGRBarPreviewText(track, _pager, _pager.contentOffset.x);
@@ -509,6 +509,7 @@ static void drawPair(UIView *clip, UIView *outgoing, UIView *incoming, CGFloat p
     if (pan.state == UIGestureRecognizerStateBegan) {
         CGPoint velocity = [pan velocityInView:pager];
         if (fabs(velocity.x) <= fabs(velocity.y) || pager.bounds.size.width <= 0) return;
+        SGRBarMotionStop();
         SPTPlayerState *state = SGPlayerState();
         if (_handoffDeadline) [self refreshArtwork];
         if (_clip) {

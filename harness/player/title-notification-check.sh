@@ -23,6 +23,9 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -DSG_CLOVER=1 -g
     "$OUT/PlayerLandscape.m" "$SRC/Redesigned/Player/PlayerCoverCD.m" "$OUT/PlayerTitle.m" "$HERE/title-notification-check.m" "$HERE/title-notification-stubs.m" \
     "$HERE/../shared/settings-bars.m" \
     "$SRC/Redesigned/Player/PlayerLandscapeCover.m" "$SRC/Redesigned/Player/PlayerScrubber.m" \
+    "$SRC/Redesigned/Player/PlayerChorus.m" \
+    "$SRC/Redesigned/Player/SGRLyricLine.m" "$SRC/Redesigned/Player/LyricLineTiming.m" \
+    "$SRC/Shared/Lyrics/KaraokeTiming.m" "$SRC/Shared/AdBlock/Protobuf.m" \
     "$HERE/skin-check.m" "$SRC/Redesigned/Theme/SkinView.m" "$SRC/Redesigned/Theme/SkinControls.m" \
     "$SRC/Redesigned/Theme/SkinTextures.m" "$SRC/Redesigned/Theme/SkinPrint.m" "$SRC/Redesigned/Theme/SkinRecord.m" \
     "$SRC/Redesigned/Theme/SkinHandheld.m" "$SRC/Redesigned/Theme/SkinWater.m" \
@@ -52,5 +55,5 @@ codesign -f -s - "$APP" >/dev/null 2>&1
 sh "$HERE/../launch-catalyst.sh" "$APP" 'landscape title notifications: \([1-9][0-9]*\)/\1 passed'
 sh "$HERE/../launch-catalyst.sh" "$APP" 'PASS iPhone balanced orientation and foreground reconciliation' --env LANDSCAPE_DEVICE=phone
 sh "$HERE/../launch-catalyst.sh" "$APP" 'PASS app and player share orientation and restore the page' --env LANDSCAPE_DEVICE=both
-sh "$HERE/../launch-catalyst.sh" "$APP" 'PASS iPad does not acquire or present' --env LANDSCAPE_DEVICE=pad
+sh "$HERE/../launch-catalyst.sh" "$APP" 'PASS iPad split lyrics without acquiring rotation' --env LANDSCAPE_DEVICE=pad
 sh "$HERE/../launch-catalyst.sh" "$APP" 'PASS style scrubbing and cover ownership' --env CHECK_SKINS=1

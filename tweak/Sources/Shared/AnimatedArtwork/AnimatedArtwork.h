@@ -104,6 +104,8 @@ SGMotionTicket *SGMotionRequestFile(NSURL *remote, void (^done)(NSURL *file));
 SGMotionTicket *SGMotionPeekFile(NSURL *remote, void (^done)(NSURL *file));
 NSURL *SGMotionHandoffAddress(NSURL *file);
 SGMotionTicket *SGMotionRequestAlbumCover(NSString *artist, NSString *album, CGFloat pixels, void (^done)(NSURL *file));
+// Smallest square stream. A temporary failure is not a definitive absence. Main queue.
+SGMotionTicket *SGMotionSmallCover(NSString *artist, NSString *album, void (^done)(NSURL *file, BOOL answered));
 SGMotionTicket *SGMotionRequestClip(NSString *uri, NSURL *canvas, NSString *artist, NSString *album, CGFloat pixels,
                                    void (^done)(NSURL *file, NSString *source));
 // When the artist credit is a song's, pass that song's full title as evidence.

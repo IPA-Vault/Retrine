@@ -68,6 +68,7 @@ CGRect SGRPlayerCoverCDFrameIn(UIView *host, CFTimeInterval *phase) {
 }
 static CGFloat sg_coverScale = 1;
 CGFloat SGRPlayerCoverScale(void) { return sg_coverScale; }
+CGFloat SGRPlayerCoverRadius(void) { return 12; }
 BOOL SGRPlayerMotionShowing(void) { return NO; }
 BOOL SGRPlayerSkinShowing(void) { return NO; }
 BOOL SGRPlayerCoverHidden(void) { return sg_stage; }

@@ -14,7 +14,7 @@
 //                             what the effects are doing under its name, as Mod Settings' row reads it
 //     Share Song Card         a song's cover, title and artist as a picture, through the share sheet (ShareCards.h)
 //     Search Lyrics           LRCLIB searched by hand for the song, its pick pinned to it (Redesigned/Lyrics/LyricsTools.h)
-//     Background              the background and visualizer controls, without leaving the player
+//     Customize Player        live player styles, backgrounds, cover and lyrics presets
 //     Lyrics Source           a song's lyrics from another source than the one the order chose (issue #67), in a
 //                             popover from the ⋯ that asks every source and lists each as it answers
 //
@@ -144,7 +144,9 @@ static NSString *timingText(NSArray<SGKaraokeLine *> *lines) {
 // The Lyrics Source panel, a popover from the ⋯ like Speed, Pitch & Reverb's: a menu's submenu ran its rows
 // under its own title when scrolled, and could not take a source that answered after it opened. Here the title
 // scrolls with the rows, and each answer fills its row in while the panel is open.
-@interface SGRLyricsSourcePanel : UITableViewController
+static NSString *lyricsMenuTrack(void);
+
+@interface SGRLyricsSourcePanel : UITableViewController <SGPlayerStateObserver>
 @property (nonatomic, copy) NSString *track;
 @end
 
@@ -171,6 +173,19 @@ static const CGFloat kSourcePanelWidth = 300, kSourcePanelMaxHeight = 440;
     [header addSubview:title];
     self.tableView.tableHeaderView = header;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(offersChanged:) name:SGLyricsOffersDidChangeNotification object:nil];
+    SGAddPlayerStateObserver(self);
+    SGLyricsAskOffers(_track);
+    [self rebuild];
+}
+
+- (void)playerStateDidChange:(SPTPlayerState *)state {
+    NSString *track = lyricsMenuTrack();
+    if (!track) {
+        [self dismissViewControllerAnimated:YES completion:nil];
+        return;
+    }
+    if ([_track isEqual:track]) return;
+    self.track = track;
     SGLyricsAskOffers(_track);
     [self rebuild];
 }
@@ -337,7 +352,7 @@ static NSArray<UIMenuElement *> *playerItems(__weak UIButton *button) {
         [items addObject:SGRLyricsStyleMenu(SGL(@"settings.lyricsstyle.menu", @"Lyrics Style"))];
     __weak UIView *row = button.superview;
     dispatch_block_t present = SGRPlayerBackgroundPresentation(button, ^BOOL(UIView *source) { return row && source.superview == row; });
-    UIAction *background = [UIAction actionWithTitle:SGL(@"settings.player.background.a11y", @"Background") image:symbol(@"photo")
+    UIAction *background = [UIAction actionWithTitle:SGL(@"settings.player.customize", @"Customize Player") image:symbol(@"paintbrush")
         identifier:@"background" handler:^(UIAction *action) { present(); }];
     SGRPlayerBackgroundKind kind = SGRPlayerBackground();
     NSString *name = SGRPlayerPrimaryBackgroundNames()[kind];

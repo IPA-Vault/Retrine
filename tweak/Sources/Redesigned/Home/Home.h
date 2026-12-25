@@ -115,6 +115,7 @@ void SGRHomeUnstyleTile(UIView *button);
 extern CGFloat SGRHomeTileRadius;
 extern CGFloat SGRHomeCardRadius;
 UIImageView *SGRHomeLargeCardCover(UIView *card);
+void SGRHomeNoteMovingCard(UIView *card, BOOL entered);
 
 // The surface color a cover gives a tile or a card (Kit/SGRPalette.h, +tintForImage:), kept by the image while it
 // lives: from the cache at once, else worked out off the main thread. nil when the image has no bitmap to read.

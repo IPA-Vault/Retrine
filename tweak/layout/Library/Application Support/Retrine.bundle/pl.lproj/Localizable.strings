@@ -271,6 +271,8 @@
 "player.automix.crossfading.accessibility" = "Płynne przejście do następnego utworu";
 "player.automix.mixing" = "Miksowanie";
 "player.automix.mixing.accessibility" = "Miksowanie do następnego utworu";
+"player.chorus.next" = "Następny refren";
+"player.chorus.title" = "Refren";
 "player.grabber.close" = "Zamknij odtwarzacz";
 "player.menu.add.save" = "Zapisz w Bibliotece";
 "player.menu.add.saved" = "Zmień miejsce zapisu";
@@ -2583,10 +2585,14 @@
 "settings.mod.updates.title" = "Aktualizacje";
 "settings.mod.version.title" = "Wersja";
 "settings.mod.whats_new.title" = "Co nowego";
+"settings.nowplayingbar.animated_cover.subtitle" = "Odtwarzana raz na album. Wysyła nazwy wykonawcy i albumu do Apple Music i może używać danych komórkowych. Animacja lokalna ma pierwszeństwo.";
+"settings.nowplayingbar.animated_cover.title" = "Animowana okładka miniodtwarzacza";
 "settings.nowplayingbar.artists.all" = "Wszyscy";
 "settings.nowplayingbar.artists.main" = "Główny wykonawca";
 "settings.nowplayingbar.artists.none" = "Brak";
 "settings.nowplayingbar.artists.title" = "Wykonawcy";
+"settings.nowplayingbar.compact.subtitle" = "Smuklejszy pasek z mniejszą okładką";
+"settings.nowplayingbar.compact.title" = "Kompaktowy miniodtwarzacz";
 "settings.nowplayingbar.artwork_shape.circle" = "Koło";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Zaokrąglony kwadrat";
 "settings.nowplayingbar.artwork_shape.title" = "Kształt okładki";
@@ -3491,7 +3497,14 @@
 "settings.player.background.black" = "Czysta czerń";
 "settings.player.background.colors" = "Kolory";
 "settings.player.background.fluid" = "Płynnie";
-"settings.player.background.sheet" = "Tło i wizualizator";
+"settings.player.chorus.subtitle" = "Oznacza każdy refren na pasku postępu i przeskakuje do następnego, gdy tekst go nazwie.";
+"settings.player.chorus.title" = "Pokaż refreny";
+"settings.player.cover.rounded" = "Zaokrąglona";
+"settings.player.cover.shape" = "Kształt okładki";
+"settings.player.cover.size" = "Rozmiar okładki";
+"settings.player.cover.square" = "Kwadratowa";
+"settings.player.cover.styled" = "Ten styl ma własne tło i okładkę";
+"settings.player.customize" = "Dostosuj odtwarzacz";
 "settings.player.background.still" = "Bez ruchu";
 "settings.player.background.visualizer" = "Wizualizer";
 "settings.player.behind.artwork" = "Okładka";
@@ -3618,6 +3631,7 @@
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
 "settings.player.lyric_line.subtitle" = "Śpiewany wers pod okładką. Dotknij go, aby otworzyć tekst.";
+"settings.player.lyric_line.progress" = "Pokaż tekst nad paskiem postępu";
 "settings.player.lyric_line.title" = "Wers tekstu";
 "settings.player.lyrics.thumb_a11y" = "Pokaż odtwarzacz";
 "settings.player.lyrics_line.choice.original" = "Oryginał";

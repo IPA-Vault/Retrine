@@ -70,6 +70,13 @@ static const CGFloat kFadeFrom = 0.55;
 
 - (void)layoutSubviews {
     [super layoutSubviews];
+    CGFloat radius = self.framed ? SGRPlayerCoverRadius() : 0;
+    _still.layer.cornerRadius = _clip.layer.cornerRadius = radius;
+    _still.layer.cornerCurve = _clip.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.shadowOpacity = self.framed ? 0.3 : 0;
+    self.layer.shadowRadius = radius;
+    self.layer.shadowOffset = CGSizeMake(0, radius / 2);
+    self.layer.shadowPath = self.framed ? [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:radius].CGPath : nil;
     _still.frame = self.bounds;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -135,6 +142,7 @@ static const CGFloat kFadeFrom = 0.55;
     _player.preventsDisplaySleepDuringVideoPlayback = NO;
     _looper = [AVPlayerLooper playerLooperWithPlayer:_player templateItem:[AVPlayerItem playerItemWithURL:file]];
     _clip = [UIView new];
+    _clip.clipsToBounds = YES;
     AVPlayerLayer *layer = [AVPlayerLayer playerLayerWithPlayer:_player];
     layer.videoGravity = AVLayerVideoGravityResizeAspectFill;
     layer.masksToBounds = YES;

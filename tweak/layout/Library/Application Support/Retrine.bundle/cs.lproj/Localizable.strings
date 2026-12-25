@@ -376,6 +376,8 @@
 "player.automix.mixing" = "Mixuje se";
 "player.automix.mixing.accessibility" = "Mixuje se do další skladby";
 
+"player.chorus.next" = "Další refrén";
+"player.chorus.title" = "Refrén";
 "player.grabber.close" = "Zavřít přehrávač";
 
 "player.landscape.exit" = "Ukončit celoobrazovkový režim";
@@ -2707,10 +2709,14 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.mod.version.title" = "Verze";
 "settings.mod.whats_new.title" = "Co je nového";
 
+"settings.nowplayingbar.animated_cover.subtitle" = "Přehraje se jednou za album. Odesílá jména interpretů a alb do Apple Music a může využívat mobilní data. Lokální animace má přednost.";
+"settings.nowplayingbar.animated_cover.title" = "Animovaný obal minipřehrávače";
 "settings.nowplayingbar.artists.all" = "Všichni";
 "settings.nowplayingbar.artists.main" = "Hlavní interpret";
 "settings.nowplayingbar.artists.none" = "Žádní";
 "settings.nowplayingbar.artists.title" = "Interpreti";
+"settings.nowplayingbar.compact.subtitle" = "Tenčí lišta s menším obalem";
+"settings.nowplayingbar.compact.title" = "Kompaktní minipřehrávač";
 "settings.nowplayingbar.artwork_shape.circle" = "Kruh";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Zaoblený čtverec";
 "settings.nowplayingbar.artwork_shape.title" = "Tvar obalu";
@@ -3622,7 +3628,14 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.background.black" = "Čistě černé";
 "settings.player.background.colors" = "Barevné";
 "settings.player.background.fluid" = "Tekuté";
-"settings.player.background.sheet" = "Pozadí a vizualizér";
+"settings.player.chorus.subtitle" = "Označí každý refrén na ukazateli průběhu a přeskočí na další, když text refrén pojmenuje.";
+"settings.player.chorus.title" = "Zobrazit refrény";
+"settings.player.cover.rounded" = "Zaoblený";
+"settings.player.cover.shape" = "Tvar obalu";
+"settings.player.cover.size" = "Velikost obalu";
+"settings.player.cover.square" = "Čtvercový";
+"settings.player.cover.styled" = "Tento styl má vlastní pozadí a obal";
+"settings.player.customize" = "Přizpůsobit přehrávač";
 "settings.player.background.still" = "Statické";
 "settings.player.background.visualizer" = "Vizualizér";
 "settings.player.behind.artwork" = "Obal";
@@ -3741,6 +3754,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.lyric_line.size_17" = "17 b.";
 "settings.player.lyric_line.size_19" = "19 b.";
 "settings.player.lyric_line.subtitle" = "Právě zpívaný řádek pod obalem. Klepnutím otevřeš text.";
+"settings.player.lyric_line.progress" = "Zobrazit text nad ukazatelem průběhu";
 "settings.player.lyric_line.title" = "Řádek textu";
 "settings.player.lyrics.thumb_a11y" = "Zobrazit přehrávač";
 "settings.player.lyrics_line.choice.original" = "Originál";

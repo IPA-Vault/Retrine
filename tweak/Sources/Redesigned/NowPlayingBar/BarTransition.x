@@ -49,6 +49,7 @@ UIView *SGRCopyBarGlass(UIView *pane) {
     BOOL platter = ![pane isKindOfClass:UIVisualEffectView.class];
     UIVisualEffect *effect = platter ? SGRGlassEffect() : ((UIVisualEffectView *)pane).effect;
     UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:effect];
+    if (!platter) glass.contentView.backgroundColor = ((UIVisualEffectView *)pane).contentView.backgroundColor;
     glass.userInteractionEnabled = NO;
     // The effect does not carry the appearance the pane was drawn in, dark for both bars, and the stand-in
     // would give the copy the system's.
@@ -306,7 +307,7 @@ void SGRSyncCompactStandIns(id transition, BOOL morph, BOOL inlineGlass) {
     if (SGWGMethodMatches(class_getInstanceMethod(compact, @selector(animateTransition:)), "v", @[@"@"])) {
         %init(SGRCompactBarSnapshots);
     }
-    if (SGBelowiOS26() && SGWGMethodMatches(class_getInstanceMethod(compact,@selector(startInteractiveTransition:)), "v", @[@"@"])) {
+    if (SGWGMethodMatches(class_getInstanceMethod(compact,@selector(startInteractiveTransition:)), "v", @[@"@"])) {
         %init(SGRInteractiveBarSnapshots);
     }
     SGRequireClasses(@[

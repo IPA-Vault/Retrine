@@ -57,3 +57,7 @@ void CoverFixtureBarLayout(UIView *card, BOOL regular) {
     sg_cardGlass = (id)card;
     restyleCardContent(card);
 }
+void CoverFixtureMini(UIView *card) {
+    sg_card = card;
+    CoverFixtureBarLayout(card, NO);
+}

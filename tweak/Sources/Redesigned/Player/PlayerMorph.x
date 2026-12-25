@@ -681,7 +681,7 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
                 self->_cover.center = CGPointMake(lerp(CGRectGetMidX(from), CGRectGetMidX(to), t),
                                                   lerp(CGRectGetMidY(from), CGRectGetMidY(to), t));
                 self->_cover.transform = CGAffineTransformMakeScale(sleeve, sleeve);
-                self->_cover.layer.cornerRadius = lerp(self->_barArtworkRadius, SGRRadiusArtwork * SGRPlayerCoverScale(), t) / sleeve;
+                self->_cover.layer.cornerRadius = lerp(self->_barArtworkRadius, SGRPlayerCoverRadius() * SGRPlayerCoverScale(), t) / sleeve;
                 // The field itself carries full-bleed art. Only fly to a real sleeve.
                 self->_cover.alpha = [self fliesSleeve] ? 1 : 0;
             }
@@ -732,7 +732,7 @@ static CABasicAnimation *openingMatch(CAAnimation *source, NSString *keyPath, id
                                                 [NSValue valueWithCGPoint:CGPointMake(CGRectGetMidX(_barArtwork), CGRectGetMidY(_barArtwork))],
                                                 [NSValue valueWithCGPoint:CGPointMake(CGRectGetMidX(_openingTarget), CGRectGetMidY(_openingTarget))])
                             forKey:@"sgr.morph.position"];
-        [_cover.layer addAnimation:openingMatch(position, @"cornerRadius", @(_barArtworkRadius / kSleeveStartScale), @(SGRRadiusArtwork * SGRPlayerCoverScale()))
+        [_cover.layer addAnimation:openingMatch(position, @"cornerRadius", @(_barArtworkRadius / kSleeveStartScale), @(SGRPlayerCoverRadius() * SGRPlayerCoverScale()))
                             forKey:@"sgr.morph.cornerRadius"];
         if (_disc) {
             [_disc.layer addAnimation:openingMatch(position, @"transform.scale", @(_barArtwork.size.width / _openingDisc.size.width), @1)

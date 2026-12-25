@@ -3,6 +3,7 @@
 #import "../harness-wait.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Player/PlayerLandscape.h"
+#import "Redesigned/Player/PlayerLyricLine.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Kit/SGRRefinements.h"
 #import "Shared/LyricsPiP/LyricsPiPOverlay.h"
@@ -279,6 +280,37 @@ static void checkTransport(SGRLandscapeLyricsController *screen, CGSize size, CG
         HARNESS_CHECK(!CGRectContainsPoint([element convertRect:element.bounds toView:view], empty));
 }
 
+static void checkLyricHit(UIWindowScene *scene) {
+    [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGRKeyPlayerLandscape:@YES, SGRKeyLyricsLandscape:@NO,
+        SGRKeyLandscapeProgress:@YES, SGRKeyPlayerLyricLine:@YES} forName:NSArgumentDomain];
+    post(NSUserDefaultsDidChangeNotification);
+    SGRPlayerShowLandscape(YES);
+    SGRLandscapeLyricsController *screen = (id)landscape(scene).rootViewController;
+    UIView *view = screen.view;
+    view.traitOverrides.displayScale = 2;
+    view.bounds = CGRectMake(0, 0, 844, 390);
+    [screen viewDidAppear:NO];
+    UIView *line = [screen valueForKey:@"_line"];
+    SGRPlayerScrubber *bar = [screen valueForKey:@"_scrubber"];
+    SGRGlyphButton *button = [screen valueForKey:@"_lyricsButton"];
+    for (int pass = 0; pass < 2; pass++) {
+        [view layoutIfNeeded];
+        HARNESS_CHECK([line.accessibilityLabel isEqual:@"Verse"] && !bar.hidden);
+        CGPoint top = [line convertPoint:CGPointMake(16, 1) toView:view];
+        CGPoint bottom = [line convertPoint:CGPointMake(16, CGRectGetHeight(line.bounds) - 1) toView:view];
+        HARNESS_CHECK([view hitTest:top withEvent:nil] == line);
+        UIView *hit = [view hitTest:bottom withEvent:nil];
+        HARNESS_CHECK(hit == line);
+        CGPoint rail = [bar convertPoint:CGPointMake(16, 14) toView:view];
+        HARNESS_CHECK([view hitTest:rail withEvent:nil] == bar);
+        HARNESS_CHECK([hit accessibilityActivate] && SGRPlayerLyricsOpen() && landscapeSeek == -1);
+        button.onTap();
+        HARNESS_CHECK(!SGRPlayerLyricsOpen());
+    }
+    SGRPlayerShowLandscape(NO);
+    puts("PASS landscape lyric and scrubber hits before and after closing lyrics");
+}
+
 static void checkDetails(UIWindowScene *scene) {
     UIApplication *app = UIApplication.sharedApplication;
     SGRPlayerShowLandscape(NO);
@@ -296,6 +328,7 @@ static void checkDetails(UIWindowScene *scene) {
     checkBackground(screen);
     HARNESS_CHECK(!app.idleTimerDisabled);
     SGRPlayerShowLandscape(NO);
+    [UIView performWithoutAnimation:^{ checkLyricHit(scene); }];
     options(YES);
     HARNESS_CHECK(!app.idleTimerDisabled);
     SGRPlayerShowLandscape(YES);
@@ -461,6 +494,38 @@ static void checkReplacement(UIWindow *window, TestPlayer *player) {
                 puts("PASS completed dismissal, player replacement and weak cancellation");
                 puts("PASS iPhone balanced orientation and foreground reconciliation");
                 exit(0);
+            });
+        });
+    });
+}
+
+static void checkPadDismissal(UIWindowScene *scene, TestPlayer *player) {
+    startDismissal(player);
+    SGTitleHarnessLyricsClosed = NO;
+    // The player transition finishes before UIKit resolves the interactive dismissal, with no later layout.
+    post(SGPlayerTransitionEndedNotification);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        HARNESS_CHECK(!landscape(scene));
+        finishDismissal(player, YES);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            HARNESS_CHECK(landscape(scene) && subscriptions == 1);
+            startDismissal(player);
+            SGRPlayerShowLandscape(NO);
+            post(UIApplicationWillResignActiveNotification);
+            finishDismissal(player, YES);
+            dispatch_async(dispatch_get_main_queue(), ^{
+                HARNESS_CHECK(!landscape(scene));
+                post(UIApplicationDidBecomeActiveNotification);
+                HARNESS_CHECK(landscape(scene) && subscriptions == 1);
+                startDismissal(player);
+                SGRPlayerShowLandscape(NO);
+                finishDismissal(player, NO);
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    SGRPlayerLandscapeLinesChanged();
+                    HARNESS_CHECK(!landscape(scene) && subscriptions == 1);
+                    puts("PASS iPad split lyrics without acquiring rotation");
+                    exit(0);
+                });
             });
         });
     });
@@ -680,14 +745,39 @@ void checkLandscapeLifecycle(UIWindowScene *scene) {
         checkTogether(window, player);
         return;
     }
-    settings(YES, NO);
     if (device.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        SGTitleHarnessLyricsClosed = YES;
+        settings(YES, NO);
         SGRPlayerRotateLyrics();
         SGRPlayerShowLandscape(YES);
         HARNESS_CHECK(subscriptions == 1 && !landscape(scene));
-        puts("PASS iPad does not acquire or present");
-        exit(0);
+        window.bounds = CGRectMake(0, 0, 1133, 744);
+        SGTitleHarnessState(@"spotify:track:A", @"Song", @"Artist", NO);
+        SGTitleHarnessLyricsClosed = NO;
+        SGRPlayerLandscapeLinesChanged();
+        UIWindow *wide = landscape(scene);
+        HARNESS_CHECK(wide && subscriptions == 1 && !refuseLandscape);
+        SGRLandscapeLyricsController *screen = (id)wide.rootViewController;
+        screen.view.traitOverrides.displayScale = 2;
+        screen.view.bounds = window.bounds;
+        [screen.view setNeedsLayout];
+        [screen.view layoutIfNeeded];
+        UIView *stage = [screen valueForKey:@"_stage"];
+        UIView *controls = [screen valueForKey:@"_controls"];
+        SGRLandscapeCover *cover = [screen valueForKey:@"_cover"];
+        SGRPlayerScrubber *bar = [screen valueForKey:@"_scrubber"];
+        HARNESS_CHECK(stage.window && stage.alpha && controls.alpha && !bar.hidden && cover.framed);
+        HARNESS_CHECK(CGRectGetMaxX(cover.frame) < CGRectGetMinX(stage.frame));
+        HARNESS_CHECK(CGRectGetMaxY(cover.frame) <= CGRectGetMinY(bar.frame));
+        [screen rest];
+        HARNESS_CHECK(controls.alpha && ![screen valueForKey:@"_rest"]);
+        SGRGlyphButton *button = [screen valueForKey:@"_lyricsButton"];
+        button.onTap();
+        HARNESS_CHECK(!SGRPlayerLyricsOpen() && !landscape(scene) && subscriptions == 1);
+        checkPadDismissal(scene, player);
+        return;
     }
+    settings(YES, NO);
     HARNESS_CHECK(subscriptions == 2 && landscape(scene));
     HARNESS_CHECK(answer(landscape(scene)) == UIInterfaceOrientationMaskLandscape);
     HARNESS_CHECK(answer(window) == UIInterfaceOrientationMaskPortrait);

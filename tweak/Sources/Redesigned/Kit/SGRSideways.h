@@ -19,6 +19,10 @@ BOOL SGRAppTurns(void);   // read once, at launch
 // in the middle of a turn a view and its window do not agree.
 BOOL SGRSideways(UIView *view);
 BOOL SGRSidewaysWidth(CGFloat width);
+static const CGFloat kSidewaysWidth = 500;
+static inline BOOL SGRWideBothWays(CGSize size) {
+    return MIN(size.width, size.height) > kSidewaysWidth;
+}
 // The sides of its safe area sideways, the Dynamic Island's and the one opposite; zero upright.
 UIEdgeInsets SGRSideInsets(UIView *view);
 

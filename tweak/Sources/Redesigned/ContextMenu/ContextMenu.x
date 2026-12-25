@@ -39,6 +39,7 @@
 #import "Shared/ContextMenu/SGRContextMenuRows.h"
 #import "SGRDropdownController.h"
 #import "Redesigned/Kit/SGROrientation.h"
+#import "Redesigned/Player/PlayerLyricLine.h"
 
 extern NSArray<NSString *> *SGRPlayerMenuIdentity(void);
 
@@ -65,6 +66,11 @@ static NSString *const kCreateSheetClass = @"_TtC30PlaylistCreation_SheetPageImp
 // How recent a touch on the Library's + must be for the Create sheet that comes to be its menu's.
 static const NSTimeInterval kCreateTouchWindow = 2;
 static NSString *const kQuickMenu = @"com.retrine.systemmenu.quick";
+static NSString *const kLyricsSwitch = @"retrine.player.lyricsSwitch";
+
+static BOOL isLyricsSwitch(NSString *identifier) {
+    return ([identifier isEqualToString:@"28"] || [identifier isEqualToString:@"29"]) && SGRPlayerLyricLineOn();
+}
 static NSString *const kLeadMenu = @"com.retrine.systemmenu.lead";
 static NSString *const kMoreMenu = @"com.retrine.systemmenu.more";
 static NSString *const kUserMore = @"com.retrine.systemmenu.userMore";
@@ -1025,6 +1031,10 @@ static UIMenuElement *withoutIcon(UIMenuElement *item) {
             image:SGRShowMenuIcons() ? [UIImage systemImageNamed:@"ellipsis.circle"] : nil identifier:kUserMore options:0 children:more]];
         if (!main.count) [main addObjectsFromArray:rows];
     }
+    if (self.items && !unavailable) {
+        UIAction *lyrics = [self lyricsSwitch];
+        if (lyrics) [main addObject:lyrics];
+    }
     if (slots[SGRMenuExitFullScreen]) [main insertObject:slots[SGRMenuExitFullScreen] atIndex:0];
     if (!defaultLayout && slots[SGRMenuStyleDevice]) [main addObject:slots[SGRMenuStyleDevice]];
     return self.items ? [UIMenu menuWithTitle:_songHeader ?: @"" image:nil identifier:SGRPlayerMenuID options:0 children:main]
@@ -1227,6 +1237,7 @@ static NSString *storedKey(NSString *kind) {
             NSString *title = [row isKindOfClass:NSDictionary.class] ? row[@"title"] : nil;
             if (![title isKindOfClass:NSString.class]) continue;
             NSString *identifier = [row[@"identifier"] isKindOfClass:NSString.class] ? row[@"identifier"] : nil;
+            if (self.items && isLyricsSwitch(identifier)) continue;
             if (counts) identifier = menuActionID(self.layoutKey, title, identifier, counts, used);
             NSString *stableKey = counts && [identifier hasPrefix:SGRSpotifyIDPrefix] ? identifier : nil;
             BOOL sharedTitle = [titles countForObject:[title stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]] > 1;
@@ -1373,6 +1384,23 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
         for (SGRSheetRow *row in group) if ([row.quick isEqualToString:quick]) return row;
     }
     return nil;
+}
+
+- (UIAction *)lyricsSwitch {
+    SGRSheetRow *live = [self rowForQuick:kLyricsSwitch];
+    SGRSheetRow *row = !_groups && [self.playerIdentity isEqual:sg_quickPlayer] ? sg_cachedQuick[kLyricsSwitch] : live;
+    if (!row || !SGRPlayerLyricLineOn()) return nil;
+    __weak SGRMenuSession *weakSelf = self;
+    UIAction *action = [UIAction actionWithTitle:SGL(@"settings.player.lyric_line.title", @"Lyrics Line")
+        image:SGRShowMenuIcons() ? [UIImage systemImageNamed:@"captions.bubble"] : nil identifier:kLyricsSwitch handler:^(UIAction *picked) {
+            if (![weakSelf canPickSheetOption] || (picked.attributes & UIMenuElementAttributesDisabled)) return;
+            if (live && ![weakSelf playerRowCurrent:live]) return;
+            weakSelf.pick = ^{ [weakSelf fireQuick:kLyricsSwitch]; };
+        }];
+    BOOL off = live ? [live.identifier isEqualToString:@"28"] : SGRPlayerLyricsSwitchedOff();
+    action.subtitle = off ? SGL(@"common.off", @"Off") : SGL(@"common.on", @"On");
+    if (!row.enabled) action.attributes = UIMenuElementAttributesDisabled;
+    return action;
 }
 
 // Share, Add to playlist and Add to queue as a row of three, those this sheet has: once it has its rows, the
@@ -1544,6 +1572,11 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
         for (SGRSheetRow *row in group) {
             if (!row.path) continue;
             [every addObject:[NSString stringWithFormat:@"%@ (%@)", row.title, row.identifier ?: @"no id"]];
+            if (isLyricsSwitch(row.identifier)) {
+                row.quick = kLyricsSwitch;
+                found[kLyricsSwitch] = row;
+                continue;
+            }
             NSString *title = [row.title.lowercaseString stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
             for (NSArray<NSString *> *item in quickItems()) {
                 if (!([row.identifier isEqualToString:item[3]] || [title isEqualToString:item[2]]) || found[item[2]]) continue;

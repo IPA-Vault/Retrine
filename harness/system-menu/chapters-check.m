@@ -28,6 +28,7 @@
 #import "Shared/ContextMenu/SGRContextMenuRows.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Player/PlayerLyricLine.h"
+#import "../player/progress-line-stub.inc"
 #import "Redesigned/Lyrics/AutoTranslation.h"
 #import "Redesigned/Lyrics/LyricsText.h"
 #import "Redesigned/Album/Album.h"

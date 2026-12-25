@@ -4,6 +4,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/Player/Player.h"
+#import "Redesigned/Player/PlayerChorus.h"
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/SpotifyControls/SGControlActivation.h"
@@ -26,6 +27,7 @@ static const CFTimeInterval kTapTrust = 1;
     NSArray<SGKaraokeLine *> *_words;
     NSInteger _line;
     NSArray<UILabel *> *_placedLines;
+    SGRChorusButton *_chorus;
     UIFont *_lineFont;
     BOOL _moves;
 }
@@ -60,6 +62,9 @@ static UILabel *label(UIView *host) {
     };
     _progress = [SGRSkinProgress new];
     [self addSubview:_progress];
+    _chorus = [SGRChorusButton new];
+    _chorus.plain = YES;
+    [self addSubview:_chorus];
     _close = button(@"chevron.down", SGL(@"settings.cover_viewer.close", @"Close"), ^(SGRSkinView *skin) { [skin fire:@"now-playing-minimize-button"]; });
     // The pull-down inside it owns VoiceOver as well as the touch.
     _more = button(@"ellipsis", SGL(@"menu.more", @"More"), ^(SGRSkinView *skin) { [skin fire:@"Context menu"]; });
@@ -144,6 +149,15 @@ static UILabel *label(UIView *host) {
     label.textAlignment = w < 0 ? NSTextAlignmentRight : NSTextAlignmentLeft;
     CGFloat height = ceil(font.lineHeight) / self.unit;
     label.frame = [self x:w < 0 ? x + w : x y:y - height / 2 w:fabs(w) h:height];
+}
+
+- (void)chorusAt:(CGFloat)y above:(CGFloat)above below:(CGFloat)below {
+    CGFloat unit = self.unit;
+    [_chorus placeAt:CGPointMake(SGRSkinPage / 2 * unit, y * unit) like:_elapsed];
+    CGFloat half = _chorus.bounds.size.height / 2;
+    _chorus.reach = UIEdgeInsetsMake(MAX(0, above * unit - half), 12, MAX(0, below * unit - half), 12);
+    _chorus.fits = CGRectGetMinX(_chorus.frame) >= CGRectGetMaxX(_elapsed.frame) &&
+                   CGRectGetMaxX(_chorus.frame) <= CGRectGetMinX(_remaining.frame);
 }
 
 - (void)lines:(NSArray<UILabel *> *)labels font:(UIFont *)font x:(CGFloat)x y:(CGFloat)y step:(CGFloat)step w:(CGFloat)w {
@@ -423,7 +437,7 @@ static NSString *clockText(double seconds) {
 - (void)followLines {
     [_lineClock invalidate];
     _lineClock = nil;
-    if (!_words.count || !self.clockRuns) return;
+    if (!_lines[1].alpha || !_words.count || !self.clockRuns) return;
     NSInteger position = SGKaraokePositionMs();
     if (position < 0) return;
     position -= SGKaraokeDelayMs();

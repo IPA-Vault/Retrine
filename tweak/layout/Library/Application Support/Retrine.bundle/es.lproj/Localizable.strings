@@ -382,6 +382,8 @@
 "player.automix.mixing" = "Mezclando";
 "player.automix.mixing.accessibility" = "Mezclando con la siguiente canción";
 
+"player.chorus.next" = "Siguiente estribillo";
+"player.chorus.title" = "Estribillo";
 "player.grabber.close" = "Cerrar reproductor";
 "player.video.add" = "Añadir vídeo";
 "player.video.confirm" = "¿Eliminar este vídeo musical?";
@@ -2698,10 +2700,14 @@
 "settings.mod.version.title" = "Versión";
 "settings.mod.whats_new.title" = "Novedades";
 
+"settings.nowplayingbar.animated_cover.subtitle" = "Se reproduce una vez por álbum. Envía los nombres del artista y del álbum a Apple Music y puede usar datos móviles. La animación local tiene prioridad.";
+"settings.nowplayingbar.animated_cover.title" = "Carátula animada del minirreproductor";
 "settings.nowplayingbar.artists.all" = "Todos";
 "settings.nowplayingbar.artists.main" = "Artista principal";
 "settings.nowplayingbar.artists.none" = "Ninguno";
 "settings.nowplayingbar.artists.title" = "Artistas";
+"settings.nowplayingbar.compact.subtitle" = "Una barra más delgada con carátula más pequeña";
+"settings.nowplayingbar.compact.title" = "Minirreproductor compacto";
 "settings.nowplayingbar.artwork_shape.circle" = "Círculo";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Cuadrado redondeado";
 "settings.nowplayingbar.artwork_shape.title" = "Forma de portada";
@@ -3619,7 +3625,14 @@
 "settings.player.background.black" = "Negro puro";
 "settings.player.background.colors" = "Colores";
 "settings.player.background.fluid" = "Fluido";
-"settings.player.background.sheet" = "Fondo y visualizador";
+"settings.player.chorus.subtitle" = "Marca cada estribillo en la barra de progreso y salta al siguiente cuando la letra lo indique.";
+"settings.player.chorus.title" = "Mostrar estribillos";
+"settings.player.cover.rounded" = "Redondeada";
+"settings.player.cover.shape" = "Forma de la carátula";
+"settings.player.cover.size" = "Tamaño de la carátula";
+"settings.player.cover.square" = "Cuadrada";
+"settings.player.cover.styled" = "Este estilo tiene su propio fondo y carátula";
+"settings.player.customize" = "Personalizar reproductor";
 "settings.player.background.still" = "Estático";
 "settings.player.background.visualizer" = "Visualizador";
 "settings.player.behind.artwork" = "Portada";
@@ -3738,6 +3751,7 @@
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
 "settings.player.lyric_line.subtitle" = "La línea que suena, debajo de la portada. Tócala para abrir las letras.";
+"settings.player.lyric_line.progress" = "Mostrar letra sobre la barra de progreso";
 "settings.player.lyric_line.title" = "Línea de letra";
 "settings.player.lyrics.thumb_a11y" = "Mostrar el reproductor";
 "settings.player.lyrics_line.choice.original" = "Original";

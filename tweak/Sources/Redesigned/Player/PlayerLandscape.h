@@ -5,6 +5,7 @@
 // what is behind it at its trailing end (PlayerLandscapeCover.m): the animated artwork's clip while the player has
 // one, else the cover.
 @interface SGRLandscapeCover : UIView
+@property (nonatomic) BOOL framed;
 - (void)fadeFromRight:(BOOL)right enabled:(BOOL)enabled;
 @end
 

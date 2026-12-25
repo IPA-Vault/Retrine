@@ -95,6 +95,7 @@ NSString *SGRShownTitle(NSString *trackID, NSString *title, NSString *artist, NS
 // card's text is split by its line alone.
 @class SPTPlayerState;
 SPTPlayerState *SGPlayerState(void) { return nil; }
+void SGRBarMotionStop(void) {}
 id SGPublishedPlayer(void) { return nil; }
 id SGPlayerInstance(void) { return nil; }
 @implementation SGRRadioStream

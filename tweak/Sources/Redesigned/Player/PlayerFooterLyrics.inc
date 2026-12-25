@@ -107,6 +107,12 @@ static void routeWindowChanged(SGRGlyphButton *button);
 }
 @end
 
+SGRGlyphButton *SGRPlayerLyricsGlyphInWindow(UIWindow *window) {
+    for (SGRGlyphButton *button in sg_routeButtons)
+        if (button.window == window && !button.hidden && button.alpha > 0) return button;
+    return nil;
+}
+
 SGRGlyphButton *SGRPlayerLyricsGlyphIn(UIView *host) {
     SGRGlyphButton *glyph = objc_getAssociatedObject(host, &kLyricsGlyphKey);
     if (!glyph) {

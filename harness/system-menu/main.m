@@ -104,6 +104,10 @@ static BOOL is(NSString *run) {
 }
 
 BOOL SGRStarAddOn(void) { return is(@"star"); }
+void SGAddPlayerStateObserver(id observer) {}
+static BOOL lyricsOff;
+BOOL SGRPlayerLyricLineOn(void) { return is(@"lyrics-switch") || is(@"lyrics-missing"); }
+BOOL SGRPlayerLyricsSwitchedOff(void) { return lyricsOff; }
 
 static void check(BOOL ok, NSString *what) {
     if (!ok) HARNESS_FAIL(@"%@", what);
@@ -353,7 +357,9 @@ static NSArray<NSArray<NSString *> *> *spotifyRows(void) {
     if (!is(@"titleitems") && !is(@"layout-missing")) [rows addObject:@[@"heart", @"Add to Liked Songs", @"18"]];
     // Hide in this playlist (7), the X's action, as those sheets have it in a playlist.
     if (sg_inPlaylist) [rows addObject:@[@"eye.slash", @"Hide in this playlist", @"7"]];
-    [rows addObjectsFromArray:@[@[@"square.stack", @"Go to album", @"1"], @[@"quote.bubble", @"Lyrics", @"28"]]];
+    [rows addObjectsFromArray:@[@[@"square.stack", @"Go to album", @"1"], @[@"quote.bubble", @"Lyrics", @"30"]]];
+    if (is(@"lyrics-switch"))
+        [rows insertObject:lyricsOff ? @[@"quote.bubble", @"Lyrics • Off", @"28"] : @[@"quote.bubble", @"Lyrics • On", @"29"] atIndex:0];
     for (int i = 0; i < 8; i++) [rows addObject:@[@"circle", [NSString stringWithFormat:@"Row %d", i + 1], [NSString stringWithFormat:@"%d", 60 + i]]];
     [rows addObject:@[@"moon", @"Sleep timer", @"44"]];
     return rows;
@@ -513,6 +519,7 @@ static SGHarnessPlayer *sg_player;
     sg_selectionCount++;
     sg_selected = row.title;
     sg_selectedRowID = row.accessibilityIdentifier;
+    if ([row.title hasPrefix:@"Lyrics • "]) lyricsOff = !lyricsOff;
     NSLog(@"[harness] selected %@", row.title);
     if (is(@"player-presenter")) {
         UIViewController *panel = [UIViewController new];
@@ -1247,11 +1254,11 @@ static BOOL noIcons(UIMenuElement *item) {
                 if (reverse) {
                     [main addObject:@"Speed, Pitch & Reverb"];
                     [main addObjectsFromArray:spotify];
-                    [main addObjectsFromArray:@[@"Background", @"Audio effects", @"Open lyrics Picture in Picture", @"[Lyrics Style]"]];
+                    [main addObjectsFromArray:@[@"Customize Player", @"Audio effects", @"Open lyrics Picture in Picture", @"[Lyrics Style]"]];
                     [more addObjectsFromArray:controls];
                     [more addObject:@"Playing Next"];
                 } else {
-                    [main addObject:@"Background"];
+                    [main addObject:@"Customize Player"];
                     [main addObjectsFromArray:controls];
                     [main addObjectsFromArray:@[@"[Lyrics Style]", @"Open lyrics Picture in Picture"]];
                     [more addObject:@"Playing Next"];
@@ -1291,6 +1298,7 @@ static BOOL noIcons(UIMenuElement *item) {
             sg_selected = sg_selectedRowID = sg_created = nil;
             sg_marked = sg_selectionCount = sg_spotifyTaps = sg_creates = sg_createRequests = 0;
             sg_inPlaylist = sg_hideGrayed = sg_sheetHeld = sg_rowsHeld = sg_rowsNever = NO;
+            lyricsOff = NO;
             sg_sheetAskedAt = sg_rowsGivenAt = sg_sheetCompletedAt = sg_rowsAfter = 0;
             scenarioIndex++;
             sg_player = [SGHarnessPlayer new];
@@ -1734,7 +1742,7 @@ static BOOL noIcons(UIMenuElement *item) {
         return;
     }
     sg_rowsHeld = is(@"loading") || is(@"quick") || is(@"quicklate") || is(@"podcast") || is(@"stored") || is(@"playlist") || is(@"stalecache")
-               || is(@"slowsheet") || is(@"star");
+               || is(@"slowsheet") || is(@"star") || is(@"lyrics-switch");
     sg_rowsNever = is(@"quicklate");
     sg_rowsAfter = is(@"slowsheet") ? 3.4 : 0;
 
@@ -2098,7 +2106,7 @@ static BOOL noIcons(UIMenuElement *item) {
                       : sg_rowsHeld && ![run isEqualToString:@"stalecache"] && ![run isEqualToString:@"notup-stored"] ? @"Save to Your Library" : nil;
         NSMutableArray<NSString *> *want = [quickTitles() mutableCopy];
         if (add) [want addObject:add];
-        if (rows != NSNotFound) [want addObjectsFromArray:@[order[rows], @"Speed, Pitch & Reverb", @"Background"]];
+        if (rows != NSNotFound) [want addObjectsFromArray:@[order[rows], @"Speed, Pitch & Reverb", @"Customize Player"]];
         check(rows != NSNotFound && inOrder(order, want) && ![order containsObject:@"[More]"],
               [NSString stringWithFormat:@"the quick row, the add button, Spotify's rows, then the player's own: %@", [order componentsJoinedByString:@" | "]]);
         if ([run hasPrefix:@"notup"]) {
@@ -2144,6 +2152,38 @@ static BOOL noIcons(UIMenuElement *item) {
 }
 
 - (void)run:(NSString *)run finish:(dispatch_block_t)finish {
+    if (is(@"lyrics-missing")) {
+        HarnessWhen(@"live Spotify rows", ^BOOL { return menuShows(@"Go to album"); }, ^{
+            check(!menuShows(@"Lyrics Line"), @"no switch when the sheet has no lyrics toggle");
+            pick(@"Go to album");
+            [self gone:@"album" selected:@"Go to album" from:CACurrentMediaTime() finish:finish];
+        });
+        return;
+    }
+    if (is(@"lyrics-switch")) {
+        [self.mockSheet giveRows];
+        HarnessWhen(@"live lyrics switch", ^BOOL { return menuShows(@"Lyrics Line"); }, ^{
+            check(!menuShows(@"Lyrics • On") && [sg_elements[@"Lyrics Line"].subtitle isEqual:@"On"], @"one Lyrics Line, on");
+            pick(@"Lyrics Line");
+            [self gone:@"hide" selected:@"Lyrics • On" from:CACurrentMediaTime() finish:^{
+                check(lyricsOff && sg_selectionCount == 1, @"hide fires once");
+                sg_rowsHeld = NO;
+                [self tap:^(CFTimeInterval took) {
+                    HarnessWhen(@"lyrics off", ^BOOL {
+                        return menuShows(@"Lyrics Line") && [sg_elements[@"Lyrics Line"].subtitle isEqual:@"Off"];
+                    }, ^{
+                        check(!menuShows(@"Lyrics • Off"), @"no duplicate native switch");
+                        pick(@"Lyrics Line");
+                        [self gone:@"show" selected:@"Lyrics • Off" from:CACurrentMediaTime() finish:^{
+                            check(!lyricsOff && sg_selectionCount == 2, @"show fires once");
+                            finish();
+                        }];
+                    });
+                }];
+            }];
+        });
+        return;
+    }
     if ([run hasPrefix:@"notup"]) {
         // Never up, the sheet has no rows to give: the wait for them ends with the request window (3 s from Spotify's
         // ⋯ action), the loading row (`notup`) gives way, and the add button and the X are in the menu, also where
@@ -2467,10 +2507,10 @@ static BOOL noIcons(UIMenuElement *item) {
     if ([run isEqualToString:@"animated"]) {
         check([self.secondTitle.superview.subviews.lastObject isKindOfClass:UIButton.class] &&
               self.secondTitle.superview.subviews.lastObject != self.front, @"two distinct title rows have installed menu buttons");
-        check([((UIAction *)sg_elements[@"Background"]).subtitle isEqual:@"Fluid"], @"Background shows the current choice");
-        pick(@"Background");
-        check(sg_backgroundFrom == self.front, @"Background from row A uses A's button after row B lays out");
-        [self gone:@"picked Background" selected:nil from:CACurrentMediaTime() finish:finish];
+        check([((UIAction *)sg_elements[@"Customize Player"]).subtitle isEqual:@"Fluid"], @"Customize Player shows the current choice");
+        pick(@"Customize Player");
+        check(sg_backgroundFrom == self.front, @"Customize Player from row A uses A's button after row B lays out");
+        [self gone:@"picked Customize Player" selected:nil from:CACurrentMediaTime() finish:finish];
         return;
     }
     if ([run isEqualToString:@"effects"]) {

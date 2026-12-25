@@ -17,6 +17,7 @@
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Player/PlayerCoverSlot.h"
 #import "Redesigned/Player/PlayerLyricLine.h"
+#import "progress-line-stub.inc"
 #import "Redesigned/Lyrics/SGRKaraokeView.h"
 #import "Redesigned/Lyrics/AutoTranslation.h"
 #import "Redesigned/Lyrics/LyricsLook.h"

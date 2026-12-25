@@ -1460,7 +1460,9 @@ static void checkLiveAccent(void) {
 SGRPlayerBackgroundKind SGRPlayerBackground(void) { return SGRPlayerBackgroundStill; }
 void SGRPlayerBackgroundDraw(SGRPlayerBackgroundKind kind, CGSize size) {}
 
-static void checkStyleRestart(UIUserInterfaceIdiom idiom, NSUInteger expected) {
+void SGRPlayerSkinFollowStyle(void) {}
+
+static void checkStyleRestart(UIUserInterfaceIdiom idiom) {
     Method method = class_getInstanceMethod(UIDevice.class, @selector(userInterfaceIdiom));
     IMP device = imp_implementationWithBlock(^UIUserInterfaceIdiom(id self) { return idiom; });
     IMP original = method_setImplementation(method, device);
@@ -1473,7 +1475,7 @@ static void checkStyleRestart(UIUserInterfaceIdiom idiom, NSUInteger expected) {
     NSArray<UIControl *> *cards = [cell valueForKey:@"_cards"];
     HARNESS_CHECK(cards.count > 1 && row.segmentIndex() == 0 && SGRestartCount() == 0);
     [cards[1] sendActionsForControlEvents:UIControlEventTouchUpInside];
-    HARNESS_CHECK(row.segmentIndex() == 1 && SGRestartCount() == expected);
+    HARNESS_CHECK(row.segmentIndex() == 1 && SGRestartCount() == 0);
     [cards[0] sendActionsForControlEvents:UIControlEventTouchUpInside];
     HARNESS_CHECK(row.segmentIndex() == 0 && SGRestartCount() == 0);
 }
@@ -2943,10 +2945,10 @@ static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger emp
         }
         [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerStyle];
         SGPrefsChanged();
-        checkStyleRestart(UIUserInterfaceIdiomPad, 0);
-        checkStyleRestart(UIUserInterfaceIdiomPhone, 1);
+        checkStyleRestart(UIUserInterfaceIdiomPad);
+        checkStyleRestart(UIUserInterfaceIdiomPhone);
         [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerStyle];
-        puts("PASS player style restart iPad 0 and iPhone 0-1-0");
+        puts("PASS live player style without restart on iPad and iPhone");
         NSString *suite = [@"retrine.theme.check." stringByAppendingString:NSUUID.UUID.UUIDString];
         checkThemeBackup([[NSUserDefaults alloc] initWithSuiteName:suite], suite);
         UICollectionView *search = darkSearchResults(home.window);

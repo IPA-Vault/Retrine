@@ -1,6 +1,10 @@
 #import <UIKit/UIKit.h>
 
 @class SPTPlayerTrack;
+void SGRBarMotionStop(void);
+static inline CGFloat SGRBarDisplayedRadius(UIView *artwork) {
+    return artwork.layer.cornerRadius * fabs(artwork.transform.a);
+}
 UIView *SGRBarPreviewText(SPTPlayerTrack *track, UIScrollView *pager, CGFloat pageX);
 BOOL SGRBarShowsPreview(UIScrollView *pager, UIView *preview);
 

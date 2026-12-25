@@ -14,6 +14,7 @@ static UIImageView *sleeve;
 static const CGFloat SGRRadiusArtwork = 12;
 static NSString *const SGCurrentArtworkDidChange = @"harness.art";
 static CGFloat SGRPlayerCoverScale(void) { return 0.80; }
+static CGFloat SGRPlayerCoverRadius(void) { return SGRRadiusArtwork; }
 static BOOL SGRPlayerSkinShowing(void) { return NO; }
 static CGRect SGRPlayerCoverFrameIn(UIView *host) { return [host convertRect:sleeve.bounds fromView:sleeve]; }
 static CGRect SGRPlayerOpeningCoverIn(UIView *host) { return CGRectNull; }

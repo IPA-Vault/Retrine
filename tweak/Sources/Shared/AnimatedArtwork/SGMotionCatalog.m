@@ -491,6 +491,39 @@ static void masterFile(NSString *video, CGFloat pixels, void (^done)(NSURL *)) {
            ^(void (^resolve)(id, BOOL)) { wholeFileOf([NSURL URLWithString:video], pixels, resolve); });
 }
 
+SGMotionTicket *SGMotionSmallCover(NSString *artist, NSString *album, void (^completion)(NSURL *, BOOL)) {
+    SGMotionTicket *ticket = [SGMotionTicket new];
+    NSUInteger generation = sg_generation;
+    void (^done)(NSURL *, BOOL) = ^(NSURL *file, BOOL answered) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!ticket.cancelled) completion(generation == sg_generation ? file : nil, generation == sg_generation && answered);
+        });
+    };
+    NSString *creator = coverKey(artist), *title = coverKey(album);
+    if (!creator.length || !title.length) { done(nil, YES); return ticket; }
+    albumRecordsInStorefront(deviceStorefront(), artist, album, ^(NSArray *records) {
+        if (ticket.cancelled) return;
+        if (!records || generation != sg_generation) { done(nil, NO); return; }
+        // Keep the album page's edition matching, but never publish a thumbnail as its full-size movie.
+        NSUInteger matches;
+        NSString *video = coverVideo(records, title, creator, nil, YES, nil, nil, &matches, NULL, NULL);
+        NSString *square = nil;
+        if (video) for (id record in records) {
+            NSDictionary *clips = dig(record, @"attributes/editorialVideo");
+            if (![videoOf(clips) isEqual:video]) continue;
+            square = dig(clips, @"motionSquareVideo1x1/video") ?: dig(clips, @"motionDetailSquare/video");
+            break;
+        }
+        if (![square isKindOfClass:NSString.class] || !square.length) { done(nil, YES); return; }
+        masterFile(square, 1, ^(NSURL *remote) {
+            if (ticket.cancelled) return;
+            if (!remote || generation != sg_generation) { done(nil, NO); return; }
+            ticket.child = SGMotionRequestFile(remote, ^(NSURL *file) { done(file, file != nil); });
+        });
+    });
+    return ticket;
+}
+
 // The player and the album page have separately composed tall movies. A title
 // match alone must never replace the release already proved by the player.
 static void pageDetailInStorefront(NSString *store, NSString *artist, NSString *album, NSURL *address,

@@ -382,6 +382,8 @@
 "player.automix.mixing" = "混音中";
 "player.automix.mixing.accessibility" = "正在与下一首歌混音";
 
+"player.chorus.next" = "下一段副歌";
+"player.chorus.title" = "副歌";
 "player.grabber.close" = "关闭播放器";
 "player.video.add" = "添加视频";
 "player.video.confirm" = "移除此音乐视频？";
@@ -2698,10 +2700,14 @@
 "settings.mod.version.title" = "版本";
 "settings.mod.whats_new.title" = "更新内容";
 
+"settings.nowplayingbar.animated_cover.subtitle" = "每张专辑播放一次。会将艺人和专辑名称发送至 Apple Music，并可能使用蜂窝移动数据。仅限本地的动画优先。";
+"settings.nowplayingbar.animated_cover.title" = "迷你播放器动态封面";
 "settings.nowplayingbar.artists.all" = "全部";
 "settings.nowplayingbar.artists.main" = "主艺人";
 "settings.nowplayingbar.artists.none" = "无";
 "settings.nowplayingbar.artists.title" = "艺人";
+"settings.nowplayingbar.compact.subtitle" = "更纤细的栏位与更小的封面";
+"settings.nowplayingbar.compact.title" = "紧凑迷你播放器";
 "settings.nowplayingbar.artwork_shape.circle" = "圆形";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "圆角方形";
 "settings.nowplayingbar.artwork_shape.title" = "封面形状";
@@ -3619,7 +3625,14 @@
 "settings.player.background.black" = "纯黑";
 "settings.player.background.colors" = "颜色";
 "settings.player.background.fluid" = "流体";
-"settings.player.background.sheet" = "背景与可视化效果";
+"settings.player.chorus.subtitle" = "在进度条上标记每段副歌，并在歌词标明副歌时跳转到下一段。";
+"settings.player.chorus.title" = "显示副歌";
+"settings.player.cover.rounded" = "圆角";
+"settings.player.cover.shape" = "封面形状";
+"settings.player.cover.size" = "封面大小";
+"settings.player.cover.square" = "方形";
+"settings.player.cover.styled" = "此样式拥有自己的背景和封面";
+"settings.player.customize" = "自定义播放器";
 "settings.player.background.still" = "静态";
 "settings.player.background.visualizer" = "可视化效果";
 "settings.player.behind.artwork" = "封面";
@@ -3738,6 +3751,7 @@
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";
 "settings.player.lyric_line.subtitle" = "封面下方显示正在演唱的歌词行。轻点可打开歌词。";
+"settings.player.lyric_line.progress" = "在进度条上方显示歌词";
 "settings.player.lyric_line.title" = "歌词行";
 "settings.player.lyrics.thumb_a11y" = "显示播放器";
 "settings.player.lyrics_line.choice.original" = "原文";

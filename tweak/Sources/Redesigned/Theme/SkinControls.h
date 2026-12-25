@@ -24,6 +24,9 @@
 @property (nonatomic) CGFloat lineWidth;
 @property (nonatomic, copy) CAShapeLayerLineCap cap;
 @property (nonatomic, readonly) CALayer *knob;
+@property (nonatomic, strong) UIColor *markColor;
+@property (nonatomic) CGFloat markAlpha, markContrastAlpha;
+@property (nonatomic) BOOL markHard;
 @property (nonatomic) CGFloat share;             // not moved while a finger holds it
 @property (nonatomic, readonly) CGFloat heldShare;
 @property (nonatomic, copy) void (^scrubbed)(CGFloat share);

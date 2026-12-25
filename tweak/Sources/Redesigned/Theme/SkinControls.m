@@ -1,6 +1,7 @@
 #import "SkinControls.h"
 #import "Core/SGCore.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Player/PlayerChorus.h"
 #import "Shared/Haptics/Haptics.h"
 
 static const CGFloat kLeastTouch = 44;
@@ -112,9 +113,11 @@ enum { kSteps = 200 };
 // How far off the line a finger still takes it, and how much of the song one move may cross: a ring's two ends lie
 // close together, and a finger passing from one to the other must not throw the song from end to start.
 static const CGFloat kReach = 24, kFarthestMove = 0.3;
+enum { kMarkLayers = 5 };
 
 @implementation SGRSkinProgress {
     CAShapeLayer *_track, *_fill;
+    NSMutableArray<CAShapeLayer *> *_marks;
     CGPoint _points[kSteps + 1];
     CGFloat _lengths[kSteps + 1];
     CGSize _drawn;
@@ -136,6 +139,9 @@ static const CGFloat kReach = 24, kFarthestMove = 0.3;
         [self.layer addSublayer:line];
     }
     [self.layer addSublayer:_knob];
+    _marks = [NSMutableArray array];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(setNeedsLayout) name:SGRChorusDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(setNeedsLayout) name:UIAccessibilityDarkerSystemColorsStatusDidChangeNotification object:nil];
     self.isAccessibilityElement = YES;
     self.accessibilityLabel = SGL(@"player.track.position", @"Track position");
     self.accessibilityTraits = UIAccessibilityTraitAdjustable | UIAccessibilityTraitUpdatesFrequently;
@@ -182,6 +188,7 @@ static const CGFloat kReach = 24, kFarthestMove = 0.3;
         }
         _track.path = _fill.path = path.CGPath;
     }
+    [self drawMarks];
     [CATransaction commit];
     [self show:self.tracking ? _heldShare : _share];
 }
@@ -189,16 +196,57 @@ static const CGFloat kReach = 24, kFarthestMove = 0.3;
 - (void)setTrackColor:(UIColor *)color { _trackColor = color; [self setNeedsLayout]; }
 - (void)setFillColor:(UIColor *)color { _fillColor = color; [self setNeedsLayout]; }
 
-- (void)show:(CGFloat)share {
-    if (_drawn.width <= 0) return;
-    CGFloat length = share * _lengths[kSteps];
+- (CGPoint)pointAt:(CGFloat)length step:(int *)index {
     int i = 0;
     while (i < kSteps - 1 && _lengths[i + 1] < length) i++;
     CGFloat step = _lengths[i + 1] - _lengths[i], part = step > 0 ? (length - _lengths[i]) / step : 0;
+    if (index) *index = i;
+    return CGPointMake(_points[i].x + (_points[i + 1].x - _points[i].x) * part, _points[i].y + (_points[i + 1].y - _points[i].y) * part);
+}
+
+- (void)drawMarks {
+    NSArray<NSValue *> *spans = SGRChorusStretches(_lengths[kSteps]);
+    if (!spans.count) {
+        for (CAShapeLayer *mark in _marks) [mark removeFromSuperlayer];
+        [_marks removeAllObjects];
+        return;
+    }
+    int layers = _markHard ? 1 : kMarkLayers;
+    CGFloat alpha = UIAccessibilityDarkerSystemColorsEnabled() ? _markContrastAlpha : _markAlpha;
+    // Overlaid strokes of decreasing length give curved paths the same soft ends as a straight rail.
+    UIColor *color = [_markColor colorWithAlphaComponent:1 - pow(1 - alpha, 1.0 / layers)];
+    for (int n = 0; n < layers; n++) {
+        if (n == _marks.count) {
+            CAShapeLayer *mark = [CAShapeLayer layer];
+            mark.fillColor = nil;
+            mark.lineJoin = kCALineJoinRound;
+            [self.layer insertSublayer:mark below:_fill];
+            [_marks addObject:mark];
+        }
+        UIBezierPath *path = [UIBezierPath bezierPath];
+        for (NSValue *span in spans) {
+            CGPoint pair = span.CGPointValue;
+            CGFloat inset = _markHard ? 0 : MIN(SGRChorusSoftEdge, (pair.y - pair.x) / 2) * (n + 0.5) / layers;
+            int first, last;
+            CGPoint start = [self pointAt:pair.x + inset step:&first], end = [self pointAt:pair.y - inset step:&last];
+            [path moveToPoint:start];
+            for (int i = first + 1; i <= last; i++) [path addLineToPoint:_points[i]];
+            [path addLineToPoint:end];
+        }
+        CAShapeLayer *mark = _marks[n];
+        mark.frame = self.bounds;
+        mark.lineWidth = _lineWidth;
+        mark.strokeColor = color.CGColor;
+        mark.path = path.CGPath;
+    }
+}
+
+- (void)show:(CGFloat)share {
+    if (_drawn.width <= 0) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _fill.strokeEnd = share;
-    _knob.position = CGPointMake(_points[i].x + (_points[i + 1].x - _points[i].x) * part, _points[i].y + (_points[i + 1].y - _points[i].y) * part);
+    _knob.position = [self pointAt:share * _lengths[kSteps] step:NULL];
     [CATransaction commit];
 }
 
@@ -310,13 +358,33 @@ CGFloat SGRSkinTextSize(CGFloat size, CGFloat most) {
     return MIN(size * most, [UIFontMetrics.defaultMetrics scaledValueForValue:size]);
 }
 
+static BOOL isHangul(unichar character) {
+    return character >= 0xAC00 && character <= 0xD7A3;
+}
+
+static NSArray<NSString *> *unbroken(NSString *text) {
+    NSMutableArray<NSString *> *pieces = [NSMutableArray array];
+    CFStringTokenizerRef breaks = CFStringTokenizerCreate(NULL, (__bridge CFStringRef)text, CFRangeMake(0, text.length), kCFStringTokenizerUnitLineBreak, NULL);
+    while (CFStringTokenizerAdvanceToNextToken(breaks) != kCFStringTokenizerTokenNone) {
+        CFRange at = CFStringTokenizerGetCurrentTokenRange(breaks);
+        NSString *piece = [[text substringWithRange:NSMakeRange(at.location, at.length)] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+        // The tokenizer allows line breaks between syllables within a Korean word.
+        BOOL within = at.location > 0 && isHangul([text characterAtIndex:at.location]) && isHangul([text characterAtIndex:at.location - 1]);
+        if (within && pieces.count) pieces[pieces.count - 1] = [pieces.lastObject stringByAppendingString:piece];
+        else [pieces addObject:piece];
+    }
+    CFRelease(breaks);
+    return pieces;
+}
+
 CGFloat SGRSkinFit(UILabel *label, NSString *text, UIFont *font, CGFloat kern, CGFloat width, CGFloat most, CGFloat least) {
-    NSArray<NSString *> *words = [text componentsSeparatedByString:@" "];
+    NSArray<NSString *> *words = unbroken(text);
     NSDictionary *look = nil;
     CGFloat height = 0, lineHeight = 0;
     for (CGFloat share = 1; ; share = MAX(least, share - 0.04)) {
         UIFont *sized = [font fontWithSize:floor(font.pointSize * share)];
         NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
+        style.alignment = NSTextAlignmentLeft;
         lineHeight = ceil(sized.pointSize * 1.04);
         style.minimumLineHeight = style.maximumLineHeight = lineHeight;
         look = @{NSFontAttributeName: sized, NSKernAttributeName: @(kern * sized.pointSize), NSParagraphStyleAttributeName: style};

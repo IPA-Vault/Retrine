@@ -152,11 +152,13 @@ SGModRow *SGRPlayerStyleRow(void) {
                              SGL(@"settings.player.style.record", @"Record"), SGL(@"settings.player.style.handheld", @"Handheld"),
                              SGL(@"settings.player.style.water", @"Deep water")],
         ^NSInteger { return SGInt(SGRKeyPlayerStyle, SGRPlayerStyleStandard); },
-        ^(NSInteger index) { SGSetInt(SGRKeyPlayerStyle, index); },
+        ^(NSInteger index) {
+            SGSetInt(SGRKeyPlayerStyle, index);
+            SGRPlayerSkinFollowStyle();
+        },
         ^UIImage *(NSInteger index, CGSize size) { return SGRPlayerStylePicture((SGRPlayerStyle)index, size); });
     row.pictureState = ^NSString * { return @(SGRPlayerBackground()).stringValue; };
     row.subtitle = SGL(@"settings.player.style.subtitle", @"For songs on an upright iPhone. The lyrics page and everything else keep the Standard player");
     row.searchIdentifier = SGRKeyPlayerStyle;
-    row.needsRestart = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
     return row;
 }

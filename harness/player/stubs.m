@@ -214,12 +214,10 @@ BOOL SGRSystemMenuHolds(UIViewController *sheet) { return NO; }
 BOOL SGRSystemMenuShowsSheet(void) { return NO; }
 NSNotificationName const SGTrackColorsChanged = @"harness.ink";
 NSNumber *SGTrackColorRGB(NSString *field, NSString *track, NSString *album) { return nil; }
-BOOL sgr_harnessStyled;
-BOOL SGRPlayerSkinShowing(void) { return sgr_harnessStyled && !SGRPlayerLyricsOpen(); }
+NSString *const SGDJMark = @"fixture.dj:";
+void SGGestureAttach(UIView *host) {}
 SGRSavedMark SGRSavedMarkChosen(void) { return SGRSavedMarkSpotify; }
 BOOL SGPlayerIsOpen(void) { return SGRPlayerIsVisible(); }
-void SGRPlayerSkinUpdate(void) {}
-SGModRow *SGRPlayerStyleRow(void) { return [SGModRow new]; }
 UIButton *SGRPlayerMenuIn(UIView *host, dispatch_block_t turnBack) {
     UIButton *button = [UIButton new];
     button.accessibilityLabel = @"More";
@@ -465,6 +463,9 @@ BOOL SGLyricsLoadFailed(NSString *trackID) { return NO; }
 void SGLyricsRetry(NSString *trackID) { SGLyricsReload(trackID); }
 
 // PlayerTitle.x's engine: the title as the metadata has it.
+UIFont *SGRPlayerTitleFont(UIContentSizeCategory largest) { return [UIFont systemFontOfSize:20 weight:UIFontWeightSemibold]; }
+UIFont *SGRPlayerArtistFont(UIContentSizeCategory largest) { return [UIFont systemFontOfSize:20]; }
+UIColor *SGRPlayerArtistColor(SGRArtworkField *field) { return UIColor.whiteColor; }
 NSString *SGRShownTitle(NSString *trackID, NSString *title, NSString *artist, NSString **shownArtist) {
     if (shownArtist) *shownArtist = artist;
     return title;

@@ -53,6 +53,10 @@ static UIFont *boldFont(CGFloat size) { return [UIFont systemFontOfSize:SGRSkinT
     progress.cap = kCALineCapButt;
     progress.trackColor = UIColor.clearColor;
     progress.fillColor = kBlue;
+    progress.markColor = kBlue;
+    progress.markAlpha = 0.3;
+    progress.markContrastAlpha = 0.5;
+    progress.markHard = YES;
     progress.point = ^CGPoint(CGFloat share, CGRect bounds) { return CGPointMake(share * bounds.size.width, CGRectGetMidY(bounds)); };
     _box = [CAShapeLayer layer];
     _box.fillColor = nil;
@@ -86,6 +90,7 @@ static UIFont *boldFont(CGFloat size) { return [UIFont systemFontOfSize:SGRSkinT
     UIFont *times = [UIFont monospacedDigitSystemFontOfSize:SGRSkinTextSize(13.5 * unit, 1.3) weight:UIFontWeightHeavy];
     [self line:self.elapsed font:times x:21 y:791 - less w:90];
     [self line:self.remaining font:times x:421 y:791 - less w:-90];
+    [self chorusAt:791 - less above:16 below:16];
 
     [self put:self.play x:67 y:861 - less w:86 h:86];
     _offset.frame = CGRectOffset(self.play.bounds, 5 * unit, 3 * unit);

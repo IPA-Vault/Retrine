@@ -378,9 +378,13 @@
 "player.automix.mixing" = "Mixing";
 "player.automix.mixing.accessibility" = "Mixing into the next song";
 
+"player.chorus.next" = "Next chorus";
+"player.chorus.title" = "Chorus";
+
 "player.grabber.close" = "Close Player";
 
 "player.landscape.exit" = "Exit Full Screen";
+
 "player.menu.add.save" = "Save to Your Library";
 "player.menu.add.saved" = "Change Where It's Saved";
 
@@ -408,6 +412,7 @@
 "player.speed_pitch.unavailable_here" = "Unavailable here";
 
 "player.track.position" = "Track position";
+
 "player.video.add" = "Add Video";
 "player.video.confirm" = "Remove this music video?";
 "player.video.error" = "Couldn’t open the video. Choose a playable MP4, MOV, or M4V file.";
@@ -2157,6 +2162,7 @@
 "settings.look.pixel" = "Pixel night";
 "settings.look.subtitle" = "Home, Library, the tab bar and the now playing bar. Every other screen stays as it is";
 "settings.look.title" = "App look";
+
 "settings.lossless.files.subtitle" = "Your own FLACs in place of Spotify's stream";
 "settings.lossless.files.title" = "Lossless files";
 "settings.lossless.footer" = "Put FLAC or ALAC files in Files › Spotify › Lossless. A file plays when its title and length match the song and its sound matches what Spotify plays, from about 4 s after the song starts or you seek. Spotify still streams its own copy, at its lowest quality while the next song has a file. Karaoke, Stage once it changes the song, and speeds other than 1x keep Spotify's sound. Applies after you restart Spotify.";
@@ -2780,6 +2786,8 @@
 "settings.mod.version.title" = "Version";
 "settings.mod.whats_new.title" = "What's New";
 
+"settings.nowplayingbar.animated_cover.subtitle" = "Plays once per album. Sends artist and album names to Apple Music and may use mobile data. Local-only animation takes priority.";
+"settings.nowplayingbar.animated_cover.title" = "Animated mini player cover";
 "settings.nowplayingbar.artists.all" = "All";
 "settings.nowplayingbar.artists.main" = "Main artist";
 "settings.nowplayingbar.artists.none" = "None";
@@ -2788,6 +2796,8 @@
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Rounded square";
 "settings.nowplayingbar.artwork_shape.title" = "Artwork shape";
 "settings.nowplayingbar.bar_to_cover_animation.title" = "Bar to cover art animation";
+"settings.nowplayingbar.compact.subtitle" = "A slimmer bar with smaller artwork";
+"settings.nowplayingbar.compact.title" = "Compact mini player";
 "settings.nowplayingbar.device_button.subtitle" = "Kept on the bar between the tabs";
 "settings.nowplayingbar.device_button.title" = "Device button when minimized";
 "settings.nowplayingbar.expand.subtitle" = "Off: only at the top of the page or on a tap on a tab";
@@ -3695,7 +3705,6 @@
 "settings.player.background.black" = "Pure Black";
 "settings.player.background.colors" = "Colors";
 "settings.player.background.fluid" = "Fluid";
-"settings.player.background.sheet" = "Background & Visualizer";
 "settings.player.background.still" = "Still";
 "settings.player.background.visualizer" = "Visualizer";
 "settings.player.behind.artwork" = "Artwork";
@@ -3716,12 +3725,20 @@
 "settings.player.buttons.footer" = "The player shows the selected buttons. Applies after you restart Spotify.";
 "settings.player.buttons.header" = "Buttons";
 "settings.player.buttons.video" = "Video";
+"settings.player.chorus.subtitle" = "Mark each chorus on the progress bar and jump to the next one when the lyrics name the chorus.";
+"settings.player.chorus.title" = "Show choruses";
 "settings.player.connect_bottom_sheet.title" = "Connect as a bottom sheet";
 "settings.player.connect_sheet_switcher.title" = "Connect sheet from the video switcher";
 "settings.player.controls.footer" = "Volume puts a slider under the controls for this iPhone, or the speaker's while Spotify plays on another device. Follow the cover paints the like, shuffle and repeat in the color of the song playing. Music app icons and Color the device button apply immediately. Some other controls require restarting Spotify.";
 "settings.player.controls.header" = "Controls";
+"settings.player.cover.rounded" = "Rounded";
+"settings.player.cover.shape" = "Cover shape";
+"settings.player.cover.size" = "Cover size";
+"settings.player.cover.square" = "Square";
+"settings.player.cover.styled" = "This style has its own background and cover";
 "settings.player.cover_cd.subtitle" = "Spinning CD beside the album cover";
 "settings.player.cover_cd.title" = "With CD";
+"settings.player.customize" = "Customize Player";
 "settings.player.device_symbols.keywords" = "AirPods Beats Bluetooth Connect headphones speaker";
 "settings.player.device_symbols.subtitle" = "Show the connected device instead of the AirPlay icon.";
 "settings.player.device_symbols.title" = "Audio output icons";
@@ -3810,6 +3827,7 @@
 "settings.player.lit_device.title" = "Color the device button";
 "settings.player.lockscreen.title" = "Lock screen";
 "settings.player.lyric_line.hint" = "Opens the lyrics.";
+"settings.player.lyric_line.progress" = "Show lyrics above the progress bar";
 "settings.player.lyric_line.size" = "Lyrics line size";
 "settings.player.lyric_line.size_17" = "17 pt";
 "settings.player.lyric_line.size_19" = "19 pt";

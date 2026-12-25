@@ -56,6 +56,7 @@ BOOL SGRRollingDigitsWatched(UIView *view) { return NO; }
 UIColor *SGRAccentColor(void) { return UIColor.whiteColor; }
 // What HomeCards.x and HomeHeadings.x link against beyond the Kit: no shortcut glass, no shelf named or hidden.
 BOOL SGRHomeShortcutGlass(void) { return NO; }
+void SGRHomeNoteMovingCard(UIView *card, BOOL entered) {}
 CGFloat SGRHomeTileRadius = 14;
 NSString *SGRHomeShelfIdentity(UIView *shelf) { return nil; }
 char SGRHomeHeadingAsideKey;

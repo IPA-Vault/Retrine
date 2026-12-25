@@ -383,6 +383,8 @@
 "player.automix.mixing" = "Зведення";
 "player.automix.mixing.accessibility" = "Зведення в наступну пісню";
 
+"player.chorus.next" = "Наступний приспів";
+"player.chorus.title" = "Приспів";
 "player.grabber.close" = "Закрити плеєр";
 
 "player.landscape.exit" = "Вийти з повноекранного режиму";
@@ -2668,10 +2670,14 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.mod.updates.title" = "Оновлення";
 "settings.mod.version.title" = "Версія";
 "settings.mod.whats_new.title" = "Що нового";
+"settings.nowplayingbar.animated_cover.subtitle" = "Відтворюється один раз для альбому. Надсилає імена виконавців і назви альбомів до Apple Music та може використовувати мобільні дані. Локальна анімація має пріоритет.";
+"settings.nowplayingbar.animated_cover.title" = "Анімована обкладинка мініплеєра";
 "settings.nowplayingbar.artists.all" = "Усі";
 "settings.nowplayingbar.artists.main" = "Основний виконавець";
 "settings.nowplayingbar.artists.none" = "Немає";
 "settings.nowplayingbar.artists.title" = "Виконавці";
+"settings.nowplayingbar.compact.subtitle" = "Тонша панель із меншою обкладинкою";
+"settings.nowplayingbar.compact.title" = "Компактний мініплеєр";
 "settings.nowplayingbar.artwork_shape.circle" = "Коло";
 "settings.nowplayingbar.artwork_shape.rounded_square" = "Заокруглений квадрат";
 "settings.nowplayingbar.artwork_shape.title" = "Форма обкладинки";
@@ -3579,7 +3585,14 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.background.black" = "Чисто чорний";
 "settings.player.background.colors" = "Кольори";
 "settings.player.background.fluid" = "Плинний";
-"settings.player.background.sheet" = "Фон і візуалізатор";
+"settings.player.chorus.subtitle" = "Позначає кожен приспів на смужці прогресу й переходить до наступного, коли в тексті вказано приспів.";
+"settings.player.chorus.title" = "Показувати приспіви";
+"settings.player.cover.rounded" = "Заокруглена";
+"settings.player.cover.shape" = "Форма обкладинки";
+"settings.player.cover.size" = "Розмір обкладинки";
+"settings.player.cover.square" = "Квадратна";
+"settings.player.cover.styled" = "Цей стиль має власні фон і обкладинку";
+"settings.player.customize" = "Налаштувати плеєр";
 "settings.player.background.still" = "Нерухомий";
 "settings.player.background.visualizer" = "Візуалізатор";
 "settings.player.behind.artwork" = "Обкладинка";
@@ -3698,6 +3711,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.lyric_line.size_17" = "17 пт";
 "settings.player.lyric_line.size_19" = "19 пт";
 "settings.player.lyric_line.subtitle" = "Рядок, який співається, під обкладинкою. Торкніться, щоб відкрити тексти.";
+"settings.player.lyric_line.progress" = "Показувати текст над смужкою прогресу";
 "settings.player.lyric_line.title" = "Рядок текстів";
 "settings.player.lyrics.thumb_a11y" = "Показати плеєр";
 "settings.player.lyrics_line.choice.original" = "Оригінал";

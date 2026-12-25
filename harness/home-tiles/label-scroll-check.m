@@ -24,6 +24,7 @@ UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *key)
 void SGRSuppress(UIView *view) {}
 void SGRObserveVisibilityForKey(UIView *view, const void *key, dispatch_block_t changed) {}
 BOOL SGRHomeStyleLargeCard(UIView *card) { return NO; }
+void SGRHomeNoteMovingCard(UIView *card, BOOL entered) {}
 void SGRHomeStyleTile(UIView *tile) {}
 void SGRHomeUnstyleTile(UIView *tile) {}
 void SGRHomeContentChanged(UIView *view) {}

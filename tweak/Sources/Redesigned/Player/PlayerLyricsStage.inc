@@ -519,6 +519,7 @@ static void leaveWide(UIView *host) {
     abandonStageTurn();
     sg_wide = NO;
     sg_open = NO;
+    SGRPlayerBindColumnCover(nil);
     SGRPlayerLyricsOverlay *overlay = objc_getAssociatedObject(host, &kOverlayKey);
     clearStage(overlay.stage);
     [overlay removeFromSuperview];
@@ -553,13 +554,11 @@ static BOOL placeWide(UIView *host) {
     if (entering) SGRPlayerCancelTrackMotion();
     sg_wide = YES;
     SGRPlayerLyricsOverlay *overlay = overlayIn(host);
-    // The cover stands where the column wants it, untransformed, with the player's own corners.
+    // Keep the column slot full-sized; the sleeve and its shadow scale about its center.
     l.cover = l.thumb;
     place(overlay, host, l);
-    overlay.thumb.transform = CGAffineTransformIdentity;
-    overlay.thumb.alpha = 1;
+    SGRPlayerBindColumnCover(overlay.cover);
     overlay.thumb.isAccessibilityElement = NO;
-    overlay.cover.layer.cornerRadius = thumbRadius(l, NO);
     if (overlay.cover.image != picture) overlay.cover.image = picture;
     overlay.stage.alpha = 1;
     overlay.stage.transform = CGAffineTransformIdentity;

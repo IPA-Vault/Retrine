@@ -25,7 +25,7 @@
 //     PlayerLyricStages.m the Visualizer's Poster and Cut lyric styles and their parameters
 //     PlayerMenu.m       the ⋯ beside the title and its system menu: Share, Add to playlist and Add to queue on top,
 //                        the title row's add button and X, Spotify's other rows, then speed, pitch and reverb, the
-//                        backgrounds it can switch to and the rest of the player's own (Redesigned/ContextMenu)
+//                        live player customization and the rest of the player's own (Redesigned/ContextMenu)
 //     PlayerSettings.m   the Player page in Mod Settings, led by a showcase of the player
 //     PlayerFree.x       a Spotify Free account given the player mode these units belong to
 //     PlayerTitle.x      the title and the artist shown simplified or translated, over Spotify's own labels
@@ -171,9 +171,16 @@ SGRPlayerCoverCDView *SGRPlayerShowingDisc(void);
 @end
 BOOL SGRCompactMorphSupported(Class compact);
 void SGRPlayerMorphLeavingPage(UIView *player);
-// The scale the cover is drawn at: 1 while playing, its shrink while paused, so a stand-in can draw its
+// The scale the cover is drawn at: the chosen size while playing, its shrink while paused, so a stand-in can draw its
 // corners the size the cover's are.
+#define SGRKeyPlayerCoverShape @"spotifyglass.redesign.player.coverShape"
+#define SGRKeyPlayerCoverSize @"spotifyglass.redesign.player.coverSize"
+static const NSInteger SGRPlayerCoverSizeLeast = 70;
+NSInteger SGRPlayerCoverSize(void);
+CGFloat SGRPlayerCoverRadius(void);
+void SGRPlayerCoverLookChanged(void);
 CGFloat SGRPlayerCoverScale(void);
+void SGRPlayerBindColumnCover(UIImageView *cover);
 // The band that cover sits in -- the room the player gives its artwork, between the header row and the
 // title -- in `host`'s coordinates; CGRectNull when no cover has laid out.
 CGRect SGRPlayerArtworkAreaIn(UIView *host);
@@ -198,13 +205,17 @@ void SGRPlayerMotionHeaderChanged(void);
 
 #pragma mark - the title (PlayerTitle.x)
 
+UIFont *SGRPlayerTitleFont(UIContentSizeCategory largest);
+UIFont *SGRPlayerArtistFont(UIContentSizeCategory largest);
+UIColor *SGRPlayerArtistColor(SGRArtworkField *field);
+
 // The title the redesign shows for a track, simplified or translated as the Lyrics page sets, and in
 // \`shownArtist\` the artist; the title as given while neither is on or nothing is in. Main thread.
 NSString *SGRShownTitle(NSString *trackID, NSString *title, NSString *artist, NSString **shownArtist);
 // Finds Spotify's title and artist labels in the information unit's view and has them show the title above, in the
 // Music app's type.
 void SGRShownTitleWatch(UIView *unit);
-// The lyrics came or went (SGRPlayerLyricsChanged): the two labels take the type for it, 17 over 17 beside the
+// The lyrics came or went (SGRPlayerLyricsChanged): the two labels take the type for it, 17 over 15 beside the
 // lyrics' thumbnail, 20 over 20 otherwise.
 void SGRShownTitleRestyle(void);
 // The lyrics slide the title's arranged view `slide` points toward the row's trailing controls, 0 when they do not
@@ -305,6 +316,7 @@ void SGRPlayerLyricsChanged(void);
 // SGRPlayerLyricsChanged, which is the footer on screen: each layout of a footer asks again.
 @class SGRGlyphButton;
 SGRGlyphButton *SGRPlayerLyricsGlyphIn(UIView *host);
+SGRGlyphButton *SGRPlayerLyricsGlyphInWindow(UIWindow *window);
 SGRGlyphButton *SGRPlayerQueueGlyphIn(UIView *host, BOOL djFooter);
 // An Endless_DJMusicImpl class of the AI DJ's player by its Swift name, under the mangled spelling or the
 // dotted one the trees print; nil when the app has neither.
@@ -659,6 +671,7 @@ UIColor *SGRPlayerImageInk(UIImage *image);
 // over the thumb's travel (NAN while the slider has no width).
 BOOL SGRSeekTapLands(UIView *unit, UISlider *slider, CGPoint point);
 CGFloat SGRSeekShareAt(UISlider *slider, CGPoint point);
+void SGRSeekTapForget(void);
 
 // The player's ⋯ (PlayerMenu.m): a button of the mod's beside the title, where the Music app has it, opening the system
 // menu: the song's actions first (the title row's add button and Spotify's X among them), the player's own items after.
