@@ -1609,21 +1609,26 @@ static UIView *informationUnitLaidOut(UIViewController *unit) {
     // on, three times at most, by when the row has dropped the podcast's thumbnail (a pass at once still found it,
     // the title 60 pt in).
     static char kTitlePassesKey;
-    if (row && element.bounds.size.width <= 0) {
-        NSInteger passes = [objc_getAssociatedObject(host, &kTitlePassesKey) integerValue];
-        if (passes < 3) {
-            objc_setAssociatedObject(host, &kTitlePassesKey, @(passes + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            __weak UIView *weakHost = host;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [weakHost setNeedsLayout]; });
-        }
-    }
-    if (row && element.bounds.size.width > 0) {
-        objc_setAssociatedObject(host, &kTitlePassesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        // Where Spotify put the title, the slide this file gives it beside the thumbnail left out.
+    if (row) {
+        // A reused title can already have width while still outside the row. Its off-row
+        // distance is not a native margin: HoldMargin would retain it on both side pins.
         CGRect placed = CGRectMake(element.center.x - element.bounds.size.width / 2, 0, element.bounds.size.width, 0);
         CGRect inRow = [element.superview convertRect:placed toView:row];
         BOOL rtl = host.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
-        SGRPlayerHoldMargin(row, rtl ? CGRectGetMaxX(row.bounds) - CGRectGetMaxX(inRow) : CGRectGetMinX(inRow) - CGRectGetMinX(row.bounds));
+        CGFloat leading = rtl ? CGRectGetMaxX(row.bounds) - CGRectGetMaxX(inRow) : CGRectGetMinX(inRow) - CGRectGetMinX(row.bounds);
+        CGFloat scale = row.traitCollection.displayScale ?: UIScreen.mainScreen.scale;
+        if (leading < 0 && round(leading * scale) == 0) leading = 0;
+        if (inRow.size.width > 0 && leading >= 0 && leading < row.bounds.size.width) {
+            objc_setAssociatedObject(host, &kTitlePassesKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            SGRPlayerHoldMargin(row, leading);
+        } else {
+            NSInteger passes = [objc_getAssociatedObject(host, &kTitlePassesKey) integerValue];
+            if (passes < 3) {
+                objc_setAssociatedObject(host, &kTitlePassesKey, @(passes + 1), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                __weak UIView *weakHost = host;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [weakHost setNeedsLayout]; });
+            }
+        }
     }
     if (element && sg_titleElement != element) {
         sg_titleElement = element;

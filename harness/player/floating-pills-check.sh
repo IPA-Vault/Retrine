@@ -13,7 +13,7 @@ mkdir -p "$APP/Contents/MacOS"
 "$LOGOS" -c generator=internal "${PLAYER_TITLE_SOURCE:-$SRC/Redesigned/Player/PlayerTitle.x}" > "$OUT/PlayerTitle.m"
 "$LOGOS" -c generator=internal "${PLAYER_LYRIC_LINE_SOURCE:-$SRC/Redesigned/Player/PlayerLyricLine.x}" > "$OUT/PlayerLyricLine.m"
 "$LOGOS" -c generator=internal "${VIDEO_SWITCH_SOURCE:-$SRC/Shared/Player/VideoSwitch.x}" > "$OUT/VideoSwitch.m"
-python3 -B - "${PLAYER_LYRICS_SOURCE:-$SRC/Redesigned/Player/PlayerLyrics.x}" "$OUT/PlayerLyricsUnits.x" <<'PY'
+python3 -B - "${PLAYER_LYRICS_SOURCE:-$SRC/Redesigned/Player/PlayerLyrics.x}" "$OUT/PlayerLyricsUnits.x" "$SRC/Redesigned/Player/PlayerFooter.x" <<'PY'
 from pathlib import Path
 import sys
 
@@ -47,7 +47,9 @@ preamble = "\n".join([
     '}',
     '%end',
 ]) + "\n"
-Path(sys.argv[2]).write_text(preamble + unit_code + "\n%ctor { if (SGRedesignedUI()) %init; }\n")
+footer = Path(sys.argv[3]).read_text()
+margins = footer[footer.index("static char kMarginInsetKey"):footer.index("\n}", footer.index("void SGRPlayerHoldMargin(")) + 2]
+Path(sys.argv[2]).write_text(preamble + margins + "\n" + unit_code + "\n%ctor { if (SGRedesignedUI()) %init; }\n")
 PY
 "$LOGOS" -c generator=internal "$OUT/PlayerLyricsUnits.x" > "$OUT/PlayerLyricsUnits.m"
 SDK=$(xcrun --sdk macosx --show-sdk-path)

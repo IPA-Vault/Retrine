@@ -141,7 +141,6 @@ UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *cach
     }
     return nil;
 }
-void SGRPlayerHoldMargin(UIView *view, CGFloat inset) {}
 void SGRPlayerMenuInTitleRow(UIView *title) { sg_menuTitleRow = title; }
 void SGRPlayerEmptyStripIn(UIView *host) { sg_emptyStripHost = host; }
 UIView *SGRPlayerShowingCover(void) { return sg_showingCover; }
@@ -310,9 +309,14 @@ static void pumpRunLoop(NSTimeInterval seconds) {
 @interface FPTitleRow : UIStackView
 @property (nonatomic) BOOL removingVideoStack;
 @property (nonatomic) BOOL laidOutDuringRemoval;
+@property (nonatomic) CGFloat conversionOffset;
 @end
 
 @implementation FPTitleRow
+- (CGRect)convertRect:(CGRect)rect toView:(UIView *)view {
+    CGRect converted = [super convertRect:rect toView:view];
+    return view == self.superview ? CGRectOffset(converted, self.conversionOffset, 0) : converted;
+}
 - (void)layoutIfNeeded {
     if (self.removingVideoStack) self.laidOutDuringRemoval = YES;
     [super layoutIfNeeded];
@@ -377,6 +381,68 @@ static _TtC20NowPlaying_ModesImpl23InformationElementsUnit *makeInfoUnit(
     return info;
 }
 
+static void checkTitleEntry(UIView *stack, BOOL rtl) {
+    UIStackView *row;
+    UIView *element;
+    UIButton *more;
+    UIViewController *info = makeInfoUnit(@"Лето", &row, &element, &more);
+    UILabel *title = (UILabel *)SGRFindByIdentifier(element, @"now-playing-title-label", NULL);
+    UILabel *artist = (UILabel *)SGRFindByIdentifier(element, @"now-playing-subtitle-label", NULL);
+    UIView *star = row.arrangedSubviews.lastObject;
+    UIView *host = info.view;
+    UIView *rail = [[UIView alloc] initWithFrame:CGRectMake(12, 8, 369, 48)];
+    if (rtl) {
+        host.semanticContentAttribute = rail.semanticContentAttribute = row.semanticContentAttribute = UISemanticContentAttributeForceRightToLeft;
+        more.frame = CGRectMake(0, 0, 48, 48);
+    }
+    rail.translatesAutoresizingMaskIntoConstraints = NO;
+    [host addSubview:rail];
+    [NSLayoutConstraint activateConstraints:@[
+        [rail.leadingAnchor constraintEqualToAnchor:host.leadingAnchor constant:12],
+        [rail.trailingAnchor constraintEqualToAnchor:host.trailingAnchor constant:-12],
+        [rail.topAnchor constraintEqualToAnchor:host.topAnchor constant:8],
+        [rail.heightAnchor constraintEqualToConstant:48],
+    ]];
+    [rail addSubview:row];
+    row.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    more.autoresizingMask = rtl ? UIViewAutoresizingFlexibleRightMargin : UIViewAutoresizingFlexibleLeftMargin;
+    // A quarter pixel past the right edge is visually flush at 3x, unlike the stale LTR stack.
+    row.frame = CGRectOffset(rail.bounds, rtl ? 0 : -130, 0);
+    if (rtl) ((FPTitleRow *)row).conversionOffset = 1.0 / 12;
+    [stack addSubview:host];
+    [info viewDidLayoutSubviews];
+    [host layoutIfNeeded];
+    if (rtl) {
+        CGRect text = [row convertRect:element.frame toView:rail];
+        CGFloat margin = CGRectGetMaxX(host.bounds) - CGRectGetMaxX(rail.frame);
+        check(CGRectGetMaxX(text) > CGRectGetMaxX(rail.bounds) && margin == 32,
+              [NSString stringWithFormat:@"flush RTL title receives 32 pt margin at 3x: %.4f, text %@ rail %@",
+               margin, NSStringFromCGRect(text), NSStringFromCGRect(rail.bounds)]);
+        [host removeFromSuperview];
+        return;
+    }
+    row.frame = rail.bounds;
+    for (NSString *phase in @[@"entry", @"skip", @"reopen"]) {
+        if ([phase isEqual:@"skip"]) title.text = @"Последний герой";
+        if ([phase isEqual:@"reopen"]) {
+            [host removeFromSuperview];
+            [stack addSubview:host];
+        }
+        [info viewDidLayoutSubviews];
+        [host layoutIfNeeded];
+        CGRect text = [element convertRect:element.bounds toView:host];
+        CGRect add = [star convertRect:star.bounds toView:host];
+        CGRect menu = [more convertRect:more.bounds toView:host];
+        check(CGRectGetMinX(text) == 32 && text.size.width > 0 && !element.hidden && element.alpha > 0
+              && !title.hidden && !artist.hidden && title.bounds.size.width > 0 && artist.bounds.size.width > 0
+              && CGRectGetMaxX(text) <= CGRectGetMinX(add) && CGRectGetMaxX(add) <= CGRectGetMinX(menu)
+              && CGRectGetMaxX(menu) == 361 && add.size.width == 48 && menu.size.width == 48,
+              [NSString stringWithFormat:@"%@ title/artist and separate star/menu: %@ %@ %@", phase,
+               NSStringFromCGRect(text), NSStringFromCGRect(add), NSStringFromCGRect(menu)]);
+    }
+    [host removeFromSuperview];
+}
+
 static void runChecks(void) {
     BOOL wantLyricLine = harnessLyricLineEnv();
     check(SGRPlayerLyricLineOn() == wantLyricLine,
@@ -396,6 +462,9 @@ static void runChecks(void) {
     UIView *stack = [[UIView alloc] initWithFrame:CGRectMake(0, 480, 393, 300)];
     stack.accessibilityIdentifier = @"npv.bottomStackView";
     [npv.view addSubview:stack];
+    [npv viewDidLayoutSubviews];
+    checkTitleEntry(stack, NO);
+    checkTitleEntry(stack, YES);
 
     _TtC20NowPlaying_ModesImpl20FloatingElementsUnit *floating = [_TtC20NowPlaying_ModesImpl20FloatingElementsUnit new];
     floating.view = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 393, 36)];
