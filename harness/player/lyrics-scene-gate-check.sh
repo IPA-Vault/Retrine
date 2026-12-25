@@ -44,6 +44,7 @@ cat <<'OBJC'
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Redesigned/Kit/SGRKit.h"
 #import "Redesigned/Player/Player.h"
+#import "Diagnostics/SGPlayerLayout.h"
 #import "Redesigned/Player/PlayerCoverSlot.h"
 
 extern dispatch_time_t sg_gate_clockTime(dispatch_time_t base, int64_t ns);
@@ -203,6 +204,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -g -O0 -isysroot
     -Wall -Wno-unused-parameter -Wno-unused-function -Wno-deprecated-declarations \
     "$OUT/LyricsPage.m" "$OUT/PlayerLyricLine.m" "$OUT/PlayerLyricsGate.m" "$OUT/KaraokeGate.m" \
     "$HERE/lyrics-scene-gate-check.m" "$SRC/Shared/Player/PlayerVoice.m" \
+    "$SRC/Diagnostics/SGPlayerLayout.m" "$SRC/Core/SGDataRoot.m" \
     $( [ -f "$SRC/Redesigned/Lyrics/SGRKaraokeLayout.m" ] && echo "$SRC/Redesigned/Lyrics/SGRKaraokeLayout.m" ) \
     $( [ -f "$SRC/Redesigned/Lyrics/SGRKaraokeRows.m" ] && echo "$SRC/Redesigned/Lyrics/SGRKaraokeRows.m" ) \
     $( [ -f "$SRC/Redesigned/Lyrics/WordStudy.m" ] && echo "$SRC/Redesigned/Lyrics/WordStudy.m" "$HERE/../lyrics/study-stubs.m" ) \

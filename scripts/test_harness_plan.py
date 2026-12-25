@@ -834,8 +834,8 @@ class BuildInputSelection(unittest.TestCase):
         ])
 
     def test_tier_manifest_matches_selected_matrix(self):
-        registered = 185
-        for tier, count in (("full", 177), ("weekly", registered)):
+        registered = 186
+        for tier, count in (("full", 178), ("weekly", registered)):
             with self.subTest(tier=tier), TemporaryDirectory() as tmp, \
                     patch.object(planner, "build_index", return_value=self.index), redirect_stdout(io.StringIO()) as out:
                 path = Path(tmp) / "output"

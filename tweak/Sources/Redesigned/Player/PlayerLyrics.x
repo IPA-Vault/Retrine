@@ -49,6 +49,7 @@
 #import "Shared/Player/PlayerEvents.h"
 #import "Shared/Player/PlayerVoice.h"
 #import "Player.h"
+#import "Diagnostics/SGPlayerLayout.h"
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/Theme/PlayerSkin.h"
 #import "PlayerCoverSlot.h"
@@ -1367,6 +1368,7 @@ static void replace(void) {
     if (host) SGViewFlushPendingRefresh(host, &kLyricsHostRefreshKey);
 }
 - (void)viewDidLayoutSubviews {
+    SGLayoutScope(SGLayoutPlayer, ((UIViewController *)self).viewIfLoaded);
     %orig;
     UIView *host = ((UIViewController *)self).viewIfLoaded;
     if (!host || host.bounds.size.height < kLivingHeight) return;
@@ -1597,6 +1599,7 @@ static void watchLyricsUnitWindow(UIViewController *unit, BOOL isFloating) {
 // hold the same title row and progress bar) are measured the same way, so the DJ's player has these lyrics too.
 // The title's arranged view, nil when the row has no title yet.
 static UIView *informationUnitLaidOut(UIViewController *unit) {
+    SGLayoutScope(SGLayoutInformation, unit.viewIfLoaded);
     watchLyricsUnitWindow(unit, NO);
     if (!unitAttachedToLivePlayer(unit)) return nil;
     sg_info = unit;
@@ -1993,6 +1996,7 @@ static void restoreVoiceLyrics(void) {
     // The greeting starts on the previous song and runs into the DJ's first song.
     if (changed && sg_voiceReturnTrack) sg_voiceReturnTrack = _voice && voice && SGVitrineDJPlays() ? track : nil;
     if (!track || (!changed && _voice == voice)) return;
+    SGLayoutScope(SGLayoutTrackSwap, sg_host);
     _track = track;
     BOOL wasVoice = _voice;
     _voice = voice;

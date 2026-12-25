@@ -23,6 +23,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -DSG_CLOVER=1 -g
     -I"$SRC" -I"$SRC/Redesigned/Player" -I"$HERE" -I"$OUT" -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
     "$OUT/PlayerLandscape.m" "$SRC/Redesigned/Player/PlayerCoverCD.m" "$OUT/PlayerTitle.m" "$HERE/title-notification-check.m" "$HERE/title-notification-stubs.m" \
     -I"$SRC/Shared/Player" "$OUT/PlayerVoiceViews.m" "$SRC/Shared/Player/PlayerVoice.m" -framework MediaPlayer \
+    "$SRC/Diagnostics/SGPlayerLayout.m" "$SRC/Core/SGDataRoot.m" \
     "$HERE/../shared/settings-bars.m" \
     "$SRC/Redesigned/Player/PlayerLandscapeCover.m" "$SRC/Redesigned/Player/PlayerScrubber.m" \
     "$SRC/Redesigned/Player/PlayerChorus.m" \

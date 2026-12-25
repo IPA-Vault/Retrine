@@ -31,6 +31,8 @@ void SGAddPlayerStateObserver(id<SGPlayerStateObserver> value) { observer = valu
 
 SGAppFont SGAppFontDrawn(void) { return SGAppFontSystem; }
 BOOL SGRStarAddOn(void) { return YES; }
+SGRPlayerBackgroundKind SGRPlayerBackground(void) { return SGRPlayerBackgroundStill; }
+BOOL SGRPlayerLyricLineOn(void) { return NO; }
 BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGEnabled(NSString *key) { return [key isEqualToString:SGRKeyPlayerMusicIcons] ? sg_musicIcons : NO; }
 BOOL SGFlag(NSString *key, BOOL fallback) { return fallback; }

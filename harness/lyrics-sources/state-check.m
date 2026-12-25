@@ -214,6 +214,7 @@ BOOL SGVitrineDJPlays(void) { return NO; }
 BOOL SGRPlayerCoveredBySheet(void) { return NO; }
 void SGRPlayerLyricsChanged(void) {}
 void SGRPlayerLandscapeLinesChanged(void) {}
+#import "Diagnostics/SGPlayerLayout.h"
 #import "player-lyrics-watcher.inc"
 #undef dispatch_after
 // Exercise the production hook decisions and completion paths, without installing Logos hooks.

@@ -35,6 +35,7 @@ static NSString *passwordCanary;
 @end
 
 static NSString *exportDirectory;
+extern NSURL *layoutHome;
 static NSUInteger restartCount;
 static void recordRestart(void) { restartCount++; }
 #define NSTemporaryDirectory() exportDirectory
@@ -120,12 +121,16 @@ static void checkDiagnostics(NSString *expected) {
         NSString *text = [NSString stringWithContentsOfURL:result encoding:NSUTF8StringEncoding error:nil];
         HARNESS_CHECK(![text containsString:@"X-Phone-Token"] && ![text containsString:passwordCanary]);
         NSString *section = [@"\n[redacted]\n\n== playback transitions\n" stringByAppendingString:expected];
-        HARNESS_CHECK([text containsString:[section stringByAppendingString:
-            @"\n== log, this launch\n1970-01-01 00:00:00 +0000 settings opened\n\n== config Spotify's server last sent\n"]]);
+        HARNESS_CHECK([text containsString:[section stringByAppendingString:@"\n== player layout, this launch\n#34 ns=0 playerLayout"]]);
+        HARNESS_CHECK([text containsString:@"\n== player layout, latest churn\n#33 ns=0 playerLayout"]);
+        HARNESS_CHECK([text containsString:
+            @"\n== log, this launch\n1970-01-01 00:00:00 +0000 settings opened\n\n== config Spotify's server last sent\n"]);
     }
 }
 
 static void checkPlaybackExports(void) {
+    layoutHome = [NSURL fileURLWithPath:exportDirectory isDirectory:YES];
+    for (int i = 0; i < 129; ++i) SGLayoutRecord(SGLayoutPlayer, (SGLayoutDetail){0});
     DiagnosticState *sample = [DiagnosticState new], *track = [DiagnosticState new];
     sample.track = track;
     track.URI = @"spotify:track:private";

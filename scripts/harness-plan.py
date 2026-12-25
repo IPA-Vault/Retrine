@@ -273,6 +273,8 @@ HARNESSES = [
      "run": "sh harness/player/title-notification-check.sh"},
     {"name": "Player title style", "dir": "player", "theos": True,
      "run": "sh harness/player/title-style-check.sh"},
+    {"name": "Player layout diagnostics", "dir": "player-layout",
+     "run": "sh harness/player-layout/check.sh"},
     {"name": "Player repeat transitions", "dir": "player",
      "run": "sh harness/player/repeat-check.sh"},
     {"name": "Player speed label", "dir": "player",

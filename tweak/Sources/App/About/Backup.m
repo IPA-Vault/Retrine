@@ -63,6 +63,7 @@
 #import "Shared/VitrineDJ/SGDJLearning.h"
 #import "Shared/Player/QueueToast.h"
 #import "Shared/Player/SGPlaybackTransitions.h"
+#import "Diagnostics/SGPlayerLayout.h"
 #import "Shared/Player/SpeedPitchSongs.h"
 #import "Shared/LyricsSources/LyricsSources.h"
 
@@ -174,6 +175,8 @@ static NSMutableString *diagnosticMetadata(void) {
     }
     [text appendString:@"\n== playback transitions\n"];
     [text appendString:SGPlaybackTransitionDiagnostics()];
+    [text appendString:@"\n== player layout, this launch\n"];
+    [text appendString:SGPlayerLayoutDiagnostics()];
     return text;
 }
 
@@ -190,8 +193,10 @@ static NSPredicate *diagnosticLogPredicate(void) {
             diagnosticLogPrefix, [diagnosticLogPrefix stringByAppendingString:@"screen dump"]];
 }
 
-// Only the writer queue reads the system log and writes diagnostic files.
+// Only the writer queue reads the system log and writes diagnostic reports.
 static NSError *writeDiagnostics(NSMutableString *text, NSURL *url) {
+        [text appendString:@"\n== player layout, latest churn\n"];
+        [text appendString:SGPlayerLayoutLastChurn()];
         // Release builds keep no log of their own. Retain only the newest matching lines, even
         // when a whole day's launch holds tens of thousands.
         [text appendString:@"\n== log, this launch\n"];
