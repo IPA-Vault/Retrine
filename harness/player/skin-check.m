@@ -56,6 +56,22 @@ void checkSkins(UIWindowScene *scene) {
         [skin layoutIfNeeded];
         HARNESS_CHECK(skin.cover.CGImage && skin.traitCollection.displayScale == 2);
     }
+    SGRSkinView *water = skins.lastObject;
+    Method system = class_getClassMethod(UIFont.class, @selector(systemFontOfSize:weight:));
+    IMP custom = imp_implementationWithBlock(^UIFont *(Class cls, CGFloat size, UIFontWeight weight) {
+        return [UIFont fontWithName:@"Georgia-Bold" size:size];
+    });
+    IMP original = method_setImplementation(system, custom);
+    @try {
+        [water setNeedsLayout];
+        [water layoutIfNeeded];
+    } @finally {
+        method_setImplementation(system, original);
+        imp_removeBlock(custom);
+    }
+    UIFont *title = [water.title.attributedText attribute:NSFontAttributeName atIndex:0 effectiveRange:NULL];
+    HARNESS_CHECK([title.familyName isEqual:@"Georgia"] && [water.artist.font.familyName isEqual:@"Georgia"]);
+    puts("PASS Deep water keeps a custom family without a rounded design");
     NSArray<UIImageView *> *pictures = @[[skins[0] valueForKey:@"_print"], [skins[1] valueForKey:@"_label"],
         object_getIvar(skins[2], class_getInstanceVariable(SGRSkinHandheld.class, "_screen")), [skins[3] valueForKey:@"_sunk"]];
     HarnessWhen(@"four actual cover textures", ^BOOL {
