@@ -9,9 +9,11 @@
 // has the lyrics asked for again as on a first play.
 #import "Core/SGCore.h"
 #import "LyricsSources.h"
+#import "LyricsSourceState.h"
 #import "LyricsCache.h"
 #import "LyricsWords.h"
 #import "Shared/Lyrics/Lyrics.h"
+#import "Shared/Lyrics/LyricsStore.h"
 #import "Shared/LocalFiles/LocalFiles.h"
 #import "Shared/LocalFiles/LocalLyrics.h"
 
@@ -176,8 +178,8 @@ void SGLyricsChooseSource(NSString *trackID, NSString *key) {
     if (!sg_chosen[trackID]) {
         SGLyricsAutomatic *automatic = [SGLyricsAutomatic new];
         automatic.kept = SGLyricsKeptAnswer(trackID);
-        automatic.credit = SGLyricsCreditFor(trackID);
-        automatic.lines = SGKaraokeLinesForTrack(trackID);
+        automatic.credit = SGLyricsRawCreditFor(trackID);
+        automatic.lines = SGKaraokeInstalledLines(trackID);
         SGLyricsCachePut(sg_automatic, &sg_automaticOrder, trackID, automatic);
     } else if (sg_automatic[trackID]) SGLyricsCacheTouch(&sg_automaticOrder, trackID);
     SGLyricsRestoreSourceChoice(trackID, key);
@@ -199,6 +201,19 @@ void SGLyricsForgetAutomaticFallback(NSString *trackID) {
     SGLyricsCacheRemove(sg_automatic, &sg_automaticOrder, trackID);
 }
 
+void SGLyricsForgetOffers(NSString *track) {
+    SGLyricsCacheRemove(sg_asks, &sg_askOrder, track);
+    SGLyricsForgetAutomaticFallback(track);
+}
+
+NSArray<NSString *> *SGLyricsClearChoices(void) {
+    NSArray *tracks = sg_chosen.allKeys;
+    SGLyricsCacheClear(sg_asks, &sg_askOrder);
+    SGLyricsCacheClear(sg_automatic, &sg_automaticOrder);
+    SGLyricsCacheClear(sg_chosen, &sg_choiceOrder);
+    return tracks ?: @[];
+}
+
 void SGLyricsDropChoice(NSString *trackID, NSString *key) {
     if (!trackID || ![sg_chosen[trackID] isEqualToString:key]) return;
     SGLog(@"lyrics: %@ gave %@ nothing or is off, back to Automatic", key, trackID);
@@ -207,7 +222,11 @@ void SGLyricsDropChoice(NSString *trackID, NSString *key) {
 }
 
 void SGLyricsChooseAutomatic(NSString *trackID) {
-    if (!trackID || !sg_chosen[trackID]) return;
+    if (!trackID) return;
+    if (!sg_chosen[trackID]) {
+        SGLyricsStoreDropPick(trackID);
+        return;
+    }
     SGLyricsAutomatic *automatic = sg_automatic[trackID];
     SGLyricsCacheRemove(sg_chosen, &sg_choiceOrder, trackID);
     SGLyricsForgetAutomaticFallback(trackID);

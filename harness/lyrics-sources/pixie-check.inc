@@ -215,9 +215,13 @@ static void checkPixieQueue(void) {
     // A failed scan must not remove a saved track or manufacture a verified empty library.
     SGPixieLyricsDownloadMissing();fixtureAnswerLibrary(nil,@"unavailable");
     CHECK([SGPixieLyricsCounts()[@"failed"] boolValue] && [SGPixieLyricsCounts()[@"saved"] integerValue]==1);
+    SGLyricsRestoreSourceChoice(playing, @"musixmatch");
+    SGLyricsKeepChosen(playing, madeUpLyrics(@"Picked", SGKaraokeTimingWords));
+    CHECK(SGLyricsChosenSource(playing) && SGLyricsKeptAnswer(playing));
     __block BOOL deleted=NO; SGPixieLyricsDeleteSaved(^(unsigned long long size){CHECK(!size);deleted=YES;});
     fixtureAnswerLibrary(@[uri(a),uri(b),uri(c)],nil);
     pumpUntil(^BOOL{return deleted && [SGPixieLyricsCounts()[@"deferred"] integerValue]==3;});
+    CHECK(!SGLyricsChosenSource(playing) && !SGLyricsKeptAnswer(playing) && SGLyricsMayHave(playing));
     CHECK(!held);
     [NSNotificationCenter.defaultCenter postNotificationName:@"SAPOfflineTracksRemoved" object:@[uri(a),uri(b)]];
     [NSNotificationCenter.defaultCenter postNotificationName:@"SAPOfflineTrackDownloaded" object:uri(a)];

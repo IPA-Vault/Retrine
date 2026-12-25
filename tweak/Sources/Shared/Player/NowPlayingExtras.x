@@ -234,8 +234,12 @@ void SGNowPlayingSetHideExplicit(BOOL hide) {
             }
             if (title && sg_cleared.count) {
                 for (NSString *owner in sg_cleared.allKeys) {
-                    if ([title isEqual:sg_clearedTitles[owner]]) continue;
                     NSDictionary *stale = sg_cleared[owner];
+                    if ([title isEqual:sg_clearedTitles[owner]]) {
+                        if (!added) added = [NSMutableDictionary dictionary];
+                        [added addEntriesFromDictionary:stale];
+                        continue;
+                    }
                     for (id key in stale) {
                         if (![info[key] isEqual:stale[key]]) continue;
                         if (!removed) removed = [NSMutableArray array];

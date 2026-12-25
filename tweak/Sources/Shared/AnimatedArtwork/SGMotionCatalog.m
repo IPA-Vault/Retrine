@@ -1,11 +1,12 @@
 // Animated album covers, artist logos and songs by ISRC from Apple Music's catalog. The catalog takes the developer
 // token Apple Music's web player carries, so the token is read out of the web player's script and
-// kept until it is about to expire. Answers are kept for the launch, and an album's for a week on disk.
+// kept until it is about to expire. Album records last a week on disk, artist logos a month.
 #import "Core/SGCore.h"
 #import "Core/SGDataRoot.h"
 #import "AnimatedArtwork.h"
 #import "SGMotionTicket.h"
 #import "SGMotionCatalog.h"
+#import "SGCatalogStore.h"
 #import "SGAlbumCovers.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/SpotifyMetadata/SGSpotifyAlbumIdentity.h"
@@ -375,8 +376,10 @@ static void askCatalogJSON(NSString *address, BOOL renew, void (^done)(NSDiction
 
 static void askCatalog(NSString *address, NSString *path, BOOL renew, void (^done)(NSArray *, BOOL)) {
     askCatalogJSON(address, renew, ^(NSDictionary *json, NSInteger status) {
-        BOOL answered = status == 200 && json != nil;
         id found = dig(json, path);
+        BOOL answered = status == 200 && ([found isKindOfClass:NSArray.class] ||
+            (!found && [path hasPrefix:@"results/"] && [json[@"results"] isKindOfClass:NSDictionary.class] &&
+             !json[@"results"][[path componentsSeparatedByString:@"/"][1]]));
         done(answered ? ([found isKindOfClass:NSArray.class] ? found : @[]) : nil, answered);
     });
 }
@@ -1160,6 +1163,8 @@ void SGMotionCacheBytes(void (^done)(uint64_t bytes)) {
     dispatch_group_enter(group);
     SGMotionStoreBytes(^(uint64_t bytes) { total += bytes; dispatch_group_leave(group); });
     dispatch_group_enter(group);
+    SGCatalogArtworkFiles(NO, ^(uint64_t bytes, BOOL ok) { total += bytes; dispatch_group_leave(group); });
+    dispatch_group_enter(group);
     NSURL *answers = albumAnswersFile();
     dispatch_async(albumQueue(), ^{
         NSNumber *size = [NSFileManager.defaultManager attributesOfItemAtPath:answers.path error:nil][NSFileSize];
@@ -1186,6 +1191,8 @@ void SGMotionCacheClear(void (^done)(BOOL complete)) {
     __block BOOL complete = YES;   // main only
     dispatch_group_enter(group);
     SGMotionStoreClear(^(BOOL clipsGone) { if (!clipsGone) complete = NO; dispatch_group_leave(group); });
+    dispatch_group_enter(group);
+    SGCatalogArtworkFiles(YES, ^(uint64_t bytes, BOOL ok) { if (!ok) complete = NO; dispatch_group_leave(group); });
     dispatch_group_enter(group);
     NSURL *answers = albumAnswersFile();
     // Behind any write already queued, so an older write cannot bring the file back.

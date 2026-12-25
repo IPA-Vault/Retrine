@@ -681,7 +681,9 @@ static void panelRepeatAction(void) {
         if (i == 1) app.applicationState = UIApplicationStateBackground;
         NSUInteger beforeCombined = harnessCombinedRepeatCalls.count;
         NSUInteger beforeLegacy = harnessLegacyRepeatCalls.count;
-        [center postNotificationName:@"SGLiveActivityAction" object:@"repeat"];
+        NSMutableDictionary *reply = [NSMutableDictionary dictionary];
+        [center postNotificationName:@"SGLiveActivityAction" object:@"repeat" userInfo:@{@"reply": reply}];
+        check([reply[@"said"] isEqual:@""], @"the repeat intent is acknowledged inside the post");
         HARNESS_AWAIT(harnessCombinedRepeatCalls.count > beforeCombined || harnessLegacyRepeatCalls.count > beforeLegacy);
         NSDictionary *sent = harnessCombinedRepeatCalls.count == beforeCombined + 1 ? harnessCombinedRepeatCalls.lastObject : nil;
         check(harnessCombinedRepeatCalls.count == beforeCombined + 1 &&

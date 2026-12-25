@@ -486,6 +486,24 @@ static BOOL boundedRevisits(void) {
     return YES;
 }
 
+static BOOL savedWhileRefreshing(void) {
+    SBProbe *p = probe(200);
+    p.deferReply = YES;
+    [p at:5];
+    p.pendingReply(SGSponsorBlockParse(fixture, 200, kEpisode, nil, NO));
+    p.pendingReply(nil);
+    [p at:10];
+    CHECK([p.seeks isEqual:@[@20.05]], "saved segment skips when a refresh fails");
+    SBProbe *removed = probe(200);
+    removed.deferReply = YES;
+    [removed at:5];
+    removed.pendingReply(SGSponsorBlockParse(fixture, 200, kEpisode, nil, NO));
+    removed.pendingReply(@[]);
+    [removed at:10];
+    CHECK(!removed.seeks.count && !removed.session.visibleSegments.count, "live empty answer replaces saved segments");
+    return YES;
+}
+
 static BOOL staleReplyDropped(void) {
     SBProbe *p = probe(200);
     p.deferReply = YES; [p at:10];
@@ -709,7 +727,7 @@ int main(int argc, const char *argv[]) {
                                 overlappingStaleReport, pendingSkipTarget, mergedChain, adjacentChain,
                                 mergedUndo, laterSegmentAfterUndo, customServer, migration, behaviorsAndMarkers,
                                 manualAndOwnSeeks, resetStats, sparsePlayback, pauseCancelsWake, delayedLanding,
-                                promptPreservesUndo, responseCaps, boundedRevisits, staleReplyDropped, expiredUndoLanding,
+                                promptPreservesUndo, responseCaps, boundedRevisits, savedWhileRefreshing, staleReplyDropped, expiredUndoLanding,
                                 privateServerDiagnostic, scrubBeforeLanding, liveLandingInsideAsk, promptRequiresFreshState,
                                 staleReportKeepsWake, landingVisibleAfterCheck};
         NSUInteger failed = 0;

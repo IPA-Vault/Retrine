@@ -1,6 +1,7 @@
 #import "../harness-wait.h"
 #import "../album-notes/catalog-boundary.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
+#import "Shared/AnimatedArtwork/SGCatalogStore.h"
 #import "Shared/AnimatedArtwork/SGArtistLogos.h"
 #import "Shared/AnimatedArtwork/SGArtistLogoMedia.h"
 #import "Shared/ArtworkManager/SGArtworkStudio.h"
@@ -281,6 +282,9 @@ static void coldCatalog(void) {
     if (warm.image != cold.image || warm.animated || warm.completions != 1)
         HARNESS_FAIL(@"warm logo %@, expected %@, animated=%d, presentations=%lu",warm.image,cold.image,warm.animated,(unsigned long)warm.completions);
     [binding retire];
+    __block BOOL logoStored = NO;
+    SGCatalogArtworkFiles(NO, ^(uint64_t bytes, BOOL ok) { logoStored = ok && bytes > 0; });
+    HARNESS_AWAIT(logoStored);
     CatalogFinish();
 }
 static void checkAccent(UIImage *logo, BOOL red) {

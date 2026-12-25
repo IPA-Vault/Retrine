@@ -1953,6 +1953,7 @@
 "settings.liveactivity.sleep.in_minutes" = "Spotify se pausará en %ld minutos.";
 "settings.liveactivity.sleep.off" = "El temporizador está desactivado.";
 "settings.liveactivity.sleeptimer.footer" = "Cuánto tarda el sonido en desvanecerse antes de que un temporizador pause Spotify: el de la pestaña Temporizador, el atajo Temporizador o Centro de control, y el propio de Spotify desde el menú ⋯ del reproductor.";
+"settings.liveactivity.system_off.title" = "Desactivada en Configuración de iOS";
 "settings.liveactivity.textsize.choice.large" = "Grande";
 "settings.liveactivity.textsize.choice.medium" = "Mediano";
 "settings.liveactivity.textsize.choice.small" = "Pequeño";
@@ -2135,7 +2136,7 @@
 "settings.lyrics.delay.title" = "Retardo";
 "settings.lyrics.display.header" = "Pantalla";
 "settings.lyrics.files.header" = "Letras sin conexión e importadas";
-"settings.lyrics.fill_words.subtitle" = "Buscar las palabras ocultas con asteriscos en otras fuentes activadas";
+"settings.lyrics.fill_words.subtitle" = "Buscar las palabras ocultas con asteriscos o guiones en otras fuentes activadas";
 "settings.lyrics.fill_words.title" = "Completar palabras censuradas";
 "settings.lyrics.full_rate.subtitle" = "Desactivado muestra las letras hasta a 60 Hz para ahorrar batería. Solo las pantallas ProMotion muestran diferencia.";
 "settings.lyrics.full_rate.title" = "Letras fluidas (120 Hz)";
@@ -2194,7 +2195,7 @@
 "settings.lyrics.meanings.title" = "Significado de las líneas";
 "settings.lyrics.offline.delete" = "Eliminar letras guardadas";
 "settings.lyrics.offline.none" = "Ninguna";
-"settings.lyrics.offline.subtitle" = "Las letras guardadas funcionan sin conexión.";
+"settings.lyrics.offline.subtitle" = "Las letras guardadas funcionan sin conexión. Al eliminarlas, también se restablecen las fuentes elegidas para cada canción.";
 "settings.lyrics.offline.title" = "Guardar letras para escuchar sin conexión";
 "settings.lyrics.pip.alignment" = "Alineación del texto";
 "settings.lyrics.pip.aspect" = "Relación de aspecto";

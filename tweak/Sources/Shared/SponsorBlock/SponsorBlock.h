@@ -38,9 +38,11 @@ UIColor *SGSponsorBlockCategoryColor(NSString *category);
 // nil means a failed/malformed response; 404 is an empty, successful result.
 NSArray<SGSponsorBlockSegment *> *SGSponsorBlockParse(NSData *data, NSInteger status, NSString *episodeID, NSString *server, BOOL editor);
 typedef void (^SGSponsorBlockReply)(NSArray<SGSponsorBlockSegment *> *segments);
+// Playback may deliver a saved answer first, then the server's answer or nil on failure.
 typedef void (^SGSponsorBlockFetch)(NSString *episodeID, NSSet<NSString *> *categories, SGSponsorBlockReply reply);
 // Network and parsing off main; completion on main.
 void SGSponsorBlockFetchSegments(NSString *episodeID, NSSet<NSString *> *categories, BOOL editor, SGSponsorBlockReply reply);
+void SGSponsorBlockSavedSegments(NSString *episodeID, NSSet<NSString *> *categories, SGSponsorBlockReply reply);
 
 typedef dispatch_block_t SGSponsorBlockAction;
 typedef struct { double position, timestamp, rate; BOOL playing; } SGSponsorBlockReading;

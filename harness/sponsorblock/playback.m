@@ -36,6 +36,7 @@ NSString *SGL(NSString *key, NSString *english) { return english; }
 void SGPlayFeedback(SGFeedback feedback) {}
 void SGAddPlayerStateObserver(id<SGPlayerStateObserver> observer) {}
 void SGSponsorBlockFetchSegments(NSString *episode, NSSet *selected, BOOL editor, SGSponsorBlockReply reply) { HARNESS_FAIL(@"unexpected network"); }
+void SGSponsorBlockSavedSegments(NSString *episode, NSSet *selected, SGSponsorBlockReply reply) { reply(@[]); }
 BOOL SGSponsorBlockContributeAvailable(void) { return NO; }
 void SGSponsorBlockDismissToast(void) {}
 BOOL SGSponsorBlockShowToast(SGSponsorBlockSegment *segment, NSString *message, NSString *title, dispatch_block_t action) { return NO; }

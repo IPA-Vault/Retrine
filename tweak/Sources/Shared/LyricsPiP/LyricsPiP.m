@@ -555,10 +555,11 @@ static NSArray *stylePreferences(void) {
         NSMutableArray *copies = [NSMutableArray arrayWithCapacity:lines.count];
         for (SGKaraokeLine *line in lines) [copies addObject:[line copy]];
         _pendingLines = copies;
+        NSString *lyricsTrack = SGKaraokeLinesTrack(track);
         if (track.length && copies.count) {
             NSString *language = SGLyricsGeminiLanguage();
             __weak SGLyricsPiPEngine *weakSelf = self;
-            SGLyricsLoadTranslation(track, language, copies, ^BOOL {
+            SGLyricsLoadTranslation(lyricsTrack, language, copies, ^BOOL {
                 SGLyricsPiPEngine *engine = weakSelf;
                 return engine && (engine.active || engine.starting) && [engine.track isEqual:track]
                     && engine.sourceLines == lines && engine.pendingLines == copies
@@ -571,7 +572,7 @@ static NSArray *stylePreferences(void) {
             });
         }
         NSString *notation = [NSString stringWithFormat:@"%ld", (long)[NSUserDefaults.standardUserDefaults integerForKey:SGKeyLyricsPronunciationNotation]];
-        NSDictionary *saved = track.length && copies.count ? SGLyricsAIValues(@"pronunciation", track, notation) : nil;
+        NSDictionary *saved = track.length && copies.count ? SGLyricsAIValues(@"pronunciation", lyricsTrack, notation) : nil;
         for (SGKaraokeLine *line in copies) {
             if (line.pronunciation && !line.pronunciationMade) continue;
             NSString *text = SGKaraokeLineValue(saved, line);
@@ -757,7 +758,7 @@ static NSArray *stylePreferences(void) {
     NSString *credit = track.length ? SGLyricsCreditFor(track) : nil;
     NSArray<SGLyricsLink *> *links = SGLyricsCreditLinks(credit);
     _restoreCredit = NO;
-    if (SGLyricsLoadFailed(track)) {
+    if (SGLyricsLoadFailed(SGKaraokeLinesTrack(track))) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:
             SGL(@"settings.lyrics.load_failed", @"Couldn't load lyrics · Retry") message:nil preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:SGL(@"settings.lyrics.retry", @"Retry")

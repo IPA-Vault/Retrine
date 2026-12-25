@@ -1733,6 +1733,7 @@
 "settings.liveactivity.shows.choice.queue" = "대기열";
 "settings.liveactivity.shows.title" = "표시 항목";
 "settings.liveactivity.sleeptimer.footer" = "수면 타이머가 Spotify를 일시 정지하기 전에 소리가 서서히 줄어드는 시간입니다. 타이머 탭, 수면 타이머 단축어 또는 제어 센터에서 설정한 타이머와 플레이어 ⋯ 메뉴의 Spotify 자체 타이머에 적용됩니다.";
+"settings.liveactivity.system_off.title" = "iOS 설정에서 꺼져 있음";
 "settings.liveactivity.textsize.choice.large" = "크게";
 "settings.liveactivity.textsize.choice.medium" = "중간";
 "settings.liveactivity.textsize.choice.small" = "작게";
@@ -1912,7 +1913,7 @@
 "settings.lyrics.delay.format" = "%ld ms";
 "settings.lyrics.delay.title" = "지연 시간";
 "settings.lyrics.display.header" = "표시";
-"settings.lyrics.fill_words.subtitle" = "별표로 가려진 단어를 다른 활성 가사 소스에서 찾아 채웁니다";
+"settings.lyrics.fill_words.subtitle" = "별표나 대시로 가린 단어를 사용 중인 다른 가사 소스에서 찾아 채웁니다";
 "settings.lyrics.fill_words.title" = "가려진 가사 복원";
 "settings.lyrics.full_rate.subtitle" = "끄면 가사를 최대 60Hz로 그려 배터리를 덜 씁니다. ProMotion 화면에서만 차이가 납니다.";
 "settings.lyrics.full_rate.title" = "부드러운 가사 (120Hz)";
@@ -1968,7 +1969,7 @@
 "settings.lyrics.meanings.title" = "가사 줄 의미";
 "settings.lyrics.offline.delete" = "저장된 가사 삭제";
 "settings.lyrics.offline.none" = "없음";
-"settings.lyrics.offline.subtitle" = "연결 없이도 저장된 가사를 볼 수 있습니다.";
+"settings.lyrics.offline.subtitle" = "저장된 가사는 오프라인에서도 볼 수 있습니다. 삭제하면 곡마다 선택한 가사 소스도 초기화됩니다.";
 "settings.lyrics.offline.title" = "오프라인 감상을 위해 가사 저장";
 "settings.lyrics.pixie.capacity" = "가사 저장 공간이 가득 찼습니다.";
 "settings.lyrics.pixie.counts" = "저장됨: %@ · 미저장: %@ · 보류: %@";

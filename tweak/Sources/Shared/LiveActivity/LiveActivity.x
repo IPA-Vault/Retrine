@@ -66,6 +66,9 @@ static const NSTimeInterval kStaleAfter = kRefresh * 3;
 static const NSTimeInterval kRenewAfter = 60 * 60;
 static const NSTimeInterval kEndAfter = 8 * 60 * 60 - 5 * 60;
 static const NSTimeInterval kQuietStaleAfter = kEndAfter;
+// Playback may still report playing between songs. A late wake after suspension cannot confirm a continuous gap.
+static const NSTimeInterval kEmptyFor = 10;
+static const NSTimeInterval kEmptyLate = 2;
 // Tracks up next: the queue view shows three on the lock screen and in the Dynamic Island, the
 // control menu's queue tab three.
 static const NSUInteger kUpNextQueue = 3;
@@ -102,6 +105,7 @@ static NSString *sg_missingLyrics;
 static NSDate *sg_lastStart, *sg_refusedAt;
 static NSDate *sg_lastSent;
 static NSDate *sg_ageDeadline;
+static NSDate *sg_emptySince;
 static SGLiveActivityTab sg_tab;
 // After PiP, wait for playback before restoring the card; send() already waits for foreground.
 static BOOL sg_pipResumePending;
@@ -506,6 +510,7 @@ static void resetPlayback(void) {
     sg_lastStart = nil;
     sg_refusedAt = nil;
     sg_ageDeadline = nil;
+    sg_emptySince = nil;
     sg_absentInBackground = NO;
 }
 
@@ -513,16 +518,30 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     if (!sg_timer) return;
     SPTPlayerState *state = SGPlayerState() ?: [(id<SPTPlayer>)SGKaraokePlayer() state];
     SPTPlayerTrack *track = state.track;
-    if (SGLyricsPiPActive()) {
+    BOOL empty = sg_armedTrack && state && !track &&
+        !([state respondsToSelector:@selector(isLoading)] && state.isLoading) &&
+        !([state respondsToSelector:@selector(isBuffering)] && state.isBuffering);
+    BOOL pip = SGLyricsPiPActive();
+    if (!empty || pip) sg_emptySince = nil;
+    if (pip) {
         wakeIn(INFINITY, DISPATCH_TIME_FOREVER);
         return;
     }
     if (!track.trackTitle.length) {
         // A title can arrive later for the same URI. Keep the armed identity until a real empty report.
         sg_armedTrackMark = nil;
-        if (sg_armedTrack && state && !track && !state.isPlaying &&
-            !([state respondsToSelector:@selector(isLoading)] && state.isLoading) &&
-            !([state respondsToSelector:@selector(isBuffering)] && state.isBuffering)) {
+        if (empty) {
+            if (state.isPlaying) {
+                NSTimeInterval elapsed = -sg_emptySince.timeIntervalSinceNow;
+                if (!sg_emptySince || elapsed > kEmptyFor + kEmptyLate) {
+                    sg_emptySince = NSDate.date;
+                    elapsed = 0;
+                }
+                if (elapsed < kEmptyFor) {
+                    wakeIn(kEmptyFor - elapsed, DISPATCH_TIME_FOREVER);
+                    return;
+                }
+            }
             sg_pipResumePending = NO;
             resetPlayback();
             [SGLiveActivityBridge end];
@@ -666,18 +685,21 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
 
 // A tap on a track up next: skips ahead to it, found again by its URI in case the queue moved since
 // the card was drawn.
-static void playQueued(NSString *uri) {
+static BOOL playQueued(NSString *uri) {
     id<SPTPlayer> player = SGKaraokePlayer();
     SPTPlayerTrack *target = nil;
-    for (SPTPlayerTrack *track in SGPlayerUpcomingTracks(player.state, NSUIntegerMax)) {
+    NSArray *tracks = SGPlayerUpcomingTracks(player.state, NSUIntegerMax);
+    if (!tracks.count) return NO;
+    for (SPTPlayerTrack *track in tracks) {
         if ([SGURIString(track.URI) isEqualToString:uri]) { target = track; break; }
     }
     if (!target || ![player respondsToSelector:@selector(skipToNextTrackWithOptions:track:)]) {
         SGLog(@"live activity: cannot play %@ (in the queue: %@, player %@)", uri, target ? @"yes" : @"no", player ? NSStringFromClass([player class]) : @"nil");
-        return;
+        return YES;
     }
     id result = [player skipToNextTrackWithOptions:nil track:target];
     SGLog(@"live activity: play %@ -> %@", uri, result);
+    return YES;
 }
 
 // A tap in the control menu, one of SGLiveActivityActionIntent's actions.
@@ -828,6 +850,16 @@ static void runShortcut(NSString *action, NSMutableDictionary *reply) API_AVAILA
 }
 @end
 
+BOOL SGLiveActivityOffInSettings(void) {
+    if (@available(iOS 17.0, *)) return !SGLiveActivityBridge.canStart;
+    return NO;
+}
+
+static NSMutableDictionary *replyIn(NSNotification *note) {
+    id reply = note.userInfo[@"reply"];
+    return NSThread.isMainThread && [note.object isKindOfClass:NSString.class] && [reply isKindOfClass:NSMutableDictionary.class] ? reply : nil;
+}
+
 void SGSetLiveActivityEnabled(BOOL on) {
     if (@available(iOS 17.0, *)) {
         if (sg_timer) dispatch_source_cancel(sg_timer);
@@ -898,22 +930,26 @@ void SGSetLiveActivityEnabled(BOOL on) {
                     });
                 }];
             }
-            // The card's intents post from a background thread. With a queue, the post would wait for main, which
-            // waits on Spotify's core at a launch in the background: no queue, and on to main without waiting.
+            // Leave the post unanswered until the player or queue is available after a cold launch.
             [center addObserverForName:@"SGLiveActivityPlay" object:nil queue:nil usingBlock:^(NSNotification *note) {
-                id uri = note.object;
-                if (![uri isKindOfClass:NSString.class]) return;
-                dispatch_async(dispatch_get_main_queue(), ^{ sg_absentInBackground = NO; playQueued(uri); tick(); });
+                NSMutableDictionary *reply = replyIn(note);
+                if (!sg_timer || !reply || !playQueued(note.object)) return;
+                sg_absentInBackground = NO;
+                tick();
+                reply[@"said"] = @"";
             }];
             // The new state goes out at once rather than on the next tick, the card being slow enough to redraw.
             [center addObserverForName:@"SGLiveActivityAction" object:nil queue:nil usingBlock:^(NSNotification *note) {
-                id action = note.object;
-                if (![action isKindOfClass:NSString.class]) return;
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    sg_absentInBackground = NO;
-                    runAction(action);
-                    tick();
-                });
+                NSString *action = note.object;
+                if (!NSThread.isMainThread || !sg_timer || ![action isKindOfClass:NSString.class]) return;
+                NSMutableDictionary *reply = replyIn(note);
+                // The in-process diagnostics driver posts actions without a reply.
+                if (note.userInfo && !reply) return;
+                if (![action hasPrefix:@"tab:"] && ![(id<SPTPlayer>)SGKaraokePlayer() state].track) return;
+                sg_absentInBackground = NO;
+                runAction(action);
+                tick();
+                reply[@"said"] = @"";
             }];
             // Swiped away while it plays, Spotify is told it is ending, and the card goes with it rather than
             // staying up frozen over other apps' activities. No queue, so the block runs before the notification
@@ -959,9 +995,8 @@ void SGSetLiveActivityEnabled(BOOL on) {
         }
         // Answered inside the post, which the intent makes on the main thread, so the reply is there when it returns.
         [NSNotificationCenter.defaultCenter addObserverForName:@"SGShortcut" object:nil queue:nil usingBlock:^(NSNotification *note) {
-            NSMutableDictionary *reply = note.userInfo[@"reply"];
-            if (!NSThread.isMainThread || ![note.object isKindOfClass:NSString.class] || ![reply isKindOfClass:NSMutableDictionary.class]) return;
-            runShortcut(note.object, reply);
+            NSMutableDictionary *reply = replyIn(note);
+            if (reply) runShortcut(note.object, reply);
         }];
         // One left from the launch before is ended: Spotify may have been killed under it, so it shows a moment
         // long gone. On, a fresh one starts once it is: until then the first ticks update the leftover, which is

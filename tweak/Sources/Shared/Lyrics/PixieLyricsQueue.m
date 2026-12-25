@@ -460,6 +460,9 @@ static void askNext(NSString *t, NSUInteger epoch, SGLyricsQuery *query, BOOL na
         return;
     }
     if (!best) { notFound++; finishJob(); return; }
+    best.askedAs = SGLyricsAskedNames(query);
+    best.selection = SGLyricsSelection();
+    best.fetchedAt = NSDate.date;
     if ([refresh containsObject:t] && SGPixieLyricsPatched()) { project(t,epoch,best); return; }
     SGLyricsStoreSaveAutomatic(t,best,lease,NO,^(SGBulkWrite outcome) {
         if (epoch != jobEpoch) return;
@@ -601,6 +604,7 @@ static void deleteSaved(void (^done)(unsigned long long,NSString *)) {
         dispatch_group_t group = dispatch_group_create();
         __block unsigned long long remaining;
         __block NSString *failure;
+        SGLyricsDeleteSavedState();
         dispatch_group_enter(group);
         SGLyricsStoreDeleteAll(^(unsigned long long bytes){ remaining = bytes; dispatch_group_leave(group); });
         dispatch_group_enter(group);
@@ -688,6 +692,17 @@ __attribute__((constructor)) static void install(void) {
             if (waitReason == WaitingForPlayback) schedule(0);
         }];
         [nc addObserverForName:SGLyricsStoreChanged object:nil queue:nil usingBlock:^(NSNotification *n) { refreshStore(n.object); }];
+        [nc addObserverForName:SGLyricsRenamedNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+            NSString *track = n.object;
+            if (!active || ![projected containsObject:track] || ![verified containsObject:track]) return;
+            if ([working isEqual:track]) retireJob();
+            [marks removeObjectForKey:track];
+            [refresh removeObject:track];
+            [projected removeObject:track];
+            [pending addObject:track];
+            persist();
+            schedule(0);
+        }];
         for (NSString *name in @[SGOptionalWorkPathChanged, NSProcessInfoPowerStateDidChangeNotification,
             NSProcessInfoThermalStateDidChangeNotification, UIApplicationDidBecomeActiveNotification, UIApplicationDidEnterBackgroundNotification]) {
             [nc addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *n) {

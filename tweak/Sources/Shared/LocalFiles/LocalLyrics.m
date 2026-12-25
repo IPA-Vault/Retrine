@@ -756,6 +756,10 @@ static NSString *storeLyrics(SGImportedLyrics *lyrics, NSString *given, NSString
         if (error) *error = refusal(SGLyricsImportErrorStorage);
         return nil;
     }
+    if (bare && [bare hasPrefix:@"spotify:track:"]) {
+        NSString *track = [bare substringFromIndex:@"spotify:track:".length];
+        dispatch_async(dispatch_get_main_queue(), ^{ SGLyricsChooseAutomatic(track); });
+    }
     if (first || bare) moveToTop();
     SGLog(@"lyrics: imported %@%@", name, bare ? [@" for " stringByAppendingString:bare] : @"");
     changed(bare ? @[bare] : @[]);

@@ -8,11 +8,13 @@
 
 UIColor *SGRAccentColor(void) { return nil; }
 
-NSString *const SGPlayerTransitionNotification = @"spotifyglass.playerTransition";
 NSNotificationName const SGPlayerSpeedDidChangeNotification = @"spotifyglass.player.speedChanged";
+#ifndef SG_HARNESS_LYRICS_TOOLS
+NSString *const SGPlayerTransitionNotification = @"spotifyglass.playerTransition";
 NSString *const SGPlayerTransitionEndedNotification = @"spotifyglass.playerTransitionEnded";
 CFTimeInterval SGPlayerTransitionEnds(void) { return 0; }
 CFTimeInterval SGPlayerRenderHoldEnds(void) { return 0; }
+#endif
 
 void SGRPlayFeedback(NSInteger feedback) {}
 void SGPlayFeedback(NSInteger feedback) {}   // the name it has had since Haptics moved to Shared

@@ -80,21 +80,24 @@ static NSString *share(double value) {
 
 static SGModRow *lookSlider(NSString *title, double least, double most, double step, CGFloat (^read)(SGRLyricsLook look),
                             SGRLookChange change, NSString *(^format)(double value), id __weak *changer) {
-    return SGSliderRow(title, nil, least, most, step, ^double { return read(SGRLyricsLookNow()); }, ^(double value) {
+    SGModRow *row = SGSliderRow(title, nil, least, most, step, ^double { return read(SGRLyricsLookNow()); }, ^(double value) {
         SGRLyricsLook look = SGRLyricsLookNow();
         change(&look, value);
         SGRSetLyricsLook(look, *changer);
     }, format);
+    row.neutral = @(read(SGRLyricsLookPreset(0)));
+    return row;
 }
 
-static void presentStyleSheet(UIViewController *owner) {
-    static __weak id sheetPage;
+static __weak id sheetPage;
+
+static NSArray<NSArray<SGModRow *> *> *styleSliders(void) {
     SGRLyricsLook low = SGRLyricsLookMin, high = SGRLyricsLookMax;
     NSString *(^percent)(double) = ^NSString *(double v) { return share(v); };
     NSArray *lines = @[
         lookSlider(SGL(@"settings.lyricslook.size.title", @"Base lyrics size"), low.size, high.size, 1, ^CGFloat(SGRLyricsLook l) { return l.size; },
                    ^(SGRLyricsLook *l, double v) { l->size = v; }, ^NSString *(double v) { return SGRLyricsPoints(v); }, &sheetPage),
-        lookSlider(SGL(@"settings.lyricslook.spacing.title", @"Line spacing"), low.spacing, high.spacing, 2, ^CGFloat(SGRLyricsLook l) { return l.spacing; },
+        lookSlider(SGL(@"settings.lyricslook.spacing.title", @"Line spacing"), low.spacing, high.spacing, 1, ^CGFloat(SGRLyricsLook l) { return l.spacing; },
                    ^(SGRLyricsLook *l, double v) { l->spacing = v; }, ^NSString *(double v) { return SGRLyricsPoints(v); }, &sheetPage),
         lookSlider(SGL(@"settings.lyricslook.blur.title", @"Blur"), low.blur, high.blur, 0.1, ^CGFloat(SGRLyricsLook l) { return l.blur; },
                    ^(SGRLyricsLook *l, double v) { l->blur = v; }, percent, &sheetPage),
@@ -121,8 +124,11 @@ static void presentStyleSheet(UIViewController *owner) {
         lookSlider(SGL(@"settings.lyricslook.harmony.brightness", @"Backing brightness"), low.harmonyInk, high.harmonyInk, 0.05, ^CGFloat(SGRLyricsLook l) { return l.harmonyInk; },
                    ^(SGRLyricsLook *l, double v) { l->harmonyInk = v; }, percent, &sheetPage),
     ];
-    for (NSArray *section in @[lines, words, backing])
-        for (SGModRow *row in section) if (row.minimum <= 1) row.neutral = @1;
+    return @[lines, words, backing];
+}
+
+static void presentStyleSheet(UIViewController *owner) {
+    NSArray *sliders = styleSliders();
     NSString *note = SGL(@"settings.lyricslook.tuning.note", @"Set how bright upcoming words are and how long each line trails the last. Adjust how far the glow spreads, how softly words fill and how high they rise.");
     NSString *footer = SGL(@"settings.lyricslook.footer", @"Blur is how much the lines away from the one sung soften. Glow and Wave are how strongly a held "
                        @"word glows and its letters rise. 100% is Apple Music's.");
@@ -153,9 +159,9 @@ static void presentStyleSheet(UIViewController *owner) {
         }),
     ];
     SGRLyricsStyleSheet *page = [[SGRLyricsStyleSheet alloc] initWithTitle:SGL(@"settings.lyricslook.title", @"Tune look") intro:nil
-                                                                 sections:@[SGNotedSection(SGL(@"settings.lyricslook.lines", @"Lines"), lines, note),
-                                                                            SGNotedSection(SGL(@"settings.lyricslook.words", @"Words"), words, footer),
-                                                                            SGNotedSection(SGL(@"settings.lyricslook.harmony", @"Backing vocals"), backing, nil),
+                                                                 sections:@[SGNotedSection(SGL(@"settings.lyricslook.lines", @"Lines"), sliders[0], note),
+                                                                            SGNotedSection(SGL(@"settings.lyricslook.words", @"Words"), sliders[1], footer),
+                                                                            SGNotedSection(SGL(@"settings.lyricslook.harmony", @"Backing vocals"), sliders[2], nil),
                                                                             SGNotedSection(nil, follow, nil),
                                                                             SGNotedSection(SGL(@"settings.lyricslook.place.header", @"Size in each place"),
                                                                                            places, placesFooter)]

@@ -1953,6 +1953,7 @@
 "settings.liveactivity.sleep.in_minutes" = "Spotify 将在 %ld 分钟后暂停。";
 "settings.liveactivity.sleep.off" = "睡眠定时器已关闭。";
 "settings.liveactivity.sleeptimer.footer" = "睡眠定时器暂停 Spotify 前声音淡出的时长：可以是“计时器”标签页、睡眠定时器快捷指令或控制中心设置的定时器，也可以是 Spotify 自身从播放器 ⋯ 菜单中设置的定时器。";
+"settings.liveactivity.system_off.title" = "已在 iOS 设置中关闭";
 "settings.liveactivity.textsize.choice.large" = "大";
 "settings.liveactivity.textsize.choice.medium" = "中";
 "settings.liveactivity.textsize.choice.small" = "小";
@@ -2135,7 +2136,7 @@
 "settings.lyrics.delay.title" = "延迟";
 "settings.lyrics.display.header" = "显示";
 "settings.lyrics.files.header" = "离线与导入的歌词";
-"settings.lyrics.fill_words.subtitle" = "从其他已启用的来源补全用星号遮挡的词语";
+"settings.lyrics.fill_words.subtitle" = "从其他已启用的来源补全用星号或短横线遮挡的词语";
 "settings.lyrics.fill_words.title" = "补全被屏蔽的歌词";
 "settings.lyrics.full_rate.subtitle" = "关闭后，歌词最高以 60 Hz 绘制，以节省电量。仅 ProMotion 显示屏可见差异。";
 "settings.lyrics.full_rate.title" = "流畅歌词（120 Hz）";
@@ -2194,7 +2195,7 @@
 "settings.lyrics.meanings.title" = "歌词释义";
 "settings.lyrics.offline.delete" = "删除已保存的歌词";
 "settings.lyrics.offline.none" = "无";
-"settings.lyrics.offline.subtitle" = "已保存的歌词无需联网也能显示。";
+"settings.lyrics.offline.subtitle" = "已保存的歌词无需联网也能显示。删除已保存的歌词也会重置为每首歌选择的歌词来源。";
 "settings.lyrics.offline.title" = "保留歌词以供离线收听";
 "settings.lyrics.pip.alignment" = "文本对齐";
 "settings.lyrics.pip.aspect" = "宽高比";

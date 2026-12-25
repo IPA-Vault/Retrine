@@ -1926,6 +1926,7 @@
 "settings.liveactivity.sleep.in_minutes" = "Spotify поставить паузу через %ld хв.";
 "settings.liveactivity.sleep.off" = "Таймер сну вимкнено.";
 "settings.liveactivity.sleeptimer.footer" = "Як довго звук згасає перед тим, як таймер сну ставить Spotify на паузу: встановлений з вкладки «Таймер», зі швидкої команди «Таймер сну» чи Пункту керування, а також власний таймер Spotify з меню ⋯ плеєра.";
+"settings.liveactivity.system_off.title" = "Вимкнено в параметрах iOS";
 "settings.liveactivity.textsize.choice.large" = "Великий";
 "settings.liveactivity.textsize.choice.medium" = "Середній";
 "settings.liveactivity.textsize.choice.small" = "Малий";
@@ -2116,7 +2117,7 @@
 "settings.lyrics.delay.title" = "Затримка";
 "settings.lyrics.display.header" = "Відображення";
 "settings.lyrics.files.header" = "Офлайн та імпортовані тексти";
-"settings.lyrics.fill_words.subtitle" = "Брати слова, приховані зірочками, з інших увімкнених джерел";
+"settings.lyrics.fill_words.subtitle" = "Брати слова, приховані зірочками або тире, з інших увімкнених джерел";
 "settings.lyrics.fill_words.title" = "Відновлювати приховані слова";
 "settings.lyrics.full_rate.subtitle" = "Якщо вимкнено, тексти малюються до 60 Гц, щоб менше витрачати батарею. Різницю видно лише на дисплеях ProMotion.";
 "settings.lyrics.full_rate.title" = "Плавні тексти (120 Гц)";
@@ -2175,7 +2176,7 @@
 "settings.lyrics.meanings.title" = "Значення рядків";
 "settings.lyrics.offline.delete" = "Видалити збережені тексти";
 "settings.lyrics.offline.none" = "Немає";
-"settings.lyrics.offline.subtitle" = "Збережені тексти працюють без з'єднання.";
+"settings.lyrics.offline.subtitle" = "Збережені тексти доступні без мережі. Якщо їх видалити, вибір джерел для окремих пісень також буде скинуто.";
 "settings.lyrics.offline.title" = "Зберігати тексти для офлайн-прослуховування";
 "settings.lyrics.pip.alignment" = "Вирівнювання тексту";
 "settings.lyrics.pip.aspect" = "Співвідношення сторін";

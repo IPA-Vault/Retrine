@@ -1857,6 +1857,7 @@
 "settings.liveactivity.sleep.in_minutes" = "Spotify wstrzyma odtwarzanie za %ld min.";
 "settings.liveactivity.sleep.off" = "Wyłącznik czasowy jest wyłączony.";
 "settings.liveactivity.sleeptimer.footer" = "Jak długo dźwięk cichnie, zanim wyłącznik czasowy wstrzyma Spotify: ten z karty czasu, ze skrótu „Wyłącznik czasowy” lub z Centrum sterowania oraz własny wyłącznik Spotify z menu ⋯ odtwarzacza.";
+"settings.liveactivity.system_off.title" = "Wyłączono w ustawieniach iOS";
 "settings.liveactivity.textsize.choice.large" = "Duża";
 "settings.liveactivity.textsize.choice.medium" = "Średnia";
 "settings.liveactivity.textsize.choice.small" = "Mała";
@@ -2035,7 +2036,7 @@
 "settings.lyrics.delay.title" = "Opóźnienie";
 "settings.lyrics.display.header" = "Wyświetlanie";
 "settings.lyrics.files.header" = "Tekst offline i zaimportowany";
-"settings.lyrics.fill_words.subtitle" = "Użyj innych włączonych źródeł, aby uzupełnić słowa ukryte gwiazdkami";
+"settings.lyrics.fill_words.subtitle" = "Użyj innych włączonych źródeł, aby uzupełnić słowa ukryte gwiazdkami lub kreskami";
 "settings.lyrics.fill_words.title" = "Uzupełniaj ocenzurowane słowa";
 "settings.lyrics.full_rate.subtitle" = "Wyłączone rysuje tekst z częstotliwością do 60 Hz, aby oszczędzać baterię. Różnicę widać tylko na ekranach ProMotion.";
 "settings.lyrics.full_rate.title" = "Płynny tekst (120 Hz)";
@@ -2094,7 +2095,7 @@
 "settings.lyrics.meanings.title" = "Znaczenie wersów";
 "settings.lyrics.offline.delete" = "Usuń zapisane teksty";
 "settings.lyrics.offline.none" = "Brak";
-"settings.lyrics.offline.subtitle" = "Zapisany tekst działa bez połączenia.";
+"settings.lyrics.offline.subtitle" = "Zapisane teksty są dostępne offline. Ich usunięcie wyczyści też wybór źródeł dla poszczególnych utworów.";
 "settings.lyrics.offline.title" = "Zachowaj tekst do słuchania offline";
 "settings.lyrics.pip.alignment" = "Wyrównanie tekstu";
 "settings.lyrics.pip.aspect" = "Proporcje";

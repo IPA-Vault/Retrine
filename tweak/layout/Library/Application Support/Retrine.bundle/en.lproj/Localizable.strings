@@ -2031,6 +2031,7 @@
 "settings.liveactivity.sleep.in_minutes" = "Spotify will pause in %ld minutes.";
 "settings.liveactivity.sleep.off" = "The sleep timer is off.";
 "settings.liveactivity.sleeptimer.footer" = "How long the sound fades before a sleep timer pauses Spotify: the one set from the Timer tab, the Sleep Timer shortcut or Control Center, and Spotify's own from the player's ⋯ menu.";
+"settings.liveactivity.system_off.title" = "Turned off in iOS Settings";
 "settings.liveactivity.textsize.choice.large" = "Large";
 "settings.liveactivity.textsize.choice.medium" = "Medium";
 "settings.liveactivity.textsize.choice.small" = "Small";
@@ -2228,7 +2229,7 @@
 "settings.lyrics.delay.title" = "Delay";
 "settings.lyrics.display.header" = "Display";
 "settings.lyrics.files.header" = "Offline & imported lyrics";
-"settings.lyrics.fill_words.subtitle" = "Use other enabled sources to fill in words hidden by asterisks";
+"settings.lyrics.fill_words.subtitle" = "Use other enabled sources to fill in words hidden by asterisks or dashes";
 "settings.lyrics.fill_words.title" = "Fill in censored words";
 "settings.lyrics.full_rate.subtitle" = "Off draws the lyrics at up to 60 Hz to use less battery. Only ProMotion displays show a difference.";
 "settings.lyrics.full_rate.title" = "Smooth lyrics (120 Hz)";
@@ -2287,7 +2288,7 @@
 "settings.lyrics.meanings.title" = "Line meanings";
 "settings.lyrics.offline.delete" = "Delete saved lyrics";
 "settings.lyrics.offline.none" = "None";
-"settings.lyrics.offline.subtitle" = "Saved lyrics play without a connection.";
+"settings.lyrics.offline.subtitle" = "Saved lyrics work offline. Deleting them also clears the sources you picked for each song.";
 "settings.lyrics.offline.title" = "Keep lyrics for offline listening";
 "settings.lyrics.pip.alignment" = "Text alignment";
 "settings.lyrics.pip.aspect" = "Aspect ratio";

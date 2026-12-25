@@ -52,6 +52,14 @@ static BOOL lit(UIButton *chip) {
     return (chip.accessibilityTraits & UIAccessibilityTraitSelected) != 0;
 }
 
+static BOOL appleMusicMarks(NSArray<NSArray<SGModRow *> *> *groups) {
+    NSArray<SGModRow *> *rows = [groups valueForKeyPath:@"@unionOfArrays.self"];
+    if (rows.count != 12 || ![rows[0].neutral isEqual:@30] || ![rows[1].neutral isEqual:@24] ||
+        ![rows[0].format(30) isEqual:@"30 pt"] || ![rows[1].format(24) isEqual:@"24 pt"]) return NO;
+    for (NSUInteger i = 2; i < rows.count; i++) if (![rows[i].neutral isEqual:@1]) return NO;
+    return YES;
+}
+
 static void runChecks(UIViewController *page) {
     SGRKaraokeView *preview = [page valueForKey:@"preview"];
     NSArray<UIButton *> *chips = chipsOf(page);
@@ -97,9 +105,11 @@ static void runChecks(UIViewController *page) {
         NSArray<SGModRow *> *controls = sheet.sections.firstObject.rows;
         expect([controls.firstObject.title isEqual:@"Base lyrics size"] && [player.value() isEqual:@"Default · 32 pt"],
                @"the place default follows the base lyrics size");
+        expect(appleMusicMarks(@[controls, sheet.sections[1].rows, sheet.sections[2].rows]),
+               @"the Apple Music markers match its size, spacing and effects");
         NSMutableArray<SGModRow *> *effects = [NSMutableArray array];
         for (SGModSection *section in sheet.sections) for (SGModRow *row in section.rows) {
-            if (!row.number || !row.neutral) continue;
+            if (!row.number || row == controls[0] || row == controls[1]) continue;
             [effects addObject:row];
             expect([row.format(1) isEqual:@"100%"] && (row.minimum > 0 || [row.format(0) isEqual:@"Off"]), row.title);
         }
@@ -120,9 +130,9 @@ static void runChecks(UIViewController *page) {
         [base sendActionsForControlEvents:UIControlEventValueChanged];
         expect([player.menu isEqual:@[@"Default · 40 pt", @"30 pt", @"34 pt", @"46 pt", @"52 pt"]] && [full.menu isEqual:player.menu],
                @"both menus update as the base slider moves");
-        spacing.value = 34;
+        spacing.value = 33;
         [spacing sendActionsForControlEvents:UIControlEventValueChanged];
-        expect([[preview valueForKey:@"lineGap"] doubleValue] == 34 && lit(adjust) && [adjust.accessibilityValue isEqualToString:@"Custom"],
+        expect([[preview valueForKey:@"lineGap"] doubleValue] == 33 && lit(adjust) && [adjust.accessibilityValue isEqualToString:@"Custom"],
                [NSString stringWithFormat:@"a slider moves the preview's lines apart (%@ pt) and the look reads Custom",
                 [preview valueForKey:@"lineGap"]]);
         // A preset picked over the sheet is read back into its sliders.
@@ -293,10 +303,10 @@ static void runTextChecks(UINavigationController *nav) {
            && near(weightOf(translation), weightOf([UIFont systemFontOfSize:16 weight:UIFontWeightSemibold]))
            && near(weightOf(generated), weightOf([UIFont systemFontOfSize:20 weight:UIFontWeightBold])),
            @"unset weights stay bold, bold, semibold and the generated pronunciation bold");
-    expect(near([[style valueForKey:@"translationDim"] doubleValue], 0.3) && near([[style valueForKey:@"translationLit"] doubleValue], 0.6)
-           && near([[style valueForKey:@"spokenDim"] doubleValue], 0.3) && near([[style valueForKey:@"spokenLit"] doubleValue], 0.6)
+    expect(near([[style valueForKey:@"translationDim"] doubleValue], 0.35) && near([[style valueForKey:@"translationLit"] doubleValue], 0.6)
+           && near([[style valueForKey:@"spokenDim"] doubleValue], 0.35) && near([[style valueForKey:@"spokenLit"] doubleValue], 0.6)
            && near([[style valueForKey:@"spokenSung"] doubleValue], 1) && near([[style valueForKey:@"noteDim"] doubleValue], 0.22)
-           && near([[style valueForKey:@"noteLit"] doubleValue], 0.6), @"unset brightness stays 0.3 waiting, 0.6 sung, the note 0.22");
+           && near([[style valueForKey:@"noteLit"] doubleValue], 0.6), @"unset brightness is 0.35 waiting, 0.6 sung, the note 0.22");
     UIFont *note = ((id (*)(id, SEL, CGFloat))objc_msgSend)(style, NSSelectorFromString(@"noteAt:"), 14);
     UIFont *furigana = ((id (*)(id, SEL, CGFloat))objc_msgSend)(style, NSSelectorFromString(@"furiganaAt:"), 11);
     expect(note.pointSize == 14 && near(weightOf(note), weightOf([UIFont systemFontOfSize:14 weight:UIFontWeightMedium]))
@@ -317,9 +327,9 @@ static void runTextChecks(UINavigationController *nav) {
     lyrics = [style valueForKey:@"lyrics"];
     expect(posted == 2, @"each change is posted, so every lyrics view sets its lines again");
     expect(translation.pointSize == 18 && near(weightOf(translation), weightOf([UIFont systemFontOfSize:18 weight:UIFontWeightRegular]))
-           && near([[style valueForKey:@"translationDim"] doubleValue], 0.42) && near([[style valueForKey:@"translationLit"] doubleValue], 0.84)
+           && near([[style valueForKey:@"translationDim"] doubleValue], 0.49) && near([[style valueForKey:@"translationLit"] doubleValue], 0.84)
            && near([[style valueForKey:@"noteDim"] doubleValue], 0.308),
-           [NSString stringWithFormat:@"the translation at 115%%, regular, 140%% is 18 pt and 0.42 to 0.84, its note after it (%@)", fontText(translation)]);
+           [NSString stringWithFormat:@"the translation at 115%%, regular, 140%% is 18 pt and 0.49 to 0.84, its note after it (%@)", fontText(translation)]);
     expect(lyrics.pointSize == 36 && near(weightOf(lyrics), weightOf([UIFont systemFontOfSize:36 weight:UIFontWeightSemibold]))
            && SGRLyricsTextLookOf(SGRLyricsTextLyrics).brightness == 100
            && ![NSUserDefaults.standardUserDefaults objectForKey:[SGRKeyLyricsTextLook stringByAppendingString:@".lyrics.brightness"]],
@@ -329,11 +339,11 @@ static void runTextChecks(UINavigationController *nav) {
            @"the backing row follows the lyrics' size and weight");
     SGRSetLyricsTextLook(SGRLyricsTextPronunciation, (SGRLyricsTextLook){100, 2, 140});
     style = styleNow(YES, NO);
-    expect(near([[style valueForKey:@"spokenSung"] doubleValue], 1) && near([[style valueForKey:@"spokenDim"] doubleValue], 0.42),
+    expect(near([[style valueForKey:@"spokenSung"] doubleValue], 1) && near([[style valueForKey:@"spokenDim"] doubleValue], 0.49),
            @"a bright pronunciation never goes past white as it is sung");
     SGRSetLyricsTextLook(SGRLyricsTextPronunciation, (SGRLyricsTextLook){100, 2, 40});
     style = styleNow(YES, NO);
-    expect(near([[style valueForKey:@"spokenSung"] doubleValue], 0.4) && near([[style valueForKey:@"spokenDim"] doubleValue], 0.12),
+    expect(near([[style valueForKey:@"spokenSung"] doubleValue], 0.4) && near([[style valueForKey:@"spokenDim"] doubleValue], 0.14),
            @"a dim pronunciation is dimmer waiting and sung");
     // What a sung word shows is its lit copy over the waiting one still under it: composited, that is the brightness asked for.
     SGKaraokeWord *(^word)(NSString *, NSInteger, NSInteger) = ^SGKaraokeWord *(NSString *text, NSInteger start, NSInteger end) {
@@ -364,7 +374,7 @@ static void runTextChecks(UINavigationController *nav) {
         CGFloat shown = over + under * (1 - over);
         CGFloat lyricShown = alphaOf([lyricWord valueForKey:@"lit"]) + alphaOf(lyricWord.subviews.firstObject) * (1 - alphaOf([lyricWord valueForKey:@"lit"]));
         CGFloat want = MIN(1, bright.doubleValue / 100);
-        expect(near(shown, want) && near(under, MIN(1, 0.3 * bright.doubleValue / 100)) && near(lyricShown, 1),
+        expect(near(shown, want) && near(under, MIN(1, 0.35 * bright.doubleValue / 100)) && near(lyricShown, 1),
                [NSString stringWithFormat:@"a sung pronunciation at %@%% shows %.3f over its waiting %.3f (wants %.3f), the lyrics 1 (%.3f)",
                 bright, shown, under, want, lyricShown]);
     }

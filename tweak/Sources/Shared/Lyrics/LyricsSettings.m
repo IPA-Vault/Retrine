@@ -45,7 +45,7 @@ SGModRow *SGDeleteSavedLyricsRow(dispatch_block_t openOfflineSettings) {
 
 NSArray<SGModSection *> *SGLyricsSourcesSections(BOOL namingSource) {
     SGModRow *offline = SGSwitchRow(SGL(@"settings.lyrics.offline.title", @"Keep lyrics for offline listening"),
-        SGL(@"settings.lyrics.offline.subtitle", @"Saved lyrics play without a connection."), SGKeyLyricsOffline);
+        SGL(@"settings.lyrics.offline.subtitle", @"Saved lyrics work offline. Deleting them also clears the sources you picked for each song."), SGKeyLyricsOffline);
     SGModRow *sources = SGPageRow(SGL(@"settings.lyrics.sources.row.title", @"Sources"), ^UIViewController *{ return SGLyricsSourcesPage(); });
     sources.value = ^NSString *{
         // The first one asked and how many follow it, short enough to sit beside the title.
@@ -65,7 +65,7 @@ NSArray<SGModSection *> *SGLyricsSourcesSections(BOOL namingSource) {
     SGModRow *words = SGOptionRow(SGL(@"settings.lyrics.prefer_words.title", @"Prefer word-by-word timing"), SGL(@"settings.lyrics.prefer_words.subtitle", @"In In order mode, keep looking past line-timed lyrics"), SGKeyLyricsPreferWordTiming);
     NSMutableArray *files = [NSMutableArray arrayWithObjects:imported, offline, SGDeleteSavedLyricsRow(nil), nil];
     SGModRow *fill = SGSwitchRow(SGL(@"settings.lyrics.fill_words.title", @"Fill in censored words"),
-        SGL(@"settings.lyrics.fill_words.subtitle", @"Use other enabled sources to fill in words hidden by asterisks"), SGKeyLyricsFillWords);
+        SGL(@"settings.lyrics.fill_words.subtitle", @"Use other enabled sources to fill in words hidden by asterisks or dashes"), SGKeyLyricsFillWords);
     fill.changed = ^(BOOL on) { SGLyricsFillWordsChanged(); };
     NSMutableArray<SGModRow *> *rows = [NSMutableArray arrayWithObjects:sources, SGLyricsTypesRow(), words, fill,
         SGNeedsRestart(SGSwitchRow(SGL(@"settings.lyrics.all_tracks.title", @"Lyrics for every track"), SGL(@"settings.lyrics.all_tracks.subtitle", @"Even where Spotify has none"), SGKeyLyricsAllTracks)), nil];

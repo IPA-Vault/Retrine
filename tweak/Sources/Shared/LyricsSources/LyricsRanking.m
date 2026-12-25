@@ -210,6 +210,7 @@ static BOOL mergeReply(SGLyricsWalk *walk, SGLyricsProvider *provider, SGLyricsR
     if (finer) {
         walk.lineRank = rank;
         merged.lineSource = provider.key;
+        merged.seconds = fresh.seconds;
         merged.karaokeLines = SGLyricsMergeTiming(merged.karaokeLines, fresh.karaokeLines);
         merged.doubtful = fresh.doubtful;
         merged.wordTimed = timing == SGKaraokeTimingWords;
@@ -242,7 +243,7 @@ void SGLyricsReselect(SGLyricsWalk *walk) {
     BOOL outstanding = NO;
     for (NSString *key in walk.sequence) {
         SGLyricsResult *reply = walk.answers[key];
-        if (walk.wordWindow && [walk.inFlight containsObject:key]) outstanding = YES;
+        if (walk.wordWindow && [walk.inFlight containsObject:key] && (![key isEqual:walk.picked] || walk.pickTimer)) outstanding = YES;
         if (outstanding && (reply.instrumental || (reply.karaokeLines.count &&
             quality(reply.karaokeLines).timing == SGKaraokeTimingWords))) {
             // Lower-priority lines may be shown immediately, but not a speculative winner.

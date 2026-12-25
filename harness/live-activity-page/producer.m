@@ -174,6 +174,13 @@ int main(void) {
         launchProducer();
         drain();
         Check(observer && showing && !ends && !attempts);
+        NSMutableDictionary *reply = [NSMutableDictionary dictionary];
+        [NSNotificationCenter.defaultCenter postNotificationName:@"SGLiveActivityAction" object:@"toggle" userInfo:@{@"reply": reply}];
+        Check(!reply.count);
+        [NSNotificationCenter.defaultCenter postNotificationName:@"SGLiveActivityPlay" object:@"spotify:track:a" userInfo:@{@"reply": reply}];
+        Check(!reply.count);
+        [NSNotificationCenter.defaultCenter postNotificationName:@"SGLiveActivityAction" object:@"tab:0" userInfo:@{@"reply": reply}];
+        Check([reply[@"said"] isEqual:@""]);
         SGSetLiveActivityEnabled(NO);
         SGSetLiveActivityEnabled(YES);
         SGSetLiveActivityEnabled(NO);
@@ -252,6 +259,18 @@ int main(void) {
         Check(ends == beforePiP + 1);
         report(song, YES);
         Check(showing && due == now + 20);
+        NSUInteger beforeGap = ends;
+        report(nil, YES);
+        Check(showing && due == now + 10);
+        now += 9;
+        report(song, YES);
+        Check(showing && ends == beforeGap && due > now + 1);
+        report(nil, YES);
+        now += 30;
+        fire();
+        Check(showing && ends == beforeGap);
+        advance(10);
+        Check(!showing && ends == beforeGap + 1 && isinf(due));
         SGSetLiveActivityEnabled(NO);
         puts("PASS live activity producer: exit, playback, retries and deadlines");
     }

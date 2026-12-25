@@ -4,7 +4,7 @@
 
 @class SGLyricsMeaning;
 
-static const CGFloat kDimAlpha = 0.3, kLift = 2.5;
+static const CGFloat kDimAlpha = 0.35, kLift = 2.5;
 static const CGFloat kBackingGap = 4;
 // The translation and the romanized line of a line being sung, brighter than a line waiting but never
 // as bright as the words.
@@ -70,6 +70,7 @@ typedef struct {
 @property (nonatomic, copy) NSArray<SGKaraokeWord *> *lyricWords, *spokenWords;
 @property (nonatomic, copy) NSArray<NSValue *> *lyricSpans, *spokenSpans;
 @property (nonatomic) CGRect translation;   // CGRectNull without one
+@property (nonatomic, copy) NSString *translationRows;
 @property (nonatomic) CGFloat backingTop;   // 0 without a backing row
 @property (nonatomic) CGFloat backingRoom;
 @property (nonatomic) CGRect note;           // CGRectNull without one
@@ -144,6 +145,7 @@ typedef struct {
 
 #pragma GCC visibility push(hidden)
 BOOL SGRKaraokeReadsRightToLeft(NSString *text);
+int SGRKaraokeTextDirection(NSString *text);
 NSString *SGRKaraokeReadingFragment(NSString *reading, NSString *source, NSRange part);
 SGRKaraokeLayout *SGRKaraokeLayoutForLine(SGKaraokeLine *line, CGFloat width, SGRKaraokeStyle *style, NSInteger right);
 NSArray<SGKaraokeLine *> *SGRKaraokeLayoutSnapshots(NSArray<SGKaraokeLine *> *lines);

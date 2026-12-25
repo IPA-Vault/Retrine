@@ -315,7 +315,7 @@ static CGFloat anchorMiss(SGRKaraokeView *karaoke) {
     NSInteger focus = [[karaoke valueForKey:@"focus"] integerValue];
     UIView *view = [karaoke valueForKey:@"shown"][@(focus)];
     if (!view) return CGFLOAT_MAX;
-    return fabs(view.center.y - view.bounds.size.height / 2 - karaoke.bounds.size.height * 0.28);
+    return fabs(view.center.y - view.bounds.size.height / 2 - MIN(90, karaoke.bounds.size.height * 0.28));
 }
 
 static NSString *textsOf(NSArray<SGKaraokeLine *> *lines) {

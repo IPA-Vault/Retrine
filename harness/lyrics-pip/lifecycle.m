@@ -62,7 +62,7 @@ static BOOL paused = YES, loading;
 static double testSpeed = 1;
 static BOOL loadFailed;
 static NSString *retriedTrack;
-BOOL SGLyricsLoadFailed(NSString *track) { return loadFailed; }
+BOOL SGLyricsLoadFailed(NSString *track) { return loadFailed && ![track isEqual:@"video-song"]; }
 void SGLyricsRetry(NSString *track) { retriedTrack = track; }
 static NSInteger requestedSeek;
 static NSArray<SGKaraokeLine *> *testLines;
@@ -109,6 +109,8 @@ NSInteger SGKaraokePositionMs(void) { clockReads++; return position; }
 NSInteger SGKaraokeDelayMs(void) { return 0; }
 void SGKaraokeSeek(NSInteger ms) { requestedSeek = ms; loading = YES; }
 NSArray *SGKaraokeLinesForTrack(NSString *track) { return testLines; }
+static NSString *pairedSong, *translatedSong, *pronouncedSong;
+NSString *SGKaraokeLinesTrack(NSString *track) { return pairedSong ?: track; }
 static NSUInteger lyricsRequests;
 static NSString *lastRequestedTrack;
 void SGKaraokeRequestLyrics(NSString *track) { lyricsRequests++; lastRequestedTrack = track; }
@@ -116,6 +118,7 @@ static NSString *translationLanguage = @"en";
 NSString *SGLyricsGeminiLanguage(void) { return translationLanguage; }
 void SGLyricsSyncSavedTranslation(NSString *track, NSString *language, NSArray<SGKaraokeLine *> *lines) {
     translationReads++;
+    translatedSong = track;
     for (SGKaraokeLine *line in lines) if (!line.translation.length) line.translation = @"Saved translation";
 }
 void SGLyricsLoadTranslation(NSString *track, NSString *language, NSArray<SGKaraokeLine *> *lines,
@@ -130,6 +133,7 @@ void SGLyricsLoadTranslation(NSString *track, NSString *language, NSArray<SGKara
 }
 NSDictionary *SGLyricsAIValues(NSString *kind, NSString *track, NSString *notation) {
     pronunciationReads++;
+    pronouncedSong = track;
     return @{@"Original": @"Saved pronunciation"};
 }
 NSString *SGLyricsSongLanguage(NSString *track, NSArray *lines) { return @"ko"; }
@@ -141,12 +145,19 @@ NSNotificationName const SGLyricsTranslationSavedNotification = @"test.translati
 NSNotificationName const SGLyricsTranslationsDidChangeNotification = @"test.translation.changed";
 NSNotificationName const SGLyricsAIResultDidChangeNotification = @"test.ai.saved";
 NSNotificationName const SGLyricsLanguageDidChangeNotification = @"test.language";
-NSString *SGLyricsCreditFor(NSString *track) { return credit; }
+static NSString *supplierCredit = @"Song supplier";
+NSString *SGLyricsCreditFor(NSString *track) { return [SGKaraokeLinesTrack(track) isEqual:@"video-song"] ? supplierCredit : credit; }
 @implementation SGLyricsLink
 @end
 static __weak UIView *creditSource;
-NSArray *SGLyricsCreditLinks(NSString *text) { return text.length ? @[[SGLyricsLink new]] : @[]; }
-void SGLyricsOpenCreditLinks(NSArray *links, UIView *from) { creditSource = from; }
+static NSString *openedCredit;
+NSArray *SGLyricsCreditLinks(NSString *text) {
+    if (!text.length) return @[];
+    SGLyricsLink *link = SGLyricsLink.new;
+    link.title = text;
+    return @[link];
+}
+void SGLyricsOpenCreditLinks(NSArray *links, UIView *from) { creditSource = from; openedCredit = [links.firstObject title]; }
 NSNotificationName const SGKaraokeLinesKeptNotification = @"test.lines";
 NSNotificationName const SGKaraokeLookupReadyNotification = @"test.lookupReady";
 NSNotificationName const SGLyricsOffsetsDidChangeNotification = @"test.offset";
@@ -172,7 +183,8 @@ static UIAlertController *retryAlert;
     if ([controller isKindOfClass:UIAlertController.class]) {
         UIAlertController *alert = (id)controller;
         self.lastAlert = alert;
-        if ([alert.title isEqual:credit] || [alert.message hasPrefix:@"Picture in Picture could not start."]) return;
+        if ([alert.title isEqual:SGLyricsCreditFor(SGKaraokePlayingTrack())] ||
+            [alert.message hasPrefix:@"Picture in Picture could not start."]) return;
         if ([alert.title isEqual:@"Couldn't load lyrics · Retry"]) {
             retryAlert = alert;
             lyricsRetry = alert.actions.firstObject;
@@ -429,12 +441,27 @@ void SGTestLifecycle(void) {
     CountedSourceWord *word = [CountedSourceWord new]; word.text = @"Original";
     SGKaraokeLine *line = [SGKaraokeLine new]; line.words = @[word]; line.start = 1000; line.end = 4000;
     line.timing = SGKaraokeTimingLine; testLines = @[line];
+    pairedSong = @"video-song";
     SGTestSetting(@"spotifyglass.redesign.lyricsTranslation", @YES);
     SGTestSetting(@"spotifyglass.redesign.lyricsPronunciation", @YES);
     [engine refresh];
     SGTestAssert(SGTestPump(^BOOL { return [engine.shown[4] isEqual:@"Saved translation"]; }) &&
         [engine.shown[3] isEqual:@"Saved pronunciation"] &&
         !line.translation && !line.pronunciation, @"saved supplements appear without modifying shared source lines");
+    SGTestAssert([translatedSong isEqual:pairedSong] && [pronouncedSong isEqual:pairedSong],
+        @"a music video reads the supplements of the song supplying its lines");
+    SGTestAssert([engine.shown[2] isEqual:supplierCredit], @"video credits its song supplier");
+    loadFailed = YES;
+    engine.window = (id)window;
+    engine.restoreCredit = YES;
+    [engine showRestoredCredit];
+    SGTestAssert([presenter.lastAlert.title isEqual:supplierCredit], @"missing video lyrics do not hide song credit links");
+    UIAlertAction *viewLinks = presenter.lastAlert.actions.firstObject;
+    void (^showLinks)(UIAlertAction *) = [viewLinks valueForKey:@"handler"];
+    if (showLinks) showLinks(viewLinks);
+    SGTestAssert([openedCredit isEqual:supplierCredit], @"restoration opens the supplier's credit links");
+    loadFailed = NO;
+    pairedSong = nil;
     word.textReads = 0;
     [engine refresh];
     SGTestAssert(word.textReads == 1 && [engine.shown[4] isEqual:@"Saved translation"],

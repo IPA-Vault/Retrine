@@ -210,6 +210,15 @@ static void checkActions(void) {
     SGSponsorBlockFetchSegments(episode, [NSSet setWithArray:SGSponsorBlockCategories()], NO, ^(NSArray *segments) { fetched = segments; });
     waitFor(@"playback fetch", ^BOOL{ return fetched != nil; });
     check(fetched.count == 2 && [[fetched valueForKey:@"actionType"] isEqualToArray:@[@"skip", @"skip"]], @"playback gets Skip only");
+    __block NSArray<SGSponsorBlockSegment *> *saved;
+    SGSponsorBlockSavedSegments(episode, [NSSet setWithArray:SGSponsorBlockCategories()], ^(NSArray *segments) { saved = segments; });
+    waitFor(@"saved playback answer", ^BOOL{ return saved != nil; });
+    check(saved.count == 2 && saved.firstObject.start == 60 && saved.firstObject.end == 90 &&
+          [saved.firstObject.uuid isEqual:@"mock-sponsor-skip"] && [saved.lastObject.category isEqual:@"selfpromo"], @"saved skip segments");
+    saved = nil;
+    SGSponsorBlockSavedSegments(episode, [NSSet setWithObject:@"intro"], ^(NSArray *segments) { saved = segments; });
+    waitFor(@"other category selection", ^BOOL{ return saved != nil; });
+    check(!saved.count, @"saved segments cannot cross category selections");
     tap(page, 3, 0);
     waitFor(@"vote choices", ^BOOL{ return [SGTopController() isKindOfClass:UIAlertController.class] && !SGTopController().transitionCoordinator; });
     check(!mockLast().count, @"opening a vote sends nothing");

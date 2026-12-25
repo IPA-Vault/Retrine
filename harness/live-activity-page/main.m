@@ -72,6 +72,7 @@ static SGModRow *row(SGModPage *page, NSString *title) {
         // The install warning and enable switch are mutually exclusive. This
         // standalone harness has no bundled widget and exercises the warning path.
         HARNESS_CHECK(row(page, @"Missing from this install").visible());
+        HARNESS_CHECK(!row(page, @"Turned off in iOS Settings").visible());
         HARNESS_CHECK(!row(page, @"Live Activity").visible());
         HARNESS_CHECK(row(page, @"Live Activity text size").page != nil);
         HARNESS_CHECK([page.tableView numberOfRowsInSection:0] == 6);

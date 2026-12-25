@@ -1952,6 +1952,7 @@
 "settings.liveactivity.sleep.in_minutes" = "Spotify se pozastaví za %ld minut.";
 "settings.liveactivity.sleep.off" = "Časovač spánku je vypnutý.";
 "settings.liveactivity.sleeptimer.footer" = "Jak dlouho se zvuk ztišuje, než časovač spánku pozastaví Spotify. Platí pro časovač z panelu Časovač, ze zkratky Časovač spánku nebo Ovládacího centra i pro vlastní časovač Spotify z nabídky ⋯ v přehrávači.";
+"settings.liveactivity.system_off.title" = "Vypnuto v nastavení iOS";
 "settings.liveactivity.textsize.choice.large" = "Velká";
 "settings.liveactivity.textsize.choice.medium" = "Střední";
 "settings.liveactivity.textsize.choice.small" = "Malá";
@@ -2148,7 +2149,7 @@
 "settings.lyrics.delay.title" = "Zpoždění";
 "settings.lyrics.display.header" = "Zobrazení";
 "settings.lyrics.files.header" = "Offline a importované texty";
-"settings.lyrics.fill_words.subtitle" = "Slova skrytá hvězdičkami doplnit z dalších zapnutých zdrojů";
+"settings.lyrics.fill_words.subtitle" = "Slova skrytá hvězdičkami nebo pomlčkami doplnit z dalších zapnutých zdrojů";
 "settings.lyrics.fill_words.title" = "Doplnit cenzurovaná slova";
 "settings.lyrics.full_rate.subtitle" = "Když je vypnuto, text se vykresluje nejvýš na 60 Hz a šetří baterii. Rozdíl je vidět jen na displejích ProMotion.";
 "settings.lyrics.full_rate.title" = "Plynulý text (120 Hz)";
@@ -2207,7 +2208,7 @@
 "settings.lyrics.meanings.title" = "Význam řádků";
 "settings.lyrics.offline.delete" = "Smazat uložené texty";
 "settings.lyrics.offline.none" = "Žádné";
-"settings.lyrics.offline.subtitle" = "Uložené texty fungují i bez připojení.";
+"settings.lyrics.offline.subtitle" = "Uložené texty fungují i bez připojení. Jejich smazáním se zruší i výběr zdroje pro jednotlivé skladby.";
 "settings.lyrics.offline.title" = "Ukládat texty pro poslech offline";
 "settings.lyrics.pip.alignment" = "Zarovnání textu";
 "settings.lyrics.pip.aspect" = "Poměr stran";

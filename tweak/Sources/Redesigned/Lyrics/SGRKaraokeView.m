@@ -169,6 +169,7 @@ static char kExtrasGlassKey;
     for (NSNotificationName name in @[SGPlayerSpeedDidChangeNotification, SGPlayerSilenceTrimmedNotification, SGSingChangedNotification])
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(playbackClockChanged:) name:name object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(stir) name:UIAccessibilityReduceMotionStatusDidChangeNotification object:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(voiceOverChanged) name:UIAccessibilityVoiceOverStatusDidChangeNotification object:nil];
     // A translator switched on or off on the Lyrics page leaves or joins the menu.
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(offerExtras) name:SGLyricsTranslationServiceSettingsDidChangeNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(pinChanged:) name:SGLyricsPinDidChangeNotification object:nil];
@@ -655,10 +656,16 @@ static char kTranslationCoverContext;
     [self stir];
     _plain = NO;
     _lines = nil;
+    _reconciled = nil;
     _builtWidth = 0;
     [self creditTo:nil];
     [self dropMeasuredLines];
     [self offerExtras];
+}
+
+- (void)voiceOverChanged {
+    _placedHeight = 0;
+    [self setNeedsLayout];
 }
 
 // The host supplies the default. User positions stay inside its lyrics viewport.
@@ -669,7 +676,7 @@ static char kTranslationCoverContext;
         CGFloat center = _anchor == SGRLyricsAnchorCenter ? 0.5 : 1.0 / 3;
         return MAX(height * kEdgeFade, height * center - _font.lineHeight / 2);
     }
-    return _anchorTop > 0 ? _anchorTop : self.bounds.size.height * SGRKaraokeAnchor;
+    return _anchorTop > 0 ? _anchorTop : SGRKaraokeAnchorIn(self.bounds.size.height);
 }
 
 #if SG_CLOVER

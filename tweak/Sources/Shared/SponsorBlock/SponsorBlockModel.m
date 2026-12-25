@@ -401,8 +401,21 @@ NSNotificationName const SGSponsorBlockSegmentsDidChangeNotification = @"SGSpons
         typeof(self) self = weakSelf;
         if (!self || self->_visit != visit) return;
         self->_fetching = NO;
+        NSArray<SGSponsorBlockSegment *> *saved = self->_cache[episode];
+        if (saved && !segments) return;
+        if (saved && saved.count == segments.count) {
+            BOOL unchanged = YES;
+            for (NSUInteger i = 0; i < saved.count; i++) {
+                SGSponsorBlockSegment *a = saved[i], *b = segments[i];
+                if (a.start != b.start || a.end != b.end || ![a.uuid isEqual:b.uuid] || ![a.category isEqual:b.category]) {
+                    unchanged = NO;
+                    break;
+                }
+            }
+            if (unchanged) return;
+        }
         self->_cache[episode] = segments ?: @[];
-        if (!segments) SGLog(@"SponsorBlock: request failed; cached as empty for this episode");
+        if (!segments) SGLog(@"SponsorBlock: request failed for this episode");
         [self publishDuration:self->_episodeDuration identityChanged:NO];
         if (self->_playing && [self readCurrent]) [self reconcile:self->_lastPosition];
     });

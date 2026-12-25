@@ -4,8 +4,8 @@
 #import "Shared/LyricsSources/LyricsSources.h"
 #import "Redesigned/Kit/SGRTokens.h"
 
-static const CGFloat kDimScale = 0.97;
-static const NSTimeInterval kPlacementSeconds = 0.7, kCascadeStepSeconds = 0.04, kCascadeMaxSeconds = 0.3;
+static const CGFloat kDimScale = 0.98;
+static const NSTimeInterval kPlacementSeconds = 0.9, kCascadeStepSeconds = 0.05, kCascadeMaxSeconds = 0.3;
 static const NSTimeInterval kReturnAdjustmentSeconds = 0.3;
 // Lines get views this far outside the visible part, in screen heights: half a screen above it
 // and below, and a quarter more before a view is let go. Every view held is one more for the window
@@ -273,13 +273,16 @@ static const NSUInteger kLinesPerFrame = 4;
     CGAffineTransform transform = CGAffineTransformMakeScale(scale, scale);
     CGFloat steps = distance == 0 ? 0 : distance + (below < 0 ? kBlurBehind : kBlurAhead);
     view.blur = _browsing ? 0 : MIN(_maxBlur, steps * _blurScale);
+    // Hide the entire earlier line if more than its top leading would be cut off.
+    BOOL departed = !_plain && !_browsing && below < 0 && CGRectGetMinY(frame) < -_font.lineHeight / 4 &&
+        ![_scroll.layer animationForKey:kReturnMotion] && !UIAccessibilityIsVoiceOverRunning();
     BOOL near = CGRectIntersectsRect(CGRectInset(self.bounds, 0, -height / 2), frame)
              || CGRectIntersectsRect(CGRectInset(self.bounds, 0, -height / 2), view.frame);
     void (^place)(void) = ^{
         if (room) [view setBackingRevealed:revealed room:room];
         view.center = center;
         view.transform = transform;
-        view.alpha = self->_browsing || distance <= self->_contextRadius ? 1 : 0.16;
+        view.alpha = departed ? 0 : self->_browsing || distance <= self->_contextRadius ? 1 : 0.16;
     };
     NSTimeInterval delay = below > 0 ? MIN(kCascadeMaxSeconds, below * kCascadeStepSeconds) : 0;
     placeInCascade(near ? budget : 0, delay, _style.look.lineTrail, place);
@@ -292,7 +295,7 @@ static void placeInCascade(NSTimeInterval budget, NSTimeInterval delay, CGFloat 
     }
     // Compress the whole wave together so the last row settles before the next lead.
     double scale = MIN(1, budget / (kPlacementSeconds + kCascadeMaxSeconds * trail));
-    [UIView animateWithDuration:kPlacementSeconds * scale delay:delay * trail * scale usingSpringWithDamping:0.86 initialSpringVelocity:0
+    [UIView animateWithDuration:kPlacementSeconds * scale delay:delay * trail * scale usingSpringWithDamping:0.9 initialSpringVelocity:0
                         options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction
                      animations:place completion:nil];
 }
@@ -302,7 +305,7 @@ static void shortenCascade(CALayer *layer, CFTimeInterval time, NSTimeInterval b
         CASpringAnimation *spring = (id)[layer animationForKey:key];
         if (![spring isKindOfClass:CASpringAnimation.class] ||
             !([spring.keyPath isEqual:@"position"] || [spring.keyPath isEqual:@"transform"] ||
-              [spring.keyPath isEqual:@"bounds"])) continue;
+              [spring.keyPath isEqual:@"bounds"] || [spring.keyPath isEqual:@"opacity"])) continue;
         CFTimeInterval begin = spring.beginTime ?: time;
         double remaining = begin - time + (spring.duration - spring.timeOffset) / spring.speed;
         if (remaining <= budget) continue;

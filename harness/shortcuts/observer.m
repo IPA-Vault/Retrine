@@ -5,8 +5,25 @@
 
 NSInteger SGHarnessPosts;
 NSString *SGHarnessLastAction;
+void (^SGHarnessCardPending)(void);
+NSMutableArray<NSString *> *SGHarnessCardDone;
 
 void SGHarnessObserve(NSInteger waitPosts) {
+    SGHarnessCardDone = [NSMutableArray array];
+    for (NSString *name in @[@"SGLiveActivityPlay", @"SGLiveActivityAction"]) {
+        __block BOOL ready = NO;
+        [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
+            if (!NSThread.isMainThread) exit(1);
+            if (!ready) { ready = YES; return; }
+            if (SGHarnessCardPending) {
+                SGHarnessCardPending();
+                SGHarnessCardPending = nil;
+                return;
+            }
+            [SGHarnessCardDone addObject:note.object];
+            ((NSMutableDictionary *)note.userInfo[@"reply"])[@"said"] = @"";
+        }];
+    }
     [NSNotificationCenter.defaultCenter addObserverForName:@"SGShortcut" object:nil queue:nil usingBlock:^(NSNotification *note) {
         NSMutableDictionary *reply = note.userInfo[@"reply"];
         if (!NSThread.isMainThread || ![note.object isKindOfClass:NSString.class] || ![reply isKindOfClass:NSMutableDictionary.class]) {

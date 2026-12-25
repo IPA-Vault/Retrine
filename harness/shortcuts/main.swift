@@ -44,6 +44,27 @@ struct Harness {
         _ = try? await SGSleepTimerIntent(.endOfAlbum).perform()
         check(SGHarnessLastAction == "timer:album", "end of album posts \(String(describing: SGHarnessLastAction))")
 
+        do {
+            _ = try await SGPlayQueuedTrackIntent("spotify:track:a").perform()
+            _ = try await SGLiveActivityActionIntent("toggle").perform()
+            check(SGHarnessCardDone.isEqual(to: ["spotify:track:a", "toggle"]), "queue and control taps survive a cold launch")
+            SGHarnessCardDone.removeAllObjects()
+            let (pending, signal) = AsyncStream<Void>.makeStream()
+            SGHarnessCardPending = { signal.yield(()) }
+            let first = Task {
+                defer { signal.finish() }
+                _ = try await SGLiveActivityActionIntent("next").perform()
+            }
+            for await _ in pending {
+                _ = try await SGLiveActivityActionIntent("toggle").perform()
+                break
+            }
+            try await first.value
+            check(SGHarnessCardDone.isEqual(to: ["toggle"]), "the second tap replaces a waiting first tap")
+        } catch {
+            check(false, "card tap threw \(error)")
+        }
+
         SGHarnessPosts = 0
         let start = Date()
         do {

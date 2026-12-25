@@ -54,8 +54,7 @@ static UILabel *wordLabel(NSString *text, UIFont *font, UIColor *color, CGRect f
     label.font = font;
     label.textColor = color;
     if (!rightToLeft) return label;
-    // A word of a line written right to left is set in the line's direction, so the punctuation at its
-    // ends falls where the whole line would put it, a word of a left to right script among them too.
+    // Keep punctuation on the correct side of the word.
     NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle new];
     paragraph.baseWritingDirection = NSWritingDirectionRightToLeft;
     label.attributedText = [[NSAttributedString alloc] initWithString:text attributes:@{
@@ -100,7 +99,7 @@ static double smoothstep(double p) {
 @implementation SGRKaraokeWordView {
     CAGradientLayer *_fill;
     CGFloat _glowReach, _glowScale, _waveScale, _spread, _rise;
-    CGFloat _filled, _lift, _glow, _peakLift, _growth;
+    CGFloat _filled, _litReach, _lift, _glow, _peakLift, _growth;
     double _attackMs, _settleMs;
     double _heldStart, _heldEnd;
     BOOL _rightToLeft;
@@ -147,12 +146,13 @@ static UIView *lettersOf(NSArray<NSString *> *letters, NSArray<NSNumber *> *xs, 
     _shareFrom = span.from;
     _riseStart = _heldStart;
     _riseEnd = _heldEnd;
-    _rightToLeft = rightToLeft;
+    int direction = SGRKaraokeTextDirection(word.text);
+    _rightToLeft = direction ? direction > 0 : rightToLeft;
     // Only a word held long enough to glow waves, and only one written left to right: a script that joins
     // its letters, as Arabic does, cannot be set a letter at a time.
     NSMutableArray<NSString *> *letters = [NSMutableArray array];
     NSMutableArray<NSNumber *> *xs = [NSMutableArray array];
-    if (_heldEnd - _heldStart >= kGlowFromMs && !rightToLeft && !SGRReduceMotion()) {
+    if (_heldEnd - _heldStart >= kGlowFromMs && !rightToLeft && !_rightToLeft && !SGRReduceMotion()) {
         NSDictionary *attributes = @{NSFontAttributeName: font};
         [word.text enumerateSubstringsInRange:NSMakeRange(0, word.text.length) options:NSStringEnumerationByComposedCharacterSequences
                                    usingBlock:^(NSString *letter, NSRange range, NSRange enclosing, BOOL *stop) {
@@ -185,15 +185,13 @@ static UIView *lettersOf(NSArray<NSString *> *letters, NSArray<NSNumber *> *xs, 
             CGFloat next = i + 1 < xs.count ? xs[i + 1].doubleValue : size.width;
             CGFloat local = (xs[i].doubleValue + next) / 2 / MAX(size.width, 1);
             _letterAt[i] = span.from + local * (span.to - span.from);
+            _litReach = MAX(_litReach, CGRectGetMaxX(lit[i].frame) - self.bounds.size.width);
         }
         _waveHeight = font.pointSize * kWaveShare;
     } else {
-        _dim = wordLabel(word.text, font, waitingInk, self.bounds, rightToLeft);
-        _lit = wordLabel(word.text, font, sungInk, self.bounds, rightToLeft);
+        _dim = wordLabel(word.text, font, waitingInk, self.bounds, _rightToLeft);
+        _lit = wordLabel(word.text, font, sungInk, self.bounds, _rightToLeft);
     }
-    // Hidden until the line is sung: a masked layer is drawn offscreen every frame even when the
-    // mask leaves nothing of it, and a song has hundreds of words waiting their turn.
-    _lit.hidden = YES;
     [self addSubview:_dim];
     [self addSubview:_lit];
 
@@ -201,9 +199,9 @@ static UIView *lettersOf(NSArray<NSString *> *letters, NSArray<NSNumber *> *xs, 
     _fill = [CAGradientLayer layer];
     _fill.colors = @[(id)UIColor.whiteColor.CGColor, (id)UIColor.whiteColor.CGColor, (id)UIColor.clearColor.CGColor];
     _fill.locations = @[@0, @((width - _fillEdge) / width), @1];
-    _fill.startPoint = CGPointMake(rightToLeft ? 1 : 0, 0.5);
-    _fill.endPoint = CGPointMake(rightToLeft ? 0 : 1, 0.5);
-    _lit.layer.mask = _fill;
+    _fill.startPoint = CGPointMake(_rightToLeft ? 1 : 0, 0.5);
+    _fill.endPoint = CGPointMake(_rightToLeft ? 0 : 1, 0.5);
+    _fill.actions = @{@"position": NSNull.null, @"bounds": NSNull.null};
     _filled = NAN;
     [self fillTo:-CGFLOAT_MAX];
     return self;
@@ -315,8 +313,7 @@ static UIColor *sungStop(UIColor *color, BOOL light, CGFloat *weakest) {
     glyphs.layer.mask = nil;
     glyphs.hidden = NO;
     _lit = [[UIView alloc] initWithFrame:self.bounds];
-    _lit.hidden = YES;
-    _lit.layer.mask = _filled >= self.bounds.size.width + _glowReach + _fillEdge / 2 ? nil : _fill;
+    [self trim];
     [self addSubview:_lit];
     CGFloat pad = _font.pointSize * 0.3;
     _ink = [CAGradientLayer layer];
@@ -364,17 +361,20 @@ static UIColor *sungStop(UIColor *color, BOOL light, CGFloat *weakest) {
     CGFloat local = MAX(-_fillEdge / 2, MIN(full, cursor - _offset));
     if (local == _filled) return;
     _filled = local;
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    if (local >= full) {
-        if (_lit.layer.mask == _fill) _lit.layer.mask = nil;
-    } else {
-        CGFloat lit = width + 2 * _glowReach;
-        CGFloat left = _rightToLeft ? width - local - _fillEdge / 2 : local - _fillEdge / 2 - lit;
-        _fill.frame = CGRectMake(left, -_glowReach, lit + _fillEdge, height + 2 * _glowReach);
-        if (_lit.layer.mask != _fill) _lit.layer.mask = _fill;
-    }
-    [CATransaction commit];
+    CGFloat lit = width + 2 * _glowReach;
+    CGFloat left = _rightToLeft ? width - local - _fillEdge / 2 : local - _fillEdge / 2 - lit;
+    _fill.frame = CGRectMake(left, -_glowReach, lit + _fillEdge, height + 2 * _glowReach);
+    [self trim];
+}
+
+// Even a fully transparent mask costs a compositor pass. Keep only the partially lit words masked.
+- (void)trim {
+    BOOL glowing = _glow > 0;
+    _lit.hidden = !glowing && _filled <= -_fillEdge / 2;
+    CGFloat reach = glowing ? _glowReach : _litReach;
+    BOOL clear = _filled >= self.bounds.size.width + reach + _fillEdge / 2 - 0.01;
+    CALayer *mask = clear ? nil : _fill;
+    if (_lit.layer.mask != mask) _lit.layer.mask = mask;
 }
 
 // Filled to the end, the mask is white over the word and kGlowReach past it on every side, so the word is drawn the
@@ -383,12 +383,6 @@ static UIColor *sungStop(UIColor *color, BOOL light, CGFloat *weakest) {
     _lit.hidden = NO;
     _lit.alpha = 1;
     [self fillTo:CGFLOAT_MAX];
-    if (_lit.layer.mask == _fill) {
-        [CATransaction begin];
-        [CATransaction setDisableActions:YES];
-        _lit.layer.mask = nil;
-        [CATransaction commit];
-    }
 }
 
 - (void)prepareMotion:(SGRLyricsMotion)motion cadence:(double)cadence backing:(BOOL)backing estimated:(BOOL)estimated {
@@ -478,13 +472,11 @@ static double heldStrength(double held) {
     if (glow == _glow) return;
     _glow = glow;
     CALayer *layer = _lit.layer;
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
     layer.shadowColor = (neon ? _styleAccent : UIColor.whiteColor).CGColor;
     layer.shadowOffset = CGSizeZero;
     layer.shadowRadius = kGlowRadius * (0.5 + glow / 2) * (0.75 + _glowScale / 4) * _spread;
     layer.shadowOpacity = MIN(1, kGlowOpacity * glow * _glowScale);
-    [CATransaction commit];
+    [self trim];
 }
 
 // Each letter comes up on a smoothstep as the sweep nears it and stays up while the word is held, so a
@@ -526,6 +518,7 @@ static double heldStrength(double held) {
 - (void)unglow {
     _glow = 0;
     _lit.layer.shadowOpacity = 0;
+    [self trim];
 }
 
 @end
@@ -874,7 +867,7 @@ static double wholeFrom(SGKaraokeLine *run, BOOL sweepsEstimates) {
     _words = [sung.words ?: @[] arrayByAddingObjectsFromArray:spoken.words ?: @[]];
     _lyricWords = sung.words;
 
-    if (!CGRectIsNull(layout.translation)) _translation = [self asideAt:layout.translation font:style.translation text:line.translation alpha:_translationDim];
+    if (!CGRectIsNull(layout.translation)) _translation = [self asideAt:layout.translation font:style.translation text:layout.translationRows alpha:_translationDim];
     if (!CGRectIsNull(layout.note)) _note = [self asideAt:layout.note font:style.note text:line.note alpha:_noteDim];
     if (style.furigana && !backing) _furigana = [self furiganaOver:sung.words font:style.furigana readings:extras.ruby width:width];
     if (layout.backingTop > 0) {
@@ -898,7 +891,7 @@ static double wholeFrom(SGKaraokeLine *run, BOOL sweepsEstimates) {
         [self addSubview:_backing];
     }
     NSMutableArray<NSString *> *asides = [NSMutableArray array];
-    if (_translation.text.length) [asides addObject:_translation.text];
+    if (_translation.text.length) [asides addObject:line.translation];
     if (_note.text.length) [asides addObject:_note.text];
     if (layout.spokenFrames.count && pronunciation) [asides addObject:SGKaraokeLineText(pronunciation) ?: @""];
     if (line.backing) {
@@ -1191,7 +1184,6 @@ static void restyleSpring(UIView *view, NSString *key, CGFloat from, CGFloat to)
             [word.layer removeAnimationForKey:@"transform"];
             [word.lit.layer removeAllAnimations];
             word.lit.alpha = 1;
-            word.lit.hidden = NO;
             [word fillTo:word.whole ? CGFLOAT_MAX : -CGFLOAT_MAX];
             [word settle];
             if (word.whole) [whole addObject:word];

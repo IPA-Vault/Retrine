@@ -856,6 +856,18 @@ static void sameTitle(void) {
     SGNowPlayingSetExtras(@"lyrics", nil, nil);
     check(!sg_system[key] && [sg_system[@"other"] isEqual:@"kept"], @"another owner's extra stays on");
     SGNowPlayingSetExtras(@"haptics", nil, nil);
+
+    for (NSDictionary *next in @[@{}, @{key: @"sixth"}]) {
+        SGNowPlayingSetExtras(@"lyrics", @{key: @"fifth"}, @"Intro");
+        SGNowPlayingClearExtrasForTrack(@"lyrics", @"Outro");
+        SGNowPlayingSetExtras(@"lyrics", next, @"Outro");
+        center.nowPlayingInfo = spotifyInfo(@"Intro", 0, 0);
+        check([sg_system[key] isEqual:@"fifth"], @"a fresh outgoing write keeps its extra with or without a next offer");
+        SGNowPlayingSetExtras(@"lyrics", nil, nil);
+        check(!sg_system[key], @"an unconditional clear removes the outgoing extra immediately");
+        center.nowPlayingInfo = spotifyInfo(@"Intro", 0, 0);
+        check(!sg_system[key], @"a later rewrite cannot revive the cleared extra");
+    }
 }
 
 static void explicitBadgeChecks(void) {

@@ -134,7 +134,14 @@ static BOOL methodMatches(Class cls, SEL selector, const char *result, NSArray<N
         sg_session = [[SGSponsorBlockSession alloc] initWithBehaviors:behaviors minimum:SGSponsorBlockMinimum()
             respectManual:SGEnabled(SGKeySponsorBlockRespectManual)
             fetch:^(NSString *episode, NSSet *selected, SGSponsorBlockReply reply) {
+                __block BOOL answered = NO;
+                SGSponsorBlockSavedSegments(episode, selected, ^(NSArray *segments) {
+                    if (answered || !segments.count) return;
+                    if (!canSeek()) [sg_observer playerStateDidReport:SGPlayerState()];
+                    reply(segments);
+                });
                 SGSponsorBlockFetchSegments(episode, selected, NO, ^(NSArray *segments) {
+                    answered = segments != nil;
                     if (!canSeek()) [sg_observer playerStateDidReport:SGPlayerState()];
                     reply(segments);
                 });

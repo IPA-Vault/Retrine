@@ -179,8 +179,8 @@ static void timingChecks(UIWindow *window) {
     [view glideTo:1000];
     [CATransaction flush];
     CAAnimation *lead = motionFor(row(1).layer, @"position"), *following = motionFor(row(3).layer, @"position");
-    check(lead && following && fabs(following.beginTime - lead.beginTime - 0.16) < 0.01,
-          @"double cascade delays the second following line by 160 ms");
+    check(lead && following && fabs(following.beginTime - lead.beginTime - 0.20) < 0.01,
+          @"double cascade delays the second following line by 200 ms");
     [defaults setObject:savedLook forKey:SGRKeyLyricsLook];
     [view removeFromSuperview];
     SGHarnessReducedMotion = nil;

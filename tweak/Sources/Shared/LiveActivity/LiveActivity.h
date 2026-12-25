@@ -96,3 +96,4 @@ UIViewController *SGLiveActivitySettingsPage(void);
 NSString *SGLiveActivitySummary(void);
 // Requires both NSSupportsLiveActivities and Retrine's bundled Live Activity extension.
 BOOL SGLiveActivityAllowedByInstall(void);
+BOOL SGLiveActivityOffInSettings(void);

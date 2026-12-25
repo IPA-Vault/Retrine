@@ -233,6 +233,9 @@ static BOOL currentChoice(SGLyricsTaskState *state) {
 // never holding the keeper or a saved sheet for a provider.
 static void whenWordsAreIn(SGLyricsTaskState *state, SGLyricsResult *chain, void (^done)(SGLyricsResult *)) {
     static const NSTimeInterval kWordsWaitSeconds = 2;
+    id kept = SGLyricsKeptAnswer(state.track);
+    if (chain.askedAs && [kept isKindOfClass:SGLyricsResult.class] && [kept askedAs] &&
+        ![chain.askedAs isEqual:[kept askedAs]] && currentChoice(state)) chain = kept;
     if (!chain || chain.offlineCopy || !SGLyricsMaskedWords(chain.texts) || !currentChoice(state)) {
         done(chain);
         return;
@@ -633,6 +636,7 @@ static void finishSpotify(id delegate, NSURLSession *session, NSURLSessionDataTa
         return pendingEnd && SGLyricsMayStartRequest() && currentChoice(state);
     });
     SGLyricsRequestOwned(interest, YES, ^(SGLyricsResult *chain, BOOL retired) {
+        if (!pendingEnd) return;
         pendingEnd = NO;
         if (!currentChoice(state)) { forward(staleChoiceError()); return; }
         if (retired) {
@@ -645,6 +649,17 @@ static void finishSpotify(id delegate, NSURLSession *session, NSURLSessionDataTa
             give(delegate, session, task, state, ready ? pageBody(ready, coloursIn(body)) : body);
             forward(nil);
         });
+    });
+    static const NSTimeInterval timedPageWaitSeconds = 3;
+    NSArray *lines = SGKaraokeLinesFromBody(body);
+    if (SGKaraokeLinesTiming(lines) == SGKaraokeTimingNone) return;
+    NSTimeInterval left = timedPageWaitSeconds - (NSProcessInfo.processInfo.systemUptime - state.receivedAt);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(MAX(0, left) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (!pendingEnd || !currentChoice(state) || SGLyricsPinnedID(state.track) || SGLyricsChosenSource(state.track)) return;
+        pendingEnd = NO;
+        SGKaraokeKeepSpotifyLines(state.track, lines);
+        give(delegate, session, task, state, body);
+        forward(nil);
     });
 }
 

@@ -27,6 +27,11 @@ NSString *SGLiveActivitySummary(void) {
 - (void)viewDidLoad {
     [super viewDidLoad];
     [self leadWithPreview:self.preview below:nil];
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(returnedFromSettings:) name:UIApplicationDidBecomeActiveNotification object:nil];
+}
+
+- (void)returnedFromSettings:(NSNotification *)note {
+    [self refreshVisibility];
 }
 
 // Back from Shows' or Text size's list, the preview reads them again.
@@ -89,6 +94,15 @@ static SGModRow *missingRow(void) {
     return row;
 }
 
+static SGModRow *offRow(void) {
+    SGModRow *row = SGWarningRow(SGL(@"settings.liveactivity.system_off.title", @"Turned off in iOS Settings"),
+                                SGL(@"settings.vibrations.system_off.subtitle", @"Tap to turn it on in Settings"), ^{
+        [UIApplication.sharedApplication openURL:[NSURL URLWithString:UIApplicationOpenSettingsURLString] options:@{} completionHandler:nil];
+    });
+    row.visible = ^BOOL { return SGLiveActivityAllowedByInstall() && SGLiveActivityOffInSettings(); };
+    return row;
+}
+
 UIViewController *SGLiveActivitySettingsPage(void) {
     SGLiveActivityPreview *preview = [SGLiveActivityPreview new];
     __block __weak SGLiveActivityPage *weakPage;
@@ -129,7 +143,7 @@ UIViewController *SGLiveActivitySettingsPage(void) {
     SGSearchIdentified(size, SGKeyLiveActivityTextSize);
     SGSearchIdentified(colors, SGKeyLiveActivityColors);
     SGLiveActivityPage *page = [[SGLiveActivityPage alloc] initWithTitle:SGL(@"settings.liveactivity.title", @"Live Activity") intro:nil sections:@[
-        SGSection(nil, @[missingRow(), on, view, without, alignment, translation, size]),
+        SGSection(nil, @[missingRow(), offRow(), on, view, without, alignment, translation, size]),
         SGNotedSection(SGL(@"settings.liveactivity.card.header", @"Card"), @[artwork, colors, progress, explicitBadge],
                        SGL(@"settings.liveactivity.card.footer", @"Colors: Spotify puts the cover's color behind Spotify's green, Artwork takes the green from the cover too, "
                        @"and Plain is white on the lock screen's own background. "

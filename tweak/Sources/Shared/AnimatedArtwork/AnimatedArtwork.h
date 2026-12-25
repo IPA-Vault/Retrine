@@ -163,6 +163,8 @@ SGMotionTicket *SGMotionRequestAlbumSongClip(NSString *uri, NSURL *canvas, NSStr
                         found:(void (^)(NSString *uri, NSURL *file))found;
 // The track is walked again from the player's last state: a setting it depends on changed.
 - (void)restart;
+@property (nonatomic, copy) void (^waiting)(NSString *uri);
+@property (nonatomic, copy) void (^fetchedAhead)(NSString *uri, NSURL *file);
 // Relinquish pending work until a new track or an explicit restart.
 - (void)suspend;
 // Re-evaluates speculative next-track fetching when owner demand changes.

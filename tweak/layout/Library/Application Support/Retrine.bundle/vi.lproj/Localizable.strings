@@ -1875,6 +1875,7 @@
 "settings.liveactivity.sleep.in_minutes" = "Spotify sẽ tạm dừng sau %ld phút.";
 "settings.liveactivity.sleep.off" = "Hẹn giờ tắt đang tắt.";
 "settings.liveactivity.sleeptimer.footer" = "Thời gian âm thanh nhỏ dần trước khi bộ hẹn giờ tạm dừng Spotify: áp dụng cho hẹn giờ đặt từ tab Hẹn giờ, phím tắt Hẹn giờ tắt hoặc Trung tâm điều khiển, và hẹn giờ gốc của Spotify trong menu ⋯ của trình phát.";
+"settings.liveactivity.system_off.title" = "Đã tắt trong Cài đặt iOS";
 "settings.liveactivity.textsize.choice.large" = "Lớn";
 "settings.liveactivity.textsize.choice.medium" = "Vừa";
 "settings.liveactivity.textsize.choice.small" = "Nhỏ";
@@ -2057,7 +2058,7 @@
 "settings.lyrics.delay.title" = "Độ trễ";
 "settings.lyrics.display.header" = "Hiển thị";
 "settings.lyrics.files.header" = "Lời bài hát ngoại tuyến & đã nhập";
-"settings.lyrics.fill_words.subtitle" = "Tìm từ bị che bằng dấu sao trong các nguồn khác đang bật";
+"settings.lyrics.fill_words.subtitle" = "Tìm từ bị che bằng dấu sao hoặc dấu gạch ngang trong các nguồn khác đang bật";
 "settings.lyrics.fill_words.title" = "Điền từ bị kiểm duyệt";
 "settings.lyrics.full_rate.subtitle" = "Khi tắt, lời bài hát vẽ ở tối đa 60 Hz để tiết kiệm pin. Chỉ màn hình ProMotion mới thấy khác biệt.";
 "settings.lyrics.full_rate.title" = "Lời bài hát mượt mà (120 Hz)";
@@ -2116,7 +2117,7 @@
 "settings.lyrics.meanings.title" = "Ý nghĩa từng dòng";
 "settings.lyrics.offline.delete" = "Xóa lời bài hát đã lưu";
 "settings.lyrics.offline.none" = "Không";
-"settings.lyrics.offline.subtitle" = "Lời bài hát đã lưu phát được khi không có mạng.";
+"settings.lyrics.offline.subtitle" = "Bạn có thể xem lời đã lưu khi không có mạng. Khi bạn xóa lời, lựa chọn nguồn cho từng bài hát cũng sẽ bị xóa.";
 "settings.lyrics.offline.title" = "Lưu lời bài hát để nghe ngoại tuyến";
 "settings.lyrics.pip.alignment" = "Căn lề văn bản";
 "settings.lyrics.pip.aspect" = "Tỉ lệ khung hình";
