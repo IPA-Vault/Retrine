@@ -126,6 +126,11 @@ phone("settings.open")
 check(phone("state")["top"] == "HarnessSettings", "settings.open: Mod Settings is pushed")
 check(phone("settings.page", "Row 33")["ok"] and phone("wait", "--log", "harness: settings row Row 33")["ok"],
       "settings.page: a row below the fold is scrolled to and tapped")
+window = phone("find", "--class", "HarnessWindow")["views"][0]
+x, y, width, height = window["frame"]
+check(window["shown"] is True and width > 0 and height > 0
+      and "HarnessWindow {{%d, %d}, {%d, %d}}" % (x, y, width, height) in phone("tree"),
+      f"find: HarnessWindow is shown with the tree's frame ({window['frame']}, shown={window['shown']})")
 
 check(phone("tap", "--id", "nope")["error"] == "no view matches id=nope", "tap: a missing view is an error, not a crash")
 
