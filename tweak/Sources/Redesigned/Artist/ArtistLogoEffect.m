@@ -412,6 +412,7 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
     BOOL _awake, _dirty, _resigning;
     BOOL _acquiring, _inFlight;
     NSUInteger _failures;
+    NSString *_state;
 }
 
 + (Class)layerClass { return CAMetalLayer.class; }
@@ -453,6 +454,7 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
 
 - (void)appState:(NSNotification *)note {
     _resigning = ![note.name isEqual:UIApplicationDidBecomeActiveNotification];
+    if (!_resigning) _failures = 0;
     [self update];
 }
 
@@ -464,12 +466,15 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
 - (void)setEffect:(SGRLogoEffect)effect {
     if (_effect == effect) return;
     _effect = effect;
+    _failures = 0;
+    _state = nil;
     [self redraw];
 }
 
 - (void)setShown:(BOOL)shown {
     if (_shown == shown) return;
     _shown = shown;
+    if (shown) _failures = 0;
     [self update];
 }
 
@@ -517,13 +522,21 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
 
 #pragma mark - when it runs
 
-- (BOOL)mayDraw {
-    return _shown && self.window && _image && _effect != SGRLogoEffectOff && !CGRectIsEmpty(self.bounds) && _failures < kMostFailures &&
-        !_resigning && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
+- (NSString *)blockedBy {
+    if (!_shown) return @"hidden";
+    if (!self.window) return @"no window";
+    if (!_image) return @"no image";
+    if (_effect == SGRLogoEffectOff) return @"off";
+    if (CGRectIsEmpty(self.bounds)) return @"empty bounds";
+    if (_resigning || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return @"inactive";
+    if (_failures >= kMostFailures) return @"frame failed";
+    if (sFailed) return @"Metal unavailable";
+    return nil;
 }
 
 - (void)update {
-    BOOL may = [self mayDraw];
+    NSString *blocked = [self blockedBy];
+    BOOL may = !blocked;
     // The layer may have lost its picture while it was out of sight.
     if (may && !_awake) _dirty = YES;
     _awake = may;
@@ -532,6 +545,12 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
     BOOL moving = ready && _moves && !SGRReduceMotion();
     BOOL follow = moving && _tilts && tiltAvailable();
     BOOL clock = moving && (follow || SGRLogoEffectDrifts(_effect));
+    NSString *state = blocked ?: (!sPipeline ? @"compiling" : _plated != _wanted ? @"preparing" :
+        !_plate ? @"texture failed" : clock ? @"moving" : @"still");
+    if (_state != state) {
+        _state = state;
+        if (_drawn && _effect) SGLog(@"artist logo effect: %ld %@", (long)_effect, state);
+    }
     if (follow != _following) {
         _following = follow;
         _levelled = NO;
@@ -581,7 +600,7 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
 }
 
 - (void)tick:(CADisplayLink *)link {
-    if (![self mayDraw] || SGRReduceMotion()) {
+    if ([self blockedBy] || SGRReduceMotion()) {
         [self update];
         return;
     }
@@ -630,20 +649,22 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
         id<CAMetalDrawable> output = [metal nextDrawable];
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_acquiring = NO;
-            if (![self mayDraw] || !self->_plate) return;
+            if ([self blockedBy] || !self->_plate) return;
             CGSize now = [self drawableSize];
             if (output && (output.texture.width != (NSUInteger)now.width || output.texture.height != (NSUInteger)now.height)) {
-                [self redraw];
+                if (!CGSizeEqualToSize(size, now)) [self redraw];
+                else [self failed:@"drawable size mismatch"];
                 return;
             }
-            if (!output || ![self encode:output]) [self failed];
+            if (!output) [self failed:@"no drawable"];
+            else if (![self encode:output]) [self failed:@"no encoder"];
         });
     });
 }
 
-- (void)failed {
+- (void)failed:(NSString *)reason {
     if (++_failures < kMostFailures) { [self redraw]; return; }
-    SGLog(@"artist logo effect: no frame after %d tries, the plain logo stays", kMostFailures);
+    SGLog(@"artist logo effect: no frame after %d tries: %@", kMostFailures, reason);
     [self update];
 }
 
@@ -679,8 +700,8 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
     NSUInteger number = _plated;
     __weak SGRLogoEffectView *weakSelf = self;
     [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
-        BOOL drew = done.status == MTLCommandBufferStatusCompleted;
-        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf finished:number drew:drew]; });
+        NSString *failure = done.status == MTLCommandBufferStatusCompleted ? nil : (done.error.localizedDescription ?: @"command failed");
+        dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf finished:number failure:failure]; });
     }];
     [buffer presentDrawable:output];
     [buffer commit];
@@ -690,9 +711,9 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
     return YES;
 }
 
-- (void)finished:(NSUInteger)number drew:(BOOL)drew {
+- (void)finished:(NSUInteger)number failure:(NSString *)failure {
     _inFlight = NO;
-    if (!drew) { [self failed]; return; }
+    if (failure) { [self failed:failure]; return; }
     _failures = 0;
     if (number == _wanted && _presented != number) {
         _presented = number;

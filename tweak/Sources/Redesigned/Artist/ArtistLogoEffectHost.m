@@ -24,16 +24,10 @@ static char kHostKey, kScrollContext;
 - (void)leave;
 @end
 
-// A sheet leaves the page its window and its appearance. One on its way out no longer covers it.
-static BOOL presentedOver(UIView *view) {
-    UIResponder *r = view;
-    while (r && ![r isKindOfClass:UIViewController.class]) r = r.nextResponder;
-    UIViewController *cover = ((UIViewController *)r).presentedViewController;
-    return cover && !cover.isBeingDismissed;
-}
-
 @implementation SGRLogoEffectHost {
     __weak UIView *_room;
+    __weak UIView *_overlay;
+    NSString *_visibility;
     __weak UIImageView *_picture;
     SGRHeaderPage *_page;
     NSHashTable *_scrolls;
@@ -58,6 +52,7 @@ static BOOL presentedOver(UIView *view) {
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
+    if (_overlay) SGRObserveVisibilityForKey(_overlay, &_overlay, nil);
     SGRBindViewportScrolls(nil, _scrolls, self, &kScrollContext);
 }
 
@@ -89,6 +84,7 @@ static BOOL presentedOver(UIView *view) {
     UIImageView *picture = _picture;
     if (_standsIn || !room || !picture.image) return;
     _standsIn = YES;
+    SGLog(@"artist logo effect: %ld first frame", (long)_view.effect);
     CGFloat margin = SGRLogoEffectMargin(_view.effect);
     void (^swap)(void) = ^{
         self->_view.alpha = 1;
@@ -137,10 +133,42 @@ static BOOL presentedOver(UIView *view) {
     UIView *room = _room;
     if (!room) { _view.shown = NO; return; }
     [_page bindHeader:room];
-    BOOL visible = [_page visibleInViewport:SGRViewInViewport(room, SGRSettledPlayerRect(room.window))];
+    CGRect rect = SGRVisibleRectInWindow(room);
+    BOOL player = !CGRectIsEmpty(rect) && CGRectContainsRect(SGRSettledPlayerRect(room.window), rect);
+    BOOL visible = [_page visibleInViewport:!CGRectIsEmpty(rect) && !player];
+    UIResponder *owner = room;
+    while (owner && ![owner isKindOfClass:UIViewController.class]) owner = owner.nextResponder;
+    UIViewController *cover = ((UIViewController *)owner).presentedViewController;
+    while (cover.presentedViewController && !cover.presentedViewController.isBeingDismissed)
+        cover = cover.presentedViewController;
+    UIView *overlay = cover.viewIfLoaded;
+    BOOL changed = overlay != _overlay;
+    if (changed) {
+        if (_overlay) SGRObserveVisibilityForKey(_overlay, &_overlay, nil);
+        _overlay = overlay;
+        __weak SGRLogoEffectHost *weakSelf = self;
+        if (overlay) SGRObserveVisibilityForKey(overlay, &_overlay, ^{ [weakSelf look]; });
+    }
     SGRHeaderInfo *info = _info;
-    _view.shown = visible && !SGRSceneBackgrounded(room.window) && !presentedOver(room) &&
-        ![info barCutsAway:[_view convertRect:_view.bounds toView:info]];
+    CGRect presented = SGRVisibleRectInWindow(overlay);
+    // A sheet dims the whole page and on Catalyst may have its own window.
+    BOOL sheet = cover.modalPresentationStyle == UIModalPresentationPageSheet ||
+        cover.modalPresentationStyle == UIModalPresentationFormSheet || cover.sheetPresentationController != nil;
+    NSString *reason = nil;
+    if (!room.window) reason = @"no window";
+    else if (SGRSceneBackgrounded(room.window)) reason = @"background";
+    else if (player) reason = @"player";
+    else if (CGRectIsEmpty(rect)) reason = @"outside viewport";
+    else if (!visible) reason = @"page";
+    else if (!CGRectIsEmpty(presented) && !cover.isBeingDismissed && ![room isDescendantOfView:overlay] &&
+             (sheet || CGRectIntersectsRect(rect, [overlay.window convertRect:presented toWindow:room.window]))) reason = @"presentation";
+    else if ([info barCutsAway:[_view convertRect:_view.bounds toView:info]]) reason = @"bar";
+    NSString *state = reason ?: @"visible";
+    if (changed || _visibility != state) {
+        _visibility = state;
+        SGLog(@"artist logo effect: %@ owner=%@ presented=%@", state, owner.class, cover.class);
+    }
+    _view.shown = !reason;
 }
 @end
 

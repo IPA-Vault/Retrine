@@ -36,6 +36,7 @@ BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGRedesignAvailable(void) { return YES; }
 
 static BOOL reduceMotion, lowPower, noMetal;
+static NSProcessInfoThermalState heat;
 static UIApplicationState appState = UIApplicationStateActive;
 static NSUInteger devicesMade;
 BOOL FixtureReduceMotion(void) { return reduceMotion; }
@@ -314,6 +315,62 @@ static void presentOver(UIModalPresentationStyle style) {
     [artist presentViewController:sheet animated:YES completion:nil];
 }
 
+static void checkDrawableRecovery(void) {
+    choose(SGRLogoEffectOff);
+    reduceMotion = YES;
+    Method next = class_getInstanceMethod(CAMetalLayer.class, @selector(nextDrawable));
+    IMP unavailable = imp_implementationWithBlock(^id(CAMetalLayer *layer) { return nil; });
+    IMP original = method_setImplementation(next, unavailable);
+    choose(SGRLogoEffectChrome);
+    SGRLogoEffectView *view = effectIn(info);
+    HARNESS_AWAIT([[view valueForKey:@"failures"] unsignedIntegerValue] && idle(view));
+    method_setImplementation(next, original);
+    imp_removeBlock(unavailable);
+    HARNESS_CHECK(view.alpha == 0 && picture().alpha == 1);
+    choose(SGRLogoEffectGlass);
+    HARNESS_AWAIT(view.alpha == 1 && picture().alpha == 0);
+    expectStill(view, @"a new pick after unavailable drawables");
+    reduceMotion = NO;
+}
+
+static void checkFirstFrame(void) {
+    choose(SGRLogoEffectOff);
+    UIView *scroll = info.superview.superview;
+    [scroll removeFromSuperview];
+    lowPower = YES;
+    choose(SGRLogoEffectNeon);
+    SGRLogoEffectView *view = effectIn(info);
+    NSUInteger before = framesDrawn;
+    [artist.view addSubview:scroll];
+    HARNESS_AWAIT(view.alpha == 1 && picture().alpha == 0);
+    expectStill(view, @"opening in Low Power Mode");
+    HARNESS_CHECK(framesDrawn == before + 1);
+    lowPower = NO;
+    choose(SGRLogoEffectOff);
+
+    UIViewController *overlay = [UIViewController new];
+    overlay.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    [window.rootViewController presentViewController:overlay animated:NO completion:nil];
+    HARNESS_AWAIT(artist.presentedViewController == overlay && overlay.view.window);
+    overlay.view.hidden = YES;
+    heat = NSProcessInfoThermalStateSerious;
+    before = framesDrawn;
+    choose(SGRLogoEffectHolographic);
+    view = effectIn(info);
+    HARNESS_AWAIT(view.alpha == 1 && picture().alpha == 0);
+    expectStill(view, @"a live pick while hot under a hidden presentation");
+    HARNESS_CHECK(framesDrawn == before + 1);
+    heat = NSProcessInfoThermalStateNominal;
+    post(NSProcessInfoThermalStateDidChangeNotification);
+    expectMoving(view, YES, @"cooled down");
+    overlay.view.hidden = NO;
+    HARNESS_AWAIT(!clockOf(view));
+    expectStill(view, @"the presentation visible again");
+    [overlay dismissViewControllerAnimated:NO completion:nil];
+    expectMoving(view, YES, @"presentation dismissed");
+    choose(SGRLogoEffectOff);
+}
+
 static void checkClock(void) {
     choose(SGRLogoEffectChrome);
     SGRLogoEffectView *view = effectIn(info);
@@ -359,6 +416,15 @@ static void checkClock(void) {
         @[@"scrolled away", ^{ ((UIScrollView *)info.superview.superview).contentOffset = CGPointMake(0, 900); },
           ^{ ((UIScrollView *)info.superview.superview).contentOffset = CGPointZero; }],
         @[@"another page over it", ^{ SGRHeaderPageDidAppear(artist, NO); }, ^{ SGRHeaderPageDidAppear(artist, YES); }],
+        @[@"settled player", ^{
+            UIView *player = [[UIView alloc] initWithFrame:window.bounds];
+            [window addSubview:player];
+            harnessSettledPlayerField = player;
+            post(SGRPlayerVisibilityDidChangeNotification);
+        }, ^{
+            [harnessSettledPlayerField removeFromSuperview];
+            post(SGRPlayerVisibilityDidChangeNotification);
+        }],
         @[@"a page sheet over it", ^{ presentOver(UIModalPresentationPageSheet); }, dismiss],
         @[@"a screen over it", ^{ presentOver(UIModalPresentationOverFullScreen); }, dismiss],
         @[@"out of the window", ^{ [info.superview.superview removeFromSuperview]; }, ^{ }],
@@ -566,7 +632,7 @@ static NSString *mode;
         if (noMetal) checkNoMetal();
         else {
             // A pool each, so nothing one leaves behind keeps the view the last expects gone.
-            void (*const checks[])(void) = {checkOff, checkPresets, checkLight, checkClock, checkBar, checkPicture, checkTakenAway};
+            void (*const checks[])(void) = {checkOff, checkPresets, checkLight, checkDrawableRecovery, checkFirstFrame, checkClock, checkBar, checkPicture, checkTakenAway};
             for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) @autoreleasepool { checks[i](); }
         }
     }
@@ -590,7 +656,7 @@ int main(int argc, char **argv) {
             if ([key hasPrefix:@"spotifyglass."]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
         replace(UIApplication.class, @selector(applicationState), ^NSInteger(id app) { return appState; });
         replace(object_getClass(NSProcessInfo.processInfo), @selector(isLowPowerModeEnabled), ^BOOL(id process) { return lowPower; });
-        replace(object_getClass(NSProcessInfo.processInfo), @selector(thermalState), ^NSInteger(id process) { return NSProcessInfoThermalStateNominal; });
+        replace(object_getClass(NSProcessInfo.processInfo), @selector(thermalState), ^NSInteger(id process) { return heat; });
         return UIApplicationMain(argc, argv, nil, NSStringFromClass(EffectApp.class));
     }
 }
