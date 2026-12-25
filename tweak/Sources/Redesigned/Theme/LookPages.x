@@ -9,6 +9,7 @@
 #import "Redesigned/Library/Library.h"
 #import "AppLook.h"
 #import "LookKit.h"
+#import "SGRTheme.h"
 #import "SkinView.h"
 
 #pragma mark - the backdrop
@@ -138,11 +139,12 @@ typedef NS_ENUM(NSInteger, SGRTextPlace) { SGRTextElsewhere, SGRTextInk, SGRText
 static SGRTextPlace placeOf(UILabel *label) {
     UIView *host = label.superview;
     if (!host) return SGRTextElsewhere;
-    // The redesign's own title and tile labels stand right in these (HomeHeader.x, HomeTiles.m).
-    if (SGClassEndsWith(host.class, @"HomeHeaderView") || [host.accessibilityIdentifier isEqualToString:@"Shortcut.Card.Home"]) return SGRTextInk;
-    UIView *page = pageAround(host);
-    if (!page) return SGRTextElsewhere;
-    return SGClassEndsWith(page.class, @"YourLibraryView") ? SGRTextInk : SGRTextShelf;
+    BOOL title = SGClassEndsWith(host.class, @"HomeHeaderView") || [host.accessibilityIdentifier isEqualToString:@"Shortcut.Card.Home"];
+    for (UIView *up = host; up; up = up.superview) {
+        if ([up isKindOfClass:UIImageView.class] && ((UIImageView *)up).image) return SGRTextElsewhere;
+        if ([sg_pages containsObject:up]) return title || SGClassEndsWith(up.class, @"YourLibraryView") ? SGRTextInk : SGRTextShelf;
+    }
+    return title ? SGRTextInk : SGRTextElsewhere;
 }
 
 // The accent, which names the playing row, dark enough to read on a light page.
@@ -155,8 +157,13 @@ static UIColor *darkAccent(void) {
     return dark = [UIColor colorWithRed:r green:g blue:b alpha:1];
 }
 
-// White and Spotify's grays in the look's own; nil for any other color.
-static UIColor *inked(UIColor *color, SGRTextPlace place) {
+static char kLookSourceKey;
+
+UIColor *SGRLookSourceInk(UIColor *color) {
+    return objc_getAssociatedObject((__bridge id)color.CGColor, &kLookSourceKey) ?: color;
+}
+
+static UIColor *lookInk(UIColor *color, SGRTextPlace place) {
     CGFloat r = 0, g = 0, b = 0, a = 0;
     if (!color || ![color getRed:&r green:&g blue:&b alpha:&a]) return nil;
     SGRLook *look = SGRLookNow();
@@ -166,9 +173,26 @@ static UIColor *inked(UIColor *color, SGRTextPlace place) {
     return place == SGRTextInk ? look.dimInk : look.shelfDim;
 }
 
+static UIColor *inked(UIColor *color, SGRTextPlace place) {
+    UIColor *original = SGRLookSourceInk(color);
+    if (place == SGRTextElsewhere) return original != color ? original : nil;
+    if (place == SGRTextShelf && SGRThemeForPage(@"home").style == UIUserInterfaceStyleDark)
+        original = SGRThemeStockInk(original);
+    UIColor *ink = lookInk(original, place);
+    if (!ink) return original != color ? original : nil;
+    if ([ink isEqual:color]) return nil;
+    // Several source grays share one look ink. Keep provenance on a private color, never on the palette.
+    CGColorRef value = ink.CGColor;
+    CGColorRef copy = CGColorCreate(CGColorGetColorSpace(value), CGColorGetComponents(value));
+    UIColor *result = [UIColor colorWithCGColor:copy];
+    CGColorRelease(copy);
+    objc_setAssociatedObject((__bridge id)result.CGColor, &kLookSourceKey, original, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return result;
+}
+
 static NSAttributedString *inkedText(NSAttributedString *text, SGRTextPlace place) {
     __block NSMutableAttributedString *changed = nil;
-    if (SGRLookNow().type) [text enumerateAttribute:NSFontAttributeName inRange:NSMakeRange(0, text.length) options:0 usingBlock:^(UIFont *font, NSRange range, BOOL *stop) {
+    if (place && SGRLookNow().type) [text enumerateAttribute:NSFontAttributeName inRange:NSMakeRange(0, text.length) options:0 usingBlock:^(UIFont *font, NSRange range, BOOL *stop) {
         UIFont *styled = SGRLookFont(font);
         if (styled == font) return;
         if (!changed) changed = [text mutableCopy];
@@ -185,13 +209,11 @@ static NSAttributedString *inkedText(NSAttributedString *text, SGRTextPlace plac
 
 static void inkLabel(UILabel *label) {
     SGRTextPlace place = placeOf(label);
-    if (place == SGRTextElsewhere) return;
     UIColor *ink = inked(label.textColor, place);
     NSAttributedString *text = inkedText(label.attributedText, place);
-    UIFont *font = SGRLookFont(label.font);
-    if (font != label.font) label.font = font;
-    if (ink) label.textColor = ink;
-    if (text) label.attributedText = text;
+    UIFont *font = place ? SGRLookFont(label.font) : nil;
+    if (font == label.font) font = nil;
+    if (font || ink || text) SGRThemeApplyLook(label, font, ink, text);
 }
 
 #pragma mark - glyphs
@@ -627,6 +649,8 @@ static void dressLibraryCell(UIView *cell) {
 }
 - (void)didMoveToWindow {
     %orig;
+    // Logos can capture UIView's inherited implementation before the theme installs its hook.
+    SGRThemeViewMoved(self);
     if (self.window) inkLabel(self);
 }
 %end

@@ -1,4 +1,6 @@
 #import "SGRTheme.h"
+#import "LookKit.h"
+#import "AppLook.h"
 #import "Shared/AppBackground/SGAppBackground.h"
 #import "Shared/AppBackground/SGAppBackgroundStore.h"
 #import "Core/SGCore.h"
@@ -170,6 +172,7 @@ static SGRThemePalette *themeForView(UIView *view) {
 }
 
 static UIColor *source(UIColor *color) {
+    color = SGRLookSourceInk(color);
     return objc_getAssociatedObject((__bridge id)color.CGColor, &sourceKey) ?: color;
 }
 
@@ -211,6 +214,10 @@ static void paintShapes(CALayer *layer, SGRThemePaint *paint) {
 
 static SGRInkRole inkRole(UIColor *color) {
     return objc_getAssociatedObject((__bridge id)color.CGColor, &inkRoleKey);
+}
+
+UIColor *SGRThemeStockInk(UIColor *color) {
+    return inkRole(color) ? source(color) : color;
 }
 
 static BOOL usesSheetAccent(UIColor *color, NSAttributedString *text) {
@@ -299,6 +306,19 @@ static void paintLabel(UILabel *label, SGRThemePaint *paint, NSAttributedString 
     if (styled && ![label.attributedText isEqual:styled]) label.attributedText = styled;
     paint.attributed = text;
     paint.shown = label.attributedText;
+}
+
+// A Look refresh changes the displayed text, not the app's source saved for reuse and restoration.
+void SGRThemeApplyLook(UILabel *label, UIFont *font, UIColor *ink, NSAttributedString *text) {
+    SGRThemePaint *paint = [bindings objectForKey:label];
+    BOOL styled = [paint.shown isEqual:label.attributedText];
+    BOOL outer = painting;
+    painting = YES;
+    if (font) label.font = font;
+    if (ink) label.textColor = ink;
+    if (text) label.attributedText = text;
+    if (styled) paint.shown = label.attributedText;
+    painting = outer;
 }
 
 static NSAttributedString *queryInk(NSAttributedString *text, UIColor *color) {
@@ -517,7 +537,8 @@ static SGRThemePalette *attachedPalette(UIView *view, NSString *page, BOOL *shee
             if (player.style != UIUserInterfaceStyleLight) {
                 if ([view isKindOfClass:UILabel.class]) {
                     UILabel *label = (id)view;
-                    if (inkRole(label.textColor)) label.textColor = source(label.textColor);
+                    UIColor *stock = SGRThemeStockInk(label.textColor);
+                    if (stock != label.textColor) label.textColor = stock;
                 }
                 return nil;
             }
@@ -824,17 +845,21 @@ static void attach(UIView *view) {
     if (list) styleView(listBackground(view), nil, theme.canvas);
 }
 
-static void moved(UIView *view) {
+void SGRThemeViewMoved(UIView *view) {
+    if (!SGRThemeEnabled() || !NSThread.isMainThread || painting) return;
+    painting = YES;
     if (view.window) {
         resumePaint(view);
         refreshLibraryLayers(view);
         attach(view);
     } else {
         SGRThemePaint *old = [bindings objectForKey:view];
-        if (detach(view, old)) return;
-        refreshLibraryLayers(view);
-        if (old) restore(view, old, NO);
+        if (!detach(view, old)) {
+            refreshLibraryLayers(view);
+            if (old) restore(view, old, NO);
+        }
     }
+    painting = NO;
 }
 
 %group SGRThemePaintHooks
@@ -855,10 +880,8 @@ static void moved(UIView *view) {
 %hook UIView
 - (void)didMoveToWindow {
     %orig;
-    if (!SGRThemeEnabled() || !NSThread.isMainThread || painting) return;
-    painting = YES;
-    moved(self);
-    painting = NO;
+    if ([self isKindOfClass:UILabel.class] && SGRLookNow()) return;
+    SGRThemeViewMoved(self);
 }
 - (void)setBackgroundColor:(UIColor *)color {
     if (SGRThemeEnabled() && NSThread.isMainThread && !painting) {
@@ -1026,9 +1049,7 @@ static void moved(UIView *view) {
     // UIImageView can bypass UIView's window callback, including on a retained transport glyph.
     if (self.window && ![bindings objectForKey:self].detached && !objc_getAssociatedObject(self, SGRPlayerGlyphKey()) &&
         !SGRLibraryHeaderAction(self.superview.accessibilityIdentifier)) return;
-    painting = YES;
-    moved(self);
-    painting = NO;
+    SGRThemeViewMoved(self);
 }
 - (void)setImage:(UIImage *)image {
     if (SGRThemeEnabled() && NSThread.isMainThread && !painting) {

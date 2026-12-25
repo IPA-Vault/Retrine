@@ -2,6 +2,11 @@
 // look other than Standard.
 #import <UIKit/UIKit.h>
 
+void SGRThemeViewMoved(UIView *view);
+void SGRThemeApplyLook(UILabel *label, UIFont *font, UIColor *ink, NSAttributedString *text);
+UIColor *SGRThemeStockInk(UIColor *color);
+UIColor *SGRLookSourceInk(UIColor *color);
+
 UIImage *SGRLookPlate(CGSize size, CGFloat radius);
 UIImage *SGRLookChosen(CGSize size);
 UIImage *SGRLookOverCover(CGSize size, CGFloat radius);
