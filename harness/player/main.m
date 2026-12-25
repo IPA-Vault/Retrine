@@ -88,6 +88,7 @@ extern BOOL HarnessLyricsMoving(void);
 #import "../harness-fail.h"
 #import "Redesigned/Player/PlayerLyricLine.h"
 #import "Redesigned/Player/PlayerLyricFit.h"
+#import "Redesigned/Player/PlayerTrackMotion.h"
 #import "Redesigned/Player/PlayerConnectVolume.h"
 #import "Redesigned/Kit/SGRGlyph.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
@@ -1398,6 +1399,8 @@ static void loadLyrics(void) {
     BOOL stripCheck = stripPreview || emptyLine || [scenario() isEqual:@"cover-empty-strip"];
     BOOL ownerChip = stripCheck || [scenario() isEqual:@"lyric-line-owner"] || [scenario() isEqual:@"lyric-line-owner-clip"];
     if (ownerChip || placeholder || [scenario() isEqual:@"lyric-line-compact"]) { W = 393; H = 852; }
+    // A quarter-page offset must land on a whole pixel even at 3x.
+    if ([scenario() isEqual:@"artwork"]) W = 400;
     if ([scenario() isEqualToString:@"adaptive"] || [scenario() isEqualToString:@"lyrics-wide-offline"]) {
         if (getenv("HARNESS_COMPACT") || [scenario() isEqualToString:@"lyrics-wide-offline"]) {
             if ([scenario() isEqualToString:@"adaptive"]) W = 500;
@@ -3313,6 +3316,13 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
 
 // Issue #58: after a switch to another album the field kept the last one's picture until the next track.
 - (void)runArtworkChecks {
+    harnessMotion = allowMotion;
+    extern void SGRHarnessSetMediaTime(CFTimeInterval time);
+    __block NSArray *restingArt, *restingTitle;
+    __block UIView *leaving, *neighbor;
+    __block UIImageView *nextPicture;
+    __block UILabel *title;
+    _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl *cell = (id)firstOfClass(_covers, @"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
     UIImage *green = solid(UIColor.greenColor), *blue = solid(UIColor.blueColor), *yellow = solid(UIColor.yellowColor),
             *magenta = solid(UIColor.magentaColor);
     BOOL (^draws)(NSString *) = ^BOOL(NSString *color) {
@@ -3337,33 +3347,125 @@ static void logLandscape(NSString *step, BOOL wantAlone) {
         [proxy addSubview:part];
         [proxy setNeedsLayout];
         [proxy layoutIfNeeded];
-        HARNESS_CHECK(CGRectEqualToRect(part.frame, nativeFrame));
+        HARNESS_CHECK(CGRectEqualToRect(part.frame, proxy.bounds));
         [center postNotificationName:UIApplicationDidBecomeActiveNotification object:nil];
         [proxy layoutIfNeeded];
         HARNESS_CHECK(CGRectEqualToRect(part.frame, proxy.bounds));
         [part removeFromSuperview];
-        serve(imageURI(@"bbbb"), green, 0, NO);
-        [self playTrack:@"spotify:track:harnessB" image:imageURI(@"bbbb")];
-    }],
-    @[PLAYER_GATE(draws(@"green")), ^{
-        harnessMotion = allowMotion;
-        _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl *cell = (id)firstOfClass(self->_covers, @"_TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl");
+        title = (id)SGRFindByIdentifier(SGRPlayerTrackMetadata(), @"now-playing-title-label", NULL).subviews.firstObject;
+        HARNESS_CHECK([title isKindOfClass:UILabel.class]);
+        title.text = SGPlayerState().track.trackTitle;
         cell.coverArtView = self->_cover.superview.superview.superview;
         setFixtureContent(self->_cover.superview, fixtureURL(SGPlayerState().track));
-        [self showOnScreen:green];
+        [self showOnScreen:solid(UIColor.redColor)];
+        restingArt = self->_tilt.superview.subviews;
+        restingTitle = SGRPlayerTrackMetadata().superview.subviews;
+        SGRHarnessSetMediaTime(1);
+        serve(imageURI(@"bbbb"), green, 0, NO);
+        [self playTrack:@"spotify:track:harnessB" image:imageURI(@"bbbb")];
         UIView *metadata = SGRPlayerTrackMetadata();
         HARNESS_CHECK(metadata.window && self->_tilt.layer.animationKeys.count && metadata.layer.animationKeys.count);
+        HARNESS_CHECK(self->_tilt.superview.subviews.count == restingArt.count + 1 &&
+                      metadata.superview.subviews.count == restingTitle.count + 1);
+        HARNESS_CHECK(self->_tilt.layer.filters.count && metadata.layer.filters.count);
+        NSUInteger index = [restingArt indexOfObject:self->_tilt];
+        HARNESS_CHECK(index != NSNotFound && index + 1 < self->_tilt.superview.subviews.count);
+        leaving = self->_tilt.superview.subviews[index + 1];
+        HARNESS_CHECK(!leaving.userInteractionEnabled && leaving.accessibilityElementsHidden);
+        HARNESS_CHECK([colorName(((UIImageView *)leaving.subviews.firstObject).image) isEqual:@"red"] &&
+                      [title.text isEqual:@"spotify:track:harnessA"]);
+        SGRHarnessSetMediaTime(1.55);
+    }],
+    @[PLAYER_GATE(draws(@"green") && !leaving.alpha && self->_tilt.layer.presentationLayer.opacity == 0 &&
+                  SGRPlayerTrackMetadata().layer.presentationLayer.opacity == 0), ^{
+        title.text = SGPlayerState().track.trackTitle;
+    }],
+    @[PLAYER_GATE(SGRPlayerTrackMetadata().layer.presentationLayer.opacity > .99), ^{
+        HARNESS_CHECK([title.text isEqual:@"spotify:track:harnessB"] && self->_tilt.layer.presentationLayer.opacity == 0 &&
+                      [colorName(self->_cover.image) isEqual:@"red"]);
+        setFixtureContent(self->_cover.superview, fixtureURL(SGPlayerState().track));
+        [self showOnScreen:green];
+        HARNESS_CHECK(!leaving.alpha);
+    }],
+    @[PLAYER_GATE(self->_tilt.layer.presentationLayer.opacity > .99), ^{
+        HARNESS_CHECK([colorName(self->_cover.image) isEqual:@"green"] && !leaving.alpha &&
+                      self->_tilt.layer.presentationLayer.transform.m41 > 0);
         [self check:@"2 album switch, the screens late" want:@"green"];
+        SGRHarnessSetMediaTime(2.2);
+    }],
+    @[PLAYER_GATE(!leaving.window), ^{
+        UIView *metadata = SGRPlayerTrackMetadata();
+        HARNESS_CHECK(!self->_tilt.layer.filters && !metadata.layer.filters && [self->_tilt.superview.subviews isEqual:restingArt] &&
+                      [metadata.superview.subviews isEqual:restingTitle]);
+        SGRHarnessSetMediaTime(0);
+        testCoverDrag = YES;
+        self->_covers.contentInset = UIEdgeInsetsMake(0, 0, 0, self->_covers.bounds.size.width);
+        self->_covers.contentOffset = CGPointMake(.25*self->_covers.bounds.size.width, 0);
+        [self->_covers setNeedsLayout];
+        [self->_covers layoutIfNeeded];
+    }],
+    @[PLAYER_GATE(SGRPlayerTrackMetadata().layer.presentationLayer.transform.m41 < 0), ^{
+        CALayer *cover = self->_tilt.layer;
+        HARNESS_CHECK(fabs(cover.presentationLayer.transform.m11 - .955) < .001 &&
+                      fabs(cover.presentationLayer.opacity - .75) < .001 &&
+                      fabs([[cover.filters.firstObject valueForKey:@"inputRadius"] doubleValue] - .75) < .001);
+        testCoverDrag = NO;
+        self->_covers.contentOffset = CGPointZero;
+    }],
+    @[PLAYER_GATE(!SGRPlayerTrackMetadata().layer.animationKeys.count && !self->_tilt.layer.animationKeys.count), ^{
+        HARNESS_CHECK(!self->_tilt.layer.filters && !SGRPlayerTrackMetadata().layer.filters);
+        HARNESS_CHECK([title.text isEqual:@"spotify:track:harnessB"] && SGRPlayerTrackMetadata().alpha == 1);
+        CGFloat width = self->_covers.bounds.size.width;
+        _TtC28NowPlaying_ContentLayersImpl16CoverArtCellImpl *next = (id)box(self->_covers, cell.class, CGRectOffset(cell.frame, width, 0), nil);
+        neighbor = next;
+        SPTPlayerTrack *track = [SPTPlayerTrack new];
+        [track setValue:@"spotify:track:harnessC" forKey:@"URI"];
+        [track setValue:track.URI forKey:@"trackTitle"];
+        next.currentTrack = track;
+        UIView *tilt = box(next.contentView, self->_tilt.class, [cell convertRect:self->_tilt.bounds fromView:self->_tilt], nil);
+        UIView *sleeve = box(tilt, UIView.class, tilt.bounds, @"Encore.ImageView");
+        nextPicture = (id)box(sleeve, UIImageView.class, sleeve.bounds, nil);
+        nextPicture.image = blue;
+        [tilt setNeedsLayout];
+        [tilt layoutIfNeeded];
+        testCoverDrag = YES;
+        self->_covers.contentOffset = CGPointMake(.25*width, 0);
+        [self->_covers setNeedsLayout];
+        [self->_covers layoutIfNeeded];
+    }],
+    @[PLAYER_GATE(SGRPlayerTrackMetadata().layer.presentationLayer.transform.m41 < 0), ^{
+        self->_covers.contentOffset = CGPointMake(self->_covers.bounds.size.width, 0);
+        testCoverDrag = NO;
+    }],
+    @[PLAYER_GATE(SGRPlayerTrackMetadata().layer.presentationLayer.opacity == 0 &&
+                  nextPicture.superview.superview.layer.presentationLayer.transform.m11 > .99), ^{
+        HARNESS_CHECK([title.text isEqual:@"spotify:track:harnessB"] && [colorName(nextPicture.image) isEqual:@"blue"] &&
+                      [SGPlayerState().track.trackTitle isEqual:title.text]);
         older = serve(imageURI(@"cccc"), blue, 0, NO);
         older.held = YES;
-        [self playTrack:@"spotify:track:harnessC" image:imageURI(@"cccc")];
-        HARNESS_CHECK(!metadata.layer.animationKeys.count && CGAffineTransformIsIdentity(metadata.transform) && metadata.alpha == 1);
-        cell.coverArtView = nil;
+        SGRHarnessSetTrack(@"spotify:track:harnessC", imageURI(@"cccc"), NO);
     }],
     @[PLAYER_GATE(pictureReady(older)), ^{
-        [self showOnScreen:blue];
+        HARNESS_CHECK(SGRPlayerTrackMetadata().layer.presentationLayer.opacity == 0 && [title.text isEqual:@"spotify:track:harnessB"]);
+        title.text = SGPlayerState().track.trackTitle;
+    }],
+    @[PLAYER_GATE(SGRPlayerTrackMetadata().layer.presentationLayer.opacity > .99 &&
+                  !SGRPlayerTrackMetadata().layer.animationKeys.count), ^{
+        HARNESS_CHECK([title.text isEqual:@"spotify:track:harnessC"] && [colorName(nextPicture.image) isEqual:@"blue"]);
+        [neighbor removeFromSuperview];
+        self->_covers.contentOffset = CGPointZero;
+        self->_covers.contentInset = UIEdgeInsetsZero;
+        [self configureCoverForTrack:SGPlayerState().track];
+        HARNESS_CHECK([colorName(self->_cover.image) isEqual:@"green"]);
         serve(imageURI(@"dddd"), yellow, 0, NO);
         [self playTrack:@"spotify:track:harnessD" image:imageURI(@"dddd")];
+        title.text = SGPlayerState().track.trackTitle;
+        setFixtureContent(self->_cover.superview, fixtureURL(SGPlayerState().track));
+        [self showOnScreen:yellow];
+        HARNESS_CHECK([self->_tilt.superview.subviews isEqual:restingArt] && !self->_tilt.layer.animationKeys.count &&
+                      [SGRPlayerTrackMetadata().superview.subviews isEqual:restingTitle] && [colorName(self->_cover.image) isEqual:@"yellow"]);
+        cell.coverArtView = nil;
+        NSLog(@"[harness] independent cover/title/state writes, cancel and no mixed departure: PASS");
     }],
     @[PLAYER_GATE(draws(@"yellow")), ^{
         [self showOnScreen:yellow];
@@ -4630,11 +4732,20 @@ static void installSettingsWorkProbes(void) {
 // is covered, stopped once it is closed; the Buttons chips; and the card and the chips laid out whole at narrow widths
 // and the largest text.
 - (void)runSettingsChecks {
+    extern NSString *const SGRKeyPlayerPullUp;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSMutableArray<SGModRow *> *slots = [NSMutableArray array];
-    for (SGModSection *section in ((SGModPage *)SGRPlayerSettingsPage(@[])).sections)
-        for (SGModRow *row in section.rows)
+    NSMutableSet *live = [NSMutableSet set];
+    for (SGModSection *section in ((SGModPage *)SGRPlayerSettingsPage(@[])).sections) {
+        for (SGModRow *row in section.rows) {
+            if ([row.key isEqual:SGRKeyPlayerTrackDepth] || [row.key isEqual:SGRKeyBarTrackDepth] || [row.key isEqual:SGRKeyPlayerPullUp]) {
+                HARNESS_CHECK(row.defaultOn && !row.needsRestart && row.title.length);
+                [live addObject:row.key];
+            }
             if ([row.title isEqual:@"Button 1"] || [row.title isEqual:@"Button 2"]) [slots addObject:row];
+        }
+    }
+    HARNESS_CHECK(live.count == 3);
     HARNESS_CHECK(slots.count == (UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone ? 2 : 0));
     for (NSUInteger slot = 0; slot < slots.count; ++slot) {
         NSString *key = slot ? SGRKeyLandscapeButton2 : SGRKeyLandscapeButton1;

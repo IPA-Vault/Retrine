@@ -20,6 +20,7 @@
 #import "Redesigned/Kit/SGRKit.h"
 #import "Shared/Gestures/GestureHold.h"
 #import "Shared/Haptics/Haptics.h"
+#import "Shared/SGMediaClock.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Shared/AnimatedArtwork/SGAlbumCovers.h"
 #import "Player.h"
@@ -27,8 +28,10 @@
 #import "PlayerCoverSlot.h"
 #import "PlayerMix.h"
 #import "PlayerTrackMotion.h"
+#import "Redesigned/Theme/PlayerSkin.h"
 #if SG_CLOVER
 #import "Redesigned/ShaderPort/SGRShaderPlayer.h"
+#import "Shared/ShaderPort/SGShaderPort.h"
 #endif
 #import "PlayerLyricLine.h"
 
@@ -662,17 +665,204 @@ static BOOL liveReceipt(SGRMixPage *page);
 static SGRMixPage *cellReceipt(UICollectionViewCell *cell);
 
 static NSString *pendingTrackMotion;
+static SGRTrackChange *trackChange;
+
+static BOOL playerDepth(UIScrollView *pager) {
+    if (!pager.window || !SGEnabled(SGRKeyPlayerTrackDepth) || SGRReduceMotion() || !coverActive() ||
+        sg_lease || sg_coverKeptHidden || sg_cdEnabled || SGRPlayerIsTransitioning() || !SGRPlayerTrackMetadata().window ||
+        !SGRPlayerIsVisible() || SGRPlayerSkinShowing() || SGRPlayerLandscapeCovers(pager.window) ||
+        SGRPlayerMotionShowing() || SGRPlayerCoverHidden() || SGRPlayerNativeVideoShowing() ||
+        SGRPlayerVisualiserShowing() || SGRPlayerReplacedCoverList(pager)) return NO;
+#if SG_CLOVER
+    if (SGShaderPortReplacesCover(SGRPlayerField())) return NO;
+#endif
+    return YES;
+}
+
+static SPTPlayerTrack *trackOnTilt(UIView *tilt) {
+    id<SGRConfiguredCoverCell> cell = (id)coverCellOf(tilt);
+    return [cell respondsToSelector:@selector(currentTrack)] ? cell.currentTrack : nil;
+}
+
+static UILabel *trackLabel(UIView *metadata, NSString *identifier) {
+    UIView *row = SGRFindByIdentifier(metadata, identifier, NULL);
+    return (id)SGFirstView(row, ^BOOL(UIView *view) { return [view isKindOfClass:UILabel.class]; });
+}
+
+static BOOL showsTrack(UIView *metadata, SPTPlayerTrack *track) {
+    if (!track.trackTitle.length) return NO;
+    NSString *title = trackLabel(metadata, @"now-playing-title-label").text;
+    NSString *artist = trackLabel(metadata, @"now-playing-subtitle-label").text;
+    NSString *expected = track.trackTitle, *credit = track.artistName;
+    if (![title isEqual:expected] || (credit.length && ![artist isEqual:credit])) {
+        NSString *uri = SGURIString(track.URI), *prefix = @"spotify:track:";
+        NSString *identifier = [uri hasPrefix:prefix] ? [uri substringFromIndex:prefix.length] : nil;
+        expected = SGRShownTitle(identifier, expected, credit, &credit);
+    }
+    return [title isEqual:expected] && (!credit.length || [artist isEqual:credit] ||
+        [artist hasPrefix:[credit stringByAppendingString:@", "]]);
+}
+
+@interface SGRPlayerCoverSwipe : NSObject
+- (void)start:(UIScrollView *)pager;
+- (BOOL)settlingOtherThan:(SPTPlayerTrack *)track;
+- (void)cancel;
+@end
+
+static SGRPlayerCoverSwipe *coverSwipe;
+
+@implementation SGRPlayerCoverSwipe {
+    __weak UIScrollView *_pager;
+    CADisplayLink *_link;
+    SGRTrackFace *_current, *_incoming, *_title;
+    CGFloat _startX, _width, _velocity;
+    CFTimeInterval _released;
+    SGRMotionTiming _timing;
+}
+
+- (void)cancel {
+    [_link invalidate];
+    [_current clear];
+    [_incoming clear];
+    [_title clear];
+    coverSwipe = nil;
+}
+
+- (BOOL)settlingOtherThan:(SPTPlayerTrack *)track {
+    return !SGRPlayerPagerMoving(_pager) && ![SGRTrackQueueID(trackOnTilt(showingTilt())) isEqual:SGRTrackQueueID(track)];
+}
+
+static SGRTrackFace *followFace(SGRTrackFace *face, UIView *view) {
+    if (face.view == view) return face;
+    [face clear];
+    return view ? [[SGRTrackFace alloc] initWithView:view] : nil;
+}
+
+- (void)sample {
+    UIScrollView *pager = _pager;
+    if (!playerDepth(pager) || pager.bounds.size.width != _width || _title.view != SGRPlayerTrackMetadata()) {
+        [self cancel];
+        return;
+    }
+    CGFloat progress = (pager.contentOffset.x - _startX) / _width;
+    CGFloat phase = 0;
+    NSTimeInterval elapsed = 0;
+    if (pager.dragging) {
+        if (_released) {
+            _released = 0;
+            _startX += round(progress) * _width;
+            progress -= round(progress);
+        }
+        _velocity = -[pager.panGestureRecognizer velocityInView:pager].x / _width;
+    } else if (!SGRPlayerPagerMoving(pager)) {
+        if (!_released) {
+            _timing = SGRTrackSettle();
+            _released = SG_MEDIA_CLOCK();
+            _velocity *= copysign(1, progress);
+        }
+        elapsed = SG_MEDIA_CLOCK() - _released;
+        phase = SGRTrackSpring(_timing, elapsed, _velocity);
+    }
+    UIView *current = nil, *incoming = nil;
+    CGFloat side = copysign(1, progress);
+    for (UIView *tilt in sg_tilts) {
+        UIView *cell = coverCellOf(tilt);
+        if (!cell || cell.hidden || ![cell isDescendantOfView:pager] || SGRPlayerMotionOwnsSlot(coverIn(tilt))) continue;
+        CGFloat center = CGRectGetMidX([pager convertRect:cell.bounds fromView:cell]);
+        NSInteger page = round((center - _startX) / _width - .5);
+        if (page == 0) current = tilt;
+        if (page == side) incoming = tilt;
+    }
+    _current = followFace(_current, current);
+    _incoming = followFace(_incoming, incoming);
+    SGRTrackDepth from = SGRTrackRestore(SGRTrackDrag(progress, NO), phase);
+    SGRTrackDepth to = SGRTrackRestore(SGRTrackDrag(progress, YES), phase);
+    [_current show:from shift:0];
+    [_incoming show:to shift:0];
+    // Cell configuration, the two labels and the state report advance independently.
+    BOOL landed = _released && round(progress) != 0;
+    BOOL departing = !landed && showsTrack(_title.view, trackOnTilt(current));
+    BOOL arriving = !departing && (!_released || landed) && showsTrack(_title.view, trackOnTilt(incoming));
+    if (_released && elapsed >= _timing.duration && (departing || arriving || elapsed >= SGRTrackHandoffSeconds)) {
+        [self cancel];
+        return;
+    }
+    CGFloat shift = (arriving ? side : 0) - progress;
+    SGRTrackDepth title = arriving ? to : from;
+    if (!departing && !arriving) title.alpha = 0;
+    [_title show:title shift:shift * _width * (1-phase)];
+}
+
+- (void)start:(UIScrollView *)pager {
+    _pager = pager;
+    _width = pager.bounds.size.width;
+    _startX = round(pager.contentOffset.x / _width) * _width;
+    _title = [[SGRTrackFace alloc] initWithView:SGRPlayerTrackMetadata()];
+    _link = [CADisplayLink displayLinkWithTarget:self selector:@selector(sample)];
+    [_link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
+    [self sample];
+}
+@end
+
+static void cancelEntry(void) {
+    pendingTrackMotion = nil;
+    [trackChange cancel];
+    trackChange = nil;
+    SGRTrackMotion(nil, nil, NO);
+}
 
 void SGRPlayerCancelTrackMotion(void) {
-    pendingTrackMotion = nil;
-    SGRTrackMotion(nil, nil, NO);
+    [coverSwipe cancel];
+    cancelEntry();
 }
 
 static void showTrackMotion(SGRMixPage *page, UIScrollView *pager) {
     if (!pendingTrackMotion || ![page.configuration.uri isEqual:pendingTrackMotion] || !centeredCell(page.cell, pager)) return;
     pendingTrackMotion = nil;
     if (sg_lease || sg_coverKeptHidden || SGRPlayerIsTransitioning() || SGRPlayerPagerMoving(pager) || SGRPlayerMotionShowing()) return;
-    SGRTrackMotion(page.cover.superview, SGRPlayerTrackMetadata(), YES);
+    if (!SGEnabled(SGRKeyPlayerTrackDepth)) SGRTrackMotion(page.cover.superview, SGRPlayerTrackMetadata(), YES);
+}
+
+static UIImage *trackPicture(SGRMixPage *page, SPTPlayerTrack *track) {
+    if (!SGRPlayerPageMatches(page, SGURIString(track.URI), SGTrackUID(track))) return nil;
+    return SGRTrackVisiblePicture(page.bitmap, track);
+}
+
+static void beginTrackChange(UIScrollView *pager, SPTPlayerTrack *old, SPTPlayerState *state) {
+    UIView *tilt = showingTilt(), *title = SGRPlayerTrackMetadata();
+    UICollectionViewCell *cell = (id)coverCellOf(tilt);
+    SGRMixPage *page = cellReceipt(cell);
+    UIImage *image = trackPicture(page, old);
+    if (!image || page.cover.superview != tilt || !showsTrack(title, old) || !centeredCell(cell, pager) ||
+        SGRPlayerMotionOwnsSlot(page.cover)) return;
+    // Snapshot the verified model, not the last composited frame of an interrupted transition.
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.scale = title.traitCollection.displayScale;
+    if (CGRectIsEmpty(title.bounds)) return;
+    UIImage *label = [[[UIGraphicsImageRenderer alloc] initWithSize:title.bounds.size format:format]
+        imageWithActions:^(UIGraphicsImageRendererContext *context) { [title.layer renderInContext:context.CGContext]; }];
+    UIImageView *picture = [[UIImageView alloc] initWithImage:image];
+    picture.contentMode = UIViewContentModeScaleAspectFill;
+    picture.clipsToBounds = YES;
+    picture.layer.cornerRadius = page.cover.layer.cornerRadius;
+    picture.layer.cornerCurve = page.cover.layer.cornerCurve;
+    UIView *sleeve = [[UIView alloc] initWithFrame:tilt.bounds];
+    picture.frame = page.cover.frame;
+    [sleeve addSubview:picture];
+    __weak UIScrollView *list = pager;
+    __weak UICollectionViewCell *owner = cell;
+    __weak UIView *metadata = title, *source = tilt;
+    SPTPlayerTrack *track = state.track;
+    trackChange = [[SGRTrackChange alloc] initWithCover:tilt metadata:title width:pager.bounds.size.width
+        backwards:SGRTrackWentBack(SGRTrackQueueID(old), state) leavingCover:sleeve text:[[UIImageView alloc] initWithImage:label]
+        whileValid:^BOOL {
+        return playerDepth(list) && metadata == SGRPlayerTrackMetadata() && !SGRPlayerPagerMoving(list) &&
+            centeredCell(owner, list) && !SGRPlayerMotionOwnsSlot(coverIn(source));
+    } arriving:^SGRTrackContent {
+        SGRMixPage *current = cellReceipt(owner);
+        BOOL owned = current.cover.superview == source && trackPicture(current, track);
+        return (SGRTrackContent){owned, showsTrack(metadata, track)};
+    }];
 }
 
 static BOOL publishReceipt(SGRMixPage *receipt) {
@@ -715,7 +905,13 @@ static void bindPlayerHost(void) {
     if (!coverActive()) return;
     UIScrollView *list = (UIScrollView *)SGRPlayerCoverList();
     UIScrollView *pager = list ?: coverPagerOf(settledHost);
-    if (SGRPlayerPagerMoving(pager)) SGRPlayerCancelTrackMotion();
+    if (SGRPlayerPagerMoving(pager)) {
+        cancelEntry();
+        if (pager.dragging && !coverSwipe && pager.bounds.size.width > 0 && playerDepth(pager)) {
+            coverSwipe = [SGRPlayerCoverSwipe new];
+            [coverSwipe start:pager];
+        }
+    }
     if (pager.dragging || pager.decelerating) return;
     publishVerifiedNativeCover(pager);
     if (sg_cdEnabled && SGRPlayerPagerMoving(pager)) return;
@@ -1801,7 +1997,7 @@ static void checkSlotSelection(UIView *parent) {
 %end
 
 @implementation SGRPlayerArtworkWatcher {
-    NSString *_track;
+    SPTPlayerTrack *_track;
 }
 
 - (void)playerStateDidReport:(SPTPlayerState *)state {
@@ -1813,13 +2009,19 @@ static void checkSlotSelection(UIView *parent) {
 
 - (void)playerStateDidChange:(SPTPlayerState *)state {
     NSString *uri = SGURIString(state.track.URI);
-    if (![uri isEqual:_track]) {
+    if (![uri isEqual:SGURIString(_track.URI)]) {
         [sg_landedCover removeFromSuperview];
-        SGRPlayerCancelTrackMotion();
-        if (_track && coverActive() && !sg_lease && !sg_coverKeptHidden && !SGRPlayerIsTransitioning() &&
-            SGRPlayerTrackMetadata().window && !SGRPlayerPagerMoving(coverPagerOf(settledHost))) pendingTrackMotion = uri;
-        _track = [uri copy];
+        BOOL interrupted = trackChange.oldCover != nil;
+        cancelEntry();
+        UIScrollView *pager = coverPagerOf(settledHost);
+        if ([coverSwipe settlingOtherThan:state.track]) [coverSwipe cancel];
+        if (_track && uri && !coverSwipe && coverActive() && !sg_lease && !sg_coverKeptHidden && !SGRPlayerIsTransitioning() &&
+            SGRPlayerTrackMetadata().window && !SGRPlayerPagerMoving(pager)) {
+            if (!SGEnabled(SGRKeyPlayerTrackDepth)) pendingTrackMotion = uri;
+            else if (!interrupted && playerDepth(pager)) beginTrackChange(pager, _track, state);
+        }
     }
+    _track = state.track;
     [self playerStateDidReport:state];
 }
 

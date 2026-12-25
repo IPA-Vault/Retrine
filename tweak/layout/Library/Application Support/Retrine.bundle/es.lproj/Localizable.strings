@@ -2722,6 +2722,7 @@
 "settings.nowplayingbar.minimize.subtitle" = "Entre dos pestañas al desplazar una página hacia abajo";
 "settings.nowplayingbar.minimize.title" = "Minimizar al desplazarse";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "Animaciones de transición del minirreproductor";
+"settings.nowplayingbar.motion.title" = "Animar los cambios de canción";
 "settings.nowplayingbar.next_button.subtitle" = "Después de reproducir en el minirreproductor completo";
 "settings.nowplayingbar.next_button.title" = "Botón Siguiente";
 "settings.nowplayingbar.queue_badge.title" = "Insignia de cola";
@@ -3751,6 +3752,8 @@
 "settings.player.motion_low_data.title" = "Descargar en modo de datos reducidos";
 "settings.player.music_close.subtitle" = "Toca para cerrar hacia el minirreproductor por etapas. Si arrastras hacia abajo, el reproductor sigue tu dedo. Reinicia Spotify para aplicar.";
 "settings.player.music_close.title" = "Cierre del reproductor estilo Música";
+"settings.player.music_drag_up.subtitle" = "Arrastra el minirreproductor hacia arriba para abrir el reproductor completo.";
+"settings.player.music_drag_up.title" = "Arrastrar hacia arriba para abrir";
 "settings.player.music_icons.subtitle" = "Los iconos de letras, AirPlay y cola de la app Música bajo los controles, y el botón de AI DJ como forma de onda, en lugar de los de Spotify.";
 "settings.player.music_icons.title" = "Iconos de la app Música";
 "settings.player.new_slider.title" = "Nuevo deslizador de progreso";
@@ -3815,6 +3818,8 @@
 "settings.player.rolling_digits.title" = "Dígitos de tiempo rodantes";
 "settings.player.sheet_style.title" = "Reproductor estilo hoja";
 "settings.player.shrink_on_pause.title" = "Reducir la portada al pausar";
+"settings.player.skip_animation.subtitle" = "El título sigue el movimiento de tu dedo al deslizarlo sobre la portada.";
+"settings.player.skip_animation.title" = "Animar los cambios de canción";
 "settings.player.sleep_fade.subtitle" = "Mientras Fundido de salida de Laboratorios esté forzado, el temporizador de Spotify hace su propio fundido.";
 "settings.player.song_card.menu" = "Compartir tarjeta de canción";
 "settings.player.sound_menu" = "Velocidad, tono y reverberación";

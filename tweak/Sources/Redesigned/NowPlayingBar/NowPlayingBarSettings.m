@@ -6,6 +6,7 @@
 #import "Redesigned/Kit/SGRMiniatures.h"
 #import "Redesigned/Navbar/Navbar.h"
 #import "Redesigned/Navbar/BarTint.h"
+#import "Redesigned/Player/PlayerTrackMotion.h"
 #import "NowPlayingBar.h"
 
 BOOL SGRBarAddHidden(void) {
@@ -90,6 +91,7 @@ NSArray<SGModRow *> *SGRNowPlayingBarRows(void) {
         inlineConnect,
         inlineArtist,
         artists,
+        SGSwitchRow(SGL(@"settings.nowplayingbar.motion.title", @"Animate song changes"), nil, SGRKeyBarTrackDepth),
         next,
         shape,
         tint, color,

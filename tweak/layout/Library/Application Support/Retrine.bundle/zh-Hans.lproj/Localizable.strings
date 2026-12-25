@@ -2722,6 +2722,7 @@
 "settings.nowplayingbar.minimize.subtitle" = "页面向下滚动时，在两个标签页之间显示";
 "settings.nowplayingbar.minimize.title" = "滚动时最小化";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "迷你播放器过渡动画";
+"settings.nowplayingbar.motion.title" = "切歌动画";
 "settings.nowplayingbar.next_button.subtitle" = "位于完整播放条上播放按钮之后";
 "settings.nowplayingbar.next_button.title" = "下一首按钮";
 "settings.nowplayingbar.queue_badge.title" = "播放队列角标";
@@ -3751,6 +3752,8 @@
 "settings.player.motion_low_data.title" = "在低数据模式下下载";
 "settings.player.music_close.subtitle" = "轻点可分阶段关闭并收起为迷你播放器；向下拖动时，播放器会跟随手指移动。重启 Spotify 后生效。";
 "settings.player.music_close.title" = "类似 Apple Music 的播放器关闭方式";
+"settings.player.music_drag_up.subtitle" = "向上拖动迷你播放器即可打开全屏播放器。";
+"settings.player.music_drag_up.title" = "上拖打开播放器";
 "settings.player.music_icons.subtitle" = "在控制按钮下方显示“音乐”App 的歌词、AirPlay 和播放队列图标，并将 AI DJ 的按钮显示为波形，以取代 Spotify 的图标。";
 "settings.player.music_icons.title" = "音乐 App 图标";
 "settings.player.new_slider.title" = "新进度滑块";
@@ -3815,6 +3818,8 @@
 "settings.player.rolling_digits.title" = "滚动时间数字";
 "settings.player.sheet_style.title" = "面板样式播放器";
 "settings.player.shrink_on_pause.title" = "暂停时缩小封面";
+"settings.player.skip_animation.subtitle" = "滑动封面时，歌名会跟随手指移动。";
+"settings.player.skip_animation.title" = "切歌动画";
 "settings.player.sleep_fade.subtitle" = "Labs 的“淡出”强制开启时，Spotify 自带的睡眠定时器会按自己的方式淡出。";
 "settings.player.song_card.menu" = "分享歌曲卡片";
 "settings.player.sound_menu" = "速度、音高与混响";

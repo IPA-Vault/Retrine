@@ -2644,6 +2644,7 @@
 "settings.nowplayingbar.minimize.subtitle" = "Nằm giữa hai tab khi cuộn trang xuống";
 "settings.nowplayingbar.minimize.title" = "Thu nhỏ khi cuộn";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "Hiệu ứng chuyển trình phát thu nhỏ";
+"settings.nowplayingbar.motion.title" = "Hiệu ứng chuyển bài";
 "settings.nowplayingbar.next_button.subtitle" = "Sau nút phát trên trình phát thu nhỏ đầy đủ";
 "settings.nowplayingbar.next_button.title" = "Nút Tiếp theo";
 "settings.nowplayingbar.queue_badge.title" = "Huy hiệu hàng chờ";
@@ -3673,6 +3674,8 @@
 "settings.player.motion_low_data.title" = "Tải xuống ở Chế độ dữ liệu thấp";
 "settings.player.music_close.subtitle" = "Chạm để thu về trình phát thu gọn theo từng bước. Nếu bạn kéo xuống, trình phát sẽ đi theo ngón tay. Khởi động lại Spotify để áp dụng.";
 "settings.player.music_close.title" = "Đóng trình phát kiểu ứng dụng Nhạc";
+"settings.player.music_drag_up.subtitle" = "Kéo trình phát thu gọn lên để mở trình phát toàn màn hình.";
+"settings.player.music_drag_up.title" = "Kéo lên để mở";
 "settings.player.music_icons.subtitle" = "Dùng biểu tượng lời bài hát, AirPlay và hàng đợi của ứng dụng Nhạc bên dưới nút điều khiển, cùng nút AI DJ dạng sóng âm, thay cho biểu tượng của Spotify.";
 "settings.player.music_icons.title" = "Biểu tượng ứng dụng Nhạc";
 "settings.player.new_slider.title" = "Thanh tiến trình mới";
@@ -3737,6 +3740,8 @@
 "settings.player.rolling_digits.title" = "Chữ số thời gian cuộn";
 "settings.player.sheet_style.title" = "Trình phát kiểu bảng";
 "settings.player.shrink_on_pause.title" = "Thu nhỏ ảnh bìa khi tạm dừng";
+"settings.player.skip_animation.subtitle" = "Tên bài hát di chuyển theo ngón tay khi bạn vuốt ảnh bìa.";
+"settings.player.skip_animation.title" = "Hiệu ứng chuyển bài";
 "settings.player.sleep_fade.subtitle" = "Khi buộc bật Giảm âm lượng của Labs, bộ hẹn giờ của Spotify vẫn giảm âm lượng theo cách riêng của nó.";
 "settings.player.song_card.menu" = "Chia sẻ thẻ bài hát";
 "settings.player.sound_menu" = "Tốc độ, Cao độ & Vang";

@@ -2,6 +2,7 @@
 
 @class SPTPlayerTrack;
 UIView *SGRBarPreviewText(SPTPlayerTrack *track, UIScrollView *pager, CGFloat pageX);
+BOOL SGRBarShowsPreview(UIScrollView *pager, UIView *preview);
 
 @interface SGRBarSwipe : NSObject
 @property(nonatomic, readonly) UIView *preview;

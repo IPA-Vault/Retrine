@@ -2804,6 +2804,7 @@
 "settings.nowplayingbar.minimize.subtitle" = "Between two tabs as a page scrolls down";
 "settings.nowplayingbar.minimize.title" = "Minimize while scrolling";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "Mini player transition animations";
+"settings.nowplayingbar.motion.title" = "Animate song changes";
 "settings.nowplayingbar.next_button.subtitle" = "After play on the full mini player";
 "settings.nowplayingbar.next_button.title" = "Next button";
 "settings.nowplayingbar.queue_badge.title" = "Queue badge";
@@ -3827,6 +3828,8 @@
 "settings.player.motion_low_data.title" = "Download in Low Data Mode";
 "settings.player.music_close.subtitle" = "Tap to close into the mini player in stages. If you drag down, the player follows your finger. Restart Spotify to apply.";
 "settings.player.music_close.title" = "Music-like player close";
+"settings.player.music_drag_up.subtitle" = "Drag the mini player up to open the full player.";
+"settings.player.music_drag_up.title" = "Drag up to open";
 "settings.player.music_icons.subtitle" = "The Music app's lyrics, AirPlay and queue icons under the controls, and the AI DJ's button as a waveform, in place of Spotify's.";
 "settings.player.music_icons.title" = "Music app icons";
 "settings.player.new_slider.title" = "New progress slider";
@@ -3897,6 +3900,8 @@
 "settings.player.rolling_digits.title" = "Rolling time digits";
 "settings.player.sheet_style.title" = "Sheet style player";
 "settings.player.shrink_on_pause.title" = "Shrink cover when paused";
+"settings.player.skip_animation.subtitle" = "The title follows your finger when you swipe the cover.";
+"settings.player.skip_animation.title" = "Animate song changes";
 "settings.player.sleep_fade.subtitle" = "While Labs' Fade out is forced on, Spotify's own timer fades its own way.";
 "settings.player.song_card.menu" = "Share Song Card";
 "settings.player.sound_menu" = "Speed, Pitch & Reverb";

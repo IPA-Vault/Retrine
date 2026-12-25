@@ -2607,6 +2607,7 @@
 "settings.nowplayingbar.minimize.subtitle" = "Między dwiema kartami podczas przewijania strony w dół";
 "settings.nowplayingbar.minimize.title" = "Minimalizuj podczas przewijania";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "Animacje przejść miniodtwarzacza";
+"settings.nowplayingbar.motion.title" = "Animuj przejścia między utworami";
 "settings.nowplayingbar.next_button.subtitle" = "Po przycisku Odtwórz w pełnym miniodtwarzaczu";
 "settings.nowplayingbar.next_button.title" = "Przycisk „Następny”";
 "settings.nowplayingbar.queue_badge.title" = "Licznik na kolejce";
@@ -3631,6 +3632,8 @@
 "settings.player.motion_low_data.title" = "Pobieraj w trybie niskiego transferu danych";
 "settings.player.music_close.subtitle" = "Dotknij, aby zamknąć do miniodtwarzacza etapami. Gdy przeciągniesz w dół, odtwarzacz podąża za palcem. Uruchom ponownie Spotify, aby zastosować.";
 "settings.player.music_close.title" = "Zamykanie odtwarzacza jak w Muzyce";
+"settings.player.music_drag_up.subtitle" = "Przeciągnij miniodtwarzacz w górę, aby otworzyć pełny odtwarzacz.";
+"settings.player.music_drag_up.title" = "Otwieraj przeciągnięciem w górę";
 "settings.player.music_icons.subtitle" = "Ikony tekstu, AirPlay i kolejki z aplikacji Muzyka pod sterowaniem oraz przycisk AI DJ jako fala dźwiękowa, zamiast ikon Spotify.";
 "settings.player.music_icons.title" = "Ikony aplikacji Muzyka";
 "settings.player.new_slider.title" = "Nowy suwak postępu";
@@ -3701,6 +3704,8 @@
 "settings.player.rolling_digits.title" = "Przewijane cyfry czasu";
 "settings.player.sheet_style.title" = "Odtwarzacz w stylu panelu";
 "settings.player.shrink_on_pause.title" = "Zmniejsz okładkę podczas pauzy";
+"settings.player.skip_animation.subtitle" = "Gdy przesuwasz palcem po okładce, tytuł podąża za palcem.";
+"settings.player.skip_animation.title" = "Animuj przejścia między utworami";
 "settings.player.sleep_fade.subtitle" = "Gdy Wyciszenie z Labs jest wymuszone, własny wyłącznik Spotify wycisza po swojemu.";
 "settings.player.song_card.menu" = "Udostępnij kartę utworu";
 "settings.player.sound_menu" = "Prędkość, tonacja i pogłos";

@@ -56,10 +56,12 @@
 #import "Redesigned/Theme/PlayerSkin.h"
 #import "PlayerElements.h"
 #import "PlayerCoverCD.h"
+#import "PlayerTrackMotion.h"
 #import "PlayerBackgroundSheet.h"
 #import "PlayerLyricLine.h"
 
 extern NSString *const SGRKeyPlayerMusicClose;
+extern NSString *const SGRKeyPlayerPullUp;
 extern NSString *const SGRKeyPlayerShrinkOnPause;
 extern void SGRPlayerRefreshCoverScale(void);
 
@@ -1364,7 +1366,10 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                                       SGWithNew(SGNeedsRestart(SGOptionRow(SGL(@"settings.player.lyric_line.title", @"Lyrics Line"),
                                                   SGL(@"settings.player.lyric_line.subtitle", @"The line being sung, under the cover. Tap it to open the lyrics."),
                                                   SGRKeyPlayerLyricLine)), @"playerLyricLine"),
-                                      size, shrink, coverCD, SGSimplifyTitlesRow(),
+                                      size, shrink,
+                                      SGSwitchRow(SGL(@"settings.player.skip_animation.title", @"Animate song changes"),
+                                                  SGL(@"settings.player.skip_animation.subtitle", @"The title follows your finger when you swipe the cover."), SGRKeyPlayerTrackDepth),
+                                      coverCD, SGSimplifyTitlesRow(),
                                       SGWithNew(SGNeedsRestart(SGSwitchRow(SGL(@"settings.player.rolling_digits.title", @"Rolling time digits"),
                                                   SGL(@"settings.player.rolling_digits.subtitle", @"The digits that change under the progress bar roll into place."),
                                                   SGRKeyPlayerRollingDigits)), @"playerRollingDigits"),
@@ -1375,7 +1380,10 @@ UIViewController *SGRPlayerSettingsPage(NSArray *more) {
                                                   SGRKeyPodcast)),
                                       SGNeedsRestart(SGOptionRow(SGL(@"settings.player.music_close.title", @"Music-like player close"),
                                                   SGL(@"settings.player.music_close.subtitle", @"Tap to close into the mini player in stages. If you drag down, the player follows your finger. Restart Spotify to apply."),
-                                                  SGRKeyPlayerMusicClose))],
+                                                  SGRKeyPlayerMusicClose)),
+                                      SGSwitchRow(SGL(@"settings.player.music_drag_up.title", @"Drag up to open"),
+                                                  SGL(@"settings.player.music_drag_up.subtitle", @"Drag the mini player up to open the full player."),
+                                                  SGRKeyPlayerPullUp)],
                        SGL(@"settings.player.controls.footer", @"Volume puts a slider under the controls for this iPhone, or the speaker's while Spotify plays on another device. "
                        @"Follow the cover paints the like, shuffle and repeat in the color of the song playing. Music app icons and Color the device button apply immediately. Some other controls require restarting Spotify.")),
         SGSection(SGL(@"settings.player.elements.header", @"Player elements"), @[

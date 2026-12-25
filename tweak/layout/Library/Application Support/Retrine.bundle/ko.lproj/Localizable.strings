@@ -2471,6 +2471,7 @@
 "settings.nowplayingbar.minimize.subtitle" = "페이지를 아래로 스크롤할 때 두 탭 사이에 배치";
 "settings.nowplayingbar.minimize.title" = "스크롤할 때 최소화";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "미니 플레이어 전환 애니메이션";
+"settings.nowplayingbar.motion.title" = "곡 전환 애니메이션";
 "settings.nowplayingbar.next_button.subtitle" = "미니 플레이어를 펼쳤을 때 재생 버튼 뒤에 표시합니다.";
 "settings.nowplayingbar.next_button.title" = "다음 곡 버튼";
 "settings.nowplayingbar.queue_badge.title" = "대기열 배지";
@@ -3385,6 +3386,8 @@
 "settings.player.lyric_line.size_19" = "19 pt";
 "settings.player.music_close.subtitle" = "탭해서 닫으면 플레이어가 단계적으로 접혀 미니 플레이어로 바뀝니다. 아래로 끌면 손가락을 따라 움직입니다. Spotify를 다시 시작하면 적용됩니다.";
 "settings.player.music_close.title" = "음악 앱처럼 플레이어 닫기";
+"settings.player.music_drag_up.subtitle" = "미니 플레이어를 위로 끌어 올리면 전체 플레이어가 열립니다.";
+"settings.player.music_drag_up.title" = "위로 끌어서 열기";
 "settings.player.lyrics.thumb_a11y" = "플레이어 표시";
 "settings.player.lyrics_line.choice.original" = "원문";
 "settings.player.lyrics_line.choice.translation" = "번역";
@@ -3471,6 +3474,8 @@
 "settings.player.rolling_digits.title" = "롤링 시간 숫자";
 "settings.player.sheet_style.title" = "시트 스타일 플레이어";
 "settings.player.shrink_on_pause.title" = "일시 정지 시 커버 축소";
+"settings.player.skip_animation.subtitle" = "커버를 옆으로 밀면 곡 제목도 손가락을 따라 움직입니다.";
+"settings.player.skip_animation.title" = "곡 전환 애니메이션";
 "settings.player.sleep_fade.subtitle" = "실험실의 페이드 아웃을 강제로 켜 두면 Spotify 자체 타이머는 Spotify 방식으로 페이드됩니다.";
 "settings.player.song_card.menu" = "곡 카드 공유";
 "settings.player.sound_menu" = "속도, 음정 및 리버브";

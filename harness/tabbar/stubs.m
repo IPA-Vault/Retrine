@@ -14,6 +14,7 @@ SGAppFont SGAppFontDrawn(void) { return SGAppFontSystem; }
 UIColor *SGRAccentColor(void) { return nil; }
 NSNotificationName const SGRNowPlayingArtworkDidChangeNotification = @"harness.artwork";
 UIImage *SGRNowPlayingArtwork(NSString **uri, NSString **identity) { return nil; }
+BOOL SGAlbumCoverShowsSelection(UIImageView *host, NSString *owner, NSString *album) { return NO; }
 __weak UIView *sgr_nowPlayingRoot = nil;
 NSHashTable<UIView *> *sgr_nowPlayingPainted = nil;
 __weak UIView *sgr_lyricsPageRoot = nil;
@@ -132,6 +133,7 @@ void SGRPlayerShowLyricsOnOpen(void) {}
 void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {}
 // Shared/Player/PlayerEvents.x
 NSString *const SGPlayerTransitionNotification = @"spotifyglass.playerTransition";
+CFTimeInterval SGPlayerTransitionEnds(void) { return 0; }
 BOOL SGRSideways(UIView *view) { return NO; }
 NSString *const SGPlayerTransitionEndedNotification = @"spotifyglass.playerTransitionEnded";
 NSUInteger sgHarnessSelections;

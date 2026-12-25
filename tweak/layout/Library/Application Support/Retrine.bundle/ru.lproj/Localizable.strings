@@ -2724,6 +2724,7 @@
 "settings.nowplayingbar.minimize.subtitle" = "Между двумя вкладками при прокрутке страницы вниз";
 "settings.nowplayingbar.minimize.title" = "Сворачивать при прокрутке";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "Анимации перехода мини-плеера";
+"settings.nowplayingbar.motion.title" = "Анимация смены треков";
 "settings.nowplayingbar.next_button.subtitle" = "После кнопки воспроизведения на полном мини-плеере";
 "settings.nowplayingbar.next_button.title" = "Кнопка «Вперёд»";
 "settings.nowplayingbar.queue_badge.title" = "Значок очереди";
@@ -3755,6 +3756,8 @@
 "settings.player.motion_low_data.title" = "Загружать в режиме экономии данных";
 "settings.player.music_close.subtitle" = "Нажмите для поэтапного сворачивания в мини-плеер. При смахивании вниз плеер следует за пальцем. Перезапустите Spotify для применения.";
 "settings.player.music_close.title" = "Закрытие плеера как в Музыке";
+"settings.player.music_drag_up.subtitle" = "Потяните мини-плеер вверх, чтобы открыть плеер на весь экран.";
+"settings.player.music_drag_up.title" = "Открывать жестом вверх";
 "settings.player.music_icons.subtitle" = "Значки текста, AirPlay и очереди из приложения «Музыка» под управлением, а также волна для кнопки AI DJ вместо значков Spotify.";
 "settings.player.music_icons.title" = "Значки приложения «Музыка»";
 "settings.player.new_slider.title" = "Новый ползунок прогресса";
@@ -3819,6 +3822,8 @@
 "settings.player.rolling_digits.title" = "Прокручивающиеся цифры времени";
 "settings.player.sheet_style.title" = "Плеер в виде листа";
 "settings.player.shrink_on_pause.title" = "Уменьшать обложку на паузе";
+"settings.player.skip_animation.subtitle" = "Когда вы смахиваете обложку, название трека движется за пальцем.";
+"settings.player.skip_animation.title" = "Анимация смены треков";
 "settings.player.sleep_fade.subtitle" = "Пока в «Экспериментах» принудительно включено «Плавное затухание», собственный таймер Spotify затухает по-своему.";
 "settings.player.song_card.menu" = "Поделиться карточкой песни";
 "settings.player.sound_menu" = "Скорость, тон и реверберация";

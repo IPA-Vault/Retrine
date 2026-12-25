@@ -2692,6 +2692,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.nowplayingbar.minimize.subtitle" = "Між двома вкладками, коли сторінка прокручується вниз";
 "settings.nowplayingbar.minimize.title" = "Згортати під час прокручування";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "Анімації переходів мініплеєра";
+"settings.nowplayingbar.motion.title" = "Анімація зміни треків";
 "settings.nowplayingbar.next_button.subtitle" = "Після відтворення на повному мініплеєрі";
 "settings.nowplayingbar.next_button.title" = "Кнопка «Далі»";
 "settings.nowplayingbar.queue_badge.title" = "Значок черги";
@@ -3711,6 +3712,8 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.motion_low_data.title" = "Завантажувати в режимі економії даних";
 "settings.player.music_close.subtitle" = "Дотик закриває в мініплеєр поступово. Якщо тягнути вниз, плеєр іде за пальцем. Перезапустіть Spotify, щоб застосувати.";
 "settings.player.music_close.title" = "Закриття плеєра як у Music";
+"settings.player.music_drag_up.subtitle" = "Потягніть мініплеєр угору, щоб відкрити плеєр на весь екран.";
+"settings.player.music_drag_up.title" = "Відкривати жестом угору";
 "settings.player.music_icons.subtitle" = "Значки текстів, AirPlay і черги з застосунку Music під елементами керування, а кнопка ШІ-DJ — як хвиля, замість значків Spotify.";
 "settings.player.music_icons.title" = "Іконки як у Music";
 "settings.player.new_slider.title" = "Новий повзунок прогресу";
@@ -3781,6 +3784,8 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.player.rolling_digits.title" = "Прокручування цифр часу";
 "settings.player.sheet_style.title" = "Плеєр у стилі панелі";
 "settings.player.shrink_on_pause.title" = "Зменшувати обкладинку під час паузи";
+"settings.player.skip_animation.subtitle" = "Коли ви гортаєте обкладинки, назва треку рухається за пальцем.";
+"settings.player.skip_animation.title" = "Анімація зміни треків";
 "settings.player.sleep_fade.subtitle" = "Поки «Згасання» з «Лабораторії» примусово увімкнене, власний таймер Spotify згасає по-своєму.";
 "settings.player.song_card.menu" = "Поділитися карткою пісні";
 "settings.player.sound_menu" = "Швидкість, висота тону й реверберація";

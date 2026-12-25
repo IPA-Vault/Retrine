@@ -1781,11 +1781,20 @@ static void placeText(UIView *page) {
     if (moving) layoutBarText(text, frame);
 }
 
-UIView *SGRBarPreviewText(SPTPlayerTrack *track, UIScrollView *pager, CGFloat pageX) {
-    SGRBarText *source = (id)SGFirstView(pager, ^BOOL(UIView *view) {
+static SGRBarText *textAtPage(UIScrollView *pager, CGFloat pageX) {
+    return (id)SGFirstView(pager, ^BOOL(UIView *view) {
         return [view isKindOfClass:SGRBarText.class] && CGRectContainsPoint([view convertRect:view.bounds toView:pager],
             CGPointMake(pageX + pager.bounds.size.width / 2, CGRectGetMidY(pager.bounds)));
     });
+}
+
+BOOL SGRBarShowsPreview(UIScrollView *pager, UIView *preview) {
+    SGRBarText *source = textAtPage(pager, pager.contentOffset.x), *wanted = (id)preview;
+    return [source.title.text isEqual:wanted.title.text] && [source.artists.text isEqual:wanted.artists.text];
+}
+
+UIView *SGRBarPreviewText(SPTPlayerTrack *track, UIScrollView *pager, CGFloat pageX) {
+    SGRBarText *source = textAtPage(pager, pageX);
     NSString *title = track.trackTitle;
     if (!title.length) return nil;
     SGRBarArtists mode = SGInt(SGRKeyBarArtists, SGRBarArtistsAll);

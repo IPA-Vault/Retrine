@@ -2731,6 +2731,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.nowplayingbar.minimize.subtitle" = "Mezi dva panely, když se stránka posouvá dolů";
 "settings.nowplayingbar.minimize.title" = "Minimalizovat při posouvání";
 "settings.nowplayingbar.miniplayer_transition_animations.title" = "Animace přechodů miniaturního přehrávače";
+"settings.nowplayingbar.motion.title" = "Animovat přechody mezi skladbami";
 "settings.nowplayingbar.next_button.subtitle" = "Za tlačítkem přehrávání v plném miniaturním přehrávači";
 "settings.nowplayingbar.next_button.title" = "Tlačítko Další";
 "settings.nowplayingbar.queue_badge.title" = "Odznak fronty";
@@ -3754,6 +3755,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.motion_low_data.title" = "Stahovat v režimu nízké spotřeby dat";
 "settings.player.music_close.subtitle" = "Klepnutím se přehrávač po krocích zavře do miniaturního. Když táhneš dolů, sleduje tvůj prst. Projeví se po restartu Spotify.";
 "settings.player.music_close.title" = "Zavírání přehrávače jako v Hudbě";
+"settings.player.music_drag_up.subtitle" = "Přetažením minipřehrávače nahoru otevřeš celý přehrávač.";
+"settings.player.music_drag_up.title" = "Otevřít tažením nahoru";
 "settings.player.music_icons.subtitle" = "Místo ikon Spotify použije pod ovládáním ikony textu, AirPlay a fronty z aplikace Hudba a tlačítko AI DJ jako zvukovou vlnu.";
 "settings.player.music_icons.title" = "Ikony aplikace Hudba";
 "settings.player.new_slider.title" = "Nový posuvník průběhu";
@@ -3824,6 +3827,8 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.player.rolling_digits.title" = "Přetáčení číslic času";
 "settings.player.sheet_style.title" = "Přehrávač jako okno";
 "settings.player.shrink_on_pause.title" = "Zmenšit obal při pozastavení";
+"settings.player.skip_animation.subtitle" = "Když po obalu přejedete prstem, název skladby se pohybuje spolu s ním.";
+"settings.player.skip_animation.title" = "Animovat přechody mezi skladbami";
 "settings.player.sleep_fade.subtitle" = "Když je v Laboratoři vynucené Postupné ztišení, vlastní časovač Spotify se ztišuje po svém.";
 "settings.player.song_card.menu" = "Sdílet kartu skladby";
 "settings.player.sound_menu" = "Rychlost, výška tónu a dozvuk";

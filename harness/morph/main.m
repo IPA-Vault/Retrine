@@ -110,6 +110,11 @@ UIView *SGRInlineGlassSource(CGFloat *shift) {
 }
 void SGRRestoreInlineGlass(void) { sg_pane.hidden = NO; }
 BOOL SGHidden(NSString *key) { return getenv("MORPH_MUSIC") && strcmp(getenv("MORPH_MUSIC"), "1") == 0; }
+static BOOL sg_pullUp = YES;
+BOOL SGEnabled(NSString *key) {
+    HARNESS_CHECK([key isEqualToString:@"spotifyglass.redesign.player.pullUp"]);
+    return sg_pullUp;
+}
 
 #import "compact.inc"
 
