@@ -105,7 +105,6 @@ static BOOL is(NSString *run) {
 }
 
 BOOL SGRStarAddOn(void) { return is(@"star"); }
-void SGAddPlayerStateObserver(id observer) {}
 static BOOL lyricsOff;
 BOOL SGRPlayerLyricLineOn(void) { return is(@"lyrics-switch") || is(@"lyrics-missing"); }
 BOOL SGRPlayerLyricsSwitchedOff(void) { return lyricsOff; }
