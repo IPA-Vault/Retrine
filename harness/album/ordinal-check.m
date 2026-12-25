@@ -36,7 +36,7 @@ void SGRAlbumPlaysMarkSpotifyMenu(NSString *uri, SGRAlbumCountPage *page) { HARN
 NSNotificationName const SGRAlbumPlayCountsDidChangeNotification = @"FixtureCounts";
 NSNotificationName const SGRFieldColorDidChangeNotification = @"FixtureField";
 NSNotificationName const SGRPlayerVisibilityDidChangeNotification = @"FixturePlayer";
-const CGFloat SGRSideMargin = 16, SGRRadiusArtwork = 12;
+const CGFloat SGRSideMargin = 16, SGRRadiusArtwork = 12, SGRRadiusCover = 8;
 BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGRReduceMotion(void) { return NO; }
 BOOL SGRIncreaseContrast(void) { return NO; }
@@ -85,9 +85,18 @@ static __weak CALayer *watchRow, *watchCell;
 }
 @end
 
-@interface _TtC12Element_List18CollectionViewCell : UICollectionViewCell @end
+@interface _TtC12Element_List18CollectionViewCell : UICollectionViewCell
+@property (nonatomic) CGFloat releaseHeight;
+@end
 @implementation _TtC12Element_List18CollectionViewCell
+- (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attrs {
+    if (![self.reuseIdentifier isEqual:@"release"]) return [super preferredLayoutAttributesFittingAttributes:attrs];
+    UICollectionViewLayoutAttributes *next = [attrs copy];
+    next.size = CGSizeMake(attrs.size.width, self.releaseHeight);
+    return next;
+}
 - (void)layoutSubviews {
+    if ([self.reuseIdentifier isEqual:@"release"]) return [super layoutSubviews];
     if (++passes > 32) HARNESS_FAIL(@"cell failed to settle");
     if (UIView.inheritedAnimationDuration > 0) animatedPasses++;
     [super layoutSubviews];
@@ -186,6 +195,78 @@ static UILabel *intrinsicLabel(UIView *container, CGFloat inset, NSString *ident
         [label.bottomAnchor constraintEqualToAnchor:owner.bottomAnchor],
     ]];
     return label;
+}
+
+@interface ReleaseLayout : UICollectionViewCompositionalLayout <UICollectionViewDataSource>
+@property (nonatomic) NSUInteger queries;
+@property (nonatomic) BOOL singleShortRow;
+@property (nonatomic, copy) NSArray<NSNumber *> *rowHeights;
+@end
+@implementation ReleaseLayout
+- (NSInteger)collectionView:(UICollectionView *)list numberOfItemsInSection:(NSInteger)section { return 400; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)list cellForItemAtIndexPath:(NSIndexPath *)path {
+    _TtC12Element_List18CollectionViewCell *cell = [list dequeueReusableCellWithReuseIdentifier:@"release" forIndexPath:path];
+    cell.releaseHeight = self.singleShortRow ? (path.item ? 90 : 60) : self.rowHeights[path.item % self.rowHeights.count].doubleValue;
+    return cell;
+}
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)path {
+    self.queries++;
+    return [super layoutAttributesForItemAtIndexPath:path];
+}
+@end
+
+static void checkReleaseScroll(UIView *host, CGFloat scale) {
+    NSCollectionLayoutSize *size = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
+                                                                heightDimension:[NSCollectionLayoutDimension estimatedDimension:90]];
+    NSCollectionLayoutGroup *group = [NSCollectionLayoutGroup verticalGroupWithLayoutSize:size subitems:@[[NSCollectionLayoutItem itemWithLayoutSize:size]]];
+    ReleaseLayout *spec = [[ReleaseLayout alloc] initWithSection:[NSCollectionLayoutSection sectionWithGroup:group]];
+    UICollectionView *list = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 390, 300) collectionViewLayout:spec];
+    list.traitOverrides.displayScale = scale;
+    spec.rowHeights = scale == 3 ? @[@(54 + 1.0/3), @(65 + 1.0/3), @(60 + 1.0/3)] : @[@60];
+    list.accessibilityIdentifier = @"Releases.Page.CollectionView";
+    [list registerClass:_TtC12Element_List18CollectionViewCell.class forCellWithReuseIdentifier:@"release"];
+    list.dataSource = spec;
+    [host addSubview:list];
+    [list layoutIfNeeded];
+    clock_t start = clock();
+    for (NSInteger i = 1; i <= 200; i++) @autoreleasepool {
+        list.contentOffset = CGPointMake(0, i * 60);
+        [list layoutIfNeeded];
+    }
+    NSLog(@"200 releases at %.0fx: %lu attribute queries in %.1f CPU ms", scale, (unsigned long)spec.queries, 1000.0 * (clock() - start) / CLOCKS_PER_SEC);
+    NSUInteger queries = spec.queries;
+    if (queries > 200 * 5) HARNESS_FAIL(@"self-sizing queried more than one viewport per row: %lu", (unsigned long)queries);
+    void (^checkHeights)(void) = ^{
+        for (NSInteger i = 0; i < 200; i++) {
+            NSIndexPath *path = [NSIndexPath indexPathForItem:i inSection:0];
+            CGFloat expected = scale == 3 ? ((CGFloat[]){163, 196, 181})[i % 3] : 120;
+            HARNESS_CHECK(round([spec layoutAttributesForItemAtIndexPath:path].size.height * scale) == expected);
+        }
+    };
+    checkHeights();
+    [spec invalidateLayout];
+    [list layoutIfNeeded];
+    checkHeights();
+    NSIndexPath *first = [NSIndexPath indexPathForItem:0 inSection:0];
+    spec.singleShortRow = YES;
+    list.contentOffset = CGPointZero;
+    [list reloadData];
+    [list layoutIfNeeded];
+    list.contentOffset = CGPointMake(0, 900);
+    [list layoutIfNeeded];
+    HARNESS_CHECK(![list cellForItemAtIndexPath:first] && [spec layoutAttributesForItemAtIndexPath:first].size.height == 60);
+    NSIndexPath *visible = list.indexPathsForVisibleItems.firstObject;
+    _TtC12Element_List18CollectionViewCell *cell = (id)[list cellForItemAtIndexPath:visible];
+    UICollectionViewLayoutAttributes *old = [spec layoutAttributesForItemAtIndexPath:visible];
+    HARNESS_CHECK(old.size.height == 90);
+    cell.releaseHeight = 120;
+    [cell preferredLayoutAttributesFittingAttributes:old];
+    // Resetting row zero to its estimate adds exactly the 30pt requested by the visible cell.
+    [spec invalidateLayout];
+    [list layoutIfNeeded];
+    HARNESS_CHECK([spec layoutAttributesForItemAtIndexPath:first].size.height == 60);
+    HARNESS_CHECK([spec layoutAttributesForItemAtIndexPath:visible].size.height == 120);
+    [list removeFromSuperview];
 }
 
 static UICollectionView *openingList(CGRect frame, CGFloat estimate) {
@@ -607,6 +688,8 @@ static void check(UIView *page) {
             checkCrowded(page);
         }];
     } else if (!SGFlag(SGRKeyAlbumTrackNumbers, NO)) dispatch_async(dispatch_get_main_queue(), ^{
+        checkReleaseScroll(host.view, 2);
+        checkReleaseScroll(host.view, 3);
         checkOpening(page, ^{ check(page); });
     });
     else [SGRAlbumSpotifyCountsStore() loadTrackIndex:[SGAlbumQueuePage albumURI:host] completion:^(SGRAlbumTrackIndex *index) {
