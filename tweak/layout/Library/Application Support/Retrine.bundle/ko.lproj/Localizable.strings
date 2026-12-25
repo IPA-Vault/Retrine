@@ -1,5 +1,7 @@
 /* Retrine's Korean. Historical license and Pixie lookup keys remain stable. Follow existing terminology and tone. */
 
+"library.pin.move_earlier" = "앞으로 이동";
+"library.pin.move_later" = "뒤로 이동";
 "menu.chapters" = "챕터";
 "menu.releases" = "이 곡이 수록된 발매작 보기";
 "menu.releases.current" = "현재 발매작";
@@ -67,6 +69,11 @@
 
 "player.landscape.exit" = "전체 화면 종료";
 "player.track.position" = "재생 위치";
+"settings.album.disc.vinyl" = "바이닐";
+"settings.album.resting_covers.subtitle" = "스크롤이나 입력을 멈췄을 때 한 번에 하나씩, Wi-Fi에서만 재생";
+"settings.album.resting_covers.title" = "홈 및 검색에서 움직이는 커버";
+"settings.appearance.glass.tab_bar_note" = "탭 막대 설정에서 탭 막대의 유리 색상을 선택하세요.";
+"settings.library.pin_order.note" = "내 라이브러리에서 고정된 항목을 이동하려면 떠오를 때까지 길게 누른 다음 바로 드래그하세요. 순서는 이 기기에만 저장됩니다.";
 "settings.library.pinned_row" = "고정된 항목을 한 줄로";
 "settings.library.pinned_row.subtitle" = "내 라이브러리 목록 위에 큰 커버를 표시하고 옆으로 스크롤해요";
 "settings.look.bubbles" = "거품";
@@ -129,6 +136,7 @@
 "settings.sponsorblock.stats" = "통계";
 "settings.sponsorblock.count" = "건너뛴 횟수";
 "settings.sponsorblock.saved" = "절약한 시간";
+"settings.tabbar.system.labels" = "탭 막대가 화면 하단에 있을 때 이름이 표시됩니다.";
 "settings.trim_silence.section" = "팟캐스트";
 "settings.trim_silence.title" = "무음 구간 줄이기";
 "settings.trim_silence.subtitle" = "팟캐스트와 오디오북의 긴 침묵을 줄입니다. 음악에는 적용되지 않습니다.";
@@ -321,6 +329,10 @@
 "common.cancel" = "취소";
 
 "common.delete" = "삭제";
+"studio.logo.color" = "사용자 지정 색상";
+"studio.logo.large" = "이미지가 너무 큽니다. 더 작은 이미지나 더 짧은 애니메이션을 사용해 보세요.";
+"studio.logo.position" = "가로 위치";
+"studio.logo.size" = "로고 크기";
 "studio.title" = "커버 및 로고 스튜디오";
 "studio.keywords" = "사용자 지정 커스텀 앨범 커버 표지 아티스트 로고 이미지 사진 디자인 효과 초점 크기";
 "studio.all" = "전체";
@@ -330,6 +342,12 @@
 "folder.cover.error" = "폴더 커버를 변경하지 못했어요. 사진과 남은 저장 공간을 확인해 주세요.";
 "studio.album_logo" = "앨범 로고";
 "studio.edit_cover" = "커버 편집";
+"studio.trim" = "로고 자르기";
+"studio.trim.amount" = "%.0f%% 잘림";
+"studio.trim.bottom" = "아래쪽 가장자리";
+"studio.trim.left" = "왼쪽 가장자리";
+"studio.trim.right" = "오른쪽 가장자리";
+"studio.trim.top" = "위쪽 가장자리";
 "studio.x" = "가로 초점";
 "studio.y" = "세로 초점";
 
@@ -516,7 +534,7 @@
 "settings.album.animated_covers.subtitle" = "해당 기능이 있는 앨범 상단에 표시되며 각 약 5MB입니다";
 "settings.album.animated_covers.title" = "움직이는 커버";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "아티스트 이름과 앨범 제목이 Apple Music으로 전송됩니다. 저전력 모드에서는 커버가 움직이지 않습니다.";
+"settings.album.apple_music.note" = "Apple Music은 앨범 및 아티스트 이름을 수신하며 앨범 또는 트랙 식별자도 수신할 수 있습니다. 홈 및 검색에서 움직이는 커버에는 화면에 표시된 앨범과 검색 최상단 결과가 포함됩니다. 저전력 모드에서는 커버가 움직이지 않습니다.";
 "settings.album.artist_picture.subtitle" = "아티스트 이름 옆에 아티스트 사진을 표시합니다.";
 "settings.album.artist_picture.title" = "아티스트 사진";
 "settings.album.artwork_background.title" = "아트워크 배경";

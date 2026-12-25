@@ -744,6 +744,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyLook:@0, SGRKeyPlayerStyle:@0, SGRKeyAppLandscape:@NO, SGRKeyLibraryPinnedRow:@0, SGKeyLockScreenLyricsStyle:@0,
         SGRKeyAlbumHeaderStyle:@0, SGRKeyPlaylistHeaderStyle:@0, SGRKeyAlbumDiscPrint:@0, SGRKeyArtistPhotoStyle:@0, SGRKeyArtistLogoEffect:@0,
         SGRKeyAlbumDiscEntrance:@0, SGRKeyAlbumDiscShine:@0, SGRKeyAlbumDiscVideo:@0, SGRKeyArtistLogoTilt:@0,
+        SGRKeyTabTintAccent:@NO, SGRKeyTabTintCustom:@0, SGRKeyDiscVinyl:@0, SGRKeyPlaylistDisc:@0, SGRKeyRestingCovers:@NO,
         SGKeyPictureInPicture:@0, SGKeySponsorBlockContribute:@0,
         SGKeyQueueToastSwipe:@NO, SGKeyLiveActivityExplicitBadge:@0, SGRKeyPlayerHideDislike:@NO,
         SGRKeyPlayerHideAIChat:@0, SGRKeyPlayerDeviceSymbols:@NO, SGKeyShaderPort:@0};
@@ -751,10 +752,14 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyLook:@4, SGRKeyPlayerStyle:@4, SGRKeyAppLandscape:@1, SGRKeyLibraryPinnedRow:@YES, SGKeyLockScreenLyricsStyle:@4,
         SGRKeyAlbumHeaderStyle:@2, SGRKeyPlaylistHeaderStyle:@2, SGRKeyAlbumDiscPrint:@3, SGRKeyArtistPhotoStyle:@2, SGRKeyArtistLogoEffect:@10,
         SGRKeyAlbumDiscEntrance:@1, SGRKeyAlbumDiscShine:@YES, SGRKeyAlbumDiscVideo:@1, SGRKeyArtistLogoTilt:@YES,
+        SGRKeyTabTintAccent:@1, SGRKeyTabTintCustom:@0xFFFFFF, SGRKeyDiscVinyl:@YES, SGRKeyPlaylistDisc:@2, SGRKeyRestingCovers:@1,
         SGKeyPictureInPicture:@1, SGKeySponsorBlockContribute:@YES,
         SGKeyQueueToastSwipe:@1, SGKeyLiveActivityExplicitBadge:@YES, SGRKeyPlayerHideDislike:@1,
         SGRKeyPlayerHideAIChat:@YES, SGRKeyPlayerDeviceSymbols:@1, SGKeyShaderPort:@YES};
-    for (NSDictionary *snapshot in @[defaults, @{SGKeyLockScreenLyricsStyle:@2}, @{SGKeyLockScreenLyricsStyle:@3}, upper]) {
+    NSDictionary *native = @{SGKeyRedesign:@NO, SGRKeyTabTint:@0x1ED760, SGRKeyTabTintAccent:@YES,
+        SGRKeyTabTintCustom:@0x2255FF, SGRKeyDiscVinyl:@YES, SGRKeyPlaylistDisc:@1, SGRKeyRestingCovers:@YES};
+    for (NSDictionary *snapshot in @[defaults, native, @{SGRKeyTabTint:@0x123456},
+                                     @{SGKeyLockScreenLyricsStyle:@2}, @{SGKeyLockScreenLyricsStyle:@3}, upper]) {
         NSData *json = [NSJSONSerialization dataWithJSONObject:exportSettings(snapshot) options:0 error:nil];
         importSettings([NSJSONSerialization JSONObjectWithData:json options:0 error:nil], store, [store persistentDomainForName:suite]);
         HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:snapshot]);
@@ -770,6 +775,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         invalid[SGKeyQueueToastStyle] = invalid[SGKeyQueueToastSeconds] = invalid[SGKeyLikedColor] = flag;
         invalid[SGRKeyLook] = invalid[SGRKeyPlayerStyle] = invalid[SGKeyLockScreenLyricsStyle] = flag;
         invalid[SGRKeyAlbumHeaderStyle] = invalid[SGRKeyPlaylistHeaderStyle] = invalid[SGRKeyAlbumDiscPrint] = flag;
+        invalid[SGRKeyPlaylistDisc] = invalid[SGRKeyTabTintCustom] = flag;
         invalid[SGRKeyArtistPhotoStyle] = invalid[SGRKeyArtistLogoEffect] = flag;
         importSettings(invalid, store, upper);
         HARNESS_CHECK([[store persistentDomainForName:suite] isEqual:upper]);
@@ -778,6 +784,7 @@ static void checkPlayerPreferenceBackups(NSUserDefaults *store, NSString *suite)
         SGRKeyLook:@5, SGRKeyPlayerStyle:@5, SGRKeyAppLandscape:@2, SGRKeyLibraryPinnedRow:@2, SGKeyLockScreenLyricsStyle:@5,
         SGRKeyAlbumHeaderStyle:@3, SGRKeyPlaylistHeaderStyle:@3, SGRKeyAlbumDiscPrint:@4, SGRKeyArtistPhotoStyle:@3, SGRKeyArtistLogoEffect:@11,
         SGRKeyAlbumDiscEntrance:@2, SGRKeyAlbumDiscShine:@2, SGRKeyAlbumDiscVideo:@2, SGRKeyArtistLogoTilt:@2,
+        SGRKeyTabTintAccent:@2, SGRKeyTabTintCustom:@0x1000000, SGRKeyDiscVinyl:@2, SGRKeyPlaylistDisc:@3, SGRKeyRestingCovers:@2,
         SGKeyPictureInPicture:@2, SGKeySponsorBlockContribute:@2,
         SGKeyQueueToastSwipe:@2, SGKeyLiveActivityExplicitBadge:@2, SGRKeyPlayerHideDislike:@2,
         SGRKeyPlayerHideAIChat:@2, SGRKeyPlayerDeviceSymbols:@2, SGKeyShaderPort:@NO, SGKeyShaderPortPlayer:@"foreign"};

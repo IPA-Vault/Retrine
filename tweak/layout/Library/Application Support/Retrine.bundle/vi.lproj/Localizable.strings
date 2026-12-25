@@ -143,8 +143,15 @@
 "common.add" = "Thêm";
 "common.cancel" = "Hủy";
 "common.delete" = "Xóa";
+"library.pin.move_earlier" = "Chuyển lên trước";
+"library.pin.move_later" = "Chuyển ra sau";
 "player.landscape.exit" = "Thoát toàn màn hình";
 "player.track.position" = "Vị trí phát";
+"settings.album.disc.vinyl" = "Đĩa than";
+"settings.album.resting_covers.subtitle" = "Từng ảnh một khi bạn ngừng cuộn hoặc nhập, chỉ qua Wi-Fi";
+"settings.album.resting_covers.title" = "Ảnh bìa động ở Trang chủ và Tìm kiếm";
+"settings.appearance.glass.tab_bar_note" = "Chọn màu kính cho thanh tab trong phần cài đặt Thanh tab.";
+"settings.library.pin_order.note" = "Để di chuyển mục đã ghim trong Thư viện, hãy nhấn giữ cho đến khi mục nhấc lên rồi kéo ngay. Thứ tự chỉ lưu trên thiết bị này.";
 "settings.library.pinned_row" = "Mục đã ghim thành hàng";
 "settings.library.pinned_row.subtitle" = "Bìa lớn phía trên danh sách trong Thư viện, cuộn ngang";
 "settings.look.bubbles" = "Bong bóng";
@@ -159,6 +166,11 @@
 "settings.player.style.subtitle" = "Dành cho bài hát trên iPhone cầm dọc. Trang lời bài hát và mọi thứ khác giữ trình phát tiêu chuẩn";
 "settings.player.style.title" = "Kiểu trình phát";
 "settings.player.style.water" = "Nước sâu";
+"settings.tabbar.system.labels" = "Tên hiển thị khi thanh tab nằm ở cuối màn hình.";
+"studio.logo.color" = "Màu tùy chỉnh";
+"studio.logo.large" = "Hình ảnh này quá lớn. Hãy thử hình ảnh nhỏ hơn hoặc ảnh động ngắn hơn.";
+"studio.logo.position" = "Vị trí ngang";
+"studio.logo.size" = "Kích thước logo";
 "studio.title" = "Phòng chỉnh sửa ảnh bìa và logo";
 "studio.keywords" = "tùy chỉnh ảnh bìa album nghệ sĩ logo hình ảnh thiết kế hiệu ứng tiêu điểm tỷ lệ";
 "studio.all" = "Tất cả";
@@ -168,6 +180,12 @@
 "folder.cover.error" = "Không thể cập nhật ảnh bìa thư mục. Hãy kiểm tra ảnh và dung lượng trống.";
 "studio.album_logo" = "Logo album";
 "studio.edit_cover" = "Chỉnh sửa ảnh bìa";
+"studio.trim" = "Cắt logo";
+"studio.trim.amount" = "Đã cắt %.0f%%";
+"studio.trim.bottom" = "Cạnh dưới";
+"studio.trim.left" = "Cạnh trái";
+"studio.trim.right" = "Cạnh phải";
+"studio.trim.top" = "Cạnh trên";
 "studio.x" = "Tiêu điểm ngang";
 "studio.y" = "Tiêu điểm dọc";
 
@@ -393,7 +411,7 @@
 "settings.album.animated_covers.subtitle" = "Ở đầu album nếu có, khoảng 5 MB mỗi ảnh";
 "settings.album.animated_covers.title" = "Ảnh bìa động";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "Tên nghệ sĩ và tên album được gửi tới Apple Music. Ảnh bìa đứng yên khi bật Chế độ nguồn điện thấp.";
+"settings.album.apple_music.note" = "Apple Music nhận tên album và tên nghệ sĩ, đồng thời cũng có thể nhận mã định danh album hoặc bài hát. Ảnh bìa động ở Trang chủ và Tìm kiếm bao gồm các album đang hiển thị và kết quả tìm kiếm đầu tiên. Ảnh bìa đứng yên khi bật Chế độ nguồn điện thấp.";
 "settings.album.artist_picture.subtitle" = "Hiển thị ảnh nghệ sĩ bên cạnh tên của họ.";
 "settings.album.artist_picture.title" = "Ảnh nghệ sĩ";
 "settings.album.artwork_background.title" = "Nền ảnh bìa";

@@ -168,8 +168,15 @@
 "common.cancel" = "Отмена";
 
 "common.delete" = "Удалить";
+"library.pin.move_earlier" = "Переместить раньше";
+"library.pin.move_later" = "Переместить позже";
 "player.landscape.exit" = "Выйти из полноэкранного режима";
 "player.track.position" = "Позиция трека";
+"settings.album.disc.vinyl" = "Винил";
+"settings.album.resting_covers.subtitle" = "По одной, когда вы останавливаете прокрутку или ввод, только по Wi-Fi";
+"settings.album.resting_covers.title" = "Анимированные обложки на Главной и в Поиске";
+"settings.appearance.glass.tab_bar_note" = "Выберите цвет стекла для панели вкладок в настройках Панели вкладок.";
+"settings.library.pin_order.note" = "Чтобы переместить закреплённый элемент в Моей медиатеке, удерживайте его, пока он не приподнимется, и сразу перетащите. Порядок сохраняется на этом устройстве.";
 "settings.library.pinned_row" = "Закреплённое в ряд";
 "settings.library.pinned_row.subtitle" = "Крупные обложки над списком в «Моей медиатеке», листаются вбок";
 "settings.look.bubbles" = "Пузыри";
@@ -184,6 +191,11 @@
 "settings.player.style.subtitle" = "Для песен на iPhone в вертикальном положении. Страница текста и всё остальное сохраняют стандартный плеер";
 "settings.player.style.title" = "Стиль плеера";
 "settings.player.style.water" = "Глубина";
+"settings.tabbar.system.labels" = "Названия отображаются, когда панель вкладок находится внизу экрана.";
+"studio.logo.color" = "Свой цвет";
+"studio.logo.large" = "Это изображение слишком большое. Попробуйте изображение поменьше или более короткую анимацию.";
+"studio.logo.position" = "Положение по горизонтали";
+"studio.logo.size" = "Размер логотипа";
 "studio.title" = "Студия обложек и логотипов";
 "studio.keywords" = "свои обложки альбомы исполнители логотипы изображения фото дизайн эффекты фокус масштаб";
 "studio.all" = "Все";
@@ -193,6 +205,12 @@
 "folder.cover.error" = "Не удалось обновить обложку папки. Проверьте фото и свободное место.";
 "studio.album_logo" = "Логотип альбома";
 "studio.edit_cover" = "Изменить обложку";
+"studio.trim" = "Обрезать логотип";
+"studio.trim.amount" = "Обрезано %.0f%%";
+"studio.trim.bottom" = "Нижний край";
+"studio.trim.left" = "Левый край";
+"studio.trim.right" = "Правый край";
+"studio.trim.top" = "Верхний край";
 "studio.x" = "Фокус по горизонтали";
 "studio.y" = "Фокус по вертикали";
 
@@ -471,7 +489,7 @@
 "settings.album.animated_covers.subtitle" = "Вверху страницы альбома, если есть, около 5 МБ каждая";
 "settings.album.animated_covers.title" = "Анимированные обложки";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "В Apple Music отправляются имя исполнителя и название альбома. В режиме энергосбережения обложка не анимируется.";
+"settings.album.apple_music.note" = "Apple Music получает названия альбомов и имена исполнителей, а также может получать идентификаторы альбомов или треков. Анимированные обложки на Главной и в Поиске включают видимые альбомы и первый результат поиска. В режиме энергосбережения обложки не анимируются.";
 "settings.album.artist_picture.subtitle" = "Показывать фото исполнителей рядом с их именами.";
 "settings.album.artist_picture.title" = "Фото исполнителя";
 "settings.album.artwork_background.title" = "Фон обложки";

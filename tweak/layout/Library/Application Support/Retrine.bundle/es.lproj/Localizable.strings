@@ -168,8 +168,15 @@
 "common.cancel" = "Cancelar";
 
 "common.delete" = "Eliminar";
+"library.pin.move_earlier" = "Mover antes";
+"library.pin.move_later" = "Mover después";
 "player.landscape.exit" = "Salir de pantalla completa";
 "player.track.position" = "Posición de la pista";
+"settings.album.disc.vinyl" = "Vinilo";
+"settings.album.resting_covers.subtitle" = "Una a la vez al dejar de desplazarse o escribir, solo con Wi-Fi";
+"settings.album.resting_covers.title" = "Portadas animadas en Inicio y Buscar";
+"settings.appearance.glass.tab_bar_note" = "Elige el color de cristal para la barra de pestañas en los ajustes de Barra de pestañas.";
+"settings.library.pin_order.note" = "Para mover un elemento fijado en Tu biblioteca, mantenlo pulsado hasta que se eleve y arrástralo enseguida. El orden se guarda en este dispositivo.";
 "settings.library.pinned_row" = "Elementos fijados en fila";
 "settings.library.pinned_row.subtitle" = "Portadas grandes sobre la lista de tu biblioteca, con desplazamiento lateral";
 "settings.look.bubbles" = "Burbujas";
@@ -184,6 +191,11 @@
 "settings.player.style.subtitle" = "Para canciones en un iPhone en vertical. La página de letras y todo lo demás conservan el reproductor estándar";
 "settings.player.style.title" = "Estilo del reproductor";
 "settings.player.style.water" = "Aguas profundas";
+"settings.tabbar.system.labels" = "Los nombres se muestran cuando la barra de pestañas está en la parte inferior de la pantalla.";
+"studio.logo.color" = "Color personalizado";
+"studio.logo.large" = "Esta imagen es demasiado grande. Prueba con una imagen más pequeña o una animación más corta.";
+"studio.logo.position" = "Posición horizontal";
+"studio.logo.size" = "Tamaño del logotipo";
 "studio.title" = "Estudio de portadas y logos";
 "studio.keywords" = "personalizar portadas álbumes artistas logos imágenes fotos diseño efectos enfoque escala";
 "studio.all" = "Todo";
@@ -193,6 +205,12 @@
 "folder.cover.error" = "No se pudo actualizar la portada de la carpeta. Comprueba la foto y el espacio disponible.";
 "studio.album_logo" = "Logo del álbum";
 "studio.edit_cover" = "Editar portada";
+"studio.trim" = "Recortar logotipo";
+"studio.trim.amount" = "%.0f%% recortado";
+"studio.trim.bottom" = "Borde inferior";
+"studio.trim.left" = "Borde izquierdo";
+"studio.trim.right" = "Borde derecho";
+"studio.trim.top" = "Borde superior";
 "studio.x" = "Enfoque horizontal";
 "studio.y" = "Enfoque vertical";
 
@@ -471,7 +489,7 @@
 "settings.album.animated_covers.subtitle" = "En la parte superior del álbum si tiene una, unos 5 MB cada una";
 "settings.album.animated_covers.title" = "Portadas animadas";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "Se envían el nombre del artista y el título del álbum a Apple Music. Las portadas no se animan en modo de bajo consumo.";
+"settings.album.apple_music.note" = "Apple Music recibe nombres de álbumes y artistas y también puede recibir identificadores de álbumes o pistas. Las portadas animadas en Inicio y Buscar incluyen los álbumes visibles y el primer resultado de búsqueda. Las portadas no se animan en modo de bajo consumo.";
 "settings.album.artist_picture.subtitle" = "Muestra las fotos de los artistas junto a sus nombres.";
 "settings.album.artist_picture.title" = "Foto del artista";
 "settings.album.artwork_background.title" = "Fondo con portada";

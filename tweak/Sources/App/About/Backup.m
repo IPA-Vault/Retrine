@@ -27,6 +27,7 @@
 #import "Redesigned/Kit/SGRHeaderInfo.h"
 #import "Redesigned/Kit/SGRDiscView.h"
 #import "Redesigned/Kit/SGRPageStyle.h"
+#import "Redesigned/Kit/SGRRestingCovers.h"
 #import "Redesigned/Album/Album.h"
 #import "Redesigned/Playlist/Playlist.h"
 #import "Redesigned/Artist/Artist.h"
@@ -281,7 +282,8 @@ static Class kindOf(id value) {
 // Most settings use fallback arguments, not NSRegistrationDomain. Describe those portable
 // settings here; never let the document itself decide the type of an unset preference.
 static BOOL barTintSetting(NSString *key) {
-    return [key isEqual:SGRKeyTabTint] || [key isEqual:SGRKeyMiniTint] || [key isEqual:SGRKeyMiniTintMode];
+    return [key isEqual:SGRKeyTabTint] || [key isEqual:SGRKeyTabTintCustom] ||
+           [key isEqual:SGRKeyMiniTint] || [key isEqual:SGRKeyMiniTintMode];
 }
 
 static BOOL streamSwitch(NSString *key) {
@@ -470,9 +472,11 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
     if ([key isEqual:SGRKeyAlbumHeaderStyle] || [key isEqual:SGRKeyPlaylistHeaderStyle])
         return SGBackgroundValidNumber(value, SGRPageBeside);
     if ([key isEqual:SGRKeyAlbumDiscPrint]) return SGBackgroundValidNumber(value, SGRDiscNone);
+    if ([key isEqual:SGRKeyPlaylistDisc]) return SGBackgroundValidNumber(value, SGRPlaylistVinyl);
     if ([key isEqual:SGRKeyArtistPhotoStyle]) return SGBackgroundValidNumber(value, SGRArtistPhotoStyleCount - 1);
     if ([key isEqual:SGRKeyArtistLogoEffect]) return SGBackgroundValidNumber(value, SGRLogoEffectCount - 1);
     if ([key isEqual:SGKeyPictureInPicture] || [key isEqual:SGKeySponsorBlockContribute] ||
+        [key isEqual:SGRKeyTabTintAccent] || [key isEqual:SGRKeyDiscVinyl] || [key isEqual:SGRKeyRestingCovers] ||
         [key isEqual:SGRKeyAlbumDiscEntrance] || [key isEqual:SGRKeyAlbumDiscShine] ||
         [key isEqual:SGRKeyAlbumDiscVideo] || [key isEqual:SGRKeyArtistLogoTilt] ||
         [key isEqual:SGKeyQueueToastSwipe] || [key isEqual:SGKeyLiveActivityExplicitBadge] ||

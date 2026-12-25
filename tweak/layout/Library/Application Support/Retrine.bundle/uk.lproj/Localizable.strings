@@ -244,6 +244,8 @@
 "folder.cover.edit" = "Редагувати обкладинку папки";
 "folder.cover.error" = "Не вдалося оновити обкладинку папки. Перевірте фото та вільне місце.";
 
+"library.pin.move_earlier" = "Перемістити раніше";
+"library.pin.move_later" = "Перемістити пізніше";
 "liked.added" = "Додано до улюблених пісень";
 "liked.all" = "Вибрати все";
 
@@ -483,7 +485,7 @@
 "settings.album.animated_covers.subtitle" = "Угорі альбому, який її має, близько 5 МБ кожна";
 "settings.album.animated_covers.title" = "Анімовані обкладинки";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "Ім'я виконавця та назва альбому надсилаються в Apple Music. У режимі низького енергоспоживання обкладинка не рухається.";
+"settings.album.apple_music.note" = "Apple Music отримує назви альбомів та імена виконавців, а також може отримувати ідентифікатори альбому чи треку. Анімовані обкладинки на Головній і в Пошуку охоплюють видимі альбоми та перший результат пошуку. У режимі низького енергоспоживання обкладинки не рухаються.";
 "settings.album.artist_picture.subtitle" = "Показує фото виконавців біля їхніх імен.";
 "settings.album.artist_picture.title" = "Фото виконавця";
 "settings.album.artwork_background.title" = "Фон з обкладинки";
@@ -522,6 +524,7 @@
 "settings.album.disc.colour" = "Колір альбому";
 "settings.album.disc.silver" = "Сріблястий";
 "settings.album.disc.none" = "Без диска";
+"settings.album.disc.vinyl" = "Вініл";
 "settings.album.header_style" = "Стиль заголовка";
 "settings.album.header_classic" = "Класичний";
 "settings.album.header_round" = "Круглий";
@@ -570,6 +573,8 @@
 "settings.album.queue.notice.hint" = "Подвійний дотик, щоб прибрати.";
 "settings.album.queue.one_song" = "1 пісня";
 "settings.album.queue.songs_format" = "Пісень: %lu";
+"settings.album.resting_covers.subtitle" = "По одній, коли ви зупиняєте гортання або введення, лише через Wi-Fi";
+"settings.album.resting_covers.title" = "Анімовані обкладинки на Головній і в Пошуку";
 "settings.album.search" = "Потягніть вниз, щоб шукати треки";
 "settings.album.search_button" = "Показувати кнопку пошуку";
 "settings.album.search_hint" = "Потягніть вниз угорі альбому або EP, щоб шукати за назвою треку чи виконавцем, включно із запрошеними.";
@@ -591,6 +596,7 @@
 "settings.appearance.accent.choice.custom" = "Власний";
 "settings.appearance.accent.classic" = "Apple Music (класичний)";
 "settings.appearance.accent.header" = "Акцент";
+"settings.appearance.glass.tab_bar_note" = "Виберіть колір скла для панелі вкладок у налаштуваннях Панелі вкладок.";
 "settings.appearance.landscape.title" = "Альбомна орієнтація застосунку";
 "settings.appearance.landscape.subtitle" = "Разом із телефоном повертаються всі сторінки, а не лише програвач. Щоб застосувати зміни, перезапустіть застосунок";
 "settings.appearance.accent.mode.automatic" = "Автоматично";
@@ -1864,6 +1870,7 @@
 "settings.library.menu.hint" = "Сортує бібліотеку, змінює її вигляд або знімає фільтр";
 "settings.library.menu.list" = "Список";
 "settings.library.menu.sort" = "Сортувати";
+"settings.library.pin_order.note" = "Щоб перемістити закріплений елемент у Моїй бібліотеці, утримуйте його, доки він не підніметься, і одразу перетягніть. Порядок зберігається на цьому пристрої.";
 "settings.library.pinned_row" = "Закріплені елементи в ряд";
 "settings.library.pinned_row.subtitle" = "Великі обкладинки над списком у фонотеці з горизонтальним прокручуванням";
 "settings.library.playing_color.subtitle" = "Використовувати колір обкладинки поточної пісні позаду заголовка бібліотеки";
@@ -4083,6 +4090,7 @@ Copyright (c) GD Studio (у README рік не вказано)
 "settings.sponsorblock.respect_note" = "Питати перед пропуском, коли ви перемотуєте або відновлюєте всередині сегмента.";
 "settings.sponsorblock.rules" = "Правила відтворення";
 "settings.sponsorblock.saved" = "Збережено часу";
+"settings.tabbar.system.labels" = "Назви відображаються, коли панель вкладок розташована внизу екрана.";
 "settings.trim_silence.section" = "Подкасти";
 "settings.trim_silence.title" = "Скорочувати паузи";
 "settings.trim_silence.subtitle" = "Скорочує довгі паузи в подкастах і аудіокнижках. На музику не впливає.";
@@ -4850,12 +4858,22 @@ Copyright (c) GD Studio (у README рік не вказано)
 "studio.glass" = "Відтінок скла";
 "studio.glow" = "М'яке сяйво";
 "studio.keywords" = "власні обкладинки альбомів логотипи виконавців зображення фото ефекти оформлення фокус масштаб";
+"studio.logo.color" = "Власний колір";
+"studio.logo.large" = "Це зображення завелике. Спробуйте менше зображення або коротшу анімацію.";
+"studio.logo.position" = "Положення по горизонталі";
+"studio.logo.size" = "Розмір логотипа";
 "studio.monochrome" = "Монохромний контраст";
 "studio.no_matches" = "Немає відповідних зображень";
 "studio.search" = "Назва, виконавець, URI або ефект";
 "studio.shadow" = "Чиста тінь";
 "studio.storage" = "Логотипи альбомів (%lu) зберігаються. Керуйте ними у Вигляд → Студія обкладинок і логотипів.";
 "studio.title" = "Студія обкладинок і логотипів";
+"studio.trim" = "Обрізати логотип";
+"studio.trim.amount" = "Обрізано %.0f%%";
+"studio.trim.bottom" = "Нижній край";
+"studio.trim.left" = "Лівий край";
+"studio.trim.right" = "Правий край";
+"studio.trim.top" = "Верхній край";
 "studio.vignette" = "М'яка віньєтка";
 "studio.x" = "Горизонтальний фокус";
 "studio.y" = "Вертикальний фокус";

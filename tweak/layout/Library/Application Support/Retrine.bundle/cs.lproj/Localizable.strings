@@ -236,6 +236,8 @@
 "folder.cover.edit" = "Upravit obal složky";
 "folder.cover.error" = "Obal složky se nepodařilo změnit. Zkontroluj fotku a volné místo.";
 
+"library.pin.move_earlier" = "Posunout dopředu";
+"library.pin.move_later" = "Posunout dozadu";
 "liked.added" = "Přidáno do Oblíbených skladeb";
 "liked.all" = "Vybrat vše";
 
@@ -484,7 +486,7 @@
 "settings.album.animated_covers.subtitle" = "Nahoře na stránce alba, které ho má, asi 5 MB na jeden";
 "settings.album.animated_covers.title" = "Animované obaly";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "Do Apple Music se odesílá jméno interpreta a název alba. V režimu nízké spotřeby se obal nehýbe.";
+"settings.album.apple_music.note" = "Apple Music přijímá názvy alb a jména interpretů a může přijímat také identifikátory alb nebo skladeb. Animované obaly na Domů a Hledat zahrnují zobrazená alba a první výsledek hledání. V režimu nízké spotřeby se obaly nehýbou.";
 "settings.album.artist_picture.subtitle" = "Zobrazí obrázky interpretů vedle jejich jmen.";
 "settings.album.artist_picture.title" = "Obrázek interpreta";
 "settings.album.artwork_background.title" = "Pozadí z obalu";
@@ -523,6 +525,7 @@
 "settings.album.disc.colour" = "Barva alba";
 "settings.album.disc.silver" = "Stříbrný";
 "settings.album.disc.none" = "Žádný";
+"settings.album.disc.vinyl" = "Vinyl";
 "settings.album.header_style" = "Styl záhlaví";
 "settings.album.header_classic" = "Klasické";
 "settings.album.header_round" = "Kulaté";
@@ -571,6 +574,8 @@
 "settings.album.queue.notice.hint" = "Dvojitým klepnutím zavřeš.";
 "settings.album.queue.one_song" = "1 skladba";
 "settings.album.queue.songs_format" = "Skladby: %lu";
+"settings.album.resting_covers.subtitle" = "Po jednom při zastavení posouvání nebo psaní, pouze přes Wi-Fi";
+"settings.album.resting_covers.title" = "Animované obaly na Domů a Hledat";
 "settings.album.search" = "Hledat ve skladbách potažením dolů";
 "settings.album.search_button" = "Zobrazit tlačítko vyhledávání";
 "settings.album.search_hint" = "Potáhni dolů nahoře na stránce alba nebo EP a hledej podle názvu skladby nebo interpreta, včetně hostů.";
@@ -594,6 +599,7 @@
 "settings.appearance.accent.choice.custom" = "Vlastní";
 "settings.appearance.accent.classic" = "Apple Music (klasický)";
 "settings.appearance.accent.header" = "Zvýraznění";
+"settings.appearance.glass.tab_bar_note" = "Barvu skla pro panel karet vyberte v nastavení Panel karet.";
 "settings.appearance.landscape.title" = "Aplikace na šířku";
 "settings.appearance.landscape.subtitle" = "S telefonem se otáčejí všechny stránky, nejen přehrávač. Změna se projeví po restartu aplikace";
 "settings.appearance.accent.mode.automatic" = "Automatická";
@@ -1889,6 +1895,7 @@
 "settings.library.menu.hint" = "Řadí knihovnu, mění její zobrazení nebo ruší filtr";
 "settings.library.menu.list" = "Seznam";
 "settings.library.menu.sort" = "Seřadit";
+"settings.library.pin_order.note" = "Chcete-li přesunout připnutou položku v Moje knihovna, podržte ji, dokud se nezvedne, a hned ji přetáhněte. Pořadí zůstává na tomto zařízení.";
 "settings.library.pinned_row" = "Připnuté položky v řadě";
 "settings.library.pinned_row.subtitle" = "Velké obaly nad seznamem v knihovně. Posunutím do stran zobrazíš další.";
 "settings.library.playing_color.subtitle" = "Za záhlavím Knihovny použije barvu obalu hrající skladby";
@@ -4140,6 +4147,7 @@ Copyright (c) GD Studio (README neuvádí rok)
 "settings.sponsorblock.respect_note" = "Když se posuneš dovnitř části nebo v ní obnovíš přehrávání, nejdřív se zeptá.";
 "settings.sponsorblock.rules" = "Pravidla přehrávání";
 "settings.sponsorblock.saved" = "Ušetřený čas";
+"settings.tabbar.system.labels" = "Názvy se zobrazují, když je panel karet ve spodní části obrazovky.";
 "settings.trim_silence.section" = "Podcasty";
 "settings.trim_silence.title" = "Zkrátit ticho";
 "settings.trim_silence.subtitle" = "Zkrátí dlouhé pauzy v podcastech a audioknihách. Hudba se nezmění.";
@@ -4926,6 +4934,10 @@ Copyright (c) GD Studio (README neuvádí rok)
 
 "studio.keywords" = "vlastní obaly alb loga interpretů obrázky fotky efekty zaostření měřítko";
 
+"studio.logo.color" = "Vlastní barva";
+"studio.logo.large" = "Tento obrázek je příliš velký. Zkuste menší obrázek nebo kratší animaci.";
+"studio.logo.position" = "Vodorovná poloha";
+"studio.logo.size" = "Velikost loga";
 "studio.monochrome" = "Černobílý kontrast";
 
 "studio.no_matches" = "Žádné odpovídající obrázky";
@@ -4938,6 +4950,12 @@ Copyright (c) GD Studio (README neuvádí rok)
 
 "studio.title" = "Studio obalů a log";
 
+"studio.trim" = "Oříznout logo";
+"studio.trim.amount" = "%.0f%% oříznuto";
+"studio.trim.bottom" = "Spodní okraj";
+"studio.trim.left" = "Levý okraj";
+"studio.trim.right" = "Pravý okraj";
+"studio.trim.top" = "Horní okraj";
 "studio.vignette" = "Jemná viněta";
 
 "studio.x" = "Vodorovné zaostření";

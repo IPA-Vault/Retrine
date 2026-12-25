@@ -176,6 +176,8 @@
 "dj.unavailable" = "Następny zestaw DJ niedostępny";
 "folder.cover.edit" = "Edytuj okładkę folderu";
 "folder.cover.error" = "Nie udało się zaktualizować okładki folderu. Sprawdź zdjęcie i dostępne miejsce.";
+"library.pin.move_earlier" = "Przesuń wcześniej";
+"library.pin.move_later" = "Przesuń później";
 "liked.added" = "Dodano do Polubionych utworów";
 "liked.all" = "Zaznacz wszystko";
 "liked.color" = "Kolor zaznaczenia wielokrotnego";
@@ -394,7 +396,7 @@
 "settings.album.animated_covers.subtitle" = "Na górze albumu, który ją ma, około 5 MB każda";
 "settings.album.animated_covers.title" = "Animowane okładki";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "Nazwa wykonawcy i tytuł albumu są wysyłane do Apple Music. Okładka pozostaje nieruchoma w trybie niskiego zużycia energii.";
+"settings.album.apple_music.note" = "Apple Music otrzymuje nazwy albumów i wykonawców, a także może otrzymywać identyfikatory albumów lub utworów. Animowane okładki na ekranie Głównym i w Szukaniu obejmują widoczne albumy oraz pierwszy wynik wyszukiwania. Okładki pozostają nieruchome w trybie niskiego zużycia energii.";
 "settings.album.artist_picture.subtitle" = "Pokazuje zdjęcia wykonawców obok ich nazw.";
 "settings.album.artist_picture.title" = "Zdjęcie wykonawcy";
 "settings.album.artwork_background.title" = "Tło z okładki";
@@ -434,6 +436,7 @@
 "settings.album.disc.title" = "Okładka CD";
 "settings.album.disc.video" = "Animowana okładka na płycie";
 "settings.album.disc.video.subtitle" = "Po wyłączeniu tej opcji animowana okładka wypełnia górną część ekranu.";
+"settings.album.disc.vinyl" = "Winyl";
 "settings.album.download_menu" = "Przenieś Pobierz do menu ⋯";
 "settings.album.genre" = "Gatunek albumu";
 "settings.album.header" = "Nagłówek";
@@ -481,6 +484,8 @@
 "settings.album.queue.notice.hint" = "Stuknij dwukrotnie, aby zamknąć.";
 "settings.album.queue.one_song" = "1 utwór";
 "settings.album.queue.songs_format" = "Utwory: %lu";
+"settings.album.resting_covers.subtitle" = "Po jednej po zatrzymaniu przewijania lub pisania, tylko przez Wi-Fi";
+"settings.album.resting_covers.title" = "Animowane okładki na ekranie Głównym i w Szukaniu";
 "settings.album.search" = "Pociągnij w dół, aby wyszukać utwory";
 "settings.album.search_button" = "Pokaż przycisk wyszukiwania";
 "settings.album.search_hint" = "Pociągnij w dół na górze albumu lub EP, aby wyszukać po tytule utworu lub wykonawcy, w tym wykonawcach gościnnych.";
@@ -523,6 +528,7 @@
 "settings.appearance.explicit_badge.title" = "Oznaczenie wulgarnych treści";
 "settings.appearance.font_icon.header" = "Czcionka i ikona aplikacji";
 "settings.appearance.glass.header" = "Szkło";
+"settings.appearance.glass.tab_bar_note" = "Wybierz kolor szkła dla paska kart w ustawieniach Paska kart.";
 "settings.appearance.glass_material.clear" = "Przezroczyste";
 "settings.appearance.glass_material.regular" = "Zwykłe";
 "settings.appearance.glass_material.subtitle" = "Przezroczysty pokazuje więcej przez przyciski. Dotyczy systemowego i Legacy Liquid Glass.";
@@ -1777,6 +1783,7 @@
 "settings.library.liked.pull_hint" = "Pociągnij w dół na górze listy, aby wyszukać po tytule, wykonawcy lub albumie.";
 "settings.library.liked.sunset" = "Zachód słońca";
 "settings.library.liked.title" = "Okładka Polubionych utworów";
+"settings.library.pin_order.note" = "Aby przenieść przypięty element w Bibliotece, przytrzymaj go, aż się uniesie, a potem od razu przeciągnij. Kolejność zapisuje się na tym urządzeniu.";
 "settings.library.pinned_row" = "Przypięte elementy w jednym rzędzie";
 "settings.library.pinned_row.subtitle" = "Duże okładki nad listą w Twojej bibliotece, przewijane w poziomie";
 "settings.lockscreen.lyrics_style.choice.chat" = "Czat";
@@ -4294,6 +4301,7 @@
 "settings.tabbar.strength" = "Siła zanikania";
 "settings.tabbar.symbols.subtitle" = "Karty Spotify rysowane symbolami SF Symbols; dodane przez Ciebie karty zachowują swoje ikony";
 "settings.tabbar.symbols.title" = "Symbole Apple";
+"settings.tabbar.system.labels" = "Nazwy są widoczne, gdy pasek kart znajduje się na dole ekranu.";
 "settings.tabbar.tab.albums" = "Albumy";
 "settings.tabbar.tab.artists" = "Wykonawcy";
 "settings.tabbar.tab.audiobooks" = "Audiobooki";
@@ -4829,12 +4837,22 @@
 "studio.glass" = "Szklany odcień";
 "studio.glow" = "Miękka poświata";
 "studio.keywords" = "własne okładki albumów loga wykonawców grafiki zdjęcia efekty projektu ostrość skala";
+"studio.logo.color" = "Własny kolor";
+"studio.logo.large" = "Ten obraz jest za duży. Spróbuj mniejszego obrazu lub krótszej animacji.";
+"studio.logo.position" = "Położenie poziome";
+"studio.logo.size" = "Rozmiar logo";
 "studio.monochrome" = "Monochromatyczny kontrast";
 "studio.no_matches" = "Brak pasującej grafiki";
 "studio.search" = "Tytuł, wykonawca, URI lub efekt";
 "studio.shadow" = "Czysty cień";
 "studio.storage" = "Loga albumów (%lu) są zachowane. Zarządzaj nimi w Wygląd → Studio okładek i logo.";
 "studio.title" = "Studio okładek i logo";
+"studio.trim" = "Przytnij logo";
+"studio.trim.amount" = "%.0f%% przycięto";
+"studio.trim.bottom" = "Dolna krawędź";
+"studio.trim.left" = "Lewa krawędź";
+"studio.trim.right" = "Prawa krawędź";
+"studio.trim.top" = "Górna krawędź";
 "studio.vignette" = "Miękka winieta";
 "studio.x" = "Ostrość pozioma";
 "studio.y" = "Ostrość pionowa";

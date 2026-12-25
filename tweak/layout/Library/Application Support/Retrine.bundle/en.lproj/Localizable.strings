@@ -236,6 +236,9 @@
 "folder.cover.edit" = "Edit folder cover";
 "folder.cover.error" = "Couldn’t update the folder cover. Check the photo and available storage.";
 
+"library.pin.move_earlier" = "Move earlier";
+"library.pin.move_later" = "Move later";
+
 "liked.added" = "Added to Liked Songs";
 
 "liked.all" = "Select All";
@@ -561,7 +564,7 @@
 "settings.album.animated_covers.subtitle" = "At the top of an album that has one, about 5 MB each";
 "settings.album.animated_covers.title" = "Animated covers";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "The artist's name and album title are sent to Apple Music. A cover stays still in Low Power Mode.";
+"settings.album.apple_music.note" = "Apple Music receives album and artist names and may also receive album or track identifiers. Animated covers on Home and Search include visible albums and the top search result. Covers stay still in Low Power Mode.";
 "settings.album.artist_picture.subtitle" = "Shows the artists' pictures beside their names.";
 "settings.album.artist_picture.title" = "Artist picture";
 "settings.album.artwork_background.title" = "Artwork background";
@@ -601,6 +604,7 @@
 "settings.album.disc.title" = "CD cover";
 "settings.album.disc.video" = "Animated cover on disc";
 "settings.album.disc.video.subtitle" = "When off, animated covers fill the top instead.";
+"settings.album.disc.vinyl" = "Vinyl";
 "settings.album.download_menu" = "Move Download to the ⋯ menu";
 "settings.album.genre" = "Album genre";
 "settings.album.header" = "Header";
@@ -648,6 +652,8 @@
 "settings.album.queue.notice.hint" = "Double-tap to dismiss.";
 "settings.album.queue.one_song" = "1 song";
 "settings.album.queue.songs_format" = "%lu songs";
+"settings.album.resting_covers.subtitle" = "One at a time when you stop scrolling or typing, only on Wi-Fi";
+"settings.album.resting_covers.title" = "Animated covers on Home and Search";
 "settings.album.search" = "Pull down to search tracks";
 "settings.album.search_button" = "Show search button";
 "settings.album.search_hint" = "Pull down at the top of an album or EP to search by track title or artist, including featured artists.";
@@ -693,6 +699,7 @@
 "settings.appearance.explicit_badge.title" = "Explicit badge";
 "settings.appearance.font_icon.header" = "Font & app icon";
 "settings.appearance.glass.header" = "Glass";
+"settings.appearance.glass.tab_bar_note" = "Choose the glass color for the tab bar in Tab Bar settings.";
 "settings.appearance.glass_material.clear" = "Clear";
 "settings.appearance.glass_material.regular" = "Regular";
 "settings.appearance.glass_material.subtitle" = "Clear shows more through the buttons. Applies to system and Legacy Liquid Glass.";
@@ -2138,6 +2145,7 @@
 "settings.library.menu.hint" = "Sorts the library, changes its view or clears its filter";
 "settings.library.menu.list" = "List";
 "settings.library.menu.sort" = "Sort";
+"settings.library.pin_order.note" = "To move a pinned item in Your Library, hold it until it lifts, then drag right away. The order stays on this device.";
 "settings.library.pinned_row" = "Pinned items in a row";
 "settings.library.pinned_row.subtitle" = "Large covers above the list in Your Library, scrolled sideways";
 "settings.library.playing_color.subtitle" = "Use the current song's cover color behind the Library header";
@@ -4720,6 +4728,7 @@
 "settings.tabbar.strength" = "Fade strength";
 "settings.tabbar.symbols.subtitle" = "Spotify's tabs drawn with SF Symbols; tabs you added keep their icons";
 "settings.tabbar.symbols.title" = "Apple symbols";
+"settings.tabbar.system.labels" = "Names show when the tab bar stands at the bottom of the screen.";
 "settings.tabbar.tab.albums" = "Albums";
 "settings.tabbar.tab.artists" = "Artists";
 "settings.tabbar.tab.audiobooks" = "Audiobooks";
@@ -5350,6 +5359,11 @@
 
 "studio.keywords" = "custom album covers artist logos artwork photos design effects focus scale";
 
+"studio.logo.color" = "Custom color";
+"studio.logo.large" = "This image is too large. Try a smaller image or a shorter animation.";
+"studio.logo.position" = "Horizontal position";
+"studio.logo.size" = "Logo size";
+
 "studio.monochrome" = "Monochrome Contrast";
 
 "studio.no_matches" = "No matching artwork";
@@ -5361,6 +5375,13 @@
 "studio.storage" = "Album logos (%lu) are kept. Manage them in Appearance → Cover & Logo Studio.";
 
 "studio.title" = "Cover & Logo Studio";
+
+"studio.trim" = "Crop logo";
+"studio.trim.amount" = "%.0f%% cut off";
+"studio.trim.bottom" = "Bottom edge";
+"studio.trim.left" = "Left edge";
+"studio.trim.right" = "Right edge";
+"studio.trim.top" = "Top edge";
 
 "studio.vignette" = "Soft Vignette";
 

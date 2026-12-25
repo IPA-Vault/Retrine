@@ -90,7 +90,7 @@ void SGRAnimate(SGRMotion motion, void (^animations)(void), void (^completion)(B
     animations();
     if (completion) completion(YES);
 }
-UIColor *SGRFieldColorFor(UIColor *color) { return color; }
+#import "../palette/field-colors.h"
 @implementation SGRFlowLayer
 - (BOOL)sgr_readInkInRect:(CGRect)rect completion:(void (^)(const uint8_t *))completion { return NO; }
 - (void)setColors:(NSArray<UIColor *> *)colors animated:(BOOL)animated {}

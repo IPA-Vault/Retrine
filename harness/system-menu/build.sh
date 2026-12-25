@@ -22,7 +22,7 @@ xcrun -sdk iphonesimulator clang -target $(uname -m)-apple-ios17.4-simulator -fo
     "$SRC"/Redesigned/Album/AlbumCoverMenu.m "$(dirname "$0")/cover-fixture.m" -framework PhotosUI -framework UniformTypeIdentifiers \
     "$SRC"/Shared/ContextMenu/MenuLayout.m \
     "$SRC/Shared/TrackColors/TrackColors.m" \
-    "$SRC"/Redesigned/ContextMenu/SGRDropdownController.m "$SRC"/Redesigned/Kit/SGRSurface.m \
+    "$SRC"/Redesigned/ContextMenu/SGRDropdownController.m "$SRC"/Redesigned/Kit/SGRSurface.m "$SRC"/Redesigned/Kit/SGRPass.m \
     "$SRC"/Core/SGGlass.m "$SRC"/Core/SGLegacyGlass.m "$SRC"/Core/SGGlassTouch.m \
     -framework UIKit -framework IOKit -framework QuartzCore -framework CoreGraphics -framework Foundation \
     -o "$OUT/SystemMenuHarness.app/SystemMenuHarness"

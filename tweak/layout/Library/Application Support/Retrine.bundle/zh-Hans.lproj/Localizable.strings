@@ -168,8 +168,15 @@
 "common.cancel" = "取消";
 
 "common.delete" = "删除";
+"library.pin.move_earlier" = "向前移动";
+"library.pin.move_later" = "向后移动";
 "player.landscape.exit" = "退出全屏";
 "player.track.position" = "播放位置";
+"settings.album.disc.vinyl" = "黑胶唱片";
+"settings.album.resting_covers.subtitle" = "停止滚动或输入时逐个播放，仅限 Wi-Fi";
+"settings.album.resting_covers.title" = "主页和搜索中的动态封面";
+"settings.appearance.glass.tab_bar_note" = "在“标签栏”设置中选择标签栏的玻璃颜色。";
+"settings.library.pin_order.note" = "要在你的资料库中移动固定项目，请长按直至其浮起，然后立即拖动。顺序仅保留在此设备上。";
 "settings.library.pinned_row" = "置顶项目横向排列";
 "settings.library.pinned_row.subtitle" = "在音乐库列表上方显示大封面，可左右滚动";
 "settings.look.bubbles" = "气泡";
@@ -184,6 +191,11 @@
 "settings.player.style.subtitle" = "用于竖屏 iPhone 上的歌曲。歌词页和其他内容仍使用标准播放器";
 "settings.player.style.title" = "播放器样式";
 "settings.player.style.water" = "深水";
+"settings.tabbar.system.labels" = "标签栏位于屏幕底部时会显示名称。";
+"studio.logo.color" = "自定义颜色";
+"studio.logo.large" = "此图片过大。请尝试较小的图片或较短的动画。";
+"studio.logo.position" = "水平位置";
+"studio.logo.size" = "徽标大小";
 "studio.title" = "封面与标志工作室";
 "studio.keywords" = "自定义 专辑 封面 艺人 歌手 标志 图标 logo 图片 照片 设计 效果 焦点 缩放";
 "studio.all" = "全部";
@@ -193,6 +205,12 @@
 "folder.cover.error" = "无法更新文件夹封面。请检查照片和可用存储空间。";
 "studio.album_logo" = "专辑标志";
 "studio.edit_cover" = "编辑封面";
+"studio.trim" = "裁剪徽标";
+"studio.trim.amount" = "已裁剪 %.0f%%";
+"studio.trim.bottom" = "下边缘";
+"studio.trim.left" = "左边缘";
+"studio.trim.right" = "右边缘";
+"studio.trim.top" = "上边缘";
 "studio.x" = "水平焦点";
 "studio.y" = "垂直焦点";
 
@@ -471,7 +489,7 @@
 "settings.album.animated_covers.subtitle" = "若专辑有动态封面，在专辑页顶部显示，每张约 5 MB";
 "settings.album.animated_covers.title" = "动态封面";
 "settings.album.apple_music.header" = "Apple Music";
-"settings.album.apple_music.note" = "艺人姓名和专辑名称会发送给 Apple Music。低电量模式下封面保持静止。";
+"settings.album.apple_music.note" = "Apple Music 会接收专辑名称和艺人姓名，也可能会接收专辑或曲目标识符。主页和搜索中的动态封面包括可见专辑以及搜索的首个结果。低电量模式下封面保持静止。";
 "settings.album.artist_picture.subtitle" = "在艺人姓名旁显示艺人照片。";
 "settings.album.artist_picture.title" = "艺人照片";
 "settings.album.artwork_background.title" = "封面背景";

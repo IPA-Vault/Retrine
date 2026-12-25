@@ -81,7 +81,7 @@ BOOL SGRPlayerLyricsFadeView(UIView *view, BOOL fits) { return NO; }
 BOOL SGEnabled(NSString *key) { return YES; }
 CFTimeInterval SGPlayerRenderHoldEnds(void) { return 0; }
 void SGRObservePlayerTransition(id owner, void (^changed)(id owner)) {}
-UIColor *SGRFieldColorFor(UIColor *color) { return color; }
+#import "../palette/field-colors.h"
 static void (^pendingInk)(const uint8_t *);
 static CGRect inkCrop;
 @interface SGRFluidLayer () <SGRInkSurface>
