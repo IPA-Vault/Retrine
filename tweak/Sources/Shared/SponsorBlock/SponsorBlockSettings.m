@@ -62,8 +62,11 @@ static void editServer(SGModSection *section) {
     UIAlertAction *save = [UIAlertAction actionWithTitle:SGL(@"common.save", @"Save") style:UIAlertActionStyleDefault
         handler:^(UIAlertAction *action) {
             NSString *valid = SGSponsorBlockValidServer(field.text);
+            NSString *before = SGSponsorBlockServer();
             if (!field.text.length) [NSUserDefaults.standardUserDefaults removeObjectForKey:SGKeySponsorBlockServer];
             else if (valid) [NSUserDefaults.standardUserDefaults setObject:valid forKey:SGKeySponsorBlockServer];
+            if (![before isEqual:SGSponsorBlockServer()])
+                [NSNotificationCenter.defaultCenter postNotificationName:SGSponsorBlockServerDidChangeNotification object:nil];
             section.footer = privacyText();
             if ([owner isKindOfClass:SGModPage.class]) [((SGModPage *)owner).tableView reloadData];
         }];

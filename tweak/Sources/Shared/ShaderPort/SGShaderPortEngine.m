@@ -191,7 +191,7 @@ static BOOL lyricsCoverPlayer(UIWindow *window) {
 
 - (void)fail:(SGPortFailure)failure message:(NSString *)message {
     message = message ?: SGL(@"clover.metal.render", @"Metal failed to render this shader.");
-    SGLog(@"shader port: %@ failed: %@", _shader.identifier, message);
+    SGLog(@"shader port: %@ failed (%ld)", SGShaderPortLogName(_shader), (long)failure);
     if (failure == SGPortFailureRetryable) {
         _suppressed = YES;
         [self stop];
@@ -385,7 +385,7 @@ static BOOL lyricsCoverPlayer(UIWindow *window) {
     if (_reading) [self stopInputs];
     [_link invalidate];
 #if SG_DRIVER
-    if (_link) SGLog(@"shader port: %@ display link invalidated at frame %u", _shader.identifier, _index);
+    if (_link) SGLog(@"shader port: %@ display link invalidated at frame %u", SGShaderPortLogName(_shader), _index);
 #endif
     _link = nil;
 }
@@ -865,7 +865,7 @@ static void configureOutput(CAMetalLayer *layer, BOOL extended) {
     }
     id<CAMetalDrawable> drawable = [metal nextDrawable];
     if (!drawable) {
-        if (!_noDrawable) SGLog(@"shader port: %@ has no drawable", _shader.identifier);
+        if (!_noDrawable) SGLog(@"shader port: %@ has no drawable", SGShaderPortLogName(_shader));
         _noDrawable = YES;
         [_renderer cancelFrame];
         return;
@@ -896,7 +896,7 @@ static void configureOutput(CAMetalLayer *layer, BOOL extended) {
         else {
             [_page sg_restoreWords];
             _page = nil;
-            SGLog(@"shader port: %@: %@", _shader.identifier, SGL(@"clover.metal.frame", @"Could not encode the Metal frame."));
+            SGLog(@"shader port: %@: %@", SGShaderPortLogName(_shader), SGL(@"clover.metal.frame", @"Could not encode the Metal frame."));
         }
         return;
     }
@@ -921,10 +921,23 @@ static void configureOutput(CAMetalLayer *layer, BOOL extended) {
             if (view->_attempt != attempt) return;
             if (view->_link && measuredRate == view->_frameRate && SGPortMeasure(&view->_load,gpuSeconds,measuredRate))
                 [view updateMotion];
-            if (!completed) SGLog(@"shader port: GPU error: %@", error);
+            if (!completed) SGLog(@"shader port: GPU error: %@", SGErrorCode(error));
             // A buffer submitted just before suspension can be refused even after we resume.
             SGPortFailure failure = completed ? SGPortFailureNone : SGPortCommandFailure(error);
             if (!completed && failure != SGPortFailureSuspended) {
+                // A single device fault need not be a bad shader. Give this pick one fresh renderer.
+                static NSMutableSet<NSString *> *failed;
+                if (failure == SGPortFailurePermanent) {
+                    NSString *key = [NSString stringWithFormat:@"%ld:%@", (long)view.shader.spot, view.shader.identifier];
+                    if (!failed) failed = [NSMutableSet set];
+                    if (![failed containsObject:key]) {
+                        [failed addObject:key];
+                        [view fail:SGPortFailureRetryable message:error.localizedDescription];
+                        view->_suppressed = NO;
+                        [view requestFrame];
+                        return;
+                    }
+                }
                 [view fail:failure message:error.localizedDescription];
                 return;
             }
@@ -938,7 +951,7 @@ static void configureOutput(CAMetalLayer *layer, BOOL extended) {
                 if (reveal && visible) view.replacesCover = YES;
                 if (takeField && visible) [view setOwnedField:view.shader.backgroundPass ? view->_canvas : view.superview];
                 if (takeLyrics) refreshPlayers();
-                if (first) SGLog(@"shader port: first frame %@ on %@", view.shader.identifier, NSStringFromClass(view.superview.class));
+                if (first) SGLog(@"shader port: first frame %@ on %@", SGShaderPortLogName(view.shader), NSStringFromClass(view.superview.class));
             }
         });
     }];
@@ -1049,7 +1062,7 @@ void SGShaderPortAttach(UIView *host, SGShaderPortSpot spot, BOOL onTop) {
         view = pick ? [[SGShaderPortView alloc] initWithShader:pick] : nil;
         objc_setAssociatedObject(host, &kViewKey, view, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (view) {
-            SGLog(@"shader port: attaching %@ to %@", pick.identifier, NSStringFromClass(host.class));
+            SGLog(@"shader port: attaching %@ to %@", SGShaderPortLogName(pick), NSStringFromClass(host.class));
             // The visualizer can bring itself to the front every layout. Avoid a reorder loop.
             if (onTop) view.layer.zPosition = 1;
             if (onTop) [host addSubview:view];

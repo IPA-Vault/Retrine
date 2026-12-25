@@ -173,12 +173,11 @@ static UIView *iconView(NSDictionary *entry) {
     NSURL *url = SGRNavbarTabURL(self.uri);
     NSString *via = nil;
     SGLinkRoute route = SGSpotifyURIRoute(url, &via);
-    SGLog(@"navbar: open %@ -> %@", url.absoluteString ?: self.uri,
-          route == SGLinkRouteOpens ? via : route == SGLinkRouteNone ? @"no handler" : @"unknown");
+    SGLog(@"navbar: tab route: %@", route == SGLinkRouteOpens ? via : route == SGLinkRouteNone ? @"no handler" : @"unknown");
     if (!SGOpenSpotifyURI(url)) {
         sg_tappedTab = nil;
         SGRRefreshTabBar();
-        SGLog(@"navbar: cannot open %@, dispatcher %@", self.uri, SGLinkDispatcher());
+        SGLog(@"navbar: tab open refused, dispatcher %@", SGLinkDispatcher() ? @"present" : @"missing");
     }
 }
 

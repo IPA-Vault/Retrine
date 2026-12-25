@@ -374,6 +374,13 @@ NSNotificationName const SGSponsorBlockSegmentsDidChangeNotification = @"SGSpons
     [_recent removeObjectAtIndex:0];
 }
 
+- (void)serverChanged {
+    [_cache removeAllObjects];
+    [_handled removeAllObjects];
+    [_recent removeAllObjects];
+    [self observeURI:nil position:0 duration:0 playing:NO enabled:NO];
+}
+
 - (void)invalidateEpisode:(NSString *)episode {
     [_cache removeObjectForKey:episode];
     if ([_episode isEqual:episode]) {

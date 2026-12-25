@@ -23,10 +23,7 @@
 #endif
 
 // Reset preferences, not the history of which introductions have already been shown.
-static void resetAll(void) {
-    // Spotify's own settings that AutoMix and Lossless changed go back first, while the keys that hold them are there.
-    SGAutoMixApply(NO);
-    SGLosslessLowerQuality(NO);
+static void sweepSettings(void) {
     NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
     NSUInteger removed = 0;
     for (NSString *key in [store persistentDomainForName:NSBundle.mainBundle.bundleIdentifier].allKeys) {
@@ -39,7 +36,13 @@ static void resetAll(void) {
     }
     [store setBool:YES forKey:SGKeyStock];
     SGLog(@"reset: removed %lu keys", (unsigned long)removed);
-    SGRestartSpotify();
+}
+
+static void resetAll(void) {
+    // Restore Spotify's settings while the keys that hold them are still there.
+    SGAutoMixApply(NO);
+    SGLosslessLowerQuality(NO);
+    SGRestartSpotifyAfter(^{ sweepSettings(); });
 }
 
 static void confirmReset(void) {

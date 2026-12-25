@@ -161,7 +161,11 @@ static BOOL isMusic(NSString *uri) {
     BOOL loading = [state respondsToSelector:@selector(isLoading)] && state.isLoading;
     BOOL buffering = [state respondsToSelector:@selector(isBuffering)] && state.isBuffering;
     BOOL audible = state.isPlaying && !state.isPaused && !loading && !buffering && !SGPlayerPlaybackIsRemote();
-    if (audible) _here = YES;
+    if (audible) {
+        _here = YES;
+        double speed = [state respondsToSelector:@selector(playbackSpeed)] ? state.playbackSpeed : 1;
+        _clock.secondsPerPlay = speed > 0 ? _duration / speed : _duration;
+    }
     [_clock setPlaying:audible elapsed:elapsed at:now];
 }
 

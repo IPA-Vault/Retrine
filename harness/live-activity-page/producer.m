@@ -54,6 +54,7 @@ static NSString *sentTitle;
               titles:(NSArray *)titles artists:(NSArray *)artists uris:(NSArray *)uris
                  tab:(NSInteger)tab title:(NSString *)title artist:(NSString *)artist shuffle:(BOOL)shuffle repeatMode:(NSInteger)repeatMode
             timerEnd:(NSDate *)timerEnd timerEndOfTrack:(BOOL)timerEndOfTrack timerEndOfAlbum:(BOOL)timerEndOfAlbum
+   timerEndOfChapter:(NSNumber *)timerEndOfChapter
                 tint:(NSString *)tint trackStart:(NSDate *)trackStart trackEnd:(NSDate *)trackEnd pausedAt:(NSNumber *)pausedAt
          translation:(NSString *)translation cover:(NSData *)cover textSize:(NSInteger)textSize
            alignment:(NSInteger)alignment noLyrics:(BOOL)noLyrics withoutLyrics:(NSInteger)withoutLyrics
@@ -105,6 +106,9 @@ void SGLyricsLoadTranslation(NSString *track, NSString *language, NSArray *lines
 BOOL SGLyricsPiPActive(void) { return pip; }
 BOOL SGLiveActivityAllowedByInstall(void) { return YES; }
 SGSleepTimerMode SGSleepTimerCurrentMode(void) { return SGSleepTimerOff; }
+NSNotificationName const SGPodcastChaptersDidLoadNotification = @"harness.chapters";
+void SGPodcastChaptersPrefetch(NSString *uri) {}
+SGPodcastChapter *SGPodcastChapterAt(SPTPlayerState *state, NSInteger position) { return nil; }
 NSDate *SGSleepTimerEnd(void) { return nil; }
 void SGSetSleepTimer(SGSleepTimerMode mode, NSTimeInterval seconds) {}
 void SGSleepTimerAdd(NSTimeInterval seconds) {}

@@ -277,9 +277,9 @@ static NSURL *noteIn(NSURL *folder) { return [folder URLByAppendingPathComponent
     int present = 0;
     for (int i = 0; i < model->count; i++) present += sizeOf([folder URLByAppendingPathComponent:model->files[i].path]) > 0;
     BOOL there = present == model->count, flex = NSClassFromString(@"FLEXManager") != nil;
-    if (there && flex && ![_devTold containsObject:folder]) SGLog(@"%@: DEV MODEL: %@ is the unchecked copy in %@, not a download (a FLEX build)", self.tag, self.noun, folder.path);
-    if (there && !flex) SGLog(@"%@: a dev model is in %@, and only a FLEX build loads it", self.tag, folder.path);
-    if (present && !there) SGLog(@"%@: the dev model in %@ has %d of its %d files, so it is not loaded", self.tag, folder.path, present, model->count);
+    if (there && flex && ![_devTold containsObject:folder]) SGLog(@"%@: DEV MODEL: %@ is an unchecked local copy, not a download (a FLEX build)", self.tag, self.noun);
+    if (there && !flex) SGLog(@"%@: only a FLEX build loads a dev model", self.tag);
+    if (present && !there) SGLog(@"%@: the dev model has %d of its %d files, so it is not loaded", self.tag, present, model->count);
     if (there && flex) {
         [_devTold addObject:folder];
         return folder;

@@ -2027,6 +2027,17 @@ static void checkCredentialFallback(void) {
         CHECK(answer && answer.provisional == rejected);
         CHECK(rejected ? !recoveryDisk(track) : [recoveryDisk(track)[@"text"] isEqual:@"Fallback"]);
     }
+    SGLyricsSetOrder(@[@"musixmatch", SGSpicyLyricsKey]);
+    for (NSNumber *concurrent in @[@YES, @NO]) {
+        SGSetInt(SGKeyLyricsAskMode, concurrent.boolValue ? 2 : 0);
+        NSString *song = fixtureTrackID();
+        SGLyricsPlaybackChanged(song);
+        SGKaraokeRequestLyrics(song);
+        pumpUntil(^BOOL { return fixture.held[[song stringByAppendingString:@"musixmatch"]] != nil; });
+        [fixture reply:@"musixmatch" track:song result:madeUpLyrics(@"Timing", SGKaraokeTimingWords) failed:NO];
+        CHECK([SGKaraokeLineText(SGKaraokeLinesForTrack(song).firstObject) isEqual:@"Timing"]);
+        CHECK(concurrent.boolValue ? !recoveryDisk(song) : [recoveryDisk(song)[@"text"] isEqual:@"Timing"]);
+    }
     SGSpicyLyricsForgetKey();
     [fixture restore];
 }
@@ -3594,6 +3605,11 @@ static void checkWalkSelection(void) {
         forgetKeeper(cold);
         [asked removeAllObjects];
     };
+    selectionLogs = NSMutableArray.array;
+    CHECK(fetch(@"spotify:local:Singer::Song:200#9"));
+    NSString *log = [selectionLogs componentsJoinedByString:@"\n"];
+    selectionLogs = nil;
+    CHECK([log containsString:@"spotify:local:(file)"] && ![log containsString:@"Singer"] && ![log containsString:@"Song"]);
     NSString *track = NSUUID.UUID.UUIDString;
     SGLyricsResult *answer = fetch(track);
     CHECK([answer.provider isEqual:@"musixmatch"] && !answer.picked);

@@ -35,6 +35,7 @@ BOOL SGPlayCounts(double listenedSeconds, double durationSeconds);
 // A pause preserves the last listened instant. Elapsed time must include device sleep.
 @interface SGPlayClock : NSObject
 @property (nonatomic, readonly) NSTimeInterval listenedSeconds, endedAt;
+@property (nonatomic) NSTimeInterval secondsPerPlay;
 - (void)setPlaying:(BOOL)playing elapsed:(NSTimeInterval)elapsedSeconds at:(NSTimeInterval)unixSeconds;
 @end
 

@@ -369,7 +369,7 @@ SGPortFailure SGPortCommandFailure(NSError *error) {
 #if SG_DRIVER
     SGPortCompileMetrics m = SGPortCompilation();
     SGLog(@"shader port: %@ totals prepare=%lu/%.2fms library=%lu/%.2fms pipeline=%lu/%.2fms main=%lu hit=%lu skipped=%lu cancelled=%lu",
-        shader.identifier, (unsigned long)m.preparations, m.prepareNS/1e6, (unsigned long)m.libraries, m.libraryNS/1e6,
+        SGShaderPortLogName(shader), (unsigned long)m.preparations, m.prepareNS/1e6, (unsigned long)m.libraries, m.libraryNS/1e6,
         (unsigned long)m.pipelines, m.pipelineNS/1e6, (unsigned long)m.mainCompiles, (unsigned long)m.hits,
         (unsigned long)m.skipped, (unsigned long)m.cancelled);
 #endif
@@ -981,7 +981,7 @@ static int elementAt(const simd_float4 *rects, float x, float y) {
         descriptor.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA16Float;
         pipeline = compilePipeline(device, descriptor, NULL, &error, job);
     }
-    if (!pipeline && !job.cancelled) SGLog(@"shader port: EDR unavailable: %@", error);
+    if (!pipeline && !job.cancelled) SGLog(@"shader port: EDR unavailable: %@ %ld", error.domain, (long)error.code);
     return pipeline;
 }
 

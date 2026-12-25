@@ -139,8 +139,8 @@ static MLModel *loadModel(NSURL *url, BOOL neural, SGSingLoad *load, NSString **
     NSString *loadedMemory = SGSingMemoryText();
     double warm = model && !load.abandoned ? [SGSingSeparator warmUp:model error:error] : -1;
     *outcome = [NSString stringWithFormat:@"%@ (memory loaded: %@; warm: %@)",
-                !model ? [NSString stringWithFormat:@"did not load after %.1f s: %@", loaded, (*error).localizedDescription]
-                : warm < 0 ? [NSString stringWithFormat:@"loaded in %.1f s, and its warm-up failed: %@", loaded, (*error).localizedDescription]
+                !model ? [NSString stringWithFormat:@"did not load after %.1f s: %@ %ld", loaded, (*error).domain, (long)(*error).code]
+                : warm < 0 ? [NSString stringWithFormat:@"loaded in %.1f s, and its warm-up failed: %@ %ld", loaded, (*error).domain, (long)(*error).code]
                            : [NSString stringWithFormat:@"loaded in %.1f s, and its warm-up window of silence took %.1f s", loaded, warm],
                 loadedMemory, SGSingMemoryText()];
     return warm >= 0 ? model : nil;

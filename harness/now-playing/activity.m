@@ -10,6 +10,7 @@
 #import "Shared/Player/PlayerState.h"
 #import "Shared/Player/PlayerVoice.h"
 #import "Shared/Player/SleepTimer.h"
+#import "Shared/Player/PodcastChapters.h"
 #import "Shared/VitrineDJ/VitrineDJ.h"
 #define HARNESS_ACTIVITY_CLOCK_IMPLEMENTATION
 #import "activity-clock.h"
@@ -64,6 +65,9 @@ void HarnessActivitySetTimer(dispatch_source_t timer, dispatch_time_t start, uin
 
 static NSString *sentTranslation, *sentLine, *sentTitle, *sentArtist, *sentTint, *sentAccent;
 static NSData *sentCover;
+static NSNumber *sentChapter;
+static BOOL hasChapter;
+static SGSleepTimerMode selectedMode;
 static NSArray *sentTitles, *sentArtists, *upcoming;
 static NSInteger sentTab, sentRepeatMode;
 static BOOL sentExplicitBadge;
@@ -98,6 +102,7 @@ NSData *HarnessActivityJPEGRepresentation(UIImage *image, CGFloat quality) {
               titles:(NSArray *)titles artists:(NSArray *)artists uris:(NSArray *)uris
                  tab:(NSInteger)tab title:(NSString *)title artist:(NSString *)artist shuffle:(BOOL)shuffle repeatMode:(NSInteger)repeatMode
             timerEnd:(NSDate *)timerEnd timerEndOfTrack:(BOOL)timerEndOfTrack timerEndOfAlbum:(BOOL)timerEndOfAlbum
+   timerEndOfChapter:(NSNumber *)timerEndOfChapter
                 tint:(NSString *)tint trackStart:(NSDate *)trackStart trackEnd:(NSDate *)trackEnd pausedAt:(NSNumber *)pausedAt
          translation:(NSString *)translation cover:(NSData *)cover textSize:(NSInteger)textSize
            alignment:(NSInteger)alignment noLyrics:(BOOL)noLyrics withoutLyrics:(NSInteger)withoutLyrics
@@ -112,6 +117,7 @@ NSData *HarnessActivityJPEGRepresentation(UIImage *image, CGFloat quality) {
     sentTint = tint;
     sentAccent = accent;
     sentCover = cover;
+    sentChapter = timerEndOfChapter;
     sentTitles = titles;
     sentArtists = artists;
     sentTab = tab;
@@ -139,9 +145,12 @@ id SGKaraokeObserveLinesKept(void (^changed)(NSNotification *)) {
 static NSUInteger queueLimit;
 NSArray *SGPlayerUpcomingTracks(SPTPlayerState *state, NSUInteger limit) { queueLimit = limit; return upcoming ?: @[]; }
 #include "player-state-repeat.inc"
-SGSleepTimerMode SGSleepTimerCurrentMode(void) { return sleepEnd ? SGSleepTimerAtTime : SGSleepTimerOff; }
+SGSleepTimerMode SGSleepTimerCurrentMode(void) { return sleepEnd ? SGSleepTimerAtTime : selectedMode; }
+NSNotificationName const SGPodcastChaptersDidLoadNotification = @"harness.chapters";
+void SGPodcastChaptersPrefetch(NSString *uri) {}
+SGPodcastChapter *SGPodcastChapterAt(SPTPlayerState *state, NSInteger position) { return hasChapter ? (id)state : nil; }
 NSDate *SGSleepTimerEnd(void) { return sleepEnd; }
-void SGSetSleepTimer(SGSleepTimerMode mode, NSTimeInterval seconds) {}
+void SGSetSleepTimer(SGSleepTimerMode mode, NSTimeInterval seconds) { selectedMode = mode; }
 void SGSleepTimerAdd(NSTimeInterval seconds) {}
 BOOL SGSingOn(void) { return NO; }
 double SGSingLeadOf(SPTPlayerState *state) { return singLead; }
@@ -452,6 +461,18 @@ static void cardDeadlines(void) {
     // Move past kStartSlack from the buffering checks' re-anchored start before resetting to position 0.
     now += 2;
     harnessPosition(0);
+    [center postNotificationName:@"SGLiveActivityAction" object:@"tab:2"];
+    HARNESS_AWAIT(sentTab == 2);
+    check(!sentChapter, @"no chapter: timer offers album");
+    hasChapter = YES;
+    [center postNotificationName:SGPodcastChaptersDidLoadNotification object:nil];
+    HARNESS_AWAIT([sentChapter isEqual:@NO]);
+    [center postNotificationName:@"SGLiveActivityAction" object:@"timer:chapter"];
+    HARNESS_AWAIT([sentChapter isEqual:@YES]);
+    check(selectedMode == SGSleepTimerEndOfChapter, @"chapter timer action");
+    hasChapter = NO;
+    [center postNotificationName:@"SGLiveActivityAction" object:@"timer:cancel"];
+    HARNESS_AWAIT(sentChapter == nil);
     [center postNotificationName:@"SGLiveActivityAction" object:@"tab:1"]; HARNESS_AWAIT(sentTab == 1);
     check(sentTab == 1, @"card intent changes tab without a timer");
     singLead = 5;

@@ -219,7 +219,7 @@ static unsigned kindOf(NSURL *url) {
          | (premium && isLogout(path) ? kBlocked : 0)
          | (premium && isRefetch(path) ? kRefetch : 0)
          | ((premium && (isBootstrap(path) || isCustomize(path))) || (premiumSplit && isSplitConfig(path))
-            || (ads && isFeed(path)) || isMessage(url) ? kPatched : 0);
+            || (ads && isFeed(path)) || SGHomeHidesFeedSections(url) || isMessage(url) ? kPatched : 0);
 }
 
 // The thirty seconds are read at each call, as the task's data and its end arrive.
@@ -358,7 +358,7 @@ static NSData *patched(NSURLSessionTask *task, NSURL *url, NSData *body) {
         SGAdBlockCountOne(@"Requests");
         return NSData.data;
     }
-    if (isFeed(path)) return SGStripFeed(body);
+    if (isFeed(path)) return SGStripFeed(url, body, ads);
     SGAdBlockSawOne(@"Config rewrites");
     NSData *result = isAttributes(path) ? SGPatchAccountAttributes(body)
         : isRemoteConfig(path) ? SGPatchRemoteConfiguration(body)
@@ -982,6 +982,7 @@ static void dropSavedAdTracking(void) {
 }
 
 %ctor {
+    BOOL hidePreviews = SGHomeCheckSavedFeeds();
     ads = SGHidden(SGKeyHideAds);
     if (ads) dropSavedAdTracking();
     upsells = SGHidden(SGKeyHideUpsells);
@@ -995,7 +996,7 @@ static void dropSavedAdTracking(void) {
             @synchronized (cacheLock) { refreshScopeLocked(); }
         }];
     }
-    if (ads || premium || upsells) installDelegates();
+    if (ads || premium || upsells || hidePreviews) installDelegates();
     if (ads || premium) {
         %init(TaskRequests);
         if (premium) installRequestFactories();

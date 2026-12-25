@@ -170,6 +170,11 @@ static BOOL methodMatches(Class cls, SEL selector, const char *result, NSArray<N
         sg_session.readLive = ^BOOL(NSString *episode, SGSponsorBlockReading *sample) { return readLive(episode, sample); };
         sg_observer = [SGSponsorBlockObserver new];
         sg_session.trimmedSeconds = ^{ return SGPlayerTrimmedSeconds(); };
+        [NSNotificationCenter.defaultCenter addObserverForName:SGSponsorBlockServerDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+            SGSponsorBlockDismissToast();
+            [sg_session serverChanged];
+            [sg_observer playerStateDidReport:SGPlayerState()];
+        }];
         [NSNotificationCenter.defaultCenter addObserverForName:SGPlayerSilenceTrimmedNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             [sg_observer playerStateDidReport:SGPlayerState()];
         }];

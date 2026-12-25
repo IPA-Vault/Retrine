@@ -94,6 +94,15 @@
 "clover.metal.uniform" = "Cần một struct uniform hằng tại fragment buffer(0).";
 "clover.metal.vertex" = "Hàm vertex phải tạo một tam giác chỉ từ vertex_id.";
 
+"clover.pack.damaged" = "Tệp ZIP bị hỏng. Hãy tải lại.";
+"clover.pack.damaged_file" = "Có tệp bị hỏng trong ZIP.";
+"clover.pack.empty" = "Tệp ZIP không chứa shader nào.";
+"clover.pack.enable" = "Bật Clover để sử dụng các shader này.";
+"clover.pack.failed" = "Không thể nhập: %lu";
+"clover.pack.formats" = "Cả gói dạng ZIP hoặc một shader";
+"clover.pack.full" = "Tổng dung lượng mã nguồn shader đã nhập không được vượt quá 64 MB. Hãy xóa bớt trong Tệp.";
+"clover.pack.large" = "Gói shader sau khi giải nén vượt quá 512 MB.";
+"clover.pack.success" = "Đã nhập gói shader";
 "clover.settings.adjust" = "Điều chỉnh shader đã chọn";
 "clover.settings.card" = "Thẻ màn hình khóa đồng bộ";
 "clover.card.interlude" = "Nhạc dạo";
@@ -120,7 +129,7 @@
 "clover.settings.formats" = "ZIP bản nháp WGSL, Workshop JSON hoặc mã nguồn Metal";
 "clover.settings.github" = "GitHub";
 "clover.settings.import" = "Nhập shader từ Tệp";
-"clover.settings.info" = "Nhập tệp ZIP bản nháp WGSL, gói Workshop JSON hoặc tệp Metal từ Tệp. Clover biên dịch shader ngay trên thiết bị của bạn. Chúng có thể phản hồi theo nhạc, vị trí phát và màu ảnh bìa. Video màn hình khóa được chuẩn bị khi Spotify đang hoạt động.";
+"clover.settings.info" = "Nhập gói shader hoặc tệp ZIP bản nháp WGSL, gói Workshop JSON hoặc tệp Metal từ Tệp. Clover biên dịch shader ngay trên thiết bị của bạn. Chúng có thể phản hồi theo nhạc, vị trí phát và màu ảnh bìa. Video màn hình khóa được chuẩn bị khi Spotify đang hoạt động.";
 "clover.settings.issues" = "Sự cố: %lu";
 "clover.settings.lock" = "Shader màn hình khóa";
 "clover.settings.lock_note" = "Thay thế ảnh bìa và lời bài hát trên màn hình khóa cho đến khi tắt";
@@ -1452,8 +1461,9 @@
 "settings.font.choice.custom" = "Phông chữ của bạn";
 "settings.font.choice.default" = "Mặc định";
 "settings.font.failed.alert.title" = "Không nhập được phông chữ";
-"settings.font.failed.invalid_files.alert.message" = "Hãy chọn các tệp phông chữ .ttf, .otf, .ttc hoặc .otc hợp lệ.";
+"settings.font.failed.invalid_files.alert.message" = "iOS không thể đọc tệp này như một phông chữ. Tệp có thể bị hỏng hoặc không phải phông chữ. Hãy chọn tệp .ttf, .otf, .ttc hoặc .otc khác.";
 "settings.font.failed.multiple_families.alert.message" = "Các tệp này thuộc nhiều họ phông khác nhau. Hãy chọn cùng lúc các tệp thuộc một họ phông duy nhất.";
+"settings.font.failed.save.alert.message" = "Không thể lưu phông chữ. Hãy giải phóng dung lượng trên thiết bị này rồi thêm lại.";
 "settings.font.footer.family_style" = "Phông chữ riêng của bạn lấy từ Tệp: một tệp .ttf hoặc .otf, hoặc chọn cùng lúc tất cả các tệp của một họ phông để giữ nguyên nét đậm và nghiêng. ";
 "settings.font.footer.restart_note" = "Văn bản do Spotify tự vẽ có thể vẫn giữ phông riêng của nó. Thay đổi có hiệu lực sau khi bạn khởi động lại Spotify.";
 "settings.font.footer.single_style" = "Phông chữ riêng là tệp .ttf hoặc .otf từ Tệp. Tệp này chỉ có một kiểu nên chữ đậm sẽ hiển thị như thường. Hãy chọn cùng lúc mọi tệp của họ phông để giữ chữ đậm. ";
@@ -1953,6 +1963,7 @@
 "settings.liveactivity.shows.choice.queue" = "Hàng chờ";
 "settings.liveactivity.shows.title" = "Hiển thị";
 "settings.liveactivity.sleep.end_of_album" = "Spotify sẽ tạm dừng khi hết album hoặc danh sách phát này.";
+"settings.liveactivity.sleep.end_of_chapter" = "Spotify sẽ tạm dừng khi hết chương này.";
 "settings.liveactivity.sleep.end_of_track" = "Spotify sẽ tạm dừng khi hết bài hát này.";
 "settings.liveactivity.sleep.in_minutes" = "Spotify sẽ tạm dừng sau %ld phút.";
 "settings.liveactivity.sleep.off" = "Hẹn giờ tắt đang tắt.";

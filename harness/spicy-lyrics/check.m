@@ -324,6 +324,10 @@ int main(void) {
         sg_body = @{@"Body": @{@"error": @"origin_not_allowed"}};
         CHECK(!ask(@"0123456789abcdefghijkD") && sg_sent == 5);
         CHECK(!ask(@"0123456789abcdefghijkE") && sg_sent == 5 && sg_lost == 1);
+        SGSpicyLyricsForget(@"0123456789abcdefghijkB");
+        CHECK(ask(@"0123456789abcdefghijkA"));
+        SGSpicyLyricsForget(nil);
+        CHECK(!ask(@"0123456789abcdefghijkA"));
         checkCredentialGeneration();
         checkKeychainCache();
         puts("spicy lyrics: all checks passed");

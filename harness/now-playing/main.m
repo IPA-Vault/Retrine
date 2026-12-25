@@ -411,6 +411,13 @@ static void songBlockOccurrence(void) {
     NSString *a = @"spotify:track:A", *b = @"spotify:track:B";
     ModernPlayer *p = [ModernPlayer new];
     commands = [NSMutableArray new];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setObject:@{a: @[@1, @"bad"], b: @[@"Song", @"Artist"]} forKey:@"spotifyglass.blockedSongs"];
+    check(!SGSongBlocked(a) && SGSongBlocked(b), @"a malformed song credit does not invalidate the rest of the block list");
+    [defaults removeObjectForKey:@"spotifyglass.blockedSongs"];
+    [defaults setObject:@[@1, @{SGArtistURI: @"bad", SGArtistName: @2}, @{SGArtistURI: @"good"}] forKey:SGKeyArtistBlockList];
+    check(!SGArtistBlocked(@"bad") && SGArtistBlocked(@"good"), @"only readable artist records can block playback");
+    [defaults removeObjectForKey:SGKeyArtistBlockList];
     SGSetSongBlocked(b, nil, nil, YES);
     publishLive(p, occurrence(a, nil, nil));
     expectCommands(@[], @"allowed A");

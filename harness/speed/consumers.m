@@ -243,6 +243,7 @@ double SGPlayerSpeed(void) { return 1; }
 BOOL SGPlayerSpeedAllowed(void) { return sg_speedAllowed; }
 void SGPlayerInvalidateSource(void) {}
 NSNotificationName const SGLosslessSourceDidChange = @"lossless.source";
+NSNotificationName const SGWillRestartNotification = @"spotifyglass.willRestart";
 NSString *const SGSingChangedNotification = @"SGSingChangedNotification";
 BOOL SGLyricsPageVisible(void) { return NO; }
 void SGKaraokeSeek(NSInteger ms) {}

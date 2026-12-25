@@ -504,6 +504,9 @@ static void runChecks(SGRKaraokeView *karaoke, UIView *host) {
     expect(CGRectGetMinX(room) <= -30 && CGRectGetMinY(room) <= -30 && CGRectGetMaxY(room) >= lit.bounds.size.height + 30,
            [NSString stringWithFormat:@"sung through, the sweep's mask leaves the glow room past the word (%@)", NSStringFromCGRect(room)]);
     glow = lit.layer.shadowOpacity;
+    ((void (*)(id, SEL, double))objc_msgSend)(lineView, NSSelectorFromString(@"showTime:"), line.words.lastObject.end + 3000.0);
+    expect(!lit.hidden && !lit.layer.mask, @"the completed wave clears its last letter's mask when the glow ends");
+    ((void (*)(id, SEL, double))objc_msgSend)(lineView, NSSelectorFromString(@"showTime:"), line.words.lastObject.end + 100.0);
     [lineView setValue:@NO forKey:@"active"];
     expect(lit.layer.shadowOpacity == glow, @"the glow stays on as its line goes out, for the fade to carry it");
     __block BOOL glowChecked = NO;

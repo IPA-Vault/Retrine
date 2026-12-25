@@ -293,7 +293,7 @@ static void recordFailure(NSString *operation, NSError *error) {
     NSString *key = error ? [NSString stringWithFormat:@"%@:%ld", error.domain, (long)error.code] : operation;
     if (![sg_failures containsObject:key]) {
         [sg_failures addObject:key];
-        SGLog(@"music haptics: %@: %@", operation, error);
+        SGLog(@"music haptics: %@: %@", operation, SGErrorCode(error));
     }
 }
 

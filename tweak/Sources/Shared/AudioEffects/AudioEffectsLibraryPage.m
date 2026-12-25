@@ -13,6 +13,34 @@ static NSString *const kAutoEqURL = @"https://github.com/jaakkopasanen/AutoEq";
 // Main-thread requests, shared across page instances for the same library.
 static NSUInteger sg_libraryRequest[SGDSPFileLiveprog + 1];
 
+void SGDSPAfterImportDialog(UIViewController *page, UIViewController *dialog, dispatch_block_t deliver) {
+    __block BOOL finished = NO;
+    dispatch_block_t ready = ^{
+        UINavigationController *nav = page.navigationController;
+        if (finished || dialog.presentingViewController || dialog.viewIfLoaded.window || !page.viewIfLoaded.window ||
+            page.isBeingDismissed || page.isMovingFromParentViewController || page.presentedViewController ||
+            nav.isBeingDismissed || nav.presentedViewController || (nav && nav.topViewController != page)) return;
+        finished = YES;
+        deliver();
+    };
+    // The delegate can run before UIKit starts dismissal, during its transition, or after detachment.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (dialog.isBeingDismissed) {
+            if ([dialog.transitionCoordinator animateAlongsideTransition:nil completion:^(id context) {
+                dispatch_async(dispatch_get_main_queue(), ready);
+            }]) return;
+            // A non-coordinated dismissal can still own the presentation slot.
+            [NSTimer scheduledTimerWithTimeInterval:1.0 / UIScreen.mainScreen.maximumFramesPerSecond repeats:YES block:^(NSTimer *timer) {
+                if (!finished && dialog.isBeingDismissed && (dialog.presentingViewController || dialog.viewIfLoaded.window)) return;
+                [timer invalidate];
+                ready();
+            }];
+        } else if (dialog.presentingViewController && !dialog.presentedViewController) {
+            [dialog dismissViewControllerAnimated:YES completion:ready];
+        } else ready();
+    });
+}
+
 NSString *SGDSPChosenFile(SGDSPFileKind kind) {
     NSString *name = SGDSPString(SGDSPFileKey(kind));
     return name.length ? name : SGL(@"settings.audioeffects.library.none", @"None");
@@ -116,6 +144,8 @@ static UITableViewCell *actionCell(UITableView *table, NSString *title, NSString
 
 @implementation SGDSPFilesPage {
     SGDSPFileKind _kind;
+    __weak UIDocumentPickerViewController *_picker;
+    NSUInteger _pickerRequest;
     NSArray<NSString *> *_files;
     UIView *_footer;
 }
@@ -225,40 +255,48 @@ static UITableViewCell *actionCell(UITableView *table, NSString *title, NSString
 // .eel, .vdc and .irs are nobody's registered types, so the picker offers any file and the name is
 // checked after.
 - (void)pickFile {
-    ++sg_libraryRequest[_kind];
+    _pickerRequest = ++sg_libraryRequest[_kind];
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
+    _picker = picker;
     picker.delegate = self;
     SGPresentDark(picker);
     [self presentViewController:picker animated:YES completion:nil];
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)picker didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    if (picker != _picker || (picker && _pickerRequest != sg_libraryRequest[_kind])) return;
+    _picker = nil;
     NSURL *url = urls.firstObject;
     if (!url) return;
+    SGDSPFileKind kind = _kind;
+    NSUInteger request = ++sg_libraryRequest[kind];
+    NSString *selection = SGDSPString(SGDSPFileKey(kind));
+    BOOL (^current)(void) = ^BOOL {
+        return request == sg_libraryRequest[kind] && [selection isEqualToString:SGDSPString(SGDSPFileKey(kind))];
+    };
     if (![SGDSPFileExtensions(_kind) containsObject:url.pathExtension.lowercaseString]) {
-        SGPresentInformation(self, SGL(@"settings.audioeffects.library.invalidfile.title", @"Not a file this effect takes"), [NSString stringWithFormat:SGL(@"settings.audioeffects.library.invalidfile.message", @"Pick a %@ file."), extensionList(_kind)]);
+        SGDSPAfterImportDialog(self, picker, ^{
+            if (current()) SGPresentInformation(self, SGL(@"settings.audioeffects.library.invalidfile.title", @"Not a file this effect takes"), [NSString stringWithFormat:SGL(@"settings.audioeffects.library.invalidfile.message", @"Pick a %@ file."), extensionList(kind)]);
+        });
         return;
     }
     static dispatch_queue_t imports;
     static dispatch_once_t once;
     dispatch_once(&once, ^{ imports = dispatch_queue_create("spotifyglass.dsp.import", DISPATCH_QUEUE_SERIAL); });
-    SGDSPFileKind kind = _kind;
-    NSUInteger request = ++sg_libraryRequest[kind];
-    NSString *selection = SGDSPString(SGDSPFileKey(kind));
     dispatch_async(imports, ^{
         NSError *error = nil;
         NSString *name = SGDSPImportFile(kind, url, &error);
         NSArray<NSString *> *files = name ? SGDSPLibraryFiles(kind) : nil;
         dispatch_async(dispatch_get_main_queue(), ^{
-            BOOL current = request == sg_libraryRequest[kind]
-                && [selection isEqualToString:SGDSPString(SGDSPFileKey(kind))];
             if (!name) {
-                if (current) SGPresentInformation(self, SGL(@"settings.audioeffects.library.importerror.title", @"Could not import the file"), error.localizedDescription);
+                SGDSPAfterImportDialog(self, picker, ^{
+                    if (current()) SGPresentInformation(self, SGL(@"settings.audioeffects.library.importerror.title", @"Could not import the file"), error.localizedDescription);
+                });
                 return;
             }
             // A stale request may not choose a file, but replacing the current
             // file still invalidates the engine's loaded contents.
-            if (current || [name isEqualToString:SGDSPString(SGDSPFileKey(kind))])
+            if (current() || [name isEqualToString:SGDSPString(SGDSPFileKey(kind))])
                 SGDSPSetString(SGDSPFileKey(kind), name);
             self->_files = files;
             [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:1] withRowAnimation:UITableViewRowAnimationFade];

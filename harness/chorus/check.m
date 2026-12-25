@@ -16,6 +16,16 @@
 @implementation FakeState
 @end
 
+// This command-line Catalyst process has no UIApplication to deliver UIControl's target actions.
+@interface ChorusControl : SGRChorusButton
+@end
+@implementation ChorusControl
+- (void)sendAction:(SEL)action to:(id)target forEvent:(UIEvent *)event {
+    CHECK([target methodSignatureForSelector:action].numberOfArguments == 2);
+    ((void (*)(id, SEL))[target methodForSelector:action])(target, action);
+}
+@end
+
 static FakeState *state;
 static NSString *track;
 static NSArray<SGKaraokeLine *> *lines;
@@ -175,10 +185,13 @@ int main(void) {
         checkChips();
         checkLandscapeRTL();
 
-        SGRChorusButton *button = [SGRChorusButton new];
+        SGRChorusButton *button = [ChorusControl new];
         pending = YES;
         [button sendActionsForControlEvents:UIControlEventTouchUpInside];
-        [button accessibilityActivate];
+        CHECK([seeks isEqual:@[@50000]]);
+        pending = YES;
+        CHECK([button accessibilityActivate]);
+        CHECK(([seeks isEqual:@[@50000, @150000]]));
         SGRChorusJump();
         CHECK(([seeks isEqual:@[@50000, @150000]]) && !button.hidden);
         report(150200);

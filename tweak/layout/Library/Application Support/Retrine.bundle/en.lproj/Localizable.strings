@@ -148,6 +148,15 @@
 "clover.metal.uniform" = "Expected a constant uniform struct at fragment buffer(0).";
 "clover.metal.vertex" = "The vertex function must generate a triangle from vertex_id alone.";
 
+"clover.pack.damaged" = "The ZIP is damaged. Download it again.";
+"clover.pack.damaged_file" = "Damaged file in the ZIP.";
+"clover.pack.empty" = "The ZIP contains no shaders.";
+"clover.pack.enable" = "Enable Clover to use these shaders.";
+"clover.pack.failed" = "Not imported: %lu";
+"clover.pack.formats" = "A whole pack as a ZIP, or one shader";
+"clover.pack.full" = "Imported shader sources cannot exceed 64 MB in total. Remove some in Files.";
+"clover.pack.large" = "The unpacked shader pack exceeds 512 MB.";
+"clover.pack.success" = "Shader pack imported";
 "clover.performance.auto" = "Automatic";
 "clover.performance.balanced" = "Balanced";
 "clover.performance.device" = "On this device: %@";
@@ -169,7 +178,7 @@
 "clover.settings.hdr" = "HDR highlights";
 "clover.settings.hdr.subtitle" = "Make bright areas of live shaders shine more on supported displays";
 "clover.settings.import" = "Import shader from Files";
-"clover.settings.info" = "Import a WGSL draft ZIP, Workshop JSON package or Metal file from Files. Clover compiles shaders on your device. They can react to the music, playback position and cover colors. Lock Screen videos are prepared while Spotify is active.";
+"clover.settings.info" = "Import a shader pack or WGSL draft ZIP, Workshop JSON package or Metal file from Files. Clover compiles shaders on your device. They can react to the music, playback position and cover colors. Lock Screen videos are prepared while Spotify is active.";
 "clover.settings.issues" = "Issues: %lu";
 "clover.settings.lock" = "Lock Screen shader";
 "clover.settings.lock_note" = "Replaces Lock Screen artwork and lyrics until turned off";
@@ -1667,8 +1676,9 @@
 "settings.font.choice.custom" = "Your font";
 "settings.font.choice.default" = "Default";
 "settings.font.failed.alert.title" = "Font not imported";
-"settings.font.failed.invalid_files.alert.message" = "Choose valid .ttf, .otf, .ttc or .otc font files.";
+"settings.font.failed.invalid_files.alert.message" = "iOS cannot read this file as a font. It may be damaged, or not a font at all. Choose another .ttf, .otf, .ttc or .otc file.";
 "settings.font.failed.multiple_families.alert.message" = "These files are more than one family. Pick the files of one family together.";
+"settings.font.failed.save.alert.message" = "The font could not be saved. Free some space on this device and add it again.";
 "settings.font.footer.family_style" = "A font of your own comes from Files: a .ttf or .otf file, or all the files of one family picked together, so bold and italic stay. ";
 "settings.font.footer.restart_note" = "Text Spotify draws itself may keep its own font. Changes apply after you restart Spotify.";
 "settings.font.footer.single_style" = "A font of your own is a .ttf or .otf file from Files. This one has a single style, so bold text comes out regular. Pick all the files of a family together to keep bold. ";
@@ -2219,6 +2229,7 @@
 "settings.liveactivity.shows.choice.queue" = "Queue";
 "settings.liveactivity.shows.title" = "Shows";
 "settings.liveactivity.sleep.end_of_album" = "Spotify will pause at the end of this album or playlist.";
+"settings.liveactivity.sleep.end_of_chapter" = "Spotify will pause at the end of this chapter.";
 "settings.liveactivity.sleep.end_of_track" = "Spotify will pause at the end of this track.";
 "settings.liveactivity.sleep.in_minutes" = "Spotify will pause in %ld minutes.";
 "settings.liveactivity.sleep.off" = "The sleep timer is off.";

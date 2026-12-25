@@ -1298,7 +1298,7 @@ static BOOL askLrcLib(NSString *trackID, BOOL userInitiated, void (^done)(SGLyri
     cancelKeeperRequest(trackID);
     if (!sg_localContexts) sg_localContexts = [NSMutableDictionary dictionary];
     sg_localContexts[trackID] = context;
-    SGLog(@"karaoke: no source is on, asking LRCLIB for the local file \"%@\" by \"%@\"", query.title, query.artist);
+    SGLog(@"karaoke: no source is on, asking LRCLIB for the local file");
     lrclib.ask(query, ^(SGLyricsResult *lyrics) {
         if (sg_localContexts[trackID] == context) [sg_localContexts removeObjectForKey:trackID];
         if (context.cancelled) return;
@@ -2076,11 +2076,19 @@ static void startKeeper(void) {
     sg_looking = [NSMutableSet set];
     sg_ownSources = SGLyricsEnabled();
     __block NSArray *selection = SGLyricsSelection();
+    __block NSString *target = SGLyricsTranslationLanguage();
     [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil queue:nil
         usingBlock:^(NSNotification *note) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 NSArray *current = SGLyricsSelection();
-                if ([selection isEqual:current]) return;
+                NSString *language = SGLyricsTranslationLanguage();
+                BOOL changed = target != language && ![target isEqual:language];
+                if (changed) {
+                    target = language;
+                    SGSpicyLyricsForget(nil);
+                    SGLyricsForgetOffers(nil);
+                }
+                if ([selection isEqual:current] && (!changed || !sg_ownSources || SGLyricsRemotePathBlocked())) return;
                 selection = current;
                 SGLyricsSourcesChanged(current);
             });

@@ -25,7 +25,6 @@
 // sheet=flow|exhaust instead runs the page as the player's ⋯ opens it, as a sheet (sheet.m), and exits.
 // Without keep, the user's presets are cleared too.
 #import <UIKit/UIKit.h>
-#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 #import "Shared/AudioEffects/AudioEffects.h"
 #import "Shared/AudioEffects/AudioEffectsPage.h"
 #import "Shared/AudioEffects/AudioEffectsApply.h"
@@ -305,8 +304,7 @@ static void findViews(UIView *root, Class kind, NSMutableArray *found) {
         NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:value];
         [@"imported" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil];
         id<UIDocumentPickerDelegate> page = (id<UIDocumentPickerDelegate>)self.nav.topViewController;
-        UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeData] asCopy:YES];
-        [page documentPicker:picker didPickDocumentsAtURLs:@[[NSURL fileURLWithPath:path]]];
+        [page documentPicker:nil didPickDocumentsAtURLs:@[[NSURL fileURLWithPath:path]]];
     } else if ([verb isEqualToString:@"paste"]) {
         UIPasteboard.generalPasteboard.string = value;
         [table.delegate tableView:table didSelectRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:2]];

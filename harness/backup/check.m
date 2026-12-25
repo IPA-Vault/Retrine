@@ -3,6 +3,7 @@
 #import <Security/Security.h>
 #import <sys/stat.h>
 #import "../harness-fail.h"
+#import "Core/SGPrefs.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 
 // Simulator log enumeration can outlast an export's deadline even for a short launch.
@@ -25,6 +26,9 @@ static NSString *passwordCanary;
                                     predicate:(NSPredicate *)predicate error:(NSError **)error {
     NSMutableArray *entries = [NSMutableArray array];
     for (NSString *message in @[@"[spotifyglass]", @"[spotifyglass] settings opened",
+                                @"[spotifyglass] driver: listening", @"[spotifyglass] spotify%3Alocalfileimage%3Aprivate.jpg",
+                                @"[spotifyglass] navbar: open spotify:playlist:example?pt=TAB_QUERY_MARKER -> PlaylistHandler",
+                                @"[spotifyglass] navbar: cannot open spotify:playlist:example?pt=TAB_QUERY_MARKER, dispatcher missing",
                                 [@"[spotifyglass] screen dump 1/1\n" stringByAppendingString:passwordCanary]]) {
         BackupLogEntry *entry = [BackupLogEntry new];
         entry.composedMessage = message;
@@ -37,15 +41,24 @@ static NSString *passwordCanary;
 static NSString *exportDirectory;
 extern NSURL *layoutHome;
 static NSUInteger restartCount;
-static void recordRestart(void) { restartCount++; }
+static void recordRestart(void) {
+    SGRestartPrepareExit();
+    restartCount++;
+}
+static void recordRestartAfter(void (^last)(void)) {
+    recordRestart();
+    last();
+}
 #define NSTemporaryDirectory() exportDirectory
 #define SGRestartSpotify recordRestart
+#define SGRestartSpotifyAfter recordRestartAfter
 #define OSLogStore BackupLogStore
 #define SecItemCopyMatching(q, out) (exit(1), errSecInteractionNotAllowed)
 #import "App/About/Backup.m"
 #import "Shared/AudioEffects/AudioEffects.h"
 #undef OSLogStore
 #import "App/About/AboutSettings.m"
+#undef SGRestartSpotifyAfter
 #undef SGRestartSpotify
 #undef NSTemporaryDirectory
 #import "Redesigned/Navbar/Navbar.h"
@@ -124,7 +137,9 @@ static void checkDiagnostics(NSString *expected) {
         HARNESS_CHECK([text containsString:[section stringByAppendingString:@"\n== player layout, this launch\n#34 ns=0 playerLayout"]]);
         HARNESS_CHECK([text containsString:@"\n== player layout, latest churn\n#33 ns=0 playerLayout"]);
         HARNESS_CHECK([text containsString:
-            @"\n== log, this launch\n1970-01-01 00:00:00 +0000 settings opened\n\n== config Spotify's server last sent\n"]);
+            @"\n== log, this launch\n1970-01-01 00:00:00 +0000 settings opened\n1970-01-01 00:00:00 +0000 spotify:local:(file)"
+            @"\n1970-01-01 00:00:00 +0000 navbar: open (link) -> PlaylistHandler"
+            @"\n1970-01-01 00:00:00 +0000 navbar: cannot open (link), dispatcher missing\n\n== config Spotify's server last sent\n"]);
     }
 }
 
@@ -901,7 +916,12 @@ static void runChecks(UIWindowScene *scene) {
                                                    @"second": @{@"forgot": @{@"spotify:artist:b": @789}}}};
         [defaults setObject:djHistory forKey:SGKeyVitrineDJMemory];
         [defaults setBool:YES forKey:SGKeyVitrineDJ];
+        id save = [NSNotificationCenter.defaultCenter addObserverForName:SGWillRestartNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+            [defaults setObject:@{@"track":@"pending"} forKey:@"spotifyglass.lastTrack"];
+        }];
         resetAll();
+        [NSNotificationCenter.defaultCenter removeObserver:save];
+        HARNESS_CHECK(restartCount == 1 && ![defaults objectForKey:@"spotifyglass.lastTrack"]);
         HARNESS_CHECK([[defaults dictionaryForKey:SGKeyVitrineDJMemory] isEqual:djHistory] && ![defaults objectForKey:SGKeyVitrineDJ]);
         HARNESS_CHECK([defaults boolForKey:SGKeyStock] && [defaults boolForKey:SGKeyOnboardingSeen]);
         HARNESS_CHECK([[defaults stringForKey:SGKeyWhatsNewSeen] isEqual:@"1.0.0"]);
@@ -1018,10 +1038,13 @@ static void runChecks(UIWindowScene *scene) {
         BOOL importOK = [after isEqual:@{wg: local[wg], server: local[server], ordinary: @YES}];
         if (!exportOK || !importOK) HARNESS_FAIL(@"private settings: export %d, import %d", exportOK, importOK);
         NSString *base = @"spotifyglass.lyrics.openai.baseURL";
-        NSDictionary *historyDefaults = @{SGKeySearchRecents:@[], SGKeySeenNew:@{}};
+        NSDictionary *historyDefaults = @{SGKeySearchRecents:@[], SGKeySeenNew:@{}, @"spotifyglass.home.savedWithoutPreviews":@NO,
+                                          @"spotifyglass.redesign.player.menuRows.glyphs":@{}, @"spotifyglass.lyricsProviders":@[],
+                                          @"spotifyglass.lyrics.trackOffsets":@{}, @"spotifyglass.untypedList":@[]};
         [NSUserDefaults.standardUserDefaults registerDefaults:historyDefaults];
         [store registerDefaults:historyDefaults];
         NSDictionary *install = @{base:@"https://local.example", @"spotifyglass.font.files":@[@"old.ttf"],
+                                  @"spotifyglass.home.savedWithoutPreviews":@YES, @"spotifyglass.redesign.player.menuRows.glyphs":@{},
                                   SGKeySponsorBlockDrafts:@{@"episode":@[]}, SGKeySponsorBlockUserIDServer:@"https://local.example:443",
                                   SGKeyLyricsRouteOffsets:@{@"local-output":@50}, SGKeySpeedPitchBaseline:@{@"speed":@1.25},
                                   @"spotifyglass.font.files.revision":@"installed",
@@ -1045,6 +1068,10 @@ static void runChecks(UIWindowScene *scene) {
         BOOL safe = [[store persistentDomainForName:suite] isEqual:expected] && !exportSettings(install).count;
         [store removePersistentDomainForName:suite];
         HARNESS_CHECK(safe);
+        importSettings(@{@"spotifyglass.lyricsProviders":@[@[]], @"spotifyglass.lyrics.trackOffsets":@{@"song":@{}},
+                         @"spotifyglass.untypedList":@[@"unknown"], @"spotifyglass.navbar.layout":@[@{@"id":@"home", @"customTitle":@[]}],
+                         @"spotifyglass.home.savedWithoutPreviews":@NO}, store, @{});
+        HARNESS_CHECK(![store persistentDomainForName:suite].count);
         importSettings(@{@"spotifyglass.registered":@2, @"spotifyglass.flag.bad":@YES,
                          @"spotifyglass.artistBlock.list":@[@{@"name":@"Artist",@"uri":@"spotify:artist:test"}],
                          @"spotifyglass.blockedSongs":@{@"spotify:track:0123456789012345678901":@[@"Song", @"Artist"]},

@@ -22,6 +22,7 @@ void SGLyricsStoreSave(NSString *track, NSArray<SGKaraokeLine *> *lines, NSStrin
 void SGLyricsStoreLoad(NSString *track, void (^done)(NSArray<SGKaraokeLine *> *lines, NSString *credit, SGLyricsResult *metadata));
 void SGLyricsStoreDelete(NSString *track);
 void SGLyricsStoreSaveMiss(NSString *track, NSArray *selection, NSArray *askedAs, BOOL instrumental);
+void SGLyricsStoreDropMiss(NSString *track);
 void SGLyricsStorePickMissed(NSString *track, NSString *key);
 void SGLyricsStoreDropPick(NSString *track);
 void SGLyricsStoreSize(void (^done)(unsigned long long bytes));

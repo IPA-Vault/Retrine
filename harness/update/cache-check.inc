@@ -62,5 +62,11 @@ static void checkCache(BOOL legacy) {
     checkPage(@[equal, old], @"This build, 1.0.0-beta.35, is GitHub's newest release; it came out on 18 September 2026. What went into it is below.", @[@"Build fix"]);
     checkPage(@[entry(@"1.0.0-beta.36", @"album: new fix (#450)"), equal, old],
               @"1.0.0-beta.36 came out on 18 September 2026, and this build is 1.0.0-beta.35. Everything in between is below.", @[@"New fix"]);
-    puts("PASS cached page and one build-change request");
+    [store setDouble:NSDate.distantFuture.timeIntervalSince1970 forKey:@"spotifyglass.update.checked"];
+    HARNESS_CHECK(SGCheckForUpdate(NO));
+    deadline = [NSDate dateWithTimeIntervalSinceNow:60];
+    while (landed == 1 && deadline.timeIntervalSinceNow > 0)
+        [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:deadline];
+    HARNESS_CHECK(landed == 2 && [SGUpdateStatus() isEqualToString:@"up to date"]);
+    puts("PASS cached page and one build-change request; clock rollback refreshes the cache");
 }

@@ -351,7 +351,7 @@ static NSDictionary<NSString *, NSDictionary *> *storefrontSongs;
 static NSDictionary<NSString *, NSArray *> *storefrontSearches;
 static NSDictionary<NSString *, NSNumber *> *storefrontStatuses;
 static NSMutableArray<NSString *> *catalogRequests;
-static BOOL failMaster;
+static BOOL failMaster, htmlMaster;
 static NSArray *coverResults;
 static NSDictionary<NSString *, NSArray *> *searchResultsByTerm;
 static NSMutableArray *coverSearches;
@@ -548,6 +548,7 @@ static void waitFor(BOOL (^ready)(void)) {
         } else if ([url.path hasSuffix:@"master.m3u8"]) {
             masterHits++;
             if (failMaster) statusCode = 500;
+            else if (htmlMaster) data = [@"<html>Unavailable</html>" dataUsingEncoding:NSUTF8StringEncoding];
             else data = [@"#EXTM3U\n#EXT-X-STREAM-INF:RESOLUTION=720x960\nmedia.m3u8" dataUsingEncoding:NSUTF8StringEncoding];
         } else if ([url.path hasSuffix:@"media.m3u8"]) {
             mediaHits++;
@@ -1776,6 +1777,10 @@ static void checkReliability(void) {
     CHECK(!playerCover(@"Artist", @"Master Fail", @"Track", masterFailURI, track));
     CHECK(!pageCover(@"Artist", @"Master Fail", masterFailURI, &outcome) && outcome == SGMotionIdentifierUnavailable);
     failMaster = NO;
+    htmlMaster = YES;
+    CHECK(!pageCover(@"Artist", @"Master Fail", masterFailURI, &outcome) && outcome == SGMotionIdentifierUnavailable);
+    htmlMaster = NO;
+    CHECK([playerCover(@"Artist", @"Master Fail", @"Track", masterFailURI, track).path isEqual:@"/broken/clip.mp4"]);
 
     // 4. Still edition with albumYear == nil -> NO unrestricted title fallback, NO title-wide @NO persisted.
     clearCatalog();

@@ -92,7 +92,7 @@ static void fetchText(NSURL *url, void (^done)(NSString *text, NSString *error))
         NSInteger status = [response isKindOfClass:NSHTTPURLResponse.class] ? ((NSHTTPURLResponse *)response).statusCode : 0;
         NSString *text = status == 200 && data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
         NSString *why = text ? nil : error ? error.localizedDescription : [NSString stringWithFormat:SGL(@"settings.audioeffects.autoeq.error.github_status", @"GitHub answered %ld"), (long)status];
-        if (why) SGLog(@"autoeq: %@ failed (%@)", url.path, why);
+        if (why) SGLog(@"autoeq: %@ failed (HTTP %ld, %@)", [url.pathExtension isEqualToString:@"md"] ? @"list" : @"correction", (long)status, SGErrorCode(error));
         done(text, why);
     }] resume];
 }
@@ -134,7 +134,27 @@ static NSUInteger sg_pickGeneration, sg_pickRevision;
 
 static NSDictionary<NSString *, NSDictionary *> *outputs(void) {
     id value = [NSUserDefaults.standardUserDefaults objectForKey:SGKeyDSPOutputs];
-    return [value isKindOfClass:NSDictionary.class] ? value : @{};
+    if (![value isKindOfClass:NSDictionary.class]) return @{};
+    NSMutableDictionary *valid;
+    for (NSString *uid in value) {
+        NSDictionary *entry = value[uid];
+        if (![entry isKindOfClass:NSDictionary.class]) {
+            if (!valid) valid = [value mutableCopy];
+            [valid removeObjectForKey:uid];
+            continue;
+        }
+        NSMutableDictionary *filtered;
+        for (NSString *field in @[@"name", @"path", @"nodes"]) {
+            if (!entry[field] || [entry[field] isKindOfClass:NSString.class]) continue;
+            if (!filtered) filtered = [entry mutableCopy];
+            [filtered removeObjectForKey:field];
+        }
+        if (filtered) {
+            if (!valid) valid = [value mutableCopy];
+            valid[uid] = filtered;
+        }
+    }
+    return valid ?: value;
 }
 
 static void setOutput(NSString *uid, NSDictionary *entry) {
@@ -185,7 +205,11 @@ static void keepOwn(NSDictionary *curve) {
 
 static NSDictionary *keptOwn(void) {
     NSMutableDictionary *saved = [[NSUserDefaults.standardUserDefaults dictionaryForKey:SGKeyDSPOutputOwn] mutableCopy];
-    if (!saved || ![graphicEq() isEqual:saved[@"left"]]) return nil;
+    NSDictionary *left = saved[@"left"];
+    if (![left isKindOfClass:NSDictionary.class] || ![saved[@"nodes"] isKindOfClass:NSString.class] ||
+        ![saved[@"headphone"] isKindOfClass:NSString.class] || ![saved[@"on"] isKindOfClass:NSNumber.class] ||
+        ![SGDSPString(SGKeyDSPGraphicEqNodes) isEqual:left[@"nodes"]] ||
+        ![SGDSPString(SGKeyDSPGraphicEqHeadphone) isEqual:left[@"headphone"]]) return nil;
     [saved removeObjectForKey:@"left"];
     return saved;
 }
@@ -236,7 +260,7 @@ BOOL SGAutoEqApplyText(NSString *path, NSString *text) {
 void SGAutoEqTakeOff(void) {
     ++sg_pickGeneration;
     NSDictionary *own = keptOwn();
-    if (own && SGAutoEqCorrectionInUse()) setGraphicEq(own);
+    if (own && SGDSPString(SGKeyDSPGraphicEqHeadphone).length) setGraphicEq(own);
     BOOL keepPlain = SGAutoEqOutputRemembered(sg_outputUID) && [own[@"headphone"] length];
     takeOff();
     keepOwn(keepPlain ? own : nil);
@@ -353,16 +377,20 @@ static void arriveAtOutput(BOOL launch) {
         // the baseline with its digest, which they will differ from when this output is left.
         if (launch && [saved[@"output"] isEqual:uid] && ![saved[@"pending"] boolValue]
             && (saved[@"preset"] ? SGAutoEqSamePreset(saved[@"preset"], preset) : [preset isKindOfClass:NSString.class])) {
-            SGLog(@"autoeq: %@ is where the last launch ended, its preset %@ stays as it is", sg_outputName, entry[@"preset"]);
+            SGLog(@"autoeq: same output at launch, preset stays as it is");
             changed();
             return;
         }
         applyPreset(preset, entry, saved);
-        SGLog(@"autoeq: %@ connected, its preset %@ applied", sg_outputName, entry[@"preset"]);
+        SGLog(@"autoeq: remembered output connected, preset applied");
         changed();
         return;
     }
     if (saved) leavePreset(saved);
+    else if (launch && [followed() isEqual:uid] && rememberedCorrection(entry)) {
+        changed();
+        return;
+    }
     if (rememberedCorrection(entry)) {
         NSDictionary *own = ownCurve(YES);
         NSString *path = entry[@"path"];
@@ -371,7 +399,7 @@ static void arriveAtOutput(BOOL launch) {
         SGDSPSetSwitch(SGKeyDSPGraphicEq, YES);
         keepOwn(own);
         setFollowed(uid);
-        SGLog(@"autoeq: %@ connected, its correction %@ on%@", sg_outputName, SGAutoEqNameOf(path), SGDSPSwitch(SGKeyDSP) ? @"" : @" (Audio effects are off)");
+        SGLog(@"autoeq: remembered output connected, correction on%@", SGDSPSwitch(SGKeyDSP) ? @"" : @" (Audio effects are off)");
     } else if (followed().length) {
         // The correction came on for another output; this one has none.
         NSDictionary *own = keptOwn();
@@ -400,9 +428,9 @@ void SGAutoEqOutputChanged(NSString *uid, NSString *name) {
 void SGAutoEqDetachUserPreset(NSString *name) {
     NSMutableDictionary<NSString *, NSDictionary *> *all = [outputs() mutableCopy];
     BOOL playing = NO, any = NO;
-    for (NSString *uid in outputs()) {
-        if (![outputs()[uid][@"preset"] isEqual:name]) continue;
-        NSMutableDictionary *entry = [outputs()[uid] mutableCopy];
+    for (NSString *uid in all.allKeys) {
+        if (![all[uid][@"preset"] isEqual:name]) continue;
+        NSMutableDictionary *entry = [all[uid] mutableCopy];
         [entry removeObjectForKey:@"preset"];
         all[uid] = entry;
         any = YES;
@@ -466,7 +494,6 @@ void SGAutoEqForgetOutput(NSString *uid) {
 NSArray<NSDictionary<NSString *, id> *> *SGAutoEqRememberedOutputs(void) {
     NSMutableArray *list = [NSMutableArray array];
     [outputs() enumerateKeysAndObjectsUsingBlock:^(NSString *uid, NSDictionary *entry, BOOL *stop) {
-        if (![entry isKindOfClass:NSDictionary.class]) return;
         NSMutableDictionary *item = [@{@"uid": uid, @"name": entry[@"name"] ?: uid, @"path": entry[@"path"] ?: @""} mutableCopy];
         item[@"preset"] = resolvedPreset(entry[@"preset"]);
         [list addObject:item];

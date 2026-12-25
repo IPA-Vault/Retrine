@@ -266,6 +266,7 @@
 "settings.karaoke.note.stopped_for_good" = "이 iPhone에서 노래방 기능이 %d번 연속으로 따라가지 못해 중단되었으며, 이후 노래는 원곡 그대로 재생됩니다. 다시 시도하려면 노래방 기능을 껐다가 켜거나 다른 '실행 장치'를 선택하세요.";
 "settings.karaoke.note.stopped_memory" = "메모리를 확보하기 위해 노래방 기능이 중단되어 노래가 원곡 그대로 재생됩니다. 여유가 있으면 다음 노래에서 음성 모델을 다시 불러오며, 노래방 기능을 껐다가 켜도 됩니다.";
 "settings.liveactivity.sleep.end_of_album" = "이 앨범 또는 플레이리스트가 끝나면 Spotify가 일시 정지됩니다.";
+"settings.liveactivity.sleep.end_of_chapter" = "이 챕터가 끝나면 Spotify가 일시 정지됩니다.";
 "settings.liveactivity.sleep.end_of_track" = "이 트랙이 끝나면 Spotify가 일시 정지됩니다.";
 "settings.liveactivity.sleep.in_minutes" = "%ld분 후 Spotify가 일시 정지됩니다.";
 "settings.liveactivity.sleep.off" = "수면 타이머가 꺼져 있습니다.";
@@ -371,6 +372,15 @@
 "clover.metal.uniform" = "프래그먼트 buffer(0)에 상수 uniform 구조체가 필요합니다.";
 "clover.metal.vertex" = "버텍스 함수는 vertex_id만으로 삼각형을 생성해야 합니다.";
 
+"clover.pack.damaged" = "ZIP 파일이 손상되었습니다. 다시 다운로드하세요.";
+"clover.pack.damaged_file" = "ZIP 안에 손상된 파일이 있습니다.";
+"clover.pack.empty" = "ZIP에 셰이더가 없습니다.";
+"clover.pack.enable" = "이 셰이더를 사용하려면 Clover를 켜세요.";
+"clover.pack.failed" = "가져오지 못함: %lu";
+"clover.pack.formats" = "ZIP 형식의 전체 팩 또는 셰이더 1개";
+"clover.pack.full" = "가져온 셰이더 소스는 총 64 MB를 넘을 수 없습니다. 파일 앱에서 일부를 삭제하세요.";
+"clover.pack.large" = "압축을 푼 셰이더 팩이 512 MB를 초과합니다.";
+"clover.pack.success" = "셰이더 팩을 가져왔습니다";
 "clover.settings.adjust" = "선택한 셰이더 조절";
 "clover.settings.card" = "동기화된 잠금 화면 카드";
 "clover.card.interlude" = "간주";
@@ -397,7 +407,7 @@
 "clover.settings.formats" = "WGSL 드래프트 ZIP, Workshop JSON 또는 Metal 소스";
 "clover.settings.github" = "GitHub";
 "clover.settings.import" = "파일에서 셰이더 가져오기";
-"clover.settings.info" = "파일 앱에서 WGSL 드래프트 ZIP, Workshop JSON 패키지 또는 Metal 파일을 가져옵니다. Clover는 기기에서 셰이더를 직접 컴파일합니다. 셰이더는 음악, 재생 위치, 커버 색상에 반응할 수 있습니다. 잠금 화면 동영상은 Spotify가 활성화되어 있는 동안 준비됩니다.";
+"clover.settings.info" = "파일 앱에서 셰이더 팩이나 WGSL 드래프트 ZIP, Workshop JSON 패키지 또는 Metal 파일을 가져옵니다. Clover는 기기에서 셰이더를 직접 컴파일합니다. 셰이더는 음악, 재생 위치, 커버 색상에 반응할 수 있습니다. 잠금 화면 동영상은 Spotify가 활성화되어 있는 동안 준비됩니다.";
 "clover.settings.issues" = "문제: %lu개";
 "clover.settings.lock" = "잠금 화면 셰이더";
 "clover.settings.lock_note" = "끄기 전까지 잠금 화면 아트워크와 가사를 대체합니다";
@@ -1331,8 +1341,9 @@
 "settings.font.choice.custom" = "내 서체";
 "settings.font.choice.default" = "기본값";
 "settings.font.failed.alert.title" = "서체를 가져오지 못함";
-"settings.font.failed.invalid_files.alert.message" = "올바른 .ttf, .otf, .ttc 또는 .otc 서체 파일을 선택하세요.";
+"settings.font.failed.invalid_files.alert.message" = "iOS에서 이 파일을 서체로 읽을 수 없습니다. 손상되었거나 서체 파일이 아닐 수 있습니다. 다른 .ttf, .otf, .ttc 또는 .otc 파일을 선택하세요.";
 "settings.font.failed.multiple_families.alert.message" = "이 파일들은 둘 이상의 서체 패밀리에 속합니다. 하나의 패밀리에 속한 파일들을 함께 선택하세요.";
+"settings.font.failed.save.alert.message" = "서체를 저장할 수 없습니다. 이 기기의 저장 공간을 확보한 뒤 다시 추가하세요.";
 "settings.font.footer.family_style" = "내 서체는 파일 앱에서 가져옵니다. .ttf 또는 .otf 파일이거나, 볼드와 이탤릭을 유지하도록 하나의 서체 패밀리에 속한 모든 파일을 함께 선택한 항목입니다. ";
 "settings.font.footer.restart_note" = "Spotify가 직접 그리는 텍스트는 자체 서체를 유지할 수 있습니다. 변경 사항은 Spotify를 다시 시작한 후에 적용됩니다.";
 "settings.font.footer.single_style" = "내 서체는 파일 앱의 .ttf 또는 .otf 파일입니다. 이 서체는 단일 스타일이므로 볼드 텍스트가 레귤러로 표시됩니다. 볼드를 유지하려면 서체 패밀리의 모든 파일을 함께 선택하세요. ";

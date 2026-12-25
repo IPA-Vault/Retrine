@@ -352,6 +352,7 @@ static UIButtonConfiguration *chipConfiguration(NSString *title, NSString *symbo
 }
 
 - (void)adjustTapped {
+    if (self.presentedViewController) return;
     presentStyleSheet(self);
 }
 

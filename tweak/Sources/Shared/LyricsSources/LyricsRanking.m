@@ -97,6 +97,7 @@ BOOL SGLyricsOutrankedLineSource(SGLyricsWalk *walk, SGLyricsProvider *provider)
 // requirement: a word-only answer can still need a timed page from a later provider.
 static BOOL failureMatters(SGLyricsWalk *walk, NSString *key) {
     if (walk.pickedAnswered || walk.pinnedAnswered) return NO;
+    if ([key isEqual:SGSpicyLyricsKey] && SGSpicyLyricsRefused()) return YES;
     if (![key isEqual:walk.picked] && [walk.query.unavailable containsObject:key]) return NO;
     SGLyricsResult *answer = walk.merged;
     if (answer.doubtful) return YES;

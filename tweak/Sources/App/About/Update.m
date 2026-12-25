@@ -319,7 +319,8 @@ BOOL SGCheckForUpdate(BOOL force) {
     NSTimeInterval last = [store doubleForKey:kChecked];
     if (sg_running) return YES;
     if (!SGUpdateURL) return NO;
-    if (!force && last > 0 && NSDate.date.timeIntervalSince1970 - last < kInterval &&
+    NSTimeInterval since = NSDate.date.timeIntervalSince1970 - last;
+    if (!force && last > 0 && since >= 0 && since < kInterval &&
         [[store stringForKey:kCheckedBuild] isEqualToString:@(SG_VERSION)]) return NO;
 
     // Consume the build-change bypass even if this request fails. kChecked still dates the last success.
@@ -334,7 +335,7 @@ BOOL SGCheckForUpdate(BOOL force) {
                 // carrier NAT can be told to wait, and that is worth reading apart from a dead network.
                 sg_failure = status == 403 || status == 429 ? SGL(@"settings.mod.update.status.rate_limited", @"asked too often") : SGL(@"settings.mod.update.status.failed", @"check failed");
                 SGLog(@"update check failed: HTTP %ld, %@", (long)status,
-                      error.localizedDescription ?: @"no release in the reply");
+                      SGErrorCode(error) ?: @"no release in the reply");
             } else {
                 [store setObject:releases forKey:kReleases];
                 [store setDouble:NSDate.date.timeIntervalSince1970 forKey:kChecked];

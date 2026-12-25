@@ -10,6 +10,7 @@ BOOL CoverFixtureHomeEnabled;
 static BOOL appleEnabled;
 static NSString *requested;
 static dispatch_block_t pendingSmall;
+static BOOL unavailable;
 static void deliverSmall(void) {
     __attribute__((objc_precise_lifetime)) dispatch_block_t delivery = pendingSmall;
     HARNESS_CHECK(delivery);
@@ -28,7 +29,7 @@ SGMotionTicket *SGMotionSmallCover(NSString *artist, NSString *album, void (^don
     SGMotionTicket *ticket = [SGMotionTicket new];
     requested = album;
     pendingSmall = ^{
-        if (!ticket.cancelled) done(clip(), YES);
+        if (!ticket.cancelled) done(unavailable ? nil : clip(), !unavailable);
     };
     return ticket;
 }
@@ -97,6 +98,20 @@ static void checkMovingCovers(void) {
     HARNESS_CHECK(!SGRMovingCover.playing);
     CoverFixtureWifi(NO);
     HARNESS_AWAIT(!video(small));
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];
+    list.contentOffset = CGPointZero;
+    CoverFixtureWifi(YES);
+    HARNESS_AWAIT([requested isEqual:@"Large"]);
+    unavailable = YES;
+    deliverSmall();
+    HARNESS_AWAIT([requested isEqual:@"Small"]);
+    deliverSmall();
+    unavailable = NO;
+    HARNESS_CHECK(!requested);
+    list.contentOffset = CGPointMake(0, 1);
+    HARNESS_AWAIT([requested isEqual:@"Large"]);
+    CoverFixtureWifi(NO);
+    deliverSmall();
     [page willMoveToParentViewController:nil];
     [page.view removeFromSuperview];
     [page removeFromParentViewController];

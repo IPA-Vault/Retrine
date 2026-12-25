@@ -9,6 +9,8 @@
 #import "Home.h"
 #import "../album/motion-player-double.h"
 
+UIView *SGBarTab(NSString *ident) { return nil; }
+
 // The hooks install: this is the redesign.
 BOOL SGRedesignedUI(void) { return YES; }
 BOOL SGRSidewaysWidth(CGFloat width) { return NO; }

@@ -43,11 +43,16 @@ NSArray<NSString *> *SGAppFontFamilies(void);   // More fonts: the families this
 NSArray *SGFontSelectionSnapshot(void);
 void SGFontWillChange(void);
 BOOL SGFontSelectionUnchanged(NSArray *snapshot);
-// Registers the imported files with Core Text for this process and answers the family name, or nil when no
-// file is left or Core Text will not take them, and publishes it for SGRegisteredCustomFont. It waits for Core
+// Loads imported faces, leaving Spotify's own names free, and publishes the family for SGRegisteredCustomFont. It waits for Core
 // Text, so it is for the main thread's launch path (Fonts.x) and an import's own commit; anything that is
 // drawn while the person waits uses SGRegisterCustomFontAsync.
 NSString *SGRegisterCustomFont(void);
+NSArray<UIFontDescriptor *> *SGCustomFontFaces(void);
+
+static inline BOOL SGSpotifyFontName(NSString *name) {
+    NSString *joined = [name stringByReplacingOccurrencesOfString:@" " withString:@""];
+    return [joined hasPrefix:@"CircularSp"] || [joined hasPrefix:@"SpotifyMix"];
+}
 // What SGRegisterCustomFont answered, or SGRegisterCustomFontAsync once it has landed, for the family now
 // imported; nil until then and when the import is gone. Main thread. Reads no file and registers nothing.
 NSString *SGRegisteredCustomFont(void);

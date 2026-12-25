@@ -307,6 +307,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _scrubber.seeked = ^(double seconds) { SGKaraokeSeek(lround(seconds * 1000)); };
     [_controls addSubview:_scrubber];
     _chorus = [SGRChorusButton new];
+    [_chorus addTarget:_scrubber action:@selector(forgetSeek) forControlEvents:UIControlEventTouchUpInside];
     [_controls addSubview:_chorus];
     if (SGRPlayerLyricLineOn()) {
         _line = [SGRProgressLyricLine new];
@@ -1245,7 +1246,7 @@ static void requestOrientations(UIWindowScene *scene, UIInterfaceOrientationMask
     __weak UIWindow *window = sg_window;
     UIWindowSceneGeometryPreferencesIOS *preferences = [[UIWindowSceneGeometryPreferencesIOS alloc] initWithInterfaceOrientations:mask];
     [scene requestGeometryUpdateWithPreferences:preferences errorHandler:^(NSError *error) {
-        SGLog(@"redesign player: the scene did not turn: %@", error.localizedDescription);
+        SGLog(@"redesign player: the scene did not turn: %@", SGErrorCode(error));
         if (mask != UIInterfaceOrientationMaskLandscape) return;
         dispatch_async(dispatch_get_main_queue(), ^{
             UIWindow *requested = window;
@@ -1253,7 +1254,10 @@ static void requestOrientations(UIWindowScene *scene, UIInterfaceOrientationMask
             if (UIInterfaceOrientationIsLandscape(scene.interfaceOrientation) &&
                 [(SGRLandscapeLyricsController *)requested.rootViewController hasLandscapeLayout])
                 reveal(requested);
-            else SGRPlayerShowLandscape(NO);
+            else {
+                sg_shut = YES;
+                SGRPlayerShowLandscape(NO);
+            }
         });
     }];
 }

@@ -113,6 +113,8 @@ static void checkSavedResponses(void) {
     CHECK([community(song, @"fr", NO) isEqual:@{}] && !community(song, @"es", NO));
     SGLyricsStoreSaveMiss(song, selection, names, YES);
     CHECK(storedMetadata(song).instrumental);
+    SGLyricsStoreDropMiss(song);
+    CHECK(!storedMetadata(song) && [community(song, @"fr", NO) isEqual:@{}]);
     SGLyricsStoreDelete(song);
     CHECK(!storedMetadata(song) && !community(song, @"fr", NO));
     for (NSString *choice in @[@"", @"lrclib"]) {

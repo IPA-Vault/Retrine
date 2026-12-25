@@ -21,6 +21,7 @@ xcrun clang -target "$(uname -m)-apple-ios26.0-macabi" -isysroot "$SDK" \
     -framework Metal -framework CoreGraphics -framework CoreText -framework ImageIO -framework Accelerate \
     "$HERE/store.m" "$ART/SGMotionStore.m" "$ART/SGMotionTicket.m" "$SRC/Core/SGFileHash.m" \
     "$PORT/SGShaderPortSettings.m" "$PORT/SGPortInput.m" "$SRC/Redesigned/ShaderPort/SGRShaderElements.m" \
+    "$PORT/Pack.m" "$PORT/Zip.m" -lz \
     "$SRC/Settings/SGSettingsIndex.m" "$SRC/Settings/SGSettingsSearch.m" \
     "$SRC/Settings/SGModPage.m" "$SRC/Settings/SGPictureCell.m" "$SRC/Settings/SGPage.m" "$SRC/Settings/SGRestartBar.m" "$SRC/Settings/SGPageStyle.m" "$SRC/Settings/SGGlowSwitch.m" \
     "$SRC/Core/SGPrefs.m" "$SRC/Core/SGFlagForce.m" "$SRC/Core/SGUIMode.m" "$SRC/Core/SGViewTree.m" \
@@ -29,6 +30,7 @@ xcrun clang -target "$(uname -m)-apple-ios26.0-macabi" -isysroot "$SDK" \
     -o "$OUT/clover-store"
 home="$(mktemp -d)"
 trap 'rm -rf "$home"' EXIT
+python3 "$HERE/packs.py" "$home" "$HERE/../../tweak/CloverShaders/Fonts/space-mono/SpaceMono-Regular.ttf"
 TMPDIR="$home" CFFIXED_USER_HOME="$home" __CFPREFERENCES_AVOID_DAEMON=1 \
     "$OUT/clover-store" "$home" "$HERE/fixtures/lyrics/workshop.json" "$HERE/../../tweak/CloverShaders"
 OUT="$OUT/lock" sh "$HERE/../now-playing/build.sh" --clover

@@ -229,6 +229,24 @@ static BOOL emptyResponse(void) {
     return YES;
 }
 
+static BOOL changeServer(void) {
+    SBProbe *p = probe(200);
+    p.deferReply = YES;
+    [p at:10];
+    SGSponsorBlockReply old = p.pendingReply;
+    [p.session serverChanged];
+    [p at:10];
+    CHECK(p.requests.count == 2, "same episode refetched on new server while old request pending");
+    old(SGSponsorBlockParse(fixture, 200, kEpisode, nil, NO));
+    CHECK(!p.seeks.count && !p.session.visibleSegments.count, "old server cannot publish or skip");
+    p.pendingReply(SGSponsorBlockParse(fixture, 200, kEpisode, nil, NO));
+    CHECK([p.seeks isEqual:@[@20.05]], "new server supplies the skip");
+    [p.session serverChanged];
+    [p at:10];
+    CHECK(!p.session.visibleSegments.count && p.requests.count == 3, "changing server discards cached ranges");
+    return YES;
+}
+
 static BOOL staleReplyAndUndo(void) {
     SBProbe *p = probe(200);
     p.deferReply = YES;
@@ -746,7 +764,7 @@ int main(int argc, const char *argv[]) {
         NSArray *keys = @[SGKeySponsorBlockUserIDServer, SGKeySponsorBlockDrafts];
         for (NSString *key in keys) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
         BOOL (*tests[])(void) = {contributions, parsing, categories, segmentStart, undoOnce, staleReports, offAndMusic,
-                                failure, emptyResponse, staleReplyAndUndo, safetyBoundaries, requestPrivacy,
+                                failure, emptyResponse, changeServer, staleReplyAndUndo, safetyBoundaries, requestPrivacy,
                                 overlappingStaleReport, pendingSkipTarget, mergedChain, adjacentChain,
                                 mergedUndo, laterSegmentAfterUndo, customServer, migration, behaviorsAndMarkers,
                                 manualAndOwnSeeks, rewindAfterPause, resetStats, sparsePlayback, pauseCancelsWake, delayedLanding,

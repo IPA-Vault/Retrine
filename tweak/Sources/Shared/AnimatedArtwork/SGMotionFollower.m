@@ -189,6 +189,7 @@ static BOOL loadAheadStored(void) {
         if (follower->_fetchedAhead) follower->_fetchedAhead(uri, file);
         SGLog(@"motion: the next track's clip fetched ahead: %@", file ? source : @"none");
     });
+    _aheadTicket.ahead = YES;
 }
 
 - (void)suspend {

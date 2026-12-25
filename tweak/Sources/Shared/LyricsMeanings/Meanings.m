@@ -77,7 +77,7 @@ static void getJSON(NSString *base, NSDictionary<NSString *, NSString *> *query,
         id root = !error && status < 400 && data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         id response = [root isKindOfClass:NSDictionary.class] ? root[@"response"] : nil;
         if (![response isKindOfClass:NSDictionary.class]) {
-            SGLog(@"meanings: %@ answered %ld, error %@", url.path, (long)status, error);
+            SGLog(@"meanings: %@ answered %ld, error %@", url.path, (long)status, SGErrorCode(error));
             response = nil;
         }
         dispatch_async(dispatch_get_main_queue(), ^{ done(response); });
@@ -175,13 +175,13 @@ static void meaningsOf(NSString *trackID, void (^done)(NSArray<SGLyricsMeaning *
     getJSON(SGGeniusSearchURL, SGGeniusSearchQuery(title, artist), ^(NSDictionary *response) {
         NSNumber *song = SGGeniusSongIn(response, title, artist);
         if (!song) {
-            SGLog(@"meanings: no Genius song for %@ by %@", title, artist);
+            SGLog(@"meanings: no Genius song for %@ by %@", SGLogName(trackID, title), SGLogName(trackID, artist));
             answer(key, @[], response != nil);   // a failed search is asked again next time
             return;
         }
         NSMutableArray<SGLyricsMeaning *> *meanings = [NSMutableArray array];
         fetchReferents(song, 1, meanings, ^(BOOL complete) {
-            SGLog(@"meanings: Genius song %@ for %@ has %lu annotations", song, title, (unsigned long)meanings.count);
+            SGLog(@"meanings: Genius song %@ for %@ has %lu annotations", song, SGLogName(trackID, title), (unsigned long)meanings.count);
             answer(key, meanings, complete);
         });
     });

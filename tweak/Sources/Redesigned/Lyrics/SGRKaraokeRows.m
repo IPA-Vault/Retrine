@@ -82,6 +82,7 @@ static double smoothstep(double p) {
 @property (nonatomic) double riseStart, riseEnd;
 @property (nonatomic, readonly) CGFloat shareFrom;
 @property (nonatomic, readonly) CGFloat fillEdge;
+@property (nonatomic, readonly) CGFloat litReach;
 - (void)fillTo:(CGFloat)cursor;
 // Lit for good, as plain lyrics are: no sweep will move, so the mask goes too.
 - (void)showWhole;
@@ -99,7 +100,7 @@ static double smoothstep(double p) {
 @implementation SGRKaraokeWordView {
     CAGradientLayer *_fill;
     CGFloat _glowReach, _glowScale, _waveScale, _spread, _rise;
-    CGFloat _filled, _litReach, _lift, _glow, _peakLift, _growth;
+    CGFloat _filled, _lift, _glow, _peakLift, _growth;
     double _attackMs, _settleMs;
     double _heldStart, _heldEnd;
     BOOL _rightToLeft;
@@ -576,7 +577,7 @@ static double secant(SGSweepKnot *knots, NSUInteger i) {
     for (NSUInteger i = 0; i <= _words.count; i++) {
         SGRKaraokeWordView *word = _words[MIN(i, _words.count - 1)];
         double ms = i < _words.count ? word.word.start : word.word.end;
-        double x = i == 0 ? -word.fillEdge / 2 : i < _words.count ? word.offset : word.offset + word.bounds.size.width + word.fillEdge / 2;
+        double x = i == 0 ? -word.fillEdge / 2 : i < _words.count ? word.offset : word.offset + word.bounds.size.width + word.litReach + word.fillEdge / 2;
         if (_knotCount && ms <= _knots[_knotCount - 1].ms) {
             _knots[_knotCount - 1].x = x;
             continue;

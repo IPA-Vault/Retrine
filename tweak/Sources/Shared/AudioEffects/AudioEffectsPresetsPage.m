@@ -66,6 +66,8 @@ enum { kSaveRow, kImportRow, kActionRows };
     NSIndexPath *_picked;
     UIView *_footer;
     BOOL _kept;   // the settings from before this page's first pick are saved
+    __weak UIDocumentPickerViewController *_picker;
+    NSUInteger _importRequest;
 }
 
 - (instancetype)init {
@@ -200,6 +202,7 @@ enum { kSaveRow, kImportRow, kActionRows };
             NSUInteger row = [self->_mine indexOfObject:name];
             if (row == NSNotFound) { done(NO); return; }
             SGDSPDeleteUserPreset(name);
+            if ([name isEqualToString:kBeforePresets]) self->_kept = NO;
             self->_mine = userPresetNames();
             NSIndexPath *picked = self->_picked;
             if (picked.section == 1 && picked.row == (NSInteger)row) self->_picked = nil;
@@ -255,6 +258,8 @@ enum { kSaveRow, kImportRow, kActionRows };
 
 - (void)pickFile {
     UIDocumentPickerViewController *picker = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeJSON, UTTypeData] asCopy:YES];
+    _picker = picker;
+    ++_importRequest;
     picker.delegate = self;
     picker.allowsMultipleSelection = NO;
     SGPresentDark(picker);
@@ -262,6 +267,9 @@ enum { kSaveRow, kImportRow, kActionRows };
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)picker didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    if (picker != _picker) return;
+    _picker = nil;
+    NSUInteger request = _importRequest;
     NSURL *url = urls.firstObject;
     if (!url) return;
     NSString *fallback = url.lastPathComponent;
@@ -280,13 +288,16 @@ enum { kSaveRow, kImportRow, kActionRows };
         if (tooLarge) error = SGL(@"settings.audioeffects.presetfile.error.toolarge", @"This preset file is too large.");
         dispatch_async(dispatch_get_main_queue(), ^{
             SGDSPPresetList *strong = page;
-            if (!strong) return;
-            if (!values) {
-                SGPresentInformation(strong, SGL(@"settings.audioeffects.presets.import_failed.alert.title", @"Preset not imported"), error);
-                return;
-            }
-            if (SGDSPUserPresetExists(name)) [strong ask:name values:values];
-            else [strong keep:values as:name];
+            if (!strong || request != strong->_importRequest) return;
+            SGDSPAfterImportDialog(strong, picker, ^{
+                if (request != strong->_importRequest) return;
+                if (!values) {
+                    SGPresentInformation(strong, SGL(@"settings.audioeffects.presets.import_failed.alert.title", @"Preset not imported"), error);
+                    return;
+                }
+                if (SGDSPUserPresetExists(name)) [strong ask:name values:values];
+                else [strong keep:values as:name];
+            });
         });
     });
 }
@@ -295,12 +306,19 @@ enum { kSaveRow, kImportRow, kActionRows };
 - (void)ask:(NSString *)name values:(NSDictionary<NSString *, id> *)values {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:[NSString stringWithFormat:SGL(@"settings.audioeffects.presets.import_exists.alert.title", @"You already have “%@”"), userPresetTitle(name)]
         message:SGL(@"settings.audioeffects.presets.import_exists.alert.message", @"Replace it with the file's preset, or keep both.") preferredStyle:UIAlertControllerStyleAlert];
+    __weak UIAlertController *dialog = alert;
+    NSUInteger request = _importRequest;
+    void (^save)(BOOL) = ^(BOOL replace) {
+        SGDSPAfterImportDialog(self, dialog, ^{
+            if (request == self->_importRequest) [self keep:values as:replace ? name : SGDSPUniquePresetName(name)];
+        });
+    };
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"common.cancel", @"Cancel") style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"settings.audioeffects.presets.action.keep_both", @"Keep both") style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
-        [self keep:values as:SGDSPUniquePresetName(name)];
+        save(NO);
     }]];
     [alert addAction:[UIAlertAction actionWithTitle:SGL(@"settings.audioeffects.presets.action.replace", @"Replace") style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-        [self keep:values as:name];
+        save(YES);
     }]];
     SGPresentDark(alert);
     [self presentViewController:alert animated:YES completion:nil];
@@ -388,6 +406,7 @@ enum { kUseRow, kPresetRow, kOutputRows };
     SGAutoEqForm _form;          // All each time the page opens: it is not kept
     UIView *_searchHeader, *_header, *_footer;
     BOOL _searching;             // the field in use, so only the list shows under it
+    NSUInteger _searches;
 }
 
 - (instancetype)init {
@@ -487,7 +506,20 @@ enum { kUseRow, kPresetRow, kOutputRows };
 }
 
 - (void)filter {
-    _shown = SGAutoEqFilterByForm(SGAutoEqSearch(_all ?: @[], _search.text), _form);
+    NSArray<SGAutoEqHeadphone *> *all = _all ?: @[];
+    NSString *query = _search.text;
+    SGAutoEqForm form = _form;
+    NSUInteger request = ++_searches;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSArray *found = SGAutoEqFilterByForm(SGAutoEqSearch(all, query), form);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (request == self->_searches) [self show:found];
+        });
+    });
+}
+
+- (void)show:(NSArray<SGAutoEqHeadphone *> *)found {
+    _shown = found;
     BOOL searching = _search.isFirstResponder || _search.text.length > 0;
     BOOL changed = searching != _searching;
     _searching = searching;

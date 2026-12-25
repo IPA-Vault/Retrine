@@ -182,7 +182,7 @@ static void loadStoredPicture(NSString *key, NSURL *url) {
         if (generation != atomic_load(&sg_fetchGeneration)) return;
         dispatch_async(dispatch_get_main_queue(), ^{
             if (!canPublishFetch(generation)) return;
-            if (!image) artworkLog(@"%@ not read, the screens stand in", key);
+            if (!image) artworkLog(@"stored image not read, the screens stand in");
             else finishPicture(generation, key, image);
         });
     });
@@ -207,7 +207,7 @@ static void fetchPicture(NSString *key, NSURL *url, NSUInteger attempt) {
             if (!canPublishFetch(generation)) return;
             sg_fetch = nil;
             if (!image) {
-                artworkLog(@"%@ not fetched (%ld, %@), attempt %lu", key, (long)status, error.localizedDescription, (unsigned long)attempt + 1);
+                artworkLog(@"not fetched (%ld, %@), attempt %lu", (long)status, SGErrorCode(error), (unsigned long)attempt + 1);
                 if (attempt + 1 >= kFetchAttempts) return;
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kFetchRetry * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
                     if (canPublishFetch(generation) && !([displayed.track isEqual:wanted.track] && [displayed.source isEqual:key] && displayed.quality == SGArtworkQualityExact)) {
@@ -216,7 +216,7 @@ static void fetchPicture(NSString *key, NSURL *url, NSUInteger attempt) {
                 });
                 return;
             }
-            artworkLog(@"%@ fetched %.0fx%.0f in %.0f ms", key, image.size.width, image.size.height, (CACurrentMediaTime() - started) * 1000);
+            artworkLog(@"fetched %.0fx%.0f in %.0f ms", image.size.width, image.size.height, (CACurrentMediaTime() - started) * 1000);
             finishPicture(generation, key, image);
         });
     }];

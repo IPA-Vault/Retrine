@@ -148,6 +148,15 @@
 "clover.metal.uniform" = "Ve fragment buffer(0) se očekává konstantní uniformní struktura.";
 "clover.metal.vertex" = "Funkce vertex musí vytvořit trojúhelník jen z vertex_id.";
 
+"clover.pack.damaged" = "ZIP je poškozený. Stáhni ho znovu.";
+"clover.pack.damaged_file" = "Poškozený soubor v ZIPu.";
+"clover.pack.empty" = "ZIP neobsahuje žádné shadery.";
+"clover.pack.enable" = "Pro použití těchto shaderů zapni Clover.";
+"clover.pack.failed" = "Neimportováno: %lu";
+"clover.pack.formats" = "Celý balíček jako ZIP nebo jeden shader";
+"clover.pack.full" = "Importované zdroje shaderů nesmí přesáhnout celkem 64 MB. Některé odstraň v Souborech.";
+"clover.pack.large" = "Rozbalený balíček shaderů přesahuje 512 MB.";
+"clover.pack.success" = "Balíček shaderů importován";
 "clover.performance.auto" = "Automaticky";
 "clover.performance.balanced" = "Vyvážený";
 "clover.performance.device" = "V tomto zařízení: %@";
@@ -169,7 +178,7 @@
 "clover.settings.hdr" = "Jasná místa v HDR";
 "clover.settings.hdr.subtitle" = "Na podporovaných displejích víc rozzáří světlá místa živých shaderů";
 "clover.settings.import" = "Importovat shader ze Souborů";
-"clover.settings.info" = "Importuj ze Souborů ZIP s konceptem WGSL, balíček JSON z Workshopu nebo soubor Metal. Clover shadery kompiluje v tvém zařízení. Můžou reagovat na hudbu, pozici přehrávání a barvy obalu. Videa pro zamykací obrazovku se připravují, když je Spotify aktivní.";
+"clover.settings.info" = "Importuj ze Souborů balíček shaderů nebo ZIP s konceptem WGSL, balíček JSON z Workshopu nebo soubor Metal. Clover shadery kompiluje v tvém zařízení. Můžou reagovat na hudbu, pozici přehrávání a barvy obalu. Videa pro zamykací obrazovku se připravují, když je Spotify aktivní.";
 "clover.settings.issues" = "Problémy: %lu";
 "clover.settings.lock" = "Shader na zamykací obrazovce";
 "clover.settings.lock_note" = "Dokud ho nevypneš, nahrazuje na zamykací obrazovce obal i text";
@@ -1438,8 +1447,9 @@
 "settings.font.choice.custom" = "Tvoje písmo";
 "settings.font.choice.default" = "Výchozí";
 "settings.font.failed.alert.title" = "Písmo se neimportovalo";
-"settings.font.failed.invalid_files.alert.message" = "Vyber platné soubory písma .ttf, .otf, .ttc nebo .otc.";
+"settings.font.failed.invalid_files.alert.message" = "iOS tento soubor nedokáže přečíst jako písmo. Může být poškozený, nebo to vůbec není písmo. Vyber jiný soubor .ttf, .otf, .ttc nebo .otc.";
 "settings.font.failed.multiple_families.alert.message" = "Tyto soubory patří k více rodinám. Vyber najednou soubory jen jedné rodiny.";
+"settings.font.failed.save.alert.message" = "Písmo se nepodařilo uložit. Uvolni na tomto zařízení trochu místa a přidej ho znovu.";
 "settings.font.footer.family_style" = "Vlastní písmo přidáš ze Souborů: jeden soubor .ttf nebo .otf, nebo všechny soubory jedné rodiny najednou, aby zůstal tučný řez i kurzíva. ";
 "settings.font.footer.restart_note" = "Text, který si Spotify vykresluje samo, si může nechat vlastní písmo. Změny se projeví po restartu Spotify.";
 "settings.font.footer.single_style" = "Vlastní písmo je soubor .ttf nebo .otf ze Souborů. Tohle má jen jeden řez, takže tučný text bude vypadat normálně. Aby tučný řez zůstal, vyber všechny soubory rodiny najednou. ";
@@ -1969,6 +1979,7 @@
 "settings.liveactivity.shows.choice.queue" = "Fronta";
 "settings.liveactivity.shows.title" = "Co zobrazit";
 "settings.liveactivity.sleep.end_of_album" = "Spotify se pozastaví na konci tohoto alba nebo playlistu.";
+"settings.liveactivity.sleep.end_of_chapter" = "Spotify se pozastaví na konci této kapitoly.";
 "settings.liveactivity.sleep.end_of_track" = "Spotify se pozastaví na konci této skladby.";
 "settings.liveactivity.sleep.in_minutes" = "Spotify se pozastaví za %ld minut.";
 "settings.liveactivity.sleep.off" = "Časovač spánku je vypnutý.";

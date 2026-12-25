@@ -117,6 +117,15 @@
 "clover.metal.uniform" = "需要在片段 buffer(0) 处提供 constant uniform 结构体。";
 "clover.metal.vertex" = "顶点函数必须仅根据 vertex_id 生成三角形。";
 
+"clover.pack.damaged" = "ZIP 文件已损坏。请重新下载。";
+"clover.pack.damaged_file" = "ZIP 中存在损坏的文件。";
+"clover.pack.empty" = "ZIP 中没有着色器。";
+"clover.pack.enable" = "启用 Clover 以使用这些着色器。";
+"clover.pack.failed" = "未导入：%lu";
+"clover.pack.formats" = "整个 ZIP 软件包，或单个着色器";
+"clover.pack.full" = "已导入的着色器源码总大小不能超过 64 MB。请在“文件”中删除部分文件。";
+"clover.pack.large" = "解压后的着色器软件包超过 512 MB。";
+"clover.pack.success" = "已导入着色器软件包";
 "clover.settings.adjust" = "调整所选着色器";
 "clover.settings.card" = "同步锁屏卡片";
 "clover.card.interlude" = "间奏";
@@ -143,7 +152,7 @@
 "clover.settings.formats" = "WGSL 草稿 ZIP、Workshop JSON 或 Metal 源代码";
 "clover.settings.github" = "GitHub";
 "clover.settings.import" = "从“文件”导入着色器";
-"clover.settings.info" = "从“文件”导入 WGSL 草稿 ZIP、Workshop JSON 软件包或 Metal 文件。Clover 在你的设备上编译着色器。它们可以随音乐、播放位置和封面颜色变化。锁屏视频会在 Spotify 处于活跃状态时准备。";
+"clover.settings.info" = "从“文件”导入着色器软件包或 WGSL 草稿 ZIP、Workshop JSON 软件包或 Metal 文件。Clover 在你的设备上编译着色器。它们可以随音乐、播放位置和封面颜色变化。锁屏视频会在 Spotify 处于活跃状态时准备。";
 "clover.settings.issues" = "问题：%lu";
 "clover.settings.lock" = "锁屏着色器";
 "clover.settings.lock_note" = "替换锁屏封面和歌词，直到关闭为止";
@@ -1530,8 +1539,9 @@
 "settings.font.choice.custom" = "你的字体";
 "settings.font.choice.default" = "默认";
 "settings.font.failed.alert.title" = "字体未导入";
-"settings.font.failed.invalid_files.alert.message" = "请选择有效的 .ttf、.otf、.ttc 或 .otc 字体文件。";
+"settings.font.failed.invalid_files.alert.message" = "iOS 无法将此文件作为字体读取。它可能已损坏，或者根本不是字体文件。请选择其他 .ttf、.otf、.ttc 或 .otc 文件。";
 "settings.font.failed.multiple_families.alert.message" = "这些文件属于多个字族。请一并选择同一字族的文件。";
+"settings.font.failed.save.alert.message" = "无法保存该字体。请在此设备上腾出一些空间后再重新添加。";
 "settings.font.footer.family_style" = "自定义字体来自“文件”：一个 .ttf 或 .otf 文件，或将同一字族的所有文件一并选取，这样粗体和斜体得以保留。 ";
 "settings.font.footer.restart_note" = "Spotify 自行绘制的文字可能保留其字体。更改将在重启 Spotify 后生效。";
 "settings.font.footer.single_style" = "自定义字体来自“文件”：一个 .ttf 或 .otf 文件。这一款只有单一样式，因此粗体文字会以常规字重显示。将同一字族的所有文件一并选取可保留粗体。 ";
@@ -2031,6 +2041,7 @@
 "settings.liveactivity.shows.choice.queue" = "播放队列";
 "settings.liveactivity.shows.title" = "显示内容";
 "settings.liveactivity.sleep.end_of_album" = "此专辑或歌单播放结束时，Spotify 将暂停。";
+"settings.liveactivity.sleep.end_of_chapter" = "Spotify 将在本章结束时暂停。";
 "settings.liveactivity.sleep.end_of_track" = "Spotify 将在本首歌曲结束时暂停。";
 "settings.liveactivity.sleep.in_minutes" = "Spotify 将在 %ld 分钟后暂停。";
 "settings.liveactivity.sleep.off" = "睡眠定时器已关闭。";

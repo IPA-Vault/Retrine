@@ -204,10 +204,17 @@ static void checkPixieQueue(void) {
     pumpUntil(^BOOL{return held!=nil;});
     CHECK(playbackEnded && idleNotes == 1);
     [NSNotificationCenter.defaultCenter removeObserver:idle];
+    held(nil); held=nil;
+    setFixturePathStatus(nw_path_status_unsatisfied);
+    pumpUntil(^BOOL{return [[SGPixieLyricsBridge settingsSnapshot][@"batch"][@"waiting"] length] != 0;});
+    setFixturePathStatus(nw_path_status_satisfied);
+    pumpUntil(^BOOL{return held!=nil;});
     fixtureAnswerLibrary(@[uri(b),uri(c)],nil); // older scan didn't include the completed song
     held(madeUpLyrics(@"Saved by Pixie",SGKaraokeTimingWords));held=nil;
     pumpUntil(^BOOL{return [SGPixieLyricsCounts()[@"saved"] integerValue]==1 && [SGPixieLyricsCounts()[@"deferred"] integerValue]==2;});
     CHECK(misses==1 && temporary==1 && !SGLyricsKeptAnswer(a));
+    NSDictionary *outcomes = [SGPixieLyricsBridge settingsSnapshot][@"batch"];
+    CHECK([outcomes[@"not_found"] isEqual:@1] && [outcomes[@"failed"] isEqual:@1]);
     SGSetEnabled(SGKeyPixieLyrics,NO);SGPrefsChanged();SGPixieLyricsSettingsChanged();
     SGSetEnabled(SGKeyPixieLyrics,YES);SGPrefsChanged();SGPixieLyricsSettingsChanged();
     pumpUntil(^BOOL{return fixtureLibrary()!=nil;});fixtureAnswerLibrary(@[uri(a),uri(b),uri(c)],nil);

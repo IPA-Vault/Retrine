@@ -9,7 +9,9 @@
 #import "Shared/LockScreenLyrics/SGLyricsClip.h"
 #import "Shared/ArtworkManager/SGArtworkStudio.h"
 #import "Shared/AppBackground/SGAppBackgroundStore.h"
+#import "Shared/AudioEffects/AudioEffects.h"
 #import "Shared/AudioEffects/AudioEffectsPresets.h"
+#import "Shared/CustomVideo/CustomVideo.h"
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/SponsorBlock/SponsorBlock.h"
 #import "Shared/SponsorBlock/SGSponsorBlockContribute.h"
@@ -48,6 +50,7 @@
 #import "Redesigned/Artist/ArtistHiddenReleases.h"
 #import "Redesigned/Artist/ArtistReleaseOverrides.h"
 #import "Redesigned/Home/SGRPageAmbient.h"
+#import "Redesigned/Home/Home.h"
 #import "Redesigned/Library/SGRLikedArtwork.h"
 #import "Shared/LikedSongs/LikedSearch.h"
 #import "Shared/LikedSongs/ArtistList.h"
@@ -59,6 +62,7 @@
 #import "Shared/Gestures/TapActions.h"
 #import "Shared/Player/DJQueue.h"
 #import "Shared/Player/PlayerSettings.h"
+#import "Shared/Player/SGLastTrack.h"
 #import "Shared/VitrineDJ/VitrineDJ.h"
 #import "Shared/VitrineDJ/SGDJLearning.h"
 #import "Shared/Player/QueueToast.h"
@@ -70,7 +74,10 @@
 // Install-local state must survive replacement as well as stay out of the exported document.
 static BOOL isSetting(NSString *key) {
     if (![key hasPrefix:@"spotifyglass."]) return NO;
-    if ([key isEqual:SGKeyTrimSilenceSaved]) return NO;
+    if ([key isEqual:SGKeyTrimSilenceSaved] || [key isEqual:@"spotifyglass.home.savedWithoutPreviews"] ||
+        [key isEqual:@"spotifyglass.redesign.home.savedWithoutPreviews"] || [key isEqual:@"spotifyglass.redesign.player.menuRows.glyphs"] ||
+        [key isEqual:SGRKeyHomeShelvesSeen] || [key isEqual:SGKeyLastTrack] ||
+        [key isEqual:SGKeyAudioOutputBalance] || [key isEqual:SGKeyHiddenVideos]) return NO;
     if ([key hasPrefix:SGKeyVitrineDJMatch @"."] && [key hasSuffix:@".downloadPaused"]) return NO;
     if ([key hasPrefix:@"spotifyglass.sing."] && [key hasSuffix:@".downloadPaused"]) return NO;
     if ([key isEqual:SGKeyDJQueueSession] || [key isEqual:SGKeySearchRecents] || [key isEqual:SGKeySeenNew] ||
@@ -83,8 +90,8 @@ static BOOL isSetting(NSString *key) {
                               @"spotifyglass.signing.", @"spotifyglass.onboarding.", @"spotifyglass.navbar.stock",
                               @"spotifyglass.redesign.navbar.stock", SGKeyAutoMixSaved,
                               @"spotifyglass.lossless.savedQuality", @"spotifyglass.liveActivity.startedAt",
-                              @"spotifyglass.font.file", @"spotifyglass.font.name", @"spotifyglass.localFiles.",
-                              @"spotifyglass.localfiles.imported", SGKeyDSPUserPresets]) {
+                              @"spotifyglass.font.file", @"spotifyglass.font.name", @"spotifyglass.font.retired", @"spotifyglass.localFiles.",
+                              @"spotifyglass.localfiles.imported", SGKeyDSPUserPresets, SGKeyDSPOutputs]) {
         if ([key hasPrefix:local]) return NO;
     }
     return YES;
@@ -189,8 +196,9 @@ static dispatch_queue_t diagnosticWriter(void) {
 
 static NSString *const diagnosticLogPrefix = @"[spotifyglass] ";
 static NSPredicate *diagnosticLogPredicate(void) {
-    return [NSPredicate predicateWithFormat:@"composedMessage BEGINSWITH %@ AND NOT composedMessage BEGINSWITH %@",
-            diagnosticLogPrefix, [diagnosticLogPrefix stringByAppendingString:@"screen dump"]];
+    return [NSPredicate predicateWithFormat:@"composedMessage BEGINSWITH %@ AND NOT composedMessage BEGINSWITH %@ AND NOT composedMessage BEGINSWITH %@",
+            diagnosticLogPrefix, [diagnosticLogPrefix stringByAppendingString:@"screen dump"],
+            [diagnosticLogPrefix stringByAppendingString:@"driver:"]];
 }
 
 // Only the writer queue reads the system log and writes diagnostic reports.
@@ -218,7 +226,7 @@ static NSError *writeDiagnostics(NSMutableString *text, NSURL *url) {
         }
         for (NSUInteger i = 0; i < lines.count; i++)
             [text appendFormat:@"%@%@", i ? @"\n" : @"", lines[(oldest + i) % lines.count]];
-        if (!lines.count) [text appendFormat:@"(none: %@)", error.localizedDescription ?: @"the log is empty"];
+        if (!lines.count) [text appendFormat:@"(none: %@)", SGErrorCode(error) ?: @"the log is empty"];
         NSURL *caches = SGDataRoot(NSCachesDirectory);
         NSString *config = [NSString stringWithContentsOfURL:[caches URLByAppendingPathComponent:@"live-config.txt"]
                                                     encoding:NSUTF8StringEncoding error:nil];
@@ -226,7 +234,7 @@ static NSError *writeDiagnostics(NSMutableString *text, NSURL *url) {
         NSError *writeError = nil;
         NSString *safe = SGRedactDiagnostics(text, NSUserDefaults.standardUserDefaults.dictionaryRepresentation);
         [safe writeToURL:url atomically:YES encoding:NSUTF8StringEncoding error:&writeError];
-        if (writeError) SGLog(@"diagnostics export failed: %@", writeError.localizedDescription);
+        if (writeError) SGLog(@"diagnostics export failed: %@", SGErrorCode(writeError));
         return writeError;
 }
 
@@ -277,13 +285,6 @@ void SGShareDiagnostics(UIViewController *presenter) {
     });
 }
 
-static Class kindOf(id value) {
-    for (Class kind in @[NSNumber.class, NSString.class, NSArray.class, NSDictionary.class]) {
-        if ([value isKindOfClass:kind]) return kind;
-    }
-    return Nil;
-}
-
 // Most settings use fallback arguments, not NSRegistrationDomain. Describe those portable
 // settings here; never let the document itself decide the type of an unset preference.
 static BOOL barTintSetting(NSString *key) {
@@ -319,8 +320,6 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
         [key isEqual:SGKeyVitrineDJMatch] || [key isEqual:SGKeyVitrineDJMatchFile]) return NSNumber.class;
     if ([key isEqual:SGKeyVitrineDJRequests] || [key isEqual:SGKeyVitrineDJWords]) return NSString.class;
     if ([key isEqual:SGKeyLegacyGlass] || [key isEqual:SGRKeyPodcast]) return NSNumber.class;
-    Class kind = kindOf(registered[key]);
-    if (kind) return kind;
     if (![key hasPrefix:@"spotifyglass."]) return Nil;
     NSString *name = [key substringFromIndex:@"spotifyglass.".length];
     static NSSet *numbers, *strings, *stringLists, *numberLists;
@@ -388,6 +387,9 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
            @"redesign.lyricsLook", @"redesign.lyricsColors", @"speedPitch.songs", @"visualizer.params", @"redesign.artist.hiddenReleases"] containsObject:name]) return NSDictionary.class;
     if ([numbers containsObject:name] || [name hasPrefix:@"hide."] || [name hasPrefix:@"sponsorblock.behavior."] ||
         [name hasPrefix:@"sponsorblock.category."] || ([name hasPrefix:@"redesign."] && [name containsString:@".hide."])) return NSNumber.class;
+    // A registration alone cannot describe the contents of a collection.
+    if ([registered[key] isKindOfClass:NSNumber.class]) return NSNumber.class;
+    if ([registered[key] isKindOfClass:NSString.class]) return NSString.class;
     return Nil;
 }
 
@@ -547,7 +549,7 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
         if (!listOf(value, NSDictionary.class)) return NO;
         for (NSDictionary *tab in value) {
             if (![tab[@"id"] isKindOfClass:NSString.class]) return NO;
-            for (NSString *field in @[@"title", @"uri", @"icon", @"iconSet"])
+            for (NSString *field in @[@"title", @"uri", @"icon", @"iconSet", @"customTitle"])
                 if (tab[field] && ![tab[field] isKindOfClass:NSString.class]) return NO;
             if (tab[@"hidden"] && ![tab[@"hidden"] isKindOfClass:NSNumber.class]) return NO;
         }
@@ -558,9 +560,9 @@ static BOOL importable(NSString *key, id value, NSDictionary *registered) {
             for (NSString *gesture in @[@"double", @"hold"])
                 if (place[gesture] && ![place[gesture] isKindOfClass:NSNumber.class]) return NO;
         }
-    } else if (kind == NSArray.class && !registered[key]) {
+    } else if (kind == NSArray.class) {
         if (!listOf(value, [key hasSuffix:@".recent"] || [key hasSuffix:@".autoTranslationOrder"] ? NSNumber.class : NSString.class)) return NO;
-    } else if (kind == NSDictionary.class && !registered[key]) {
+    } else if (kind == NSDictionary.class) {
         for (id entry in [value allValues]) {
             if ([key isEqual:@"spotifyglass.gestures.zones"]) {
                 if (!listOf(entry, NSNumber.class)) return NO;

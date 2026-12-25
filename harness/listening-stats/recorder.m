@@ -43,7 +43,7 @@ NSString *SGURIString(id uri) { return [uri isKindOfClass:NSString.class] ? uri 
 @property(nonatomic, strong) RecorderTrack *track;
 @property(nonatomic, copy) NSString *playbackId;
 @property(nonatomic) BOOL isPlaying, isPaused, isLoading, isBuffering;
-@property(nonatomic) double duration;
+@property(nonatomic) double duration, playbackSpeed;
 @end
 @implementation RecorderState @end
 
@@ -406,6 +406,14 @@ int main(void) { @autoreleasepool {
     plays = recordedPlays();
     CHECK(plays.count == 3 && plays.lastObject.ms == 35000 && [plays.lastObject.uri isEqual:@"spotify:track:incoming"]);
     puts("recorder: same-song Connect handoffs stop and resume local time without another state report");
+    RecorderState *slow = (RecorderState *)stateWithID(@"spotify:track:slow", @"slow");
+    slow.playbackSpeed = 0.5;
+    [observer playerStateDidChange:(SPTPlayerState *)slow];
+    setElapsed(2285);
+    [observer playerStateDidReport:(SPTPlayerState *)slow];
+    setElapsed(9485);
+    [observer playerStateDidChange:nil];
+    CHECK(recordedPlays().lastObject.ms == 440000);
     SGListeningAskOthers();
     CHECK(!reply);
     SGSetEnabled(SGKeyOtherPlays, YES);

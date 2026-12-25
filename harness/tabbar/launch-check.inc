@@ -63,6 +63,12 @@ static NSIndexPath *editableTab(UITableView *table, NSString *title) {
 static void runStockObservation(UIWindow *window) {
     SGSetEnabled(SGRKeyNavbar, YES);
     SGSetEnabled(SGRKeyNavbarHideLabels, NO);
+    NSArray *mixed = @[@{@"id":@"Home"}, @{@"id":@"Bad", @"icon":@5}, @{@"id":@"Bad", @"uri":@{}},
+                       @{@"id":@"Bad", @"hidden":@[]}, @{@"id":@7}, @{@"title":@"No ID"}];
+    SGRSetNavbarLayout(mixed);
+    SGRSetNavbarSplit(mixed);
+    HARNESS_CHECK([SGRNavbarLayout() isEqual:@[@{@"id":@"Home"}]]);
+    HARNESS_CHECK([SGRNavbarSplit() isEqual:@[@{@"id":@"Home"}]]);
     SGRSetNavbarLayout(@[@{@"id":@"Home", @"hidden":@YES}, @{@"id":@"Search", @"title":@"Lookup"}]);
     SGRSetNavbarSplit(@[]);
     UIViewController *owner = [UIViewController new];

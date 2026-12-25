@@ -170,7 +170,12 @@ int main(void) {
         SGSingForgetSongs();
         HARNESS_CHECK(sg_playing.serial != was && [sg_playing.track isEqualToString:whole]);
         HARNESS_CHECK(needs() && !SGSingCacheSummary());
-        puts("PASS saved Karaoke: load demand, repeat, skip, model change and deletion");
+        SGSingSong *current = sg_songs[whole];
+        uint8_t print[kSGSingPrintBytes] = {0}, mask[kSGSingMaskBands * 2 * kSGSingMostStems] = {0};
+        [current addFrames:1 from:0 to:[current addSegmentAt:0] prints:print masks:mask];
+        SGRestartPrepareExit();
+        HARNESS_CHECK(SGSingCacheSummary().length);
+        puts("PASS saved Karaoke: load demand, repeat, skip, model change, deletion and restart flush");
         fflush(stdout);
         _exit(0);
     }

@@ -248,7 +248,7 @@ static void finishCompile(id<MTLRenderPipelineState> pipeline, NSError *error) {
         sWaiting = nil;
         sPipeline = pipeline;
         sFailed = !pipeline;
-        if (sFailed) SGLog(@"artist logo effect: unavailable, the plain logo stays: %@", error.localizedDescription ?: @"no Metal");
+        if (sFailed) SGLog(@"artist logo effect: unavailable, the plain logo stays: %@", SGErrorCode(error) ?: @"no Metal");
         else for (dispatch_block_t ready in waiting) ready();
     });
 }
@@ -700,7 +700,7 @@ static CGPoint gravityOn(UIInterfaceOrientation orientation, CMAcceleration g) {
     NSUInteger number = _plated;
     __weak SGRLogoEffectView *weakSelf = self;
     [buffer addCompletedHandler:^(id<MTLCommandBuffer> done) {
-        NSString *failure = done.status == MTLCommandBufferStatusCompleted ? nil : (done.error.localizedDescription ?: @"command failed");
+        NSString *failure = done.status == MTLCommandBufferStatusCompleted ? nil : (SGErrorCode(done.error) ?: @"command failed");
         dispatch_async(dispatch_get_main_queue(), ^{ [weakSelf finished:number failure:failure]; });
     }];
     [buffer presentDrawable:output];

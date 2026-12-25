@@ -117,6 +117,15 @@
 "clover.metal.uniform" = "Ожидалась константная структура uniform в fragment buffer(0).";
 "clover.metal.vertex" = "Функция vertex должна создавать треугольник только на основе vertex_id.";
 
+"clover.pack.damaged" = "ZIP-архив повреждён. Скачайте его снова.";
+"clover.pack.damaged_file" = "Повреждённый файл в ZIP-архиве.";
+"clover.pack.empty" = "В ZIP-архиве нет шейдеров.";
+"clover.pack.enable" = "Включите Clover, чтобы использовать эти шейдеры.";
+"clover.pack.failed" = "Не импортировано: %lu";
+"clover.pack.formats" = "Весь пакет в ZIP или один шейдер";
+"clover.pack.full" = "Общий размер импортированных исходников шейдеров не может превышать 64 MB. Удалите часть в Файлах.";
+"clover.pack.large" = "Распакованный пакет шейдеров превышает 512 MB.";
+"clover.pack.success" = "Пакет шейдеров импортирован";
 "clover.settings.adjust" = "Настроить выбранный шейдер";
 "clover.settings.card" = "Синхронизированная карточка экрана блокировки";
 "clover.card.interlude" = "Проигрыш";
@@ -143,7 +152,7 @@
 "clover.settings.formats" = "ZIP черновика WGSL, Workshop JSON или исходник Metal";
 "clover.settings.github" = "GitHub";
 "clover.settings.import" = "Импортировать шейдер из Файлов";
-"clover.settings.info" = "Импортируйте ZIP черновика WGSL, пакет Workshop JSON или файл Metal из Файлов. Clover компилирует шейдеры прямо на устройстве. Они могут реагировать на музыку, позицию воспроизведения и цвета обложки. Видео для экрана блокировки подготавливаются, пока Spotify активен.";
+"clover.settings.info" = "Импортируйте пакет шейдеров или ZIP черновика WGSL, пакет Workshop JSON или файл Metal из Файлов. Clover компилирует шейдеры прямо на устройстве. Они могут реагировать на музыку, позицию воспроизведения и цвета обложки. Видео для экрана блокировки подготавливаются, пока Spotify активен.";
 "clover.settings.issues" = "Проблемы: %lu";
 "clover.settings.lock" = "Шейдер экрана блокировки";
 "clover.settings.lock_note" = "Заменяет обложку и текст на экране блокировки, пока не выключено";
@@ -1530,8 +1539,9 @@
 "settings.font.choice.custom" = "Свой шрифт";
 "settings.font.choice.default" = "По умолчанию";
 "settings.font.failed.alert.title" = "Шрифт не импортирован";
-"settings.font.failed.invalid_files.alert.message" = "Выберите корректные файлы шрифтов .ttf, .otf, .ttc или .otc.";
+"settings.font.failed.invalid_files.alert.message" = "iOS не может прочитать этот файл как шрифт. Возможно, он повреждён или вообще не является шрифтом. Выберите другой файл .ttf, .otf, .ttc или .otc.";
 "settings.font.failed.multiple_families.alert.message" = "Эти файлы относятся к разным семействам. Выберите файлы одного семейства вместе.";
+"settings.font.failed.save.alert.message" = "Не удалось сохранить шрифт. Освободите немного места на устройстве и добавьте его снова.";
 "settings.font.footer.family_style" = "Свой шрифт выбирается из Файлов: файл .ttf или .otf, либо все файлы одного семейства вместе, чтобы сохранились полужирный и курсив. ";
 "settings.font.footer.restart_note" = "Текст, который Spotify отрисовывает самостоятельно, может сохранять свой шрифт. Изменения применяются после перезапуска Spotify.";
 "settings.font.footer.single_style" = "Свой шрифт — это файл .ttf или .otf из Файлов. В этом файле только одно начертание, поэтому полужирный текст будет обычным. Выберите все файлы семейства вместе, чтобы сохранить полужирный. ";
@@ -2032,6 +2042,7 @@
 "settings.liveactivity.shows.choice.queue" = "Очередь";
 "settings.liveactivity.shows.title" = "Показывать";
 "settings.liveactivity.sleep.end_of_album" = "Spotify поставит паузу в конце этого альбома или плейлиста.";
+"settings.liveactivity.sleep.end_of_chapter" = "Spotify приостановит воспроизведение в конце этой главы.";
 "settings.liveactivity.sleep.end_of_track" = "Spotify поставит паузу в конце этого трека.";
 "settings.liveactivity.sleep.in_minutes" = "Spotify поставит паузу через %ld мин.";
 "settings.liveactivity.sleep.off" = "Таймер сна выключен.";

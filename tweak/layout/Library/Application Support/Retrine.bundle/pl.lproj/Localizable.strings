@@ -114,6 +114,15 @@
 "clover.metal.textures" = "Konfliktujące powiązania tekstur stanu.";
 "clover.metal.uniform" = "Oczekiwano stałej struktury uniform w fragment buffer(0).";
 "clover.metal.vertex" = "Funkcja vertex musi generować trójkąt wyłącznie na podstawie vertex_id.";
+"clover.pack.damaged" = "Plik ZIP jest uszkodzony. Pobierz go ponownie.";
+"clover.pack.damaged_file" = "Uszkodzony plik w archiwum ZIP.";
+"clover.pack.empty" = "Archiwum ZIP nie zawiera żadnych shaderów.";
+"clover.pack.enable" = "Włącz Clover, aby używać tych shaderów.";
+"clover.pack.failed" = "Nie zaimportowano: %lu";
+"clover.pack.formats" = "Cały pakiet jako ZIP lub jeden shader";
+"clover.pack.full" = "Zaimportowane źródła shaderów nie mogą przekraczać łącznie 64 MB. Usuń część w aplikacji Pliki.";
+"clover.pack.large" = "Rozpakowany pakiet shaderów przekracza 512 MB.";
+"clover.pack.success" = "Zaimportowano pakiet shaderów";
 "clover.performance.auto" = "Automatycznie";
 "clover.performance.balanced" = "Zrównoważona";
 "clover.performance.device" = "Na tym urządzeniu: %@";
@@ -134,7 +143,7 @@
 "clover.settings.hdr" = "Podświetlenia HDR";
 "clover.settings.hdr.subtitle" = "Sprawia, że jasne obszary żywych shaderów świecą mocniej na obsługiwanych ekranach";
 "clover.settings.import" = "Importuj shader z Plików";
-"clover.settings.info" = "Zaimportuj plik ZIP szkicu WGSL, pakiet Workshop JSON lub plik Metal z aplikacji Pliki. Clover kompiluje shadery na urządzeniu. Mogą reagować na muzykę, pozycję odtwarzania i kolory okładki. Wideo ekranu blokady są przygotowywane, gdy Spotify jest aktywne.";
+"clover.settings.info" = "Zaimportuj pakiet shaderów albo plik ZIP szkicu WGSL, pakiet Workshop JSON lub plik Metal z aplikacji Pliki. Clover kompiluje shadery na urządzeniu. Mogą reagować na muzykę, pozycję odtwarzania i kolory okładki. Wideo ekranu blokady są przygotowywane, gdy Spotify jest aktywne.";
 "clover.settings.issues" = "Problemy: %lu";
 "clover.settings.lock" = "Shader ekranu blokady";
 "clover.settings.lock_note" = "Zastępuje okładkę i tekst na ekranie blokady do czasu wyłączenia";
@@ -1326,8 +1335,9 @@
 "settings.font.choice.custom" = "Twoja czcionka";
 "settings.font.choice.default" = "Domyślne";
 "settings.font.failed.alert.title" = "Nie zaimportowano czcionki";
-"settings.font.failed.invalid_files.alert.message" = "Wybierz prawidłowe pliki czcionek .ttf, .otf, .ttc lub .otc.";
+"settings.font.failed.invalid_files.alert.message" = "iOS nie może odczytać tego pliku jako czcionki. Może być uszkodzony lub w ogóle nie być czcionką. Wybierz inny plik .ttf, .otf, .ttc lub .otc.";
 "settings.font.failed.multiple_families.alert.message" = "Te pliki należą do więcej niż jednej rodziny. Wybierz razem pliki jednej rodziny.";
+"settings.font.failed.save.alert.message" = "Nie udało się zapisać czcionki. Zwolnij trochę miejsca na tym urządzeniu i dodaj ją ponownie.";
 "settings.font.footer.family_style" = "Własna czcionka pochodzi z Plików: plik .ttf lub .otf albo wszystkie pliki jednej rodziny wybrane razem, aby zachować pogrubienie i kursywę. ";
 "settings.font.footer.restart_note" = "Tekst rysowany przez samo Spotify może zachować własną czcionkę. Zmiany działają po ponownym uruchomieniu Spotify.";
 "settings.font.footer.single_style" = "Własna czcionka to plik .ttf lub .otf z Plików. Ta ma tylko jeden styl, więc pogrubiony tekst będzie zwykły. Wybierz wszystkie pliki rodziny razem, aby zachować pogrubienie. ";
@@ -1876,6 +1886,7 @@
 "settings.liveactivity.shows.choice.queue" = "Kolejka";
 "settings.liveactivity.shows.title" = "Zawartość";
 "settings.liveactivity.sleep.end_of_album" = "Spotify wstrzyma odtwarzanie na końcu tego albumu lub playlisty.";
+"settings.liveactivity.sleep.end_of_chapter" = "Spotify wstrzyma odtwarzanie na końcu tego rozdziału.";
 "settings.liveactivity.sleep.end_of_track" = "Spotify wstrzyma odtwarzanie na końcu tego utworu.";
 "settings.liveactivity.sleep.in_minutes" = "Spotify wstrzyma odtwarzanie za %ld min.";
 "settings.liveactivity.sleep.off" = "Wyłącznik czasowy jest wyłączony.";

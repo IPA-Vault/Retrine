@@ -767,9 +767,10 @@ static void showBehind(NSString *track, NSString *name, void (^draw)(SGRPlayerMo
     // The morph can relinquish its picture in this transaction. Fade only over an opaque predecessor.
     BOOL animated = seen(motion) && (previous || !SGRPlayerWantsStill());
     SGRBackdropInkFollow(animated ? SGRCrossfade : 0);
+    __weak SGRPlayerMotionView *weakMotion = motion;
     [motion appear:animated then:^{
         [previous removeFromSuperview];
-        if (sg_motion == motion) cover(YES);
+        if (weakMotion && sg_motion == weakMotion) cover(YES);
     }];
     setCoverShown(NO, animated ? SGRCoverFade : SGRCoverImmediate);
 }

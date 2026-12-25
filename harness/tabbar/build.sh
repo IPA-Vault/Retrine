@@ -47,7 +47,7 @@ xcrun -sdk iphonesimulator clang -target $(uname -m)-apple-ios17.0-simulator -fo
     "$SRC"/Shared/Navigation/StockNavbar.m "$SRC"/Shared/Navigation/BarTabs.m "$SRC"/Shared/Navigation/TabRoute.m "$SRC"/Shared/Navigation/StartPageSettings.m \
     "$SRC"/Shared/Gestures/TapActionStore.m "$SRC"/Shared/Gestures/TapActionsSettings.m "$SRC"/Shared/Gestures/GestureZones.m \
     "$SRC"/Redesigned/Kit/SGRMotionPolicy.m \
-    "$SRC"/Shared/ShaderPort/SGShaderPortStore.m "$SRC"/Shared/ShaderPort/SGShaderPortSettings.m \
+    "$SRC"/Shared/ShaderPort/SGShaderPortStore.m "$SRC"/Shared/ShaderPort/SGShaderPortSettings.m "$SRC/Core/SGFileHash.m" \
     "$SRC"/Shared/ShaderPort/SGShaderPortEngine.m "$SRC"/Shared/ShaderPort/SGPortInput.m \
     "$SRC"/Shared/ShaderPort/SGPortRenderer.m "$SRC"/Shared/ShaderPort/SGPortLine.m \
     -framework Metal -framework CoreText -framework ImageIO -framework CoreMotion -framework Accelerate \

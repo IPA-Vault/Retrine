@@ -473,6 +473,81 @@ static void checkUniforms(void) {
     }
 }
 
+static void checkZip(void) {
+    NSData *(^archive)(NSString *) = ^NSData *(NSString *name) {
+        return [NSData dataWithContentsOfURL:[root URLByAppendingPathComponent:name]];
+    };
+    NSString *problem = nil;
+    HARNESS_CHECK(!CloverInstallPack(archive(@"draft.zip"), &problem) && !problem);
+    NSData *whole = archive(@"whole.zip");
+    HARNESS_CHECK(!CloverInstallPack([whole subdataWithRange:NSMakeRange(0, whole.length/2)], &problem) && problem.length);
+    HARNESS_CHECK(!CloverInstallPack(archive(@"heavy.zip"), &problem) && [problem containsString:@"64 MB"]);
+    SGShaderPortSpot spot = SGShaderPortSpotPlayer;
+    SGModPage *picker = (SGModPage *)SGShaderPortSections()[1].rows.firstObject.page();
+    NSUInteger generation = SGShaderPortImports();
+    SGShaderPortSections()[2].rows.firstObject.action();
+    HARNESS_CHECK(filesPicker.delegate);
+    NSURL *url = [root URLByAppendingPathComponent:@"whole.zip"];
+    [filesPicker.delegate documentPicker:(id)filesPicker didPickDocumentsAtURLs:@[url]];
+    HARNESS_AWAIT([[picker.sections.lastObject.rows valueForKey:@"title"] containsObject:@"Pack one"]);
+    HARNESS_CHECK(SGShaderPortImports() > generation && ![url checkResourceIsReachableAndReturnError:nil]);
+    filesPicker = nil;
+    SGShaderPortSetPick(spot, @"workshop:pack");
+    SGPortShader *player = SGShaderPortPick(spot);
+    SGModPage *params = (SGModPage *)picker.sections.firstObject.rows.firstObject.page();
+    SGModRow *gain = params.sections.firstObject.rows.firstObject;
+    HARNESS_CHECK(gain.number && gain.number() == .5);
+    HARNESS_CHECK([[[NSString alloc] initWithContentsOfURL:player.imageFiles[@0] encoding:NSUTF8StringEncoding error:nil] isEqual:@"image"]);
+    SGShaderPortSetPick(SGShaderPortSpotLyrics, @"workshop:pack");
+    HARNESS_CHECK([[[NSString alloc] initWithContentsOfURL:SGShaderPortPick(SGShaderPortSpotLyrics).imageFiles[@0] encoding:NSUTF8StringEncoding error:nil] isEqual:@"lyrics"]);
+    NSURL *newer = [root URLByAppendingPathComponent:@"newer.json"];
+    HARNESS_CHECK([@"{\"shader\":{\"id\":\"pack\",\"msl\":\"vertex x fragment y\",\"manifest\":{\"images\":[{\"file\":\"cafe\\u0301.webp\",\"slot\":0}]}}}"
+        writeToURL:newer atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+    HARNESS_CHECK([SGShaderPortRead(newer,spot).imageFiles[@0] isEqual:player.imageFiles[@0]]);
+    NSURL *link = [[player.imageFiles[@0] URLByDeletingLastPathComponent] URLByAppendingPathComponent:@"outside.webp"];
+    HARNESS_CHECK([NSFileManager.defaultManager createSymbolicLinkAtURL:link withDestinationURL:newer error:nil]);
+    HARNESS_CHECK([@"{\"shader\":{\"id\":\"pack\",\"msl\":\"vertex x fragment y\",\"manifest\":{\"images\":[{\"file\":\"outside.webp\",\"slot\":0}]}}}"
+        writeToURL:newer atomically:YES encoding:NSUTF8StringEncoding error:nil]);
+    SGPortShader *unsafe = SGShaderPortRead(newer, spot);
+    HARNESS_CHECK(unsafe.problem.length && !unsafe.imageFiles.count);
+    NSURL *fonts = SGShaderPortFontFolders().firstObject;
+    HARNESS_CHECK([[fonts URLByAppendingPathComponent:@"space-mono/OFL.txt"] checkResourceIsReachableAndReturnError:nil]);
+    HARNESS_CHECK([[fonts URLByAppendingPathComponent:@"space-mono/SpaceMono-Regular.ttf"] checkResourceIsReachableAndReturnError:nil]);
+    NSUInteger before = SGShaderPortLibrary().count;
+    CloverPack *pack = CloverInstallPack(whole, &problem);
+    HARNESS_CHECK(pack.player == 1 && pack.lyrics == 2 && pack.lockScreen == 1 && pack.tabBar == 1 && !pack.failed && !pack.problem);
+    SGShaderPortReloadLibrary();
+    HARNESS_AWAIT(!SGShaderPortLibraryLoading());
+    HARNESS_CHECK(SGShaderPortLibrary().count == before);
+    gain.setNumber(.75);
+    HARNESS_CHECK(SGShaderPortPick(spot).params.firstObject.value == .75);
+    params.sections.firstObject.rows.lastObject.action();
+    HARNESS_CHECK(SGShaderPortPick(spot).params.firstObject.value == .5);
+    problem = nil;
+    HARNESS_CHECK(!CloverInstallPack(archive(@"incomplete.zip"), &problem) && [problem containsString:@"grain.webp"]);
+    SGShaderPortReloadLibrary();
+    HARNESS_AWAIT(!SGShaderPortLibraryLoading());
+    SGPortShader *preserved = SGShaderPortPick(spot);
+    HARNESS_CHECK([preserved.name isEqual:@"Pack one"] && preserved.imageFiles.count == 2);
+    HARNESS_CHECK([[[NSString alloc] initWithContentsOfURL:preserved.imageFiles[@0] encoding:NSUTF8StringEncoding error:nil] isEqual:@"image"]);
+    HARNESS_CHECK([[[NSString alloc] initWithContentsOfURL:preserved.imageFiles[@1] encoding:NSUTF8StringEncoding error:nil] isEqual:@"grain"]);
+    NSFileManager *files = NSFileManager.defaultManager;
+    HARNESS_CHECK([files createSymbolicLinkAtURL:[fonts URLByAppendingPathComponent:@"link"] withDestinationURL:root error:nil]);
+    pack = CloverInstallPack(archive(@"stored.zip"), &problem);
+    HARNESS_CHECK(pack.player == 5 && pack.failed == 5 && pack.problem.length);
+    HARNESS_CHECK(![[fonts URLByAppendingPathComponent:@"invalid.ttf"] checkResourceIsReachableAndReturnError:nil]);
+    HARNESS_CHECK(![[fonts.URLByDeletingLastPathComponent URLByAppendingPathComponent:@"danger.txt"] checkResourceIsReachableAndReturnError:nil]);
+    HARNESS_CHECK(![[root URLByAppendingPathComponent:@"outside.txt"] checkResourceIsReachableAndReturnError:nil]);
+    HARNESS_CHECK([[fonts URLByAppendingPathComponent:@"ok/OFL.txt"] checkResourceIsReachableAndReturnError:nil]);
+    SGShaderPortReloadLibrary();
+    HARNESS_AWAIT(!SGShaderPortLibraryLoading());
+    HARNESS_CHECK([SGShaderPortPick(spot).name isEqual:@"Updated"] && SGShaderPortLibrary().count == before + 4);
+    SGShaderPortSetPick(spot, nil);
+    SGShaderPortSetPick(SGShaderPortSpotLyrics, nil);
+    pack = CloverInstallPack(archive(@"many.zip"), &problem);
+    HARNESS_CHECK(pack.player == 300 && !pack.failed);
+}
+
 int main(int argc, char **argv) { @autoreleasepool {
     if (argc != 4) return 2;
     root = [NSURL fileURLWithPath:@(argv[1]) isDirectory:YES];
@@ -483,6 +558,7 @@ int main(int argc, char **argv) { @autoreleasepool {
         checkRailImport();
         checkInputs();
         checkUniforms();
+        checkZip();
     }
     NSFileManager *manager = NSFileManager.defaultManager;
     NSURL *folder = [[NSURL fileURLWithPath:SGShaderPortImportDir()] URLByAppendingPathComponent:@"Player/Companion" isDirectory:YES];

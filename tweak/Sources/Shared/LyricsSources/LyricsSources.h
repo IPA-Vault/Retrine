@@ -639,6 +639,8 @@ NSNumber *SGGeniusSongIn(NSDictionary *response, NSString *title, NSString *arti
 extern NSString *const SGSpicyLyricsKey;
 BOOL SGSpicyLyricsKeySet(void);
 void SGSpicyLyricsResetCooldown(void);
+void SGSpicyLyricsForget(NSString *trackID);
+BOOL SGSpicyLyricsRefused(void);
 // Removes the key from the Keychain and forgets a refusal (Mod > Clear Keychain); the order stays.
 // NO when the Keychain refused the delete, so the key is still stored.
 BOOL SGSpicyLyricsForgetKey(void);

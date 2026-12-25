@@ -17,6 +17,7 @@
 #import "Shared/Player/NowPlayingExtras.h"
 #import "Shared/Player/SpeedPitch.h"
 #import "Shared/Player/SleepTimer.h"
+#import "Shared/Player/PodcastChapters.h"
 #import "Headers/SPTPlayer.h"
 #import "Shared/Lyrics/KaraokeTiming.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
@@ -36,6 +37,7 @@ API_AVAILABLE(ios(17.0))
               titles:(NSArray<NSString *> *)titles artists:(NSArray<NSString *> *)artists uris:(NSArray<NSString *> *)uris
                  tab:(NSInteger)tab title:(NSString *)title artist:(NSString *)artist shuffle:(BOOL)shuffle repeatMode:(NSInteger)repeatMode
             timerEnd:(NSDate *)timerEnd timerEndOfTrack:(BOOL)timerEndOfTrack timerEndOfAlbum:(BOOL)timerEndOfAlbum
+   timerEndOfChapter:(NSNumber *)timerEndOfChapter
                 tint:(NSString *)tint trackStart:(NSDate *)trackStart trackEnd:(NSDate *)trackEnd pausedAt:(NSNumber *)pausedAt
          translation:(NSString *)translation cover:(NSData *)cover textSize:(NSInteger)textSize
            alignment:(NSInteger)alignment noLyrics:(BOOL)noLyrics withoutLyrics:(NSInteger)withoutLyrics
@@ -225,7 +227,7 @@ static NSInteger repeatModeOf(SPTPlayerOptions *options) {
 
 // Distinguish an answered miss (or plain text) from a lookup that hasn't answered yet.
 static NSArray<SGKaraokeLine *> *timedLinesForCard(NSString *trackID, NSArray<SGKaraokeLine *> *lines, BOOL *none) {
-    if (!lines) {
+    if (!lines && trackID) {
         SGKaraokeRequestLyrics(trackID);
         if (trackID && ![trackID isEqualToString:sg_missingLyrics]) {
             sg_missingLyrics = trackID;
@@ -233,7 +235,7 @@ static NSArray<SGKaraokeLine *> *timedLinesForCard(NSString *trackID, NSArray<SG
         }
     }
     if (lines && SGKaraokePublishedTiming(lines) == SGKaraokeTimingNone) lines = nil;
-    *none = !lines && SGKaraokeLookupEnded(trackID);
+    *none = !lines && (!trackID || SGKaraokeLookupEnded(trackID));
     return lines;
 }
 
@@ -243,7 +245,7 @@ static NSArray<SGKaraokeLine *> *timedLinesForCard(NSString *trackID, NSArray<SG
 // EeveeSpotify answering the lyrics, leaves the track in the note's place without the line saying so.
 static NSString *lyricsLine(NSString *trackID, NSInteger position, BOOL paused, NSString **next,
                             NSString **translation, BOOL *none, NSInteger *until) API_AVAILABLE(ios(17.0)) {
-    NSArray<SGKaraokeLine *> *lines = SGKaraokeLinesForTrack(trackID);
+    NSArray<SGKaraokeLine *> *lines = trackID ? SGKaraokeLinesForTrack(trackID) : nil;
     if (lines.count && SGFlag(SGKeyLiveActivityTranslation, NO)) {
         NSString *language = SGLyricsGeminiLanguage();
         if (![trackID isEqual:sg_translationTrack] || ![language isEqual:sg_translationLanguage]
@@ -370,6 +372,10 @@ static NSString *accentOf(double red, double green, double blue) {
             (int)(blue + (255 - blue) * white)];
 }
 
+static NSString *artKey(SPTPlayerState *state) {
+    return SGKaraokePlayingTrack() ?: SGURIString(state.track.URI);
+}
+
 static void readArtwork(SPTPlayerState *state, NSString *trackID) API_AVAILABLE(ios(17.0)) {
     if (!trackID) return;
     NSDictionary *info = MPNowPlayingInfoCenter.defaultCenter.nowPlayingInfo;
@@ -427,7 +433,7 @@ static void readArtwork(SPTPlayerState *state, NSString *trackID) API_AVAILABLE(
             sg_artPendingCover = NO;
             if (!sg_timer || SGLyricsPiPActive() || sg_absentInBackground
                 || !SGFlag(SGKeyLiveActivity, NO) || !SGLiveActivityAllowedByInstall()
-                || ![requestedTrack isEqualToString:SGKaraokePlayingTrack()]) {
+                || SGPlayerVoice() || ![requestedTrack isEqualToString:artKey(SGPlayerState() ?: [(id<SPTPlayer>)SGKaraokePlayer() state])]) {
                 return;
             }
             if (!tint || !accent) return;
@@ -440,7 +446,7 @@ static void readArtwork(SPTPlayerState *state, NSString *trackID) API_AVAILABLE(
             sg_artIncludesCover = keepCover;
             sg_artPublishedRevision = revision;
             static int logged;
-            if (logged++ < 6) SGLog(@"live activity: cover of %@, %lu bytes", requestedTrack, (unsigned long)sg_cover.length);
+            if (logged++ < 6) SGLog(@"live activity: cover of %@, %lu bytes", SGLogName(requestedTrack, requestedTrack), (unsigned long)sg_cover.length);
             tick();
         });
     });
@@ -583,8 +589,9 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     NSInteger textSize = view == SGLiveActivityLyrics ? SGInt(SGKeyLiveActivityTextSize, SGLiveActivityTextMedium) : SGLiveActivityTextMedium;
     NSInteger alignment = SGInt(SGKeyLiveActivityAlignment, SGLiveActivityAlignCenter);
     NSInteger withoutLyrics = SGInt(SGKeyLiveActivityWithoutLyrics, SGLiveActivityWithoutLyricsNote);
-    readArtwork(state, trackID);
-    BOOL sameArtwork = trackID && [sg_artTrack isEqualToString:trackID];
+    NSString *artworkKey = voice ? nil : artKey(state);
+    readArtwork(state, artworkKey);
+    BOOL sameArtwork = artworkKey && [sg_artTrack isEqualToString:artworkKey];
     NSString *tint = sameArtwork ? sg_tint : nil;
     // Artwork off: no cover anywhere, the Dynamic Island's note in its place; the color is still the cover's.
     NSData *cover = (sameArtwork && SGEnabled(SGKeyLiveActivityArtwork)) ? sg_cover : nil;
@@ -631,6 +638,11 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
     NSInteger repeatMode = panel ? repeatModeOf(state.options) : 0;
     NSInteger tab = panel ? sg_tab : 0;
     SGSleepTimerMode sleepMode = SGSleepTimerCurrentMode();
+    NSNumber *chapterTimer = sleepMode == SGSleepTimerEndOfChapter ? @YES : nil;
+    if (!chapterTimer && panel && tab == SGLiveActivityTabTimer && !voice) {
+        SGPodcastChaptersPrefetch(SGURIString(track.URI));
+        if (SGPodcastChapterAt(state, position)) chapterTimer = @NO;
+    }
     NSDate *sleepEnd = SGSleepTimerEnd();
     // The card's deadline can run just before SleepTimer's expiry callback on main.
     // Its absolute end has passed either way; don't show Add/Cancel or rearm for the past.
@@ -645,7 +657,8 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
         paused ? @"" : @((long long)trackStart.timeIntervalSince1970).stringValue, paused ? @(round(pausedAt.doubleValue * 100)).stringValue : @"",
         paused ? @"" : @((long long)trackEnd.timeIntervalSince1970).stringValue,
         cover ? [NSString stringWithFormat:@"%@:%lu", sg_artTrack ?: @"", (unsigned long)sg_artPublishedRevision] : @"", @(textSize).stringValue, @(alignment).stringValue, noLyrics ? @"1" : @"0",
-        @(withoutLyrics).stringValue, @(colors).stringValue, accent ?: @"", progressBar ? @"1" : @"0", showExplicit ? @"1" : @"0", nil];
+        @(withoutLyrics).stringValue, @(colors).stringValue, accent ?: @"", progressBar ? @"1" : @"0", showExplicit ? @"1" : @"0",
+        chapterTimer.stringValue ?: @"", nil];
     for (NSUInteger i = 0; i < titles.count; i++) [parts addObject:[NSString stringWithFormat:@"%@\t%@\t%@", titles[i], artists[i], uris[i]]];
     NSTimeInterval lyricWait = (until > 0 && isfinite(rate) && rate > 0) ? until / (1000.0 * rate) : INFINITY;
     BOOL quiet = !heldStart && (paused || lyricWait > kRefresh);
@@ -654,6 +667,7 @@ static void tick(void) API_AVAILABLE(ios(17.0)) {
                                         tab:tab title:title artist:artist shuffle:shuffle repeatMode:repeatMode
                                    timerEnd:sleepEnd timerEndOfTrack:sleepMode == SGSleepTimerEndOfTrack
                             timerEndOfAlbum:sleepMode == SGSleepTimerEndOfAlbum
+                          timerEndOfChapter:chapterTimer
                                        tint:tint trackStart:trackStart trackEnd:trackEnd pausedAt:pausedAt translation:translation
                                       cover:cover textSize:textSize alignment:alignment noLyrics:noLyrics
                               withoutLyrics:withoutLyrics colors:colors accent:accent progressBar:progressBar explicitBadge:showExplicit
@@ -728,6 +742,7 @@ static void runAction(NSString *action) {
         if ([value isEqualToString:@"cancel"]) SGSetSleepTimer(SGSleepTimerOff, 0);
         else if ([value isEqualToString:@"track"]) SGSetSleepTimer(SGSleepTimerEndOfTrack, 0);
         else if ([value isEqualToString:@"album"]) SGSetSleepTimer(SGSleepTimerEndOfAlbum, 0);
+        else if ([value isEqualToString:@"chapter"]) SGSetSleepTimer(SGSleepTimerEndOfChapter, 0);
         else if ([value isEqualToString:@"add"]) SGSleepTimerAdd(15 * 60);
         else if (value.integerValue > 0) SGSetSleepTimer(SGSleepTimerAtTime, value.integerValue * 60);
     } else {
@@ -742,6 +757,7 @@ static NSString *sleepTimerText(void) {
     switch (SGSleepTimerCurrentMode()) {
         case SGSleepTimerEndOfTrack: return SGL(@"settings.liveactivity.sleep.end_of_track", @"Spotify will pause at the end of this track.");
         case SGSleepTimerEndOfAlbum: return SGL(@"settings.liveactivity.sleep.end_of_album", @"Spotify will pause at the end of this album or playlist.");
+        case SGSleepTimerEndOfChapter: return SGL(@"settings.liveactivity.sleep.end_of_chapter", @"Spotify will pause at the end of this chapter.");
         case SGSleepTimerAtTime: {
             NSInteger minutes = lround(SGSleepTimerEnd().timeIntervalSinceNow / 60);
             return [NSString stringWithFormat:SGL(@"settings.liveactivity.sleep.in_minutes", @"Spotify will pause in %ld minutes."), (long)minutes];
@@ -912,7 +928,7 @@ void SGSetLiveActivityEnabled(BOOL on) {
                 }];
             }
             for (NSNotificationName name in @[SGNowPlayingInfoDidChangeNotification, SGPlayerSpeedDidChangeNotification,
-                                               SGPlayerSilenceTrimmedNotification, SGPlayerVoiceDidChangeNotification]) {
+                                               SGPlayerSilenceTrimmedNotification, SGPlayerVoiceDidChangeNotification, SGPodcastChaptersDidLoadNotification]) {
                 [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) { tick(); }];
             }
             static atomic_bool defaultsPending;

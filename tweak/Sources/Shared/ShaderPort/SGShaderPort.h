@@ -97,6 +97,10 @@ void SGShaderPortSetPick(SGShaderPortSpot spot, NSString *identifier);
 
 // The folder the files import into, created on first scan.
 NSString *SGShaderPortImportDir(void);
+NSString *SGShaderPortFileName(SGPortShader *shader, NSString *original);
+NSString *SGShaderPortLogName(SGPortShader *shader);
+NSUInteger SGShaderPortImports(void);
+NSArray<NSURL *> *SGShaderPortFontFolders(void);
 NSArray<NSURL *> *SGShaderPortFontFiles(void);
 // Built-ins are always available. Cold reads start a scan; the completed snapshot is announced on main.
 NSArray<SGPortShader *> *SGShaderPortLibrary(void);

@@ -188,6 +188,15 @@ static CFTimeInterval advanceSeconds;
 - (void)setHidden:(BOOL)value { self.surfaceHidden = value; }
 @end
 
+static dispatch_block_t heldGPUError(TestSurface *view, MTLCommandBufferError code) {
+    injected = [NSError errorWithDomain:MTLCommandBufferErrorDomain code:code userInfo:nil];
+    [view requestFrame];
+    HARNESS_AWAIT(deliverFailure != nil);
+    dispatch_block_t completion = deliverFailure;
+    deliverFailure = nil;
+    return completion;
+}
+
 static BOOL SGRKaraokeReadsRightToLeft(NSString *text) { return NO; }
 #import "Redesigned/ShaderPort/SGRShaderAtlas.inc"
 
@@ -452,24 +461,28 @@ static UIView *SGRPlayerField(void) { return nil; }
 - (void)exerciseFailure:(SGPortShader *)shader {
     TestPage *other = [[TestPage alloc] initWithFrame:self.bounds];
     TestSurface *first = [self attach:shader], *second = [other attach:shader];
-    HARNESS_AWAIT(((TestLayer *)first.layer).texture && ((TestLayer *)second.layer).texture);
+    TestLayer *a = (id)first.layer, *b = (id)second.layer;
+    HARNESS_AWAIT(a.texture && b.texture);
     drainMain();
-    injected = [NSError errorWithDomain:MTLCommandBufferErrorDomain code:MTLCommandBufferErrorNotPermitted userInfo:nil];
-    SGPortLyricsChanged(self);
-    HARNESS_AWAIT(deliverFailure != nil);
-    deliverFailure();
-    deliverFailure = nil;
+    heldGPUError(first, MTLCommandBufferErrorNotPermitted)();
     drainMain();
     HARNESS_CHECK(!shader.problem && first.superview && second.superview);
-    injected = [NSError errorWithDomain:MTLCommandBufferErrorDomain code:MTLCommandBufferErrorInvalidResource userInfo:nil];
-    SGPortLyricsChanged(self);
-    HARNESS_AWAIT(deliverFailure != nil);
+    dispatch_block_t fault = heldGPUError(first, MTLCommandBufferErrorInvalidResource);
+    NSUInteger failedFrame = submissions;
+    a.texture = b.texture = nil;
+    fault();
+    HARNESS_AWAIT(shader.problem || (a.texture && submissions > failedFrame));
+    HARNESS_CHECK(!shader.problem && !first.hidden && first.superview == self);
+    NSUInteger recovered = submissions;
+    SGPortLyricsChanged(other);
+    HARNESS_AWAIT(b.texture && submissions > recovered);
+    HARNESS_CHECK(!second.hidden && second.superview == other);
+    dispatch_block_t repeat = heldGPUError(second, MTLCommandBufferErrorInvalidResource);
     harnessPlaying = YES;
     [first playerStateDidChange:SGPlayerState()];
     [second playerStateDidChange:SGPlayerState()];
     HARNESS_CHECK(links == 2);
-    deliverFailure();
-    deliverFailure = nil;
+    repeat();
     drainMain();
     HARNESS_CHECK(shader.problem && !links && !first.superview && !second.superview);
     NSUInteger stopped = submissions;
@@ -938,15 +951,6 @@ static void checkPreparation(SGShaderPortSpot spot) {
         (compiled.pipelineNS-before.pipelineNS)/1e6);
 }
 
-static dispatch_block_t heldGPUError(TestSurface *view, MTLCommandBufferError code) {
-    injected = [NSError errorWithDomain:MTLCommandBufferErrorDomain code:code userInfo:nil];
-    [view requestFrame];
-    HARNESS_AWAIT(deliverFailure != nil);
-    dispatch_block_t completion = deliverFailure;
-    deliverFailure = nil;
-    return completion;
-}
-
 static void checkRecovery(SGPortShader *shader) {
     NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
     UIView *host = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
@@ -1030,6 +1034,9 @@ static void checkRecovery(SGPortShader *shader) {
     [view playerStateDidChange:SGPlayerState()];
     HARNESS_AWAIT(SGShaderPortFieldCoverage(host) != SGShaderPortUncovered);
     HARNESS_CHECK(!beforeDelivery && !shader.problem && SGPortCompilation().preparations == attempts + 4);
+    heldGPUError(view, MTLCommandBufferErrorInvalidResource)();
+    HARNESS_AWAIT(SGPortCompilation().preparations == attempts + 5 && SGShaderPortFieldCoverage(host) != SGShaderPortUncovered);
+    HARNESS_CHECK(!shader.problem);
     [view removeFromSuperview];
     [peer removeFromSuperview];
     harnessReport(SGURIString(original.URI), original.trackTitle);

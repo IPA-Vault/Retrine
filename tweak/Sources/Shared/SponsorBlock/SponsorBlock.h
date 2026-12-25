@@ -18,6 +18,7 @@ double SGSponsorBlockMinimum(void);
 enum { SGSponsorBlockMaxMinimum = 60 };
 NSString *SGSponsorBlockValidServer(id value); // nil for an invalid HTTPS base
 NSString *SGSponsorBlockServer(void); // validated, including the default
+#define SGSponsorBlockServerDidChangeNotification @"SGSponsorBlockServerDidChange"
 dispatch_block_t SGSponsorBlockRecordSkip(NSUserDefaults *store, double seconds);
 void SGSponsorBlockResetStats(NSUserDefaults *store);
 
@@ -70,6 +71,7 @@ typedef dispatch_block_t (^SGSponsorBlockSchedule)(double delay, dispatch_block_
 @property (nonatomic, readonly) double episodeDuration;
 @property (nonatomic, readonly, copy) NSString *episode;
 - (void)invalidateEpisode:(NSString *)episode;
+- (void)serverChanged;
 - (double)stepBackFrom:(double)from to:(double)to;
 - (void)observeURI:(NSString *)uri position:(double)position duration:(double)duration
           playing:(BOOL)playing enabled:(BOOL)enabled;

@@ -1116,6 +1116,12 @@ static void importOrderChecks(NSString *dir) {
     [log record:renamed];
     CHECK((!writesAndWait(log) && ![log merge:@[fullRows.firstObject, shortRows.firstObject]]),
           "track URI matches a changed title and artist across both exports");
+    log = fresh();
+    [log record:play(start, 40000, @"Song", @"Artist, Guest", @"Album")];
+    CHECK(!writesAndWait(log) && ![log merge:SGPlaysFromExport(json(@[basicRow(start, 40000, @"Song", @"Various Artists")]))],
+          "a matching play credited to a compilation in the basic export is not double-counted");
+    CHECK([log merge:SGPlaysFromExport(json(@[basicRow(start, 90000, @"Song", @"Someone Else")]))] == 1,
+          "a namesake with a different play length is retained");
 }
 
 static void persistenceChecks(NSString *dir) {
@@ -1193,6 +1199,12 @@ static void recorderClockChecks(void) {
     [forward setPlaying:NO elapsed:560 at:13660]; // calendar moved forward an hour
     CHECK(forward.listenedSeconds == 60 && forward.endedAt == 13660,
           "a forward calendar jump does not add an hour to a sixty-second play");
+    SGPlayClock *suspended = [SGPlayClock new];
+    suspended.secondsPerPlay = 200;
+    [suspended setPlaying:YES elapsed:500 at:10000];
+    [suspended setPlaying:NO elapsed:7700 at:17200];
+    CHECK(suspended.listenedSeconds == 200 && suspended.endedAt == 10200,
+          "hours without a report count at most one play and end at its last audible second");
 }
 
 // An import blocked while serializing its staged row. Neither the main-thread recorder nor

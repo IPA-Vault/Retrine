@@ -273,7 +273,7 @@ static void saveResponse(NSString *track, NSString *key, NSDictionary *value) {
     if (![NSFileManager.defaultManager createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:&error] ||
         ![folder setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:&error] ||
         ![record writeToURL:file error:&error]) {
-        SGLog(@"lyrics store: response write failed: %@", error);
+        SGLog(@"lyrics store: response write failed: %@", SGErrorCode(error));
         return;
     }
     SGFolderTrim(folder, sg_byteCap, nil);
@@ -284,6 +284,11 @@ void SGLyricsStoreSaveMiss(NSString *track, NSArray *selection, NSArray *askedAs
     NSDictionary *miss = @{@"selection":selection, @"askedAs":askedAs, @"at":NSDate.date,
         @"version":@SG_VERSION, @"instrumental":@(instrumental)};
     dispatch_async(storeQueue(), ^{ saveResponse(track, @"miss", miss); });
+}
+
+void SGLyricsStoreDropMiss(NSString *track) {
+    if (!SGLyricsIsSpotifyTrackID(track)) return;
+    dispatch_async(storeQueue(), ^{ saveResponse(track, @"miss", nil); });
 }
 
 void SGLyricsCacheSaveTranslations(NSString *track, NSString *language, NSDictionary *byLine, NSDate *fetchedAt) {
@@ -561,7 +566,7 @@ static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *cre
         if (!lease.isCurrent) return;
         NSError *error = nil;
         NSData *data = record ? dataForRecord(record, &error) : nil;
-        if (!data) { SGLog(@"lyrics store: write failed (encode): %@", error); return; }
+        if (!data) { SGLog(@"lyrics store: write failed (encode): %@", SGErrorCode(error)); return; }
         // A single oversized track cannot be kept, even in an empty store.
         if (data.length > sg_byteCap || !sg_countCap) { outcome = SGBulkCapacity; return; }
         NSURL *url = fileFor(track);
@@ -597,12 +602,12 @@ static void save(NSString *track, NSArray<SGKaraokeLine *> *lines, NSString *cre
         NSURL *staged = [directory() URLByAppendingPathComponent:@".pending"];
         if (![NSFileManager.defaultManager createDirectoryAtURL:directory() withIntermediateDirectories:YES attributes:nil error:&error]
             || ![directory() setResourceValue:@YES forKey:NSURLIsExcludedFromBackupKey error:&error]) {
-            SGLog(@"lyrics store: directory unavailable: %@", error);
+            SGLog(@"lyrics store: directory unavailable: %@", SGErrorCode(error));
             return;
         }
         if (sg_stamp.st_ino) checkMutationStart();
         if (![data writeToURL:staged options:0 error:&error]) {
-            SGLog(@"lyrics store: write failed: %@", error);
+            SGLog(@"lyrics store: write failed: %@", SGErrorCode(error));
             [NSFileManager.defaultManager removeItemAtURL:staged error:nil];
             return;
         }
@@ -904,7 +909,7 @@ void SGLyricsStoreDeleteAll(void (^done)(unsigned long long)) {
     dispatch_async(storeQueue(), ^{
         NSError *error;
         BOOL deleted = [NSFileManager.defaultManager removeItemAtURL:directory() error:&error];
-        SGLog(@"lyrics store: delete saved lyrics: %@", deleted ? @"done" : error.localizedDescription);
+        SGLog(@"lyrics store: delete saved lyrics: %@", deleted ? @"done" : SGErrorCode(error));
         sg_lastPrune = 0;
         changed(nil);
         sg_files = nil;

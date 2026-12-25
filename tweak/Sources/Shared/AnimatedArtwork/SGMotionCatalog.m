@@ -277,6 +277,9 @@ static NSString *tokenIn(NSData *script) {
     return nil;
 }
 
+static const NSTimeInterval kCatalogPause = 600;
+static NSDate *sg_catalogPausedUntil;
+
 // The script's name carries a hash that changes with every web player release, so the page names it.
 static void readToken(void (^done)(NSString *token)) {
     NSURL *browse = [NSURL URLWithString:kBrowse];
@@ -292,11 +295,13 @@ static void readToken(void (^done)(NSString *token)) {
         return path.location == NSNotFound ? nil : [NSURL URLWithString:[html substringWithRange:path] relativeToURL:browse].absoluteURL;
     }, ^(NSURL *script, NSInteger status) {
         if (!script) {
+            if (status == 200) sg_catalogPausedUntil = [NSDate dateWithTimeIntervalSinceNow:kCatalogPause];
             SGLog(@"motion: no web player script on the browse page (%ld)", (long)status);
             done(nil);
             return;
         }
         fetch(requestFor(script), ^id(NSData *data) { return tokenIn(data); }, ^(NSString *token, NSInteger scriptStatus) {
+            if (!token && scriptStatus == 200) sg_catalogPausedUntil = [NSDate dateWithTimeIntervalSinceNow:kCatalogPause];
             SGLog(@"motion: token %@ in %@", token ? @"found" : @"not found", script.lastPathComponent);
             done(token);
         });
@@ -326,12 +331,6 @@ static void forgetToken(NSString *token) {
 }
 
 #pragma mark - catalog
-
-// After a 403 or a 429 the catalog is left alone this long: each lookup meanwhile finds nothing at once and is
-// not kept, so it is asked again once the pause is over. Without it every skip sent a search to a catalog that
-// had said to stop.
-static const NSTimeInterval kCatalogPause = 600;
-static NSDate *sg_catalogPausedUntil;
 
 static NSString *escaped(NSString *value) {
     NSCharacterSet *unreserved = [NSCharacterSet characterSetWithCharactersInString:
@@ -1199,7 +1198,7 @@ void SGMotionCacheClear(void (^done)(BOOL complete)) {
     dispatch_async(albumQueue(), ^{
         NSError *error = nil;
         BOOL gone = [NSFileManager.defaultManager removeItemAtURL:answers error:&error] || ![NSFileManager.defaultManager fileExistsAtPath:answers.path];
-        if (!gone) SGLog(@"motion: cannot remove album answers: %@", error.localizedDescription);
+        if (!gone) SGLog(@"motion: cannot remove album answers: %@", SGErrorCode(error));
         dispatch_async(dispatch_get_main_queue(), ^{ if (!gone) complete = NO; dispatch_group_leave(group); });
     });
     dispatch_group_notify(group, dispatch_get_main_queue(), ^{ done(complete); });

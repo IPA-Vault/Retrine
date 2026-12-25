@@ -181,6 +181,7 @@ static void reloadTrack(NSString *trackID, BOOL unpin) {
     SGLyricsDropChoice(trackID, SGLyricsChosenSource(trackID));
     SGLyricsForgetOffers(trackID);
     SGMusixmatchForget(trackID);
+    SGSpicyLyricsForget(trackID);
     SGLyricsCacheRemove(sg_kept, &sg_keptOrder, trackID);
     @synchronized (sg_missing) { [sg_missing removeObjectForKey:trackID]; }
     SGLyricsForgetCredit(trackID);
@@ -367,6 +368,7 @@ void SGLyricsDeleteSavedState(void) {
     SGLyricsSourcesSetUp();
     finishNameReport(YES);
     SGMusixmatchForget(nil);
+    SGSpicyLyricsForget(nil);
     NSMutableSet *tracks = knownTracks();
     [tracks addObjectsFromArray:SGLyricsClearChoices()];
     SGKaraokeResetSources(YES);
@@ -1036,7 +1038,7 @@ static void step(SGLyricsWalk *walk) {
         // in the order they came in. Once, since they cannot be passed over again with a name.
         if (walk.passedOver.count && named(query)) {
             SGLog(@"lyrics: %@ named partway as \"%@\" by \"%@\", asking %@ after all", query.trackID,
-                  query.title, query.artist, [walk.passedOver componentsJoinedByString:@", "]);
+                  SGLogName(query.trackID, query.title), SGLogName(query.trackID, query.artist), [walk.passedOver componentsJoinedByString:@", "]);
             walk.order = walk.passedOver;
             walk.index = 0;
             walk.passedOver = [NSMutableArray array];
@@ -1236,7 +1238,8 @@ static void launchWalk(SGLyricsWalk *walk, SGLyricsQuery *query) {
         chosen = nil;
     }
     SGLog(@"lyrics: asking %@ for %@ as \"%@\" by \"%@\", album \"%@\", %lds",
-          [order componentsJoinedByString:@", "], trackID, query.title, query.artist, query.album, (long)query.seconds);
+          [order componentsJoinedByString:@", "], trackID, SGLogName(trackID, query.title), SGLogName(trackID, query.artist),
+          SGLogName(trackID, query.album), (long)query.seconds);
     walk.order = order;
     NSInteger mode = SGInt(SGKeyLyricsAskMode, 1);
     walk.typeFirst = [selection[1] boolValue];
@@ -1321,6 +1324,7 @@ void SGLyricsCheckPlayingNames(NSString *track) {
     SGLyricsRetire(track);
     SGLyricsForgetOffers(track);
     SGMusixmatchForget(track);
+    SGSpicyLyricsForget(track);
     SGAMLLForget(track);
     if (!kept) SGLyricsCacheRemove(sg_kept, &sg_keptOrder, track);
     @synchronized (sg_missing) { [sg_missing removeObjectForKey:track]; }

@@ -36,6 +36,7 @@ BOOL SGAlbumCoverRemove(NSString *albumURI, NSError **error) { return NO; }
 
 // Shared/Fonts/FontImport.m: no font of the user's own in the harness.
 NSString *SGRegisterCustomFont(void) { return nil; }
+NSArray<UIFontDescriptor *> *SGCustomFontFaces(void) { return nil; }
 
 // MotionSources.m: Apple Music is on, as it is by default.
 BOOL SGMotionAppleMusicOn(void) { return YES; }

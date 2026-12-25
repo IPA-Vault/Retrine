@@ -1974,6 +1974,10 @@ static void readHeat(void) {
             writeSongs();
             reconcileWatch();
         }];
+        [center addObserverForName:SGWillRestartNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
+            writeSongs();
+            SGSingCacheWait();
+        }];
         // Low on memory, the model goes at once, before iOS closes Spotify for it.
         void (^memoryWarning)(void) = ^{
             if (SGHidden(SGKeySingIgnoreMemory)) {

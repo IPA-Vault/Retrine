@@ -186,6 +186,7 @@ void SGLyricsChooseSource(NSString *trackID, NSString *key) {
     SGLyricsInvalidateDelivery(trackID);
     SGLog(@"lyrics: %@ picked for %@, %lu lines", key, trackID, (unsigned long)lyrics.karaokeLines.count);
     SGLyricsKeepChosen(trackID, lyrics);
+    SGLyricsStoreDropMiss(trackID);
     show(trackID, lyrics.provider, lyrics.karaokeLines);
 }
 
@@ -202,14 +203,18 @@ void SGLyricsForgetAutomaticFallback(NSString *trackID) {
 }
 
 void SGLyricsForgetOffers(NSString *track) {
+    if (!track) {
+        SGLyricsCacheClear(sg_asks, &sg_askOrder);
+        SGLyricsCacheClear(sg_automatic, &sg_automaticOrder);
+        return;
+    }
     SGLyricsCacheRemove(sg_asks, &sg_askOrder, track);
     SGLyricsForgetAutomaticFallback(track);
 }
 
 NSArray<NSString *> *SGLyricsClearChoices(void) {
     NSArray *tracks = sg_chosen.allKeys;
-    SGLyricsCacheClear(sg_asks, &sg_askOrder);
-    SGLyricsCacheClear(sg_automatic, &sg_automaticOrder);
+    SGLyricsForgetOffers(nil);
     SGLyricsCacheClear(sg_chosen, &sg_choiceOrder);
     return tracks ?: @[];
 }

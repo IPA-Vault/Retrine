@@ -246,7 +246,7 @@ static char kButtonKey;
 
 - (void)tapped { SGRChorusJump(); }
 - (BOOL)accessibilityActivate {
-    [self tapped];
+    [self sendActionsForControlEvents:UIControlEventTouchUpInside];
     return YES;
 }
 
