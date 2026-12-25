@@ -11,6 +11,16 @@
 
 static const CGFloat kPageMidpoint = 0.5;
 
+typedef struct {
+    UIImage *hostImage, *picture;
+    NSString *albumURI;
+} SGRBarPicture;
+
+typedef struct {
+    SGRBarPicture cover;
+    SGRBarLabels labels;
+} SGRBarPresentation;
+
 static BOOL barDepth(void) {
     return SGEnabled(SGRKeyBarTrackDepth) && !SGRReduceMotion() && !SGPlayerTransitionEnds();
 }
@@ -39,7 +49,8 @@ static BOOL singleNativeCover(UIView *view, UIImageView **host) {
     SGRTrackChange *_change;
     NSString *_playing;
     SPTPlayerTrack *_shownTrack;
-    UIImage *_shownImage;
+    SGRBarPresentation _accepted;
+    SGRTrackContent _waiting;
     NSMutableArray<NSString *> *_expected;
     SPTPlayerTrack *_destination, *_current, *_next, *_previous;
     UIView *_clip, *_outgoing;
@@ -52,18 +63,70 @@ static BOOL singleNativeCover(UIView *view, UIImageView **host) {
 - (UIView *)preview { return _clip ?: _change.oldCover; }
 - (UIView *)metadataPreview { return _textClip ?: _change.oldText; }
 
-- (UIImage *)ownedPicture:(SPTPlayerTrack *)track {
+- (UIImageView *)nativeCover {
     UIImageView *host = nil;
-    if (!track || !singleNativeCover(_artwork, &host) || !host ||
-        [self ownershipOf:host forTrack:track] != SGRBarCoverOwned) return nil;
+    return singleNativeCover(_artwork, &host) ? host : nil;
+}
+
+- (UIImage *)ownedPicture:(SPTPlayerTrack *)track {
+    UIImageView *host = [self nativeCover];
+    if (!track || !host || [self ownershipOf:host forTrack:track] != SGRBarCoverOwned) return nil;
     return SGRTrackVisiblePicture(host, track);
 }
 
+- (SGRTrackContent)samplePresentationFrom:(SGRBarPresentation)old preview:(UIView *)preview {
+    SPTPlayerTrack *track = _shownTrack;
+    UIImageView *host = [self nativeCover];
+    UIImage *picture = host ? SGRTrackVisiblePicture(host, track) : nil;
+    BOOL cover = NO;
+    if (picture) {
+        SGRBarCoverOwnership ownership = [self ownershipOf:host forTrack:track];
+        NSString *album = SGTrackAlbumURI(track);
+        BOOL sameImage = host.image == old.cover.hostImage;
+        BOOL verified = ownership == SGRBarCoverOwned ||
+            (sameImage && old.cover.albumURI.length && [old.cover.albumURI isEqual:album]);
+        cover = verified || (!sameImage && (ownership == SGRBarCoverUntagged || ownership == SGRBarCoverAwaitingKeys));
+        if (verified || (cover && _waiting.cover)) {
+            _accepted.cover = (SGRBarPicture){host.image, picture, verified ? [album copy] : nil};
+            _waiting.cover = NO;
+        }
+    }
+    SGRBarLabels live = SGRBarRenderedLabels(_pager);
+    BOOL changed = old.labels.title && (![live.title isEqual:old.labels.title] ||
+                                        ![live.artists isEqual:old.labels.artists]);
+    BOOL text = live.title.length && (changed || (!preview && !old.labels.title) ||
+                                      (preview && SGRBarShowsPreview(_pager, preview)));
+    if (text && _waiting.text) {
+        _accepted.labels = (SGRBarLabels){[live.title copy], [live.artists copy]};
+        _waiting.text = NO;
+    } else [self acceptCredits:live];
+    return (SGRTrackContent){cover, text};
+}
+
+- (void)refreshCredits {
+    [self acceptCredits:SGRBarRenderedLabels(_pager)];
+}
+
+- (void)acceptCredits:(SGRBarLabels)live {
+    if (_waiting.text || !_accepted.labels.title || _expected || _pager.dragging || _pager.decelerating) return;
+    if (![live.title isEqual:_accepted.labels.title] || [live.artists isEqual:_accepted.labels.artists]) return;
+    // The pager may already show a different artist on a same-title successor.
+    SGRBarLabels expected = SGRBarTrackLabels(_shownTrack);
+    NSString *primary = _shownTrack.artistName;
+    BOOL extended = primary.length && ([live.artists hasPrefix:[primary stringByAppendingString:@", "]] ||
+                                       [live.artists hasPrefix:[primary stringByAppendingString:@" & "]]);
+    if ([live.artists isEqual:expected.artists] || extended)
+        _accepted.labels.artists = [live.artists copy];
+}
+
 - (void)remember:(SPTPlayerTrack *)track {
-    if (![_playing isEqual:SGRTrackQueueID(track)] || !barDepth()) return;
-    if (![_playing isEqual:SGRTrackQueueID(_shownTrack)]) _shownImage = nil;
+    if (![_playing isEqual:SGRTrackQueueID(track)]) return;
+    if (![_playing isEqual:SGRTrackQueueID(_shownTrack)]) _waiting = (SGRTrackContent){YES, YES};
     _shownTrack = track;
-    _shownImage = [self ownedPicture:track] ?: _shownImage;
+    if (_change.oldCover || _pager.dragging || _pager.decelerating || (_expected && !_handoffDeadline)) return;
+    UIView *preview = _waiting.text && _accepted.labels.title ?
+        SGRBarPreviewText(track, _pager, _pager.contentOffset.x) : nil;
+    [self samplePresentationFrom:_accepted preview:preview];
 }
 
 - (void)clearGesture {
@@ -113,11 +176,15 @@ static BOOL singleNativeCover(UIView *view, UIImageView **host) {
         _pager = pager;
         _playing = SGRTrackQueueID(SGPlayerState().track);
         _shownTrack = nil;
-        _shownImage = nil;
+        _accepted = (SGRBarPresentation){0};
         [pager.panGestureRecognizer addTarget:self action:@selector(panned:)];
     }
     if (_artwork != artwork || (_clip && _clip.superview != artwork.superview)) {
         [self reset];
+        if (_artwork != artwork) {
+            _accepted.cover = (SGRBarPicture){0};
+            _waiting.cover = YES;
+        }
         _artwork = artwork;
     }
     if (_clip) [self placePreview];
@@ -146,29 +213,39 @@ static BOOL singleNativeCover(UIView *view, UIImageView **host) {
         [self remember:track];
         return;
     }
-    if ([_playing isEqual:identity]) return;
+    if ([_playing isEqual:identity]) {
+        [self remember:track];
+        return;
+    }
     BOOL changed = _playing && identity;
     NSString *origin = _playing;
-    SPTPlayerTrack *old = [origin isEqual:SGRTrackQueueID(_shownTrack)] ? _shownTrack : nil;
-    UIImage *picture = old ? _shownImage : nil;
+    SPTPlayerTrack *old = _shownTrack;
+    SGRBarPresentation frozen = _accepted;
     _playing = identity;
     [self reset];
-    [self remember:track];
-    if (!changed || !visible || !_pager.window || _pager.dragging || _pager.decelerating) return;
+    _shownTrack = track;
+    _waiting = (SGRTrackContent){YES, YES};
+    if (changed && visible && _pager.window && !_pager.dragging && !_pager.decelerating)
+        [self animateFrom:origin track:old presentation:frozen];
+    if (!_change) [self remember:track];
+}
+
+- (void)animateFrom:(NSString *)origin track:(SPTPlayerTrack *)old presentation:(SGRBarPresentation)frozen {
     if (@available(iOS 17.4, *)) if (_pager.scrollAnimating) return;
     if (!SGEnabled(SGRKeyBarTrackDepth)) {
         SGRTrackMotion(_artwork, _pager, NO);
         return;
     }
     if (!barDepth() || _artwork.layer.mask || _pager.layer.mask) return;
-    UIImageView *leaving = [[UIImageView alloc] initWithImage:picture ?: [self ownedPicture:old]];
+    UIImageView *leaving = [[UIImageView alloc] initWithImage:frozen.cover.picture];
     leaving.contentMode = UIViewContentModeScaleAspectFill;
     leaving.clipsToBounds = YES;
     leaving.layer.cornerRadius = SGRBarDisplayedRadius(_artwork);
     leaving.layer.cornerCurve = _artwork.layer.cornerCurve;
-    UIView *oldText = SGRBarPreviewText(old, _pager, _pager.contentOffset.x);
-    UIView *newText = SGRBarPreviewText(track, _pager, _pager.contentOffset.x);
+    UIView *newText = SGRBarPreviewText(_shownTrack, _pager, _pager.contentOffset.x);
     if (!newText) return;
+    UIView *oldText = frozen.labels.title ? SGRBarLeavingText(_pager, frozen.labels) :
+        SGRBarPreviewText(old, _pager, _pager.contentOffset.x);
     __weak UIScrollView *pager = _pager;
     __weak SGRBarSwipe *owner = self;
     CGFloat width = pager.bounds.size.width;
@@ -177,9 +254,8 @@ static BOOL singleNativeCover(UIView *view, UIImageView **host) {
         return barDepth() && pager.bounds.size.width == width && !pager.dragging && !pager.decelerating;
     } arriving:^SGRTrackContent {
         SGRBarSwipe *bar = owner;
-        UIImage *image = [bar ownedPicture:track];
-        if (bar && image) bar->_shownImage = image;
-        return (SGRTrackContent){image != nil, SGRBarShowsPreview(pager, newText)};
+        if (!bar) return (SGRTrackContent){YES, YES};
+        return [bar samplePresentationFrom:frozen preview:newText];
     }];
 }
 

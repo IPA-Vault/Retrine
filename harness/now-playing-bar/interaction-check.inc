@@ -363,6 +363,183 @@ static void checkDepth(UIScrollView *pager, UIView *art, UIImageView *native, Ha
     [sg_swipe trackChanged:start visible:NO];
     puts("PASS automatic outgoing and arriving track cards, reverse, interruption and completed cleanup");
 
+    NSDictionary *savedMetadata = start.metadata;
+    start.metadata = @{@"image_url": @"A", @"album_uri": @"spotify:album:shared",
+                       @"artist_name": @"Artist", @"artist_name:1": @"Guest"};
+    [sg_swipe followPager:nil artwork:nil];
+    void (^finishArrival)(void) = ^{
+        HARNESS_AWAIT(art.layer.presentationLayer.opacity > 0 && art.layer.presentationLayer.opacity < 1 &&
+                      pager.layer.presentationLayer.opacity > 0 && pager.layer.presentationLayer.opacity < 1);
+        HARNESS_CHECK(blurOf(art) > 0 && blurOf(pager) > 0);
+        fixtureTime += .75;
+        HARNESS_AWAIT(!sg_swipe.preview && !sg_swipe.metadataPreview && art.layer.presentationLayer.opacity > .99 &&
+                      pager.layer.presentationLayer.opacity > .99);
+        HARNESS_CHECK(!art.layer.animationKeys.count && !pager.layer.animationKeys.count);
+    };
+    for (NSNumber *minimized in @[@NO, @YES]) {
+        sg_inline = minimized.boolValue ? host : nil;
+        UIView *page = makePage(@"Current", nil, NO, @"Artist");
+        page.frame = pager.bounds;
+        [pager addSubview:page];
+        placeText(page);
+        SGRBarText *live = objc_getAssociatedObject(page, &kTextKey);
+        HARNESS_CHECK(live.inRow == minimized.boolValue && [live.title.text isEqual:@"Current"] &&
+                      [live.artists.text isEqual:@"Artist"]);
+        for (NSNumber *early in @[@NO, @YES]) {
+            BOOL rapid = minimized.boolValue;
+            native.image = rapid ? red : picture(UIColor.redColor, nil);
+            [sg_swipe followPager:pager artwork:art];
+            if (rapid) {
+                sg_state.track = next;
+                [sg_swipe trackChanged:next visible:YES];
+                fixtureTime += .15;
+                [pan advanceFrame];
+            }
+            SPTPlayerTrack *partial = makeTrack(rapid ? @"Third" : @"Next", @"Artist");
+            partial.URI = rapid ? @"spotify:track:third" : next.URI;
+            partial.metadata = @{@"album_uri": @"spotify:album:other"};
+            void (^install)(void) = ^{
+                live.title.text = partial.trackTitle;
+                live.artists.text = @"Artist & Guest";
+                native.image = picture(UIColor.greenColor, nil);
+                [sg_swipe followPager:pager artwork:art];
+                [sg_swipe refreshArtwork];
+            };
+            if (early.boolValue) install();
+            sg_state.track = partial;
+            [sg_swipe trackChanged:partial visible:YES];
+            SGRBarText *out = (id)sg_swipe.metadataPreview;
+            HARNESS_CHECK(barPixel(sg_swipe.preview).r == 255 && [out.title.text isEqual:@"Current"] &&
+                          [out.artists.text isEqual:@"Artist"]);
+            if (!early.boolValue) {
+                fixtureTime += .35;
+                [pan advanceFrame];
+                HARNESS_CHECK(sg_swipe.preview && art.layer.presentationLayer.opacity == 0 &&
+                              pager.layer.presentationLayer.opacity == 0);
+                install();
+                fixtureTime += .05;
+            } else fixtureTime += .40;
+            finishArrival();
+            HARNESS_CHECK(barPixel(native).g == 255);
+            sg_state.track = start;
+            [sg_swipe trackChanged:start visible:NO];
+            live.title.text = @"Current";
+            live.artists.text = @"Artist";
+        }
+        [page removeFromSuperview];
+    }
+    sg_inline = nil;
+    puts("PASS full and minimized delayed and early arrivals, rapid skips and invisible return");
+
+    line.title.text = @"Current";
+    line.artists.text = @"Artist";
+    [pager addSubview:line];
+    SPTPlayerTrack *shared = makeTrack(@"Current", @"Second");
+    shared.URI = @"spotify:track:shared";
+    shared.metadata = @{@"album_uri": @"spotify:album:shared"};
+    native.image = red;
+    [sg_swipe refreshArtwork];
+    for (NSNumber *early in @[@NO, @YES]) {
+        if (early.boolValue) {
+            line.artists.text = @"Second & Guest";
+            [sg_swipe followPager:pager artwork:art];
+        }
+        sg_state.track = shared;
+        [sg_swipe trackChanged:shared visible:YES];
+        SGRBarText *out = (id)sg_swipe.metadataPreview;
+        HARNESS_CHECK([out.title.text isEqual:@"Current"] && [out.artists.text isEqual:@"Artist"]);
+        if (!early.boolValue) {
+            fixtureTime += .35;
+            HARNESS_AWAIT(art.layer.presentationLayer.opacity > 0 && art.layer.presentationLayer.opacity < 1);
+            HARNESS_CHECK(blurOf(art) > 0 && barPixel(native).r == 255 && pager.layer.presentationLayer.opacity == 0);
+            line.artists.text = @"Second & Guest";
+            fixtureTime += .05;
+        } else fixtureTime += .40;
+        finishArrival();
+        if (!early.boolValue) {
+            line.artists.text = @"Artist";
+            sg_state.track = start;
+            [sg_swipe trackChanged:start visible:NO];
+        }
+    }
+    sg_state.track = next;
+    [sg_swipe trackChanged:next visible:YES];
+    HARNESS_CHECK([((SGRBarText *)sg_swipe.metadataPreview).artists.text isEqual:@"Second & Guest"]);
+    fixtureTime += .30;
+    [pan advanceFrame];
+    HARNESS_CHECK(art.layer.presentationLayer.opacity == 0 && pager.layer.presentationLayer.opacity == 0);
+    line.title.text = @"";
+    native.image = picture(UIColor.blueColor, @"C");
+    fixtureTime += .05;
+    [pan advanceFrame];
+    HARNESS_CHECK(art.layer.presentationLayer.opacity == 0 && pager.layer.presentationLayer.opacity == 0);
+    line.title.text = @"Next";
+    line.artists.text = @"Artist";
+    native.image = green;
+    fixtureTime += .05;
+    finishArrival();
+    [line removeFromSuperview];
+    native.image = red;
+    start.metadata = savedMetadata;
+    sg_state.track = start;
+    [sg_swipe trackChanged:start visible:NO];
+    puts("PASS same-title credits, shared album, unrelated stale artwork, tagged mismatch and empty title");
+
+    void (^checkLateCredits)(NSString *, BOOL) = ^(NSString *credits, BOOL duringEntrance) {
+        line.title.text = @"Current";
+        line.artists.text = @"Artist";
+        [pager addSubview:line];
+        [sg_swipe followPager:pager artwork:art];
+        SPTPlayerTrack *partial = makeTrack(@"Next", @"Artist");
+        partial.URI = next.URI;
+        partial.metadata = @{@"album_uri": @"spotify:album:partial"};
+        sg_state.track = partial;
+        [sg_swipe trackChanged:partial visible:YES];
+        [line removeFromSuperview];
+        UIView *late = makePage(@"Next", nil, NO, nil);
+        late.frame = pager.bounds;
+        [pager addSubview:late];
+        placeText(late);
+        SGRBarText *live = objc_getAssociatedObject(late, &kTextKey);
+        HARNESS_CHECK([live.title.text isEqual:@"Next"] && !live.artists.text.length);
+        native.image = green;
+        fixtureTime += .40;
+        if (duringEntrance) {
+            HARNESS_AWAIT(sg_swipe.preview && pager.layer.presentationLayer.opacity > 0 &&
+                          pager.layer.presentationLayer.opacity < 1);
+        } else finishArrival();
+        UIView *unit = late.subviews.firstObject;
+        ((UILabel *)unit.subviews[1].subviews.firstObject).text = credits;
+        placeText(late);
+        HARNESS_CHECK([live.artists.text isEqual:credits]);
+        if (duringEntrance) finishArrival();
+        HARNESS_CHECK(barPixel(native).g == 255);
+        SPTPlayerTrack *third = makeTrack(@"Third", @"Other");
+        third.URI = @"spotify:track:third";
+        third.metadata = partial.metadata;
+        sg_state.track = third;
+        [sg_swipe trackChanged:third visible:YES];
+        SGRBarText *completed = (id)sg_swipe.metadataPreview;
+        HARNESS_CHECK([completed.title.text isEqual:@"Next"] && [completed.artists.text isEqual:credits] &&
+                      barPixel(sg_swipe.preview).g == 255);
+        fixtureTime += .35;
+        [pan advanceFrame];
+        HARNESS_CHECK(art.layer.presentationLayer.opacity == 0 && pager.layer.presentationLayer.opacity == 0);
+        live.title.text = @"Third";
+        live.artists.text = @"Other";
+        native.image = picture(UIColor.blueColor, @"C");
+        fixtureTime += .05;
+        finishArrival();
+        [late removeFromSuperview];
+        native.image = red;
+        sg_state.track = start;
+        [sg_swipe trackChanged:start visible:NO];
+    };
+    checkLateCredits(@"Artist", NO);
+    checkLateCredits(@"Artist & Guest", YES);
+    checkLateCredits(@"Artist, Guest", NO);
+    puts("PASS tagged replacement without image keys, unverified album and late credits during and after entrance");
+
     for (NSInteger direction = -1; direction <= 1; direction += 2) {
         pager.contentOffset = CGPointMake(300, 0);
         pan.finger = CGPointMake(-direction, 0);

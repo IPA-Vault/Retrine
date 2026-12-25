@@ -1875,6 +1875,7 @@ static void placeText(UIView *page) {
             text.inRow = inRow;
             text.artistInRow = inlineArtist;
             [text setNeedsLayout];
+            [sg_swipe refreshCredits];
         }
         if (!moving) layoutBarText(text, frame);
     }];
@@ -1894,16 +1895,12 @@ BOOL SGRBarShowsPreview(UIScrollView *pager, UIView *preview) {
     return [source.title.text isEqual:wanted.title.text] && [source.artists.text isEqual:wanted.artists.text];
 }
 
-UIView *SGRBarPreviewText(SPTPlayerTrack *track, UIScrollView *pager, CGFloat pageX) {
-    SGRBarText *source = textAtPage(pager, pageX);
-    NSString *title = track.trackTitle;
-    if (!title.length) return nil;
-    SGRBarArtists mode = SGInt(SGRKeyBarArtists, SGRBarArtistsAll);
-    NSString *artist = track.artistName, *artists = mode == SGRBarArtistsAll ? SGTrackArtists(track, track.metadata) : artist;
-    title = barTrackTitle(track, title, mode, &artists);
-    if (mode == SGRBarArtistsNone) artists = @"";
-    else if (mode == SGRBarArtistsAll && [source.title.text isEqual:title] && artist.length &&
-             [source.artists.text hasPrefix:[artist stringByAppendingString:@", "]]) artists = source.artists.text;
+SGRBarLabels SGRBarRenderedLabels(UIScrollView *pager) {
+    SGRBarText *source = textAtPage(pager, pager.contentOffset.x);
+    return (SGRBarLabels){source.title.text, source.artists.text ?: @""};
+}
+
+static UIView *barTextCopy(SGRBarText *source, NSString *title, NSString *artists) {
     SGRBarText *text = [SGRBarText new];
     text.titleFamily = source.titleFamily;
     text.artistsFamily = source.artistsFamily;
@@ -1913,6 +1910,31 @@ UIView *SGRBarPreviewText(SPTPlayerTrack *track, UIScrollView *pager, CGFloat pa
     text.inRow = sg_inline != nil;
     text.artistInRow = SGHidden(SGRKeyBarInlineArtist);
     return text;
+}
+
+UIView *SGRBarLeavingText(UIScrollView *pager, SGRBarLabels labels) {
+    return barTextCopy(textAtPage(pager, pager.contentOffset.x), labels.title, labels.artists);
+}
+
+SGRBarLabels SGRBarTrackLabels(SPTPlayerTrack *track) {
+    NSString *title = track.trackTitle;
+    if (!title.length) return (SGRBarLabels){0};
+    SGRBarArtists mode = SGInt(SGRKeyBarArtists, SGRBarArtistsAll);
+    NSString *artist = track.artistName, *artists = mode == SGRBarArtistsAll ? SGTrackArtists(track, track.metadata) : artist;
+    title = barTrackTitle(track, title, mode, &artists);
+    if (mode == SGRBarArtistsNone) artists = @"";
+    return (SGRBarLabels){title, artists ?: @""};
+}
+
+UIView *SGRBarPreviewText(SPTPlayerTrack *track, UIScrollView *pager, CGFloat pageX) {
+    SGRBarLabels labels = SGRBarTrackLabels(track);
+    if (!labels.title.length) return nil;
+    SGRBarText *source = textAtPage(pager, pageX);
+    NSString *artist = track.artistName;
+    if (SGInt(SGRKeyBarArtists, SGRBarArtistsAll) == SGRBarArtistsAll && [source.title.text isEqual:labels.title] &&
+        artist.length && [source.artists.text hasPrefix:[artist stringByAppendingString:@", "]])
+        labels.artists = source.artists.text;
+    return barTextCopy(source, labels.title, labels.artists);
 }
 
 // In the minimized tab bar's row (TabBar.x): the bar narrowed to the slot by its edges, so Spotify's content
