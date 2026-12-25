@@ -17,6 +17,7 @@
 #import "../album/motion-player-double.h"
 #import "../harness-fail.h"
 #import "../harness-wait.h"
+#import "../shared/plain-check-stubs.h"
 #import "Core/SGCore.h"
 #import "Redesigned/Artist/Artist.h"
 #import "Redesigned/Artist/ArtistLogoEffect.h"

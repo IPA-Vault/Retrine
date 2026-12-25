@@ -23,6 +23,7 @@
 #import "Redesigned/Kit/SGRDiscView.h"
 #import "Core/SGCore.h"
 #import "Settings/SGModPage.h"
+#import "Settings/SGPictureCell.h"
 #import "Redesigned/Kit/SGRAccent.h"
 #import "Redesigned/Kit/SGRPagePreview.h"
 #import "Redesigned/Kit/SGRHeaderInfo.h"
@@ -85,7 +86,9 @@ static BOOL showsRow(UITableView *table, NSString *title) {
     for (NSInteger s = 0; s < table.numberOfSections; s++)
         for (NSInteger r = 0; r < [table numberOfRowsInSection:s]; r++) {
             UITableViewCell *cell = [table.dataSource tableView:table cellForRowAtIndexPath:[NSIndexPath indexPathForRow:r inSection:s]];
-            if ([((UIListContentConfiguration *)cell.contentConfiguration).text isEqual:title]) return YES;
+            if ([cell isKindOfClass:SGPictureCell.class]) {
+                if (SGFirstView(cell.contentView, ^BOOL(UIView *v) { return [v isKindOfClass:UILabel.class] && [((UILabel *)v).text isEqual:title]; })) return YES;
+            } else if ([((UIListContentConfiguration *)cell.contentConfiguration).text isEqual:title]) return YES;
         }
     return NO;
 }
@@ -301,6 +304,7 @@ static void runCoverChoices(void) {
     HARNESS_CHECK(!SGHidden(SGRKeyAlbumDisc) && !SGHidden(SGRKeyAlbumDiscVideo) &&
                   SGEnabled(SGRKeyAlbumDiscShine) && SGEnabled(SGRKeyAlbumDiscEntrance));
     HARNESS_CHECK(!showsRow(tableOf(SGRAlbumSettingsPage()), @"Disc style"));
+    HARNESS_CHECK(showsRow(tableOf(SGRAlbumSettingsPage()), @"Cover layout") && showsRow(tableOf(SGRPlaylistSettingsPage()), @"Cover layout"));
     SGSetEnabled(SGRKeyAlbumDisc, YES);
     HARNESS_AWAIT(!CGRectEqualToRect(beforeDisc, sleeve.frame) && !animating(sleeve));
     SGRDiscView *disc = (id)SGFirstView(sleeve.superview, ^BOOL(UIView *v) { return [v isKindOfClass:SGRDiscView.class]; });
