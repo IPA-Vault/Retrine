@@ -166,12 +166,14 @@ static void checkQueueColumnCover(UIView *overlay, UIView *host) {
         }
     }
     HARNESS_CHECK(size && shape && size.visible() && shape.visible());
-    void (^checkSleeve)(CGFloat, CGFloat) = ^(CGFloat share, CGFloat alpha) {
+    void (^checkSleeve)(CGFloat, CGFloat, CGFloat) = ^(CGFloat share, CGFloat alpha, CGFloat radius) {
         [CATransaction flush];
-        HARNESS_AWAIT(image.layer.presentationLayer && !sleeve.layer.animationKeys.count &&
+        HARNESS_AWAIT(!sleeve.layer.animationKeys.count && !image.layer.animationKeys.count &&
+                      image.layer.presentationLayer && image.layer.presentationLayer.cornerRadius == radius &&
                       fabs(sleeve.layer.presentationLayer.frame.size.width - full.size.width * share) < 0.1 &&
                       fabs(sleeve.layer.presentationLayer.opacity - alpha) < 0.01);
         CALayer *drawn = image.layer.presentationLayer;
+        HARNESS_CHECK(image.layer.cornerRadius == radius && drawn && drawn.cornerRadius == radius);
         CGRect frame = [drawn convertRect:drawn.bounds toLayer:host.layer.presentationLayer];
         HARNESS_CHECK(SGRPlayerQueueSideShown() && image.image && SGShownUnder(image, nil));
         HARNESS_CHECK(fabs(frame.size.width - full.size.width * share) < 0.1 && fabs(frame.size.height - full.size.height * share) < 0.1);
@@ -186,20 +188,18 @@ static void checkQueueColumnCover(UIView *overlay, UIView *host) {
     };
     size.setNumber(80);
     shape.setSegmentIndex(1);
-    checkSleeve(0.8, 1);
-    HARNESS_CHECK(image.layer.presentationLayer.cornerRadius == 0);
+    checkSleeve(0.8, 1, 0);
     pause(YES);
-    checkSleeve(0.584, 1);
+    checkSleeve(0.584, 1, 0);
     SGRHarnessSetReduceMotion(YES);
-    checkSleeve(0.8, 0.75);
+    checkSleeve(0.8, 0.75, 0);
     SGRHarnessSetReduceMotion(NO);
-    checkSleeve(0.584, 1);
+    checkSleeve(0.584, 1, 0);
     pause(NO);
-    checkSleeve(0.8, 1);
+    checkSleeve(0.8, 1, 0);
     size.setNumber(100);
     shape.setSegmentIndex(0);
-    checkSleeve(1, 1);
-    HARNESS_CHECK(image.layer.presentationLayer.cornerRadius == 12);
+    checkSleeve(1, 1, 12);
 }
 
 - (void)runAdaptiveChecks {
