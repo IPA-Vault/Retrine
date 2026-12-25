@@ -1,5 +1,6 @@
 #import <UIKit/UIKit.h>
 #import <OSLog/OSLog.h>
+#import <Security/Security.h>
 #import <sys/stat.h>
 #import "../harness-fail.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
@@ -12,6 +13,7 @@
 - (NSDate *)date { return [NSDate dateWithTimeIntervalSince1970:0]; }
 @end
 
+static NSString *passwordCanary;
 @interface BackupLogStore : NSObject
 @end
 @implementation BackupLogStore
@@ -22,7 +24,8 @@
 - (NSEnumerator *)entriesEnumeratorWithOptions:(OSLogEnumeratorOptions)options position:(OSLogPosition *)position
                                     predicate:(NSPredicate *)predicate error:(NSError **)error {
     NSMutableArray *entries = [NSMutableArray array];
-    for (NSString *message in @[@"[spotifyglass]", @"[spotifyglass] settings opened", @"[spotifyglass] screen dump 1"]) {
+    for (NSString *message in @[@"[spotifyglass]", @"[spotifyglass] settings opened",
+                                [@"[spotifyglass] screen dump 1/1\n" stringByAppendingString:passwordCanary]]) {
         BackupLogEntry *entry = [BackupLogEntry new];
         entry.composedMessage = message;
         [entries addObject:entry];
@@ -37,6 +40,7 @@ static void recordRestart(void) { restartCount++; }
 #define NSTemporaryDirectory() exportDirectory
 #define SGRestartSpotify recordRestart
 #define OSLogStore BackupLogStore
+#define SecItemCopyMatching(q, out) (exit(1), errSecInteractionNotAllowed)
 #import "App/About/Backup.m"
 #import "Shared/AudioEffects/AudioEffects.h"
 #undef OSLogStore
@@ -68,6 +72,7 @@ SGFlagCatalog SGGetFlagCatalog(void) {
 static ExportPresenter *owner;
 UIViewController *SGTopController(void) { return owner; }
 #import "capture-check.m"
+#undef SecItemCopyMatching
 #import "injection-stub.inc"
 static uint64_t playerTimeNS;
 #define clock_gettime_nsec_np(clock) playerTimeNS
@@ -113,7 +118,7 @@ static void checkDiagnostics(NSString *expected) {
             CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01, false);
         if (!result) HARNESS_FAIL(@"timed out waiting for %@ diagnostics", synchronous ? @"synchronous" : @"async");
         NSString *text = [NSString stringWithContentsOfURL:result encoding:NSUTF8StringEncoding error:nil];
-        HARNESS_CHECK(![text containsString:@"X-Phone-Token"]);
+        HARNESS_CHECK(![text containsString:@"X-Phone-Token"] && ![text containsString:passwordCanary]);
         NSString *section = [@"\n[redacted]\n\n== playback transitions\n" stringByAppendingString:expected];
         HARNESS_CHECK([text containsString:[section stringByAppendingString:
             @"\n== log, this launch\n1970-01-01 00:00:00 +0000 settings opened\n\n== config Spotify's server last sent\n"]]);
@@ -1158,8 +1163,23 @@ static void runChecks(UIWindowScene *scene) {
         owner = [ExportPresenter new];
         exportDirectory = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
         HARNESS_CHECK([NSFileManager.defaultManager createDirectoryAtPath:exportDirectory withIntermediateDirectories:NO attributes:nil error:nil]);
+        passwordCanary = NSUUID.UUID.UUIDString;
+        UITextField *passwordField = [UITextField new];
+        passwordField.secureTextEntry = YES;
+        passwordField.text = passwordCanary;
+        passwordField.accessibilityLabel = passwordCanary;
+        UILabel *child = [UILabel new];
+        child.text = passwordCanary;
+        [passwordField addSubview:child];
+        NSMutableString *tree = [NSMutableString string];
+        appendTree(passwordField, 0, tree, NO);
+        HARNESS_CHECK([tree containsString:@"[redacted]"] && ![tree containsString:passwordCanary]);
         checkPlaybackExports();
         NSString *path = [exportDirectory stringByAppendingPathComponent:@"spotifyglass-settings.json"];
+        SGExportSettings();
+        NSString *settings = [NSString stringWithContentsOfFile:path encoding:NSUTF8StringEncoding error:nil];
+        HARNESS_CHECK([settings containsString:@"\"settings\""] && ![settings containsString:passwordCanary]);
+        owner.last = nil;
         HARNESS_CHECK([@"stale" writeToFile:path atomically:YES encoding:NSUTF8StringEncoding error:nil]);
         HARNESS_CHECK(chmod(exportDirectory.fileSystemRepresentation, 0500) == 0);
         SGExportSettings();

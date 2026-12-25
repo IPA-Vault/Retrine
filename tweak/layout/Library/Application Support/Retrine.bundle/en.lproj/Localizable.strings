@@ -2727,7 +2727,6 @@
 "settings.mod.export_settings.title" = "Export settings";
 "settings.mod.import_settings.title" = "Import settings";
 "settings.mod.include_betas.subtitle" = "Offer test builds ahead of each release";
-"settings.mod.include_betas.title" = "Include betas";
 "settings.mod.keychain.action.clear" = "Clear Keychain";
 "settings.mod.keychain.alert.message" = "Removes lyrics and translation keys, the Deezer ARL, and the WireGuard profile and proxy credentials. WireGuard and proxy settings are cleared. Spotify restarts if either connection is active.";
 "settings.mod.keychain.alert.title" = "Clear Keychain?";
@@ -2821,6 +2820,7 @@
 "settings.mod.update.notice.current_build" = "This build is %s.";
 "settings.mod.update.notice.more_changes" = "\n\nand %lu more in %@.";
 "settings.mod.update.release.subtitle" = "On GitHub";
+"settings.mod.update.show_betas" = "Show betas";
 "settings.mod.update.status.checking" = "checking…";
 "settings.mod.update.status.failed" = "check failed";
 "settings.mod.update.status.is_out" = " is out";
@@ -5254,3 +5254,102 @@
 "trackcolors.song_hint" = "For this song in lists, Default uses the album color on its album page, then the global setting.";
 
 "trackcolors.title" = "Song title color";
+
+"update.ota.consent" = "Local installation needs a trusted root certificate. Saving a profile creates a certificate on this device for local HTTPS. Full trust affects the whole device. Only continue if you understand this change. To skip setup, share the signed IPA instead.";
+"update.ota.guide" = "Save to Files, then open the profile there. In Settings → General → VPN & Device Management, install only “%@”. In General → About → Certificate Trust Settings, enable full trust for that name. Return here and check trust. Remove the profile when no longer needed.";
+"update.ota.install" = "Check trust and request installation";
+"update.ota.ready" = "Your IPA is signed. Request installation through a temporary HTTPS server on this device, or share the file.";
+"update.ota.requested" = "Request sent, not confirmed. Keep this screen open during transfer. Check the Home Screen for installation. Done stops sharing locally.";
+"update.ota.setup" = "Save trust profile";
+"update.ota.share" = "Share signed IPA";
+"update.ota.unavailable" = "Local installation is unavailable or the request expired. Check the Home Screen before retrying, or share the signed IPA.";
+
+"updater.add" = "Add certificate";
+
+"updater.adhoc" = "Ad Hoc";
+
+"updater.beta" = "Beta";
+
+"updater.bundle" = "Bundle ID";
+
+"updater.cancelling" = "Cancelling…";
+
+"updater.certificate" = "Signing certificate";
+
+"updater.cleanup_error" = "Could not clear temporary files. Restart Retrine to try again.";
+
+"updater.continue" = "Continue without these features";
+
+"updater.copy" = "Changing the bundle ID installs a second copy.";
+
+"updater.details" = "%@ · Expires %@\nBundle IDs: %@";
+
+"updater.development" = "Development";
+
+"updater.enterprise" = "Enterprise";
+
+"updater.expired" = "The signing certificate or profile has expired.";
+
+"updater.files" = "Choose a .p12 and its .mobileprovision file";
+
+"updater.import_error" = "Check the .p12 password and choose a matching, valid profile.";
+
+"updater.importing" = "Checking certificate…";
+
+"updater.inspect" = "Checking Spotify…";
+
+"updater.install" = "Slide to install";
+
+"updater.installed" = "Installed (%@)";
+
+"updater.invalid" = "Use a dotted ID such as com.example.app. Only letters, numbers and hyphens are allowed in each part.";
+
+"updater.ipa_error" = "Choose a readable, decrypted Spotify .ipa.";
+
+"updater.mismatch" = "This bundle ID does not match the profile above.";
+
+"updater.no_release" = "Check for releases first";
+
+"updater.no_spotify_widget" = "This installation will not include the Spotify widget.";
+
+"updater.omitted" = "Extensions not included: %@";
+
+"updater.package_error" = "Could not open the signed IPA. Check free space and try again.";
+
+"updater.packaging" = "Packaging Retrine…";
+
+"updater.password" = "Certificate password";
+
+"updater.pick_ipa" = "Choose a decrypted Spotify .ipa";
+
+"updater.preparing" = "Preparing Retrine…";
+
+"updater.ready" = "Signed IPA ready";
+
+"updater.reinstall" = "Slide to reinstall";
+
+"updater.release" = "Retrine version";
+
+"updater.remove" = "Remove selected certificate";
+
+"updater.remove_error" = "Could not remove the certificate.";
+
+"updater.removing" = "Removing certificate…";
+
+"updater.sign_error" = "Signing failed. Check the certificate, profile and bundle ID.";
+
+"updater.signing" = "Signing Retrine…";
+
+"updater.space" = "Could not prepare temporary storage. Check free space.";
+
+"updater.spotify" = "Spotify version";
+
+"updater.stable" = "Stable";
+
+"updater.stage_error" = "Could not prepare this release. Check the connection and free space, or try another version.";
+
+"updater.store" = "App Store";
+
+"updater.store_error" = "App Store profiles cannot install directly.";
+
+"updater.widgets" = "This profile installs Retrine without widgets.";
