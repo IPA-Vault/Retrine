@@ -737,8 +737,14 @@ static void expectNoFrames(NSString *when) {
     if (framesDrawn != before) HARNESS_FAIL(@"%@: the card drew %lu frames", when, (unsigned long)(framesDrawn - before));
 }
 
+static BOOL previewScrolls(id self, SEL _cmd) { return NO; }
+
 // The card's effect is one still frame, and Metal is asked for nothing while no logo of the card's is in sight.
 static void checkPreviewWork(UINavigationController *nav) {
+    // A preview kept at the page's top never leaves sight; with VoiceOver it scrolls away with the rows.
+    Method stays = class_getInstanceMethod(SGModPage.class, NSSelectorFromString(@"previewStays"));
+    HARNESS_CHECK(stays);
+    IMP keeps = method_setImplementation(stays, (IMP)previewScrolls);
     SGSetEnabled(SGRKeyArtistLogo, NO);
     SGSetInt(SGRKeyArtistLogoEffect, SGRLogoEffectChrome);
     SGModPage *page = (SGModPage *)SGRArtistSettingsPage();
@@ -778,6 +784,26 @@ static void checkPreviewWork(UINavigationController *nav) {
     before = framesDrawn;
     SGSetEnabled(SGRKeyArtistLogo, YES);
     HARNESS_AWAIT(framesDrawn > before && effectIn(card));
+
+    method_setImplementation(stays, keeps);
+    SGSetEnabled(SGRKeyArtistLogo, NO);
+    HARNESS_AWAIT(!effectIn(card));
+    [page.view setNeedsLayout];
+    [sgh_window layoutIfNeeded];
+    [table setContentOffset:CGPointMake(0, CGRectGetMaxY(table.tableHeaderView.frame)) animated:NO];
+    [page.view setNeedsLayout];
+    [sgh_window layoutIfNeeded];
+    HARNESS_CHECK(CGRectIntersectsRect([card convertRect:card.bounds toView:nil], sgh_window.bounds));
+    before = framesDrawn;
+    SGSetEnabled(SGRKeyArtistLogo, YES);
+    HARNESS_AWAIT(framesDrawn > before && effectIn(card));
+    // Off its place for the moment a jump of the page takes to lay out, and drawn again once back.
+    [table setContentOffset:CGPointMake(0, -table.adjustedContentInset.top) animated:NO];
+    [page.view setNeedsLayout];
+    [sgh_window layoutIfNeeded];
+    before = framesDrawn;
+    SGSetInt(SGRKeyArtistLogoEffect, SGRLogoEffectGold);
+    HARNESS_AWAIT(framesDrawn > before && [((UIImageView *)effectIn(card).superview).tintColor isEqual:UIColor.clearColor]);
     for (NSString *key in @[SGRKeyArtistLogo, SGRKeyArtistLogoEffect]) [NSUserDefaults.standardUserDefaults removeObjectForKey:key];
     NSLog(@"[harness] PASS the card asks Metal for a still frame while its logo is in sight, and for nothing otherwise");
 }
@@ -872,6 +898,8 @@ static void checkHiddenReleases(UINavigationController *nav) {
 int main(int argc, char **argv) {
     @autoreleasepool {
         sgh_mode = argc > 1 ? @(argv[1]) : @"off";
+        // A run that failed part way leaves its settings behind.
+        [NSUserDefaults.standardUserDefaults removePersistentDomainForName:NSBundle.mainBundle.bundleIdentifier];
         // Launched behind other windows the app is not active, and an inactive one draws no effect.
         method_setImplementation(class_getInstanceMethod(UIApplication.class, @selector(applicationState)),
                                  imp_implementationWithBlock(^NSInteger(id app) { return UIApplicationStateActive; }));
