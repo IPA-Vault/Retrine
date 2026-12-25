@@ -24,21 +24,33 @@ static BOOL sg_checkPending;
 static void reconcileWhenLoaded(NSTimeInterval delay) {
     SPTPreferences *preferences = sg_preferences;
     if (!preferences || preferences == sg_reconciled || sg_checkPending) return;
-    if (!SGSpotifyPreferences()) {
-        if (delay > kLastCheck) return;
-        sg_checkPending = YES;
-        __weak SPTPreferences *pending = preferences;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    sg_checkPending = YES;
+    // A getter waits for Spotify's core thread, which can itself be starting audio at launch.
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        BOOL loaded = preferences.playbackSpeed > 0;
+        dispatch_async(dispatch_get_main_queue(), ^{
             sg_checkPending = NO;
-            reconcileWhenLoaded(pending == sg_preferences ? delay * 2 : kFirstCheck);
+            if (preferences != sg_preferences) {
+                reconcileWhenLoaded(kFirstCheck);
+                return;
+            }
+            if (!loaded && preferences != sg_loaded) {
+                if (delay > kLastCheck) return;
+                sg_checkPending = YES;
+                __weak SPTPreferences *pending = preferences;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    sg_checkPending = NO;
+                    reconcileWhenLoaded(pending == sg_preferences ? delay * 2 : kFirstCheck);
+                });
+                return;
+            }
+            sg_loaded = sg_reconciled = preferences;
+            SGLog(@"spotify prefs: the user's settings are in");
+            if (!SGHidden(SGKeyLossless)) SGLosslessLowerQuality(NO);
+            else SGLosslessPreferencesReady();
+            SGAutoMixReconcile();
         });
-        return;
-    }
-    sg_reconciled = preferences;
-    SGLog(@"spotify prefs: the user's settings are in");
-    // Lowered when Spotify last quit, and lossless is off now: nothing else would put it back.
-    if (!SGHidden(SGKeyLossless)) SGLosslessLowerQuality(NO);
-    SGAutoMixReconcile();
+    });
 }
 
 %hook _TtC31Preferences_CorePreferencesImpl28SPTPreferencesImplementation

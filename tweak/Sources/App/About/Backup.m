@@ -10,6 +10,7 @@
 #import "Shared/ArtworkManager/SGArtworkStudio.h"
 #import "Shared/AppBackground/SGAppBackgroundStore.h"
 #import "Shared/AudioEffects/AudioEffectsPresets.h"
+#import "Shared/AutoMix/AutoMix.h"
 #import "Shared/SponsorBlock/SponsorBlock.h"
 #import "Shared/SponsorBlock/SGSponsorBlockContribute.h"
 #import "Shared/ShaderPort/SGShaderPort.h"
@@ -77,7 +78,7 @@ static BOOL isSetting(NSString *key) {
         ([key hasPrefix:@"spotifyglass.dsp."] && [key hasSuffix:@".file"])) return NO;
     for (NSString *local in @[@"spotifyglass.adblock.counts", @"spotifyglass.privacy.counts", @"spotifyglass.update.",
                               @"spotifyglass.signing.", @"spotifyglass.onboarding.", @"spotifyglass.navbar.stock",
-                              @"spotifyglass.redesign.navbar.stock", @"spotifyglass.automix.saved",
+                              @"spotifyglass.redesign.navbar.stock", SGKeyAutoMixSaved,
                               @"spotifyglass.lossless.savedQuality", @"spotifyglass.liveActivity.startedAt",
                               @"spotifyglass.font.file", @"spotifyglass.font.name", @"spotifyglass.localFiles.",
                               @"spotifyglass.localfiles.imported", SGKeyDSPUserPresets]) {
@@ -662,7 +663,12 @@ static NSError *importSettings(NSDictionary *settings, NSUserDefaults *store, NS
         else skipped++;
     }
     if (![store boolForKey:SGKeyRedesign]) [store removeObjectForKey:SGKeyRedesignUntested];
-    if (store == NSUserDefaults.standardUserDefaults) SGReloadTrackColors();
+    if (store == NSUserDefaults.standardUserDefaults) {
+        // Even when AutoMix was already on, apply the imported style without losing the original Spotify settings.
+        if ([store boolForKey:SGKeyAutoMix]) [store setBool:YES forKey:SGKeyAutoMixImported];
+        else [store removeObjectForKey:SGKeyAutoMixImported];
+        SGReloadTrackColors();
+    }
     SGLog(@"import: set %lu keys, skipped %lu", (unsigned long)(settings.count - skipped), (unsigned long)skipped);
     return nil;
 }

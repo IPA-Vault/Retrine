@@ -338,6 +338,15 @@
 
 "menu.track_discover_hint" = "Open ⋯ next to a track in an album or playlist to list its options here.";
 
+"playback.resume.album" = "Go back to album";
+"playback.resume.continue_album" = "Continue this album";
+"playback.resume.episode" = "Go back to episode";
+"playback.resume.hint" = "Plays from where you stopped.";
+"playback.resume.playlist" = "Go back to playlist";
+"playback.resume.song" = "Go back to song";
+"playback.resume.timer.detail" = "Where you set the timer";
+"playback.resume.timer.title" = "Go back to %@";
+
 "player.audio_quality.about_kbps" = "About %ld kbps";
 "player.audio_quality.accessibility" = "Audio quality, %@";
 "player.audio_quality.badge.high" = "High Quality";
@@ -388,11 +397,13 @@
 "player.menu.add.save" = "Save to Your Library";
 "player.menu.add.saved" = "Change Where It's Saved";
 
+"player.sleep_timer.chapter" = "End of Chapter";
+
 "player.speed_pitch.animated_artwork" = "Animated artwork";
 "player.speed_pitch.collapsed" = "Collapsed";
 "player.speed_pitch.expanded" = "Expanded";
 "player.speed_pitch.follows_speed" = "Follows speed";
-"player.speed_pitch.keep_song" = "Keep for This Song";
+"player.speed_pitch.keep_song" = "Keep speed & pitch for song";
 "player.speed_pitch.off" = "Off";
 "player.speed_pitch.original_pitch" = "Original pitch";
 "player.speed_pitch.percent" = "%.0f percent";
@@ -991,6 +1002,20 @@
 "settings.audioeffects.eq.points.format" = "%lu points";
 "settings.audioeffects.equalizer.subtitle" = "15 bands, with presets";
 "settings.audioeffects.equalizer.title" = "Equalizer";
+"settings.audioeffects.error.curve_memory" = "Not enough memory for the curve";
+"settings.audioeffects.error.ddc_format" = "Not a ViPER DDC file: it needs filters for SR_44100 and SR_48000, five numbers each";
+"settings.audioeffects.error.ddc_memory" = "Not enough memory for the DDC file";
+"settings.audioeffects.error.ddc_read" = "The DDC file could not be read";
+"settings.audioeffects.error.ddc_unstable" = "The DDC file's filters are not stable either way their feedback is read";
+"settings.audioeffects.error.graphic_format" = "Not in AutoEq's GraphicEQ format (\"GraphicEQ: 20 -1.2; 21 -1.1; ...\")";
+"settings.audioeffects.error.impulse_empty" = "The impulse response is empty";
+"settings.audioeffects.error.impulse_memory" = "Not enough memory for the impulse response";
+"settings.audioeffects.error.impulse_read" = "The impulse response could not be read: a WAV or FLAC file of 1, 2 or 4 channels";
+"settings.audioeffects.error.impulse_silent" = "The impulse response is silent";
+"settings.audioeffects.error.sample_missing" = "No @sample section: Liveprog runs a script's @sample on every sample";
+"settings.audioeffects.error.script_memory" = "Not enough memory for the script";
+"settings.audioeffects.error.script_read" = "The script could not be read";
+"settings.audioeffects.error.stopped" = "This effect stopped working, so it was turned off. Change one of its settings to try it again";
 "settings.audioeffects.graphiceq.autoeq.subtitle" = "GraphicEQ files for thousands of headphones";
 "settings.audioeffects.graphiceq.intro" = "AutoEq's GraphicEQ format: \"GraphicEQ:\", then a frequency and a gain in dB per point, separated by semicolons. Paste the GraphicEQ file for your headphones, or edit the text and save.";
 "settings.audioeffects.graphiceq.invalidline.message" = "It starts with \"GraphicEQ:\", then pairs of a frequency and a gain: GraphicEQ: 20 -1.2; 21 -1.1; …";
@@ -1032,6 +1057,11 @@
 "settings.audioeffects.intro" = "Changes apply straight away.";
 "settings.audioeffects.library.ddcfiles.title" = "DDC files";
 "settings.audioeffects.library.deleteerror.title" = "Could not delete the file";
+"settings.audioeffects.library.error.ddc" = "%@ is not a DDC file";
+"settings.audioeffects.library.error.file" = "The file";
+"settings.audioeffects.library.error.impulse" = "%@ is not an impulse response";
+"settings.audioeffects.library.error.liveprog" = "%@ is not a Liveprog script";
+"settings.audioeffects.library.error.read" = "%@ could not be read";
 "settings.audioeffects.library.extensions.format" = "%@ or %@";
 "settings.audioeffects.library.footer" = "Choosing a file uses it straight away. Swipe left on one to delete it.";
 "settings.audioeffects.library.import.subtitle" = "A %@ file from Files";
@@ -1481,6 +1511,9 @@
 "settings.environment.warning.subtitle" = "Tap for what that does";
 "settings.environment.without_app_changes.title" = "Installed without the app changes";
 
+"settings.episode_step.subtitle" = "Podcasts and audiobooks rewind 5 seconds after 5 minutes, 10 after an hour and 15 after six hours. If a sleep timer stops an episode, Retrine offers to return to where you set it even with this off.";
+"settings.episode_step.title" = "Rewind after a pause";
+
 "settings.flags.action.auto" = "Auto";
 "settings.flags.action.force" = "Force";
 "settings.flags.edit.hint.unknown" = "true or false, a number, or a text value";
@@ -1848,6 +1881,7 @@
 "settings.karaoke.note.ready_to_play" = "The voice model is ready, and Karaoke starts once Spotify plays a song. %@";
 "settings.karaoke.note.resting" = "Nothing changes the song, so it plays as it is and the voice model rests. Karaoke starts again when a level or something on the stage moves, or the Karaoke page opens.";
 "settings.karaoke.note.running_on_neural" = "Karaoke runs on the Neural Engine.";
+"settings.karaoke.note.saved" = "Karaoke uses the results saved the last time you sang this song, so the voice model doesn't need to run.";
 "settings.karaoke.note.stopped_behind" = "Karaoke could not keep up with this song on this iPhone, so it plays as it is. Karaoke tries again with the next song.";
 "settings.karaoke.note.stopped_for_good" = "Karaoke could not keep up on this iPhone %d times in a row, so it stopped and songs play as they are. Switch Karaoke off and on, or choose another Runs on, to try again.";
 "settings.karaoke.note.stopped_memory" = "Karaoke stopped to free memory, so the song plays as it is. It loads the voice model again with the next song if there is room, or switch Karaoke off and on.";
@@ -1863,6 +1897,12 @@
 "settings.karaoke.part.title" = "Your part";
 "settings.karaoke.prepareahead.subtitle" = "Readies the Neural Engine in the background after Retrine or iOS updates, so Karaoke starts at full speed";
 "settings.karaoke.prepareahead.title" = "Prepare after updates";
+"settings.karaoke.saved.delete" = "Delete saved Karaoke?";
+"settings.karaoke.saved.footer" = "Saves the voice model's results, not audio. Above 500 MB, songs you haven't sung in the longest time are removed first.";
+"settings.karaoke.saved.message" = "The voice model will process each song again the next time you sing it. Your songs in Spotify will stay.";
+"settings.karaoke.saved.none" = "None";
+"settings.karaoke.saved.subtitle" = "Songs you've sung before start sooner and use less battery.";
+"settings.karaoke.saved.title" = "Saved Karaoke";
 "settings.karaoke.state.action.tryagain" = "Try again";
 "settings.karaoke.state.alert.title" = "Karaoke";
 "settings.karaoke.status.as_sung" = "As sung";
@@ -1882,6 +1922,7 @@
 "settings.karaoke.status.on_neural_engine" = "On, Neural Engine";
 "settings.karaoke.status.preparing_neural_engine" = "Preparing for the Neural Engine";
 "settings.karaoke.status.ready" = "Ready";
+"settings.karaoke.status.saved" = "On, saved";
 "settings.karaoke.status.songs_only" = "Songs only";
 "settings.karaoke.status.stopped" = "Stopped";
 "settings.karaoke.status.too_slow" = "Too slow";
@@ -2225,8 +2266,12 @@
 "settings.lyrics.colors.title" = "Lyric colors";
 "settings.lyrics.colors.white" = "All white";
 "settings.lyrics.credit.from" = "Lyrics from %@";
+"settings.lyrics.delay.custom" = "Custom delay";
 "settings.lyrics.delay.format" = "%ld ms";
-"settings.lyrics.delay.title" = "Delay";
+"settings.lyrics.delay.mode" = "Delay for this output";
+"settings.lyrics.delay.mode.general" = "General";
+"settings.lyrics.delay.output" = "Playing on";
+"settings.lyrics.delay.title" = "General delay";
 "settings.lyrics.display.header" = "Display";
 "settings.lyrics.files.header" = "Offline & imported lyrics";
 "settings.lyrics.fill_words.subtitle" = "Use other enabled sources to fill in words hidden by asterisks or dashes";
@@ -2379,8 +2424,8 @@
 "settings.lyrics.study.title" = "Word study";
 "settings.lyrics.tap_highlight.subtitle" = "Show a background behind the line you press or tap";
 "settings.lyrics.tap_highlight.title" = "Highlight on tap";
-"settings.lyrics.timing.footer" = "Every line shows this much later than the song, for Bluetooth headphones that play a little behind the lyrics. Applies at once.";
-"settings.lyrics.timing.footer.redesigned" = "Every line shows this much later than the song, for Bluetooth headphones that play a little behind the lyrics. Sync in the lyrics' corner menu adds an offset for one song, and one for the headphones it plays through. Applies at once.";
+"settings.lyrics.timing.footer" = "Shows lyrics later, for Bluetooth headphones that play behind them. A custom delay replaces the general one whenever that output plays.";
+"settings.lyrics.timing.footer.redesigned" = "A custom delay replaces the general delay whenever that output plays. Sync in the lyrics menu adds offsets for the song and headphones.";
 "settings.lyrics.timing.header" = "Timing";
 "settings.lyrics.title" = "Lyrics";
 "settings.lyrics.translation_ai.automatic.header" = "Automatic translation";
@@ -4310,7 +4355,6 @@
 "settings.stats.a11y.next_month" = "Next month";
 "settings.stats.a11y.next_week" = "Next week";
 "settings.stats.a11y.next_year" = "Next year";
-"settings.stats.a11y.no_plays" = "No plays in this period";
 "settings.stats.a11y.open_chart" = "Opens the chart for this period";
 "settings.stats.a11y.period" = "Period";
 "settings.stats.a11y.preparing_export" = "Preparing export";
@@ -4341,6 +4385,7 @@
 "settings.stats.chart.a11y.up" = "Up %lu";
 "settings.stats.chart.by_day" = "Listening time by day";
 "settings.stats.chart.by_month" = "Listening time by month";
+"settings.stats.chart.by_year" = "Listening time by year";
 "settings.stats.chart.counts" = "%@ · %@";
 "settings.stats.chart.discovered" = "Discovered";
 "settings.stats.chart.discovered.month" = "First played this month";
@@ -4368,18 +4413,37 @@
 "settings.stats.error.export_size_limit" = "History exceeds the 64 MiB JSON export limit. Your history on this phone is unchanged.";
 "settings.stats.error.load" = "Could not load history";
 "settings.stats.error.try_again" = "Please try again.";
+"settings.stats.first" = "First play";
+"settings.stats.from" = "From";
 "settings.stats.hours.intro" = "Each play and its listening time count in the local hour when it ended. Repeated daylight-saving hours are combined.";
 "settings.stats.hours.title" = "By hour of day";
 "settings.stats.kind.month" = "Month";
 "settings.stats.kind.week" = "Week";
 "settings.stats.kind.year" = "Year";
+"settings.stats.last" = "Last play";
+"settings.stats.list" = "Top list";
+"settings.stats.menu" = "Your plays in menus";
+"settings.stats.menu.note" = "Show Your plays in song, artist and album menus.";
+"settings.stats.no_time" = "No listening time available";
+"settings.stats.one" = "Your plays";
+"settings.stats.others" = "Plays from other devices";
+"settings.stats.others.note" = "Checks Spotify’s recent plays up to once an hour when you open Listening stats. Repeats may be missing. Listening time counts only for songs that appear to have played in full. These plays aren’t exported.";
 "settings.stats.page.title" = "Listening stats";
 "settings.stats.period.all_time" = "All time";
+"settings.stats.period.dates" = "Choose dates";
 "settings.stats.period.last_week" = "Last week";
+"settings.stats.period.seven" = "Last 7 days";
+"settings.stats.period.thirty" = "Last 30 days";
 "settings.stats.period.this_week" = "This week";
+"settings.stats.period.today" = "Today";
+"settings.stats.period.year" = "Last 365 days";
 "settings.stats.plays.plural" = "%lu plays";
 "settings.stats.plays.singular" = "%lu play";
+"settings.stats.plays_over_time" = "Plays over time";
+"settings.stats.previous" = "Previous period: %@";
 "settings.stats.rank_format" = "%lu. %@";
+"settings.stats.ranks" = "Rank changes";
+"settings.stats.ranks.from" = "Available from %@.";
 "settings.stats.recap.a11y.card" = "Recap card";
 "settings.stats.recap.a11y.close" = "Close";
 "settings.stats.recap.a11y.position" = "%lu of %lu";
@@ -4440,6 +4504,8 @@
 "settings.stats.section.top_artists" = "Top artists";
 "settings.stats.section.top_tracks" = "Top tracks";
 "settings.stats.see_all" = "See all";
+"settings.stats.since" = "History starts on %@.";
+"settings.stats.sort" = "Sort by";
 "settings.stats.status.error_retry" = "Could not load history. Reopen to retry.";
 "settings.stats.status.exporting" = "Exporting…";
 "settings.stats.status.importing" = "Importing…";
@@ -4449,9 +4515,11 @@
 "settings.stats.status.unavailable" = "Unavailable";
 "settings.stats.streak.keep_going" = "Listen today to keep it going";
 "settings.stats.streak.start" = "Listen today to start one";
+"settings.stats.through" = "Through";
 "settings.stats.time.hours_minutes" = "%lld h %lld min";
 "settings.stats.time.less_than_minute" = "<1 min";
 "settings.stats.time.minutes" = "%lld min";
+"settings.stats.weekdays" = "Average listening time by weekday";
 
 "settings.streams.artist_liked" = "Liked Songs by artist";
 "settings.streams.show" = "Show Spotify stream counts";
@@ -4830,6 +4898,7 @@
 "settings.vibrations.preview.a11y" = "Vibrations preview, rings of dots that ripple out from the middle with each tap";
 "settings.vibrations.preview.background" = "In the Background is played by iOS. Turn on Controls or Music Haptics to feel a tap";
 "settings.vibrations.preview.controls" = "Tap to feel Controls";
+"settings.vibrations.preview.covered" = "iOS plays Music Haptics for this song. Turn on Controls to feel a tap";
 "settings.vibrations.preview.music" = "Tap to feel Music Haptics";
 "settings.vibrations.preview.none" = "Turn on Controls or Music Haptics to feel a tap";
 "settings.vibrations.status.title" = "Status";
@@ -5123,6 +5192,8 @@
 "sponsorblock.vote_sent" = "Vote sent";
 
 "sponsorblock.vote_unknown" = "Vote not confirmed";
+
+"sponsorblock.vote_unknown_note" = "It is not known whether the vote arrived.";
 
 "sponsorblock.wrong" = "This segment is wrong";
 

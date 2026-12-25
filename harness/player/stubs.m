@@ -8,6 +8,7 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import "Headers/SPTPlayer.h"
 #import "Shared/Player/PlayerState.h"
+#import "../prefs/last-track-account.h"
 #import "Shared/Player/DJQueue.h"
 #import "Shared/Lyrics/PixieLyricsQueue.h"
 #import "Shared/Player/SGMusicSpectrum.h"
@@ -454,6 +455,10 @@ BOOL SGEeveeLyricsOn(void) { return NO; }
 NSInteger SGLyricsTrackOffsetMs(NSString *trackID) { return 0; }
 void SGLyricsSetTrackOffsetMs(NSString *trackID, NSInteger ms) {}
 NSString *SGLyricsRouteName(void) { return nil; }
+NSString *SGLyricsOutputName(void) { return nil; }
+NSInteger SGLyricsOutputDelayMs(void) { return -1; }
+NSInteger SGLyricsDelayMs(void) { return SGKaraokeDelayMs(); }
+void SGLyricsSetOutputDelayMs(NSInteger ms) {}
 NSInteger SGLyricsRouteOffsetMs(void) { return 0; }
 void SGLyricsSetRouteOffsetMs(NSInteger ms) {}
 void SGLyricsReload(NSString *trackID) {

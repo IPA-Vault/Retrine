@@ -11,6 +11,7 @@
 #import "Shared/Player/NowPlayingExtras.h"
 #import "Headers/SPTPlayer.h"
 #import "Shared/Player/PlayerState.h"
+#import "../prefs/last-track-account.h"
 #import "Shared/LockScreenLyrics/LockScreenLyrics.h"
 #import "artwork.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"

@@ -369,7 +369,7 @@ HARNESSES = [
      "run": "sh harness/song-audio/build.sh"},
     {"name": "Signing sheet", "dir": "signing",
      "run": "bash harness/signing/check.sh"},
-    {"name": "Sing model-free", "dir": "sing",
+    {"name": "Sing model-free", "dir": "sing", "theos": True,
      "run": "sh harness/sing/build.sh && sh harness/sing/check.sh"},
     {"name": "Sing parts", "dir": "sing", "run": "sh harness/sing/parts/run.sh"},
     {"name": "Sing settings", "dir": "sing", "theos": True,
@@ -386,6 +386,12 @@ HARNESSES = [
      "builders": ["harness/stage-page/build.sh"], "run": "sh harness/stage-page/check.sh"},
     {"name": "Sleep timer", "dir": "sleep-timer",
      "run": "sh harness/sleep-timer/build.sh && harness/sleep-timer/build/sleep-timer"},
+    {"name": "Podcast chapters", "dir": "podcast-chapters",
+     "run": "sh harness/podcast-chapters/build.sh"},
+    {"name": "Episode step", "dir": "episode-step", "theos": True,
+     "run": "sh harness/episode-step/build.sh"},
+    {"name": "Go back", "dir": "go-back",
+     "run": "sh harness/go-back/build.sh"},
     {"name": "Spicy lyrics", "dir": "spicy-lyrics",
      "run": "sh harness/spicy-lyrics/build.sh"},
     {"name": "SponsorBlock", "dir": "sponsorblock", "theos": True,
@@ -1880,6 +1886,10 @@ def script_preference_domains(script_rel):
         if bundles and names:
             if not any(marker in output for marker in (".app/", "$APP/", "${APP}/")):
                 raise ValueError("cannot associate output %s with its bundle in %s" % (output, script_rel))
+            # The relaunches share one bundle per run, never a preference domain across runs.
+            if (script_rel == "harness/sing/download/background/check.sh" and bundles == ["$ID"]
+                    and re.findall(r"^ID=(.*)$", text, re.M) == ["app.retrine.test.models.$(uuidgen)"]):
+                continue
             if any("$" in bundle for bundle in bundles):
                 raise ValueError("unresolved bundle identifier in " + script_rel)
             domains.update(bundles)

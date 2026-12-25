@@ -32,6 +32,7 @@
 #import "Shared/Player/SongMenu.h"
 #import "Shared/AlbumQueue/AlbumQueue.h"
 #import "Shared/ArtistProfile/SGArtistProfileMenu.h"
+#import "Shared/ListeningStats/ListeningStats.h"
 #import "ContextMenu.h"
 #import "Shared/ContextMenu/MenuLayout.h"
 #import "Shared/TrackColors/TrackColorSettings.h"
@@ -1482,6 +1483,7 @@ static BOOL samePlayerGroups(NSArray<NSArray<SGRSheetRow *> *> *before, NSArray<
         SGAlbumQueueInstall(sheet);
         SGArtistProfileInstall(sheet);
         SGFolderMenuInstall(sheet);
+        SGStatsMenuInstall(sheet);
         [table layoutIfNeeded];
         NSMutableArray<NSArray<SGRSheetRow *> *> *groups = [NSMutableArray array];
         NSArray<SGRSheetRow *> *header = [self modRows:modRowsIn(table.tableHeaderView)];

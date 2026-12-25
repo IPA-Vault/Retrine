@@ -30,6 +30,7 @@ for flags, cases in (
     (legacy, ["legacy-replace"]),
     (legacy, ["legacy-reopen-album", "legacy-reopen-late", "legacy-reopen-player", "cover-repeat"]),
     ([], ["pinned-icons"]),
+    ([], ["chapters", "nochapters"]),
 ):
     result = subprocess.run([sys.executable, sys.argv[2], "--timeout", str(45 * len(cases)), sys.argv[1],
                              "com.retrine.systemmenuharness", *flags, ",".join(cases)], stdout=subprocess.PIPE,

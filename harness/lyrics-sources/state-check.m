@@ -7794,6 +7794,7 @@ int main(void) {
         }
         [defaults setObject:@[@"musixmatch"] forKey:SGKeyLyricsProviders];
         [defaults setInteger:250 forKey:SGKeyLyricsDelay];
+        [defaults removeObjectForKey:SGKeyLyricsOutputDelays];
         sg_seenTracks = [NSMutableDictionary dictionary];
         sg_lyrics = [NSMutableDictionary dictionary];
         sg_requestMarks = [NSMutableDictionary dictionary]; sg_asking = [NSMutableSet set]; sg_looking = [NSMutableSet set];
@@ -7918,6 +7919,25 @@ int main(void) {
         pumpUntil(^BOOL { return routeNotes > 1; });
         CHECK(SGLyricsRouteOffsetMs() == -300);
         [NSNotificationCenter.defaultCenter removeObserver:observer];
+        SGLyricsSetOutputDelayMs(1000);
+        SGLyricsSetTrackOffsetMs(@"song", 50);
+        CHECK(SGKaraokeDelayMs() == 750);
+        port.UID = @"speaker";
+        port.portType = AVAudioSessionPortBuiltInSpeaker;
+        [NSNotificationCenter.defaultCenter postNotificationName:AVAudioSessionRouteChangeNotification object:nil];
+        pumpUntil(^BOOL { return SGLyricsOutputDelayMs() < 0; });
+        CHECK(SGKaraokeDelayMs() == 300);
+        SGLyricsSetOutputDelayMs(0);
+        CHECK(SGKaraokeDelayMs() == 50);
+        port.UID = @"headphones-one";
+        port.portType = AVAudioSessionPortBluetoothA2DP;
+        [NSNotificationCenter.defaultCenter postNotificationName:AVAudioSessionRouteChangeNotification object:nil];
+        pumpUntil(^BOOL { return SGLyricsOutputDelayMs() == 1000; });
+        CHECK(SGKaraokeDelayMs() == 750);
+        SGLyricsSetOutputDelayMs(-1);
+        CHECK(SGKaraokeDelayMs() == 0 && !SGKeptFor(SGKeyLyricsOutputDelays, @"headphones-one"));
+        SGLyricsSetTrackOffsetMs(@"song", 0);
+        [defaults removeObjectForKey:SGKeyLyricsOutputDelays];
         HarnessPlayer *player = [HarnessPlayer new]; sg_player = player;
         SGKaraokeSeek(-500); CHECK(player.sought == 0);
         method_setImplementation(routeMethod, originalRoute);

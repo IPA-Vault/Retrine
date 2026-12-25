@@ -39,6 +39,7 @@ void (*SGRThemeStyle)(UIView *, UIColor *, UIColor *);
 void SGAlbumQueueInstall(UIViewController *menu) {}
 void SGArtistProfileInstall(UIViewController *menu) {}
 void SGFolderMenuInstall(UIViewController *menu) {}
+void SGStatsMenuInstall(UIViewController *menu) {}
 UIView *SGFolderMenuSource(UIViewController *menu) { return nil; }
 
 #import "Shared/ContextMenu/MenuLayout.h"
@@ -113,6 +114,8 @@ static void check(BOOL ok, NSString *what) {
     if (!ok) HARNESS_FAIL(@"%@", what);
     NSLog(@"[harness] %@ %@", ok ? @"PASS" : @"FAIL", what);
 }
+
+#import "timer-stubs.h"
 
 static void after(NSTimeInterval seconds, dispatch_block_t block) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(seconds * NSEC_PER_SEC)), dispatch_get_main_queue(), block);
@@ -243,11 +246,15 @@ dispatch_block_t SGRPlayerBackgroundPresentation(UIView *anchor, BOOL (^current)
 @end
 @interface SPTPlayerState ()
 @property (nonatomic, readwrite) SPTPlayerTrack *track;
+@property (nonatomic, readwrite) id contextURI;
+@property (nonatomic, readwrite) double position;
+@property (nonatomic, readwrite) double duration;
 @end
 @implementation SPTPlayerState
 @end
 static SPTPlayerState *sg_state;
 SPTPlayerState *SGPlayerState(void) { return sg_state; }
+NSInteger SGKaraokePositionMs(void) { return -1; }
 NSString *SGURIString(id uri) {
     if ([uri isKindOfClass:NSString.class]) return uri;
     if ([uri isKindOfClass:NSURL.class]) return ((NSURL *)uri).absoluteString;
@@ -1467,6 +1474,57 @@ static BOOL noIcons(UIMenuElement *item) {
                 });
             });
         });
+        return;
+    }
+    if (is(@"chapters") || is(@"nochapters")) {
+        BOOL found = is(@"chapters");
+        NSString *uri = [NSString stringWithFormat:@"spotify:episode:harness%lu", (unsigned long)scenarioIndex];
+        chapterReply = nil;
+        timerMode = SGSleepTimerOff;
+        sg_state = [SPTPlayerState new];
+        sg_state.track = [SPTPlayerTrack new];
+        sg_state.track.URI = uri;
+        sg_state.contextURI = @"spotify:show:harness";
+        sg_state.position = 10;
+        sg_state.duration = 1200;
+        _TtC30PlaybackControl_SleepTimerImpl21OptionsViewController *sheet = [_TtC30PlaybackControl_SleepTimerImpl21OptionsViewController new];
+        [self presentViewController:sheet animated:NO completion:^{
+            HarnessWhen(@"native options visible with metadata still pending", ^BOOL {
+                return chapterReply && timerButton(sheet.options, @"5 Minutes") && timerButton(sheet.options, @"End of Episode");
+            }, ^{
+                UICollectionView *options = sheet.options;
+                CGFloat height = options.bounds.size.height;
+                check(!timerButton(options, @"End of Chapter"), @"no chapter option before metadata arrives");
+                deliverChapters(uri, found);
+                HarnessWhen(@"chapter request settled", ^BOOL {
+                    return found ? SGPodcastChaptersForURI(uri).count > 0 : SGPodcastChaptersFailedForURI(uri);
+                }, ^{
+                    [sheet.view layoutIfNeeded];
+                    UIButton *chapter = timerButton(options, @"End of Chapter");
+                    UIButton *ordinary = timerButton(options, @"End of Episode");
+                    check(timerButton(options, @"5 Minutes") && ordinary && [options numberOfItemsInSection:0] == 2,
+                          @"both ordinary options survive the metadata response");
+                    check((chapter != nil) == found && timerMode == SGSleepTimerOff, @"only available chapters add an option, initially off");
+                    if (!found) {
+                        check(options.bounds.size.height == height, @"offline response leaves no blank row");
+                        [self touch:ordinary];
+                        HarnessWhen(@"original option still works", ^BOOL { return [sheet.picked isEqual:@"End of Episode"]; }, ^{
+                            check(timerMode == SGSleepTimerOff, @"ordinary tap did not arm a chapter timer");
+                            [sheet dismissViewControllerAnimated:NO completion:finish];
+                        });
+                        return;
+                    }
+                    CGRect last = [ordinary convertRect:ordinary.bounds toView:options];
+                    check(CGRectGetMinY(chapter.frame) >= CGRectGetMaxY(last) && CGRectContainsRect(options.bounds, chapter.frame),
+                          @"chapter button is below the original options and inside the sheet");
+                    [self touch:chapter];
+                    HarnessWhen(@"chapter selection dismissed the sheet", ^BOOL { return !self.presentedViewController && !sheet.view.window; }, ^{
+                        check(timerMode == SGSleepTimerEndOfChapter && !sheet.picked, @"chapter tap activated only the chapter timer");
+                        finish();
+                    });
+                });
+            });
+        }];
         return;
     }
     if ([run isEqual:@"layout-empty"]) {

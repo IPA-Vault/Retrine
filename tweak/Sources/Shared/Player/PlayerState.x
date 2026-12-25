@@ -91,8 +91,9 @@ id SGPlayerAdvanceRepeat(id<SPTPlayer> player, SPTPlayerOptions *options) {
     }
     if (track) return [player setRepeatingTrack:YES];
     if (context) return [player setRepeatingContext:YES];
-    id result = options.repeatingTrack && allowTrack ? [player setRepeatingTrack:NO] : nil;
-    return allowContext ? [player setRepeatingContext:NO] : result;
+    id contextResult = allowContext ? [player setRepeatingContext:NO] : nil;
+    id trackResult = options.repeatingTrack && allowTrack ? [player setRepeatingTrack:NO] : nil;
+    return allowContext ? contextResult : trackResult;
 }
 
 static NSHashTable<id<SGPlayerStateObserver>> *sg_reportObservers, *sg_upNextObservers, *sg_changeObservers;
