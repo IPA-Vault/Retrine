@@ -2,6 +2,9 @@
 #import "Shared/AppBackground/SGAppBackgroundSettings.h"
 #import "Shared/AppBackground/SGAppBackgroundView.h"
 #import "Redesigned/Theme/SGRTheme.h"
+#import "Redesigned/Theme/PlayerSkin.h"
+#import "Redesigned/Player/Player.h"
+#import "Settings/SGPictureCell.h"
 #import "Redesigned/Kit/SGRTokens.h"
 #import "Redesigned/Kit/SGRGlass.h"
 #import "Redesigned/Kit/SGRGlyph.h"
@@ -1445,6 +1448,27 @@ static void checkLiveAccent(void) {
     [defaults setObject:saved forKey:SGRKeyAccent];
     SGRAccentPreferencesChanged();
     puts("theme: shared live accent, derived provenance, three feeds/fills without color notifications or capsule invalidations passed");
+}
+
+SGRPlayerBackgroundKind SGRPlayerBackground(void) { return SGRPlayerBackgroundStill; }
+void SGRPlayerBackgroundDraw(SGRPlayerBackgroundKind kind, CGSize size) {}
+
+static void checkStyleRestart(UIUserInterfaceIdiom idiom, NSUInteger expected) {
+    Method method = class_getInstanceMethod(UIDevice.class, @selector(userInterfaceIdiom));
+    IMP device = imp_implementationWithBlock(^UIUserInterfaceIdiom(id self) { return idiom; });
+    IMP original = method_setImplementation(method, device);
+    SGModRow *row = SGRPlayerStyleRow();
+    method_setImplementation(method, original);
+    imp_removeBlock(device);
+
+    SGPictureCell *cell = [[SGPictureCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    [cell showRow:row waiting:NO];
+    NSArray<UIControl *> *cards = [cell valueForKey:@"_cards"];
+    HARNESS_CHECK(cards.count > 1 && row.segmentIndex() == 0 && SGRestartCount() == 0);
+    [cards[1] sendActionsForControlEvents:UIControlEventTouchUpInside];
+    HARNESS_CHECK(row.segmentIndex() == 1 && SGRestartCount() == expected);
+    [cards[0] sendActionsForControlEvents:UIControlEventTouchUpInside];
+    HARNESS_CHECK(row.segmentIndex() == 0 && SGRestartCount() == 0);
 }
 
 static void checkPlayerControls(UIWindow *window) {
@@ -2904,6 +2928,12 @@ static void artwork(NSArray<UIColor *> *samples, NSUInteger index, NSInteger emp
             puts("theme: Spotify pick plus Light launch uses the clamped accent");
             exit(0);
         }
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerStyle];
+        SGPrefsChanged();
+        checkStyleRestart(UIUserInterfaceIdiomPad, 0);
+        checkStyleRestart(UIUserInterfaceIdiomPhone, 1);
+        [NSUserDefaults.standardUserDefaults removeObjectForKey:SGRKeyPlayerStyle];
+        puts("PASS player style restart iPad 0 and iPhone 0-1-0");
         NSString *suite = [@"retrine.theme.check." stringByAppendingString:NSUUID.UUID.UUIDString];
         checkThemeBackup([[NSUserDefaults alloc] initWithSuiteName:suite], suite);
         UICollectionView *search = darkSearchResults(home.window);

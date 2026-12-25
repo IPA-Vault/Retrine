@@ -157,5 +157,6 @@ SGModRow *SGRPlayerStyleRow(void) {
     row.pictureState = ^NSString * { return @(SGRPlayerBackground()).stringValue; };
     row.subtitle = SGL(@"settings.player.style.subtitle", @"For songs on an upright iPhone. The lyrics page and everything else keep the Standard player");
     row.searchIdentifier = SGRKeyPlayerStyle;
-    return SGNeedsRestart(row);
+    row.needsRestart = UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone;
+    return row;
 }

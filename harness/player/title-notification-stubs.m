@@ -80,7 +80,7 @@ NSString *SGLyricsTranslatedTitle(NSString *track, NSString *title, NSString *ar
 SGAppFont SGAppFontDrawn(void) { return SGAppFontSystem; }
 BOOL SGRPlayerTwoColumns(void) { return NO; }
 BOOL SGRStarAddOn(void) { return NO; }
-BOOL SGRPlainCheckOn(void) { return NO; }
+BOOL SGRPlainCheckOn(void) { return SGRSavedMarkChosen() == SGRSavedMarkPlainCheck; }
 UIView *SGRFindByIdentifier(UIView *root, NSString *identifier, const void *key) { return SGFindIdentifier(root, identifier, key); }
 NSNotificationName const SGSimplifyTitlesDidChangeNotification = @"harness.simplify";
 // The names are test-local; every subscriber/poster uses the production extern symbols.
@@ -139,7 +139,7 @@ double landscapeSeek = -1;
 void SGKaraokeSeek(NSInteger ms) { landscapeSeek = ms / 1000.0; }
 NSInteger SGKaraokePositionMs(void) { return state.position * 1000; }
 BOOL SGRPlayerCoveredBySheet(void) { return NO; }
-UIView *SGRPlayerSpotifyView(void) { return nil; }
+UIView *SGRPlayerSpotifyView(void) { return SGRPlayerSaveControl().superview; }
 BOOL SGRPlayerVideoShowing(void) { return NO; }
 BOOL SGRAppTurns(void) { return getenv("LANDSCAPE_DEVICE") && !strcmp(getenv("LANDSCAPE_DEVICE"), "both"); }
 BOOL SGRSideways(UIView *view) { return NO; }
@@ -168,7 +168,7 @@ void SGRPlayerShowRoute(SGRGlyphView *glyph) {}
 NSString *SGRPlayerRouteName(void) { return nil; }
 UIColor *SGRPlayerLitColor(void) { return UIColor.systemGreenColor; }
 CGFloat SGRPlayerCoverScale(void) { return 1; }
-SGRSavedMark SGRSavedMarkChosen(void) { return 0; }
+SGRSavedMark SGRSavedMarkChosen(void) { return SGInt(SGRKeySavedMark, SGRSavedMarkSpotify); }
 SGSingState SGSingCurrentState(void) { return 0; }
 void SGPlayFeedback(SGFeedback feedback) {}
 void SGScrubBegan(float position) {}

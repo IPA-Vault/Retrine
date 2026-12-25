@@ -28,6 +28,7 @@
 #import "Redesigned/ShaderPort/SGRShaderPlayer.h"
 #endif
 #import "Shared/Lyrics/Lyrics.h"
+#import "Shared/LyricsPiP/LyricsPiPOverlay.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Shared/Player/PlayerEvents.h"
 #import "Shared/CustomVideo/CustomVideo.h"
@@ -107,6 +108,9 @@ static UIControl *spotifyControl(NSString *identifier, const void *key) {
 }
 
 static UIControl *addControl(void) { return spotifyControl(@"Components.UI.AddToButton", &kAddKey); }
+static NSString *addSymbol(BOOL saved) {
+    return SGRPlainCheckOn() ? (saved ? @"checkmark" : @"plus") : (saved ? @"checkmark.circle.fill" : @"plus.circle");
+}
 static UIControl *shuffleControl(void) { return spotifyControl(@"Components.UI.ShuffleButton", &kShuffleKey); }
 static UIControl *closeControl(void) { return spotifyControl(@"now-playing-minimize-button", &kCloseKey); }
 static UIControl *repeatControl(void) { return spotifyControl(@"Nowplaying-RepeatButton", &kRepeatKey); }
@@ -236,7 +240,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _artist = [SGMarqueeLabel new];
     [view addSubview:_title];
     [view addSubview:_artist];
-    _add = [self button:@"plus.circle" size:kAddSize label:SGL(@"settings.player.hide.add_to_playlist.title", @"Add to playlist") in:view tap:^(SGRLandscapeLyricsController *screen) {
+    _add = [self button:addSymbol(NO) size:kAddSize label:SGL(@"settings.player.hide.add_to_playlist.title", @"Add to playlist") in:view tap:^(SGRLandscapeLyricsController *screen) {
         SGRActivate(addControl());
         [screen readButtonsLater];
     }];
@@ -368,7 +372,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
             UIControl *save = SGRPlayerSaveControl();
             button.enabled = state.track && save.enabled;
             on = save.selected;
-            symbol = SGRPlainCheckOn() ? (on ? @"checkmark" : @"plus") : (on ? @"checkmark.circle.fill" : @"plus.circle");
+            symbol = addSymbol(on);
             button.accessibilityLabel = on ? SGL(@"player.menu.add.saved", @"Change Where It's Saved") : SGL(@"player.menu.add.save", @"Save to Your Library");
         } else if (button.tag == SGRLandscapeShuffle) {
             button.enabled = SGRPlayerCanShuffle(state);
@@ -401,7 +405,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     }
     if ([choices isEqual:[_actions valueForKey:@"tag"]]) return;
     for (UIButton *button in _actions) [button removeFromSuperview];
-    NSArray *symbols = @[@"", @"list.bullet", SGRPlainCheckOn() ? @"plus" : @"plus.circle", @"shuffle", @"repeat"];
+    NSArray *symbols = @[@"", @"list.bullet", addSymbol(NO), @"shuffle", @"repeat"];
     NSMutableArray *buttons = [NSMutableArray array];
     for (NSNumber *choice in choices) {
         NSInteger pick = choice.integerValue;
@@ -730,9 +734,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     }
     if (!add) return;
     BOOL saved = add.selected;
-    BOOL plain = SGRSavedMarkChosen() == SGRSavedMarkPlainCheck;
-    [_add.glyph setSymbol:saved ? (plain ? @"checkmark" : @"checkmark.circle.fill") : @"plus.circle" animated:YES];
-    _add.glyph.tintColor = saved && !plain ? SGRPlayerLitColor() : SGRPrimary();
+    [_add.glyph setSymbol:addSymbol(saved) animated:YES];
+    _add.glyph.tintColor = saved && !SGRPlainCheckOn() ? SGRPlayerLitColor() : SGRPrimary();
     if (add.accessibilityLabel.length) _add.accessibilityLabel = add.accessibilityLabel;
 }
 
@@ -1033,7 +1036,8 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 
 @end
 
-@interface SGRLandscapeWindow : UIWindow
+@interface SGRLandscapeWindow : UIWindow <SGLyricsPiPOverlay>
+@property (nonatomic, weak) UIWindow *lyricsPiPWindow;
 @end
 
 @implementation SGRLandscapeWindow
@@ -1128,24 +1132,27 @@ void SGRPlayerLandscapeCoverStyleChanged(void) {
     [screen layoutIfNeeded];
 }
 
-// The scene of the player on screen; nil while it is closed, or opening or closing.
-static UIWindowScene *playerScene(void) {
+// The window of the player on screen; nil while it is closed, or opening or closing.
+static UIWindow *playerWindow(void) {
     UIWindow *window = sg_player.viewIfLoaded.window;
     // An interactive gesture can outlive the shared animation-duration estimate.
-    if (SGRAppTurns() && SGPlayerIsOpen()) return (window ?: SGRPlayerSpotifyView().window ?: SGTopController().viewIfLoaded.window).windowScene;
-    return window && !sg_player.transitionCoordinator && !SGRPlayerIsTransitioning() ? window.windowScene : nil;
+    if (SGRAppTurns() && SGPlayerIsOpen()) return window ?: SGRPlayerSpotifyView().window ?: SGTopController().viewIfLoaded.window;
+    return window && !sg_player.transitionCoordinator && !SGRPlayerIsTransitioning() ? window : nil;
 }
 
 void SGRPlayerShowLandscape(BOOL show) {
     // iPad rotates Spotify's own player; never replace it with the portrait-only iPhone workaround.
     if (UIDevice.currentDevice.userInterfaceIdiom != UIUserInterfaceIdiomPhone) return;
     // The scene the screen went up in, or for a new one the player's, in front.
-    UIWindowScene *scene = sg_window.windowScene ?: (show ? playerScene() : nil);
+    UIWindow *player = show && !sg_window ? playerWindow() : nil;
+    UIWindowScene *scene = sg_window.windowScene ?: player.windowScene;
     if (show && !scene) return;
     if (show && !sg_window) {
         if (scene.activationState != UISceneActivationStateForegroundActive) return;
         answerForOrientations();
-        sg_window = [[SGRLandscapeWindow alloc] initWithWindowScene:scene];
+        SGRLandscapeWindow *overlay = [[SGRLandscapeWindow alloc] initWithWindowScene:scene];
+        overlay.lyricsPiPWindow = player;
+        sg_window = overlay;
         sg_window.windowLevel = UIWindowLevelNormal + 1;
         // The window is the mod's own, so what it presents (Sing's alerts, a line's meanings) is dark too.
         sg_window.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
@@ -1220,7 +1227,7 @@ static BOOL onItsSide(void) {
     UIDeviceOrientation orientation = UIDevice.currentDevice.orientation;
     if (UIDeviceOrientationIsLandscape(orientation)) return YES;
     if (!SGRAppTurns() || orientation == UIDeviceOrientationPortrait) return NO;
-    return UIInterfaceOrientationIsLandscape(playerScene().interfaceOrientation);
+    return UIInterfaceOrientationIsLandscape(playerWindow().windowScene.interfaceOrientation);
 }
 
 // The screen goes with what it has no place for, and comes on a phone already on its side once the player is open and

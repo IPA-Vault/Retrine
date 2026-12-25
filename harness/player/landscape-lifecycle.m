@@ -4,6 +4,8 @@
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Player/PlayerLandscape.h"
 #import "Redesigned/Kit/SGRKit.h"
+#import "Redesigned/Kit/SGRRefinements.h"
+#import "Shared/LyricsPiP/LyricsPiPOverlay.h"
 #import "Settings/SGPage.h"
 #import "Shared/CustomVideo/CustomVideo.h"
 #import "Shared/Player/PlayerEvents.h"
@@ -95,7 +97,8 @@ NSString *SGRFireControl(UIControl *control) {
 
 static void buttons(NSInteger first, NSInteger second) {
     [NSUserDefaults.standardUserDefaults setVolatileDomain:@{SGRKeyPlayerLandscape:@NO, SGRKeyLyricsLandscape:@NO,
-        SGRKeyLandscapeButton1:@(first), SGRKeyLandscapeButton2:@(second)} forName:NSArgumentDomain];
+        SGRKeyLandscapeButton1:@(first), SGRKeyLandscapeButton2:@(second),
+        SGRKeySavedMark:@(SGRSavedMarkPlainCheck)} forName:NSArgumentDomain];
     post(NSUserDefaultsDidChangeNotification);
 }
 
@@ -128,6 +131,7 @@ static void checkManual(UIWindow *window) {
     SGRPlayerRotateLyrics();
     UIWindow *shown = landscape(scene);
     HARNESS_CHECK(shown && subscriptions == 2);
+    HARNESS_CHECK([shown conformsToProtocol:@protocol(SGLyricsPiPOverlay)] && [(id<SGLyricsPiPOverlay>)shown lyricsPiPWindow] == window);
     post(UIDeviceOrientationDidChangeNotification);
     post(UIApplicationWillResignActiveNotification);
     post(UIApplicationDidBecomeActiveNotification);
@@ -177,14 +181,19 @@ static void checkManual(UIWindow *window) {
     HARNESS_CHECK(!timer.valid && [[screen valueForKey:@"_rest"] isValid] && SGPlayerState().options.shufflingContext &&
                   [shuffle.tintColor isEqual:UIColor.systemGreenColor]);
     nativeSave = [UIControl new];
+    nativeSave.accessibilityIdentifier = @"Components.UI.AddToButton";
     [window addSubview:nativeSave];
     buttons(0, 2);
     UIButton *save = [[screen valueForKey:@"_actions"] firstObject];
     UIImage *plus = save.currentImage;
     [save sendActionsForControlEvents:UIControlEventTouchUpInside];
     HARNESS_CHECK(nativeSave.selected && save.currentImage != plus && landscape(scene));
+    SGRGlyphButton *add = [screen valueForKey:@"_add"];
+    [screen playerStateDidChange:SGPlayerState()];
+    HARNESS_CHECK(!add.hidden && [add.glyph.symbol isEqual:@"checkmark"]);
     nativeSave.selected = NO;
     SGTitleHarnessState(@"spotify:track:C", @"Next", @"Artist", NO);
+    HARNESS_CHECK([add.glyph.symbol isEqual:@"plus"]);
     HARNESS_CHECK([save.tintColor isEqual:UIColor.whiteColor]);
     nativeSave.selected = YES;
     [screen playerStateDidReport:SGPlayerState()];

@@ -1,6 +1,7 @@
 // One CPU-rendered still frame per content change, on Spotify's own playback clock.
 // Never owns an audio session or player. Lifecycle/text frames are on main; backgrounds prepare off main.
 #import "LyricsPiP.h"
+#import "LyricsPiPOverlay.h"
 #import "LyricsPiPFrame.h"
 #import "LyricsPiPText.h"
 #import "LyricsPiPBackground.h"
@@ -77,7 +78,7 @@ static void *kPossibleContext = &kPossibleContext;
 @property (nonatomic, strong) id poolObserver;
 @property (nonatomic) NSUInteger generation, attempt;
 @property (nonatomic) double duration, position, speed;
-- (void)toggleFrom:(UIView *)from;
+- (void)toggleIn:(UIWindow *)window;
 - (void)refresh;
 - (void)scheduleRefresh;
 @end
@@ -92,16 +93,13 @@ NSString *SGLyricsPiPMenuTitle(void) {
         ? SGL(@"settings.lyrics.pip.menu.close", @"Close lyrics Picture in Picture")
         : SGL(@"settings.lyrics.pip.menu.open", @"Open lyrics Picture in Picture");
 }
-void SGLyricsPiPToggle(UIView *from) {
+static void toggleInWindow(UIWindow *window) {
     if (!sg_enabled) {
-        UIViewController *presenter = from.window.rootViewController ?: SGTopController();
+        UIViewController *presenter = window.rootViewController ?: SGTopController();
         while (presenter.presentedViewController) presenter = presenter.presentedViewController;
-        if (presenter.transitionCoordinator) {
-            [presenter.transitionCoordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
-                dispatch_async(dispatch_get_main_queue(), ^{ SGLyricsPiPToggle(from); });
-            }];
-            return;
-        }
+        if ([presenter.transitionCoordinator animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+            dispatch_async(dispatch_get_main_queue(), ^{ toggleInWindow(window); });
+        }]) return;
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:SGL(@"settings.lyrics.pip.title", @"Picture in Picture lyrics")
             message:SGL(@"settings.lyrics.pip.disabled", @"Enable lyrics in Mod Settings → Picture in Picture, then restart Spotify.")
             preferredStyle:UIAlertControllerStyleAlert];
@@ -111,7 +109,13 @@ void SGLyricsPiPToggle(UIView *from) {
         return;
     }
     if (!sg_engine) sg_engine = [SGLyricsPiPEngine new];
-    [sg_engine toggleFrom:from];
+    [sg_engine toggleIn:window];
+}
+
+void SGLyricsPiPToggle(UIView *from) {
+    UIWindow *window = from.window;
+    if ([window conformsToProtocol:@protocol(SGLyricsPiPOverlay)]) window = [(id<SGLyricsPiPOverlay>)window lyricsPiPWindow];
+    toggleInWindow(window);
 }
 
 extern NSNotificationName const SGKaraokeLookupReadyNotification;
@@ -267,10 +271,10 @@ extern NSNotificationName const SGKaraokeLookupReadyNotification;
     return YES;
 }
 
-- (void)toggleFrom:(UIView *)from {
+- (void)toggleIn:(UIWindow *)window {
     if (_active) { _stopping = YES; [_pip stopPictureInPicture]; return; }
     if (_starting) { _stopping = YES; [_pip stopPictureInPicture]; [self finish]; return; }
-    _window = from.window;
+    _window = window;
     if (![AVPictureInPictureController isPictureInPictureSupported]) {
         [self fail:@"PiP is not supported on this device"];
         return;

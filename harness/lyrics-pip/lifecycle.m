@@ -142,8 +142,11 @@ NSNotificationName const SGLyricsTranslationsDidChangeNotification = @"test.tran
 NSNotificationName const SGLyricsAIResultDidChangeNotification = @"test.ai.saved";
 NSNotificationName const SGLyricsLanguageDidChangeNotification = @"test.language";
 NSString *SGLyricsCreditFor(NSString *track) { return credit; }
-NSArray *SGLyricsCreditLinks(NSString *text) { return @[]; }
-void SGLyricsOpenCreditLinks(NSArray *links, UIView *from) {}
+@implementation SGLyricsLink
+@end
+static __weak UIView *creditSource;
+NSArray *SGLyricsCreditLinks(NSString *text) { return text.length ? @[[SGLyricsLink new]] : @[]; }
+void SGLyricsOpenCreditLinks(NSArray *links, UIView *from) { creditSource = from; }
 NSNotificationName const SGKaraokeLinesKeptNotification = @"test.lines";
 NSNotificationName const SGKaraokeLookupReadyNotification = @"test.lookupReady";
 NSNotificationName const SGLyricsOffsetsDidChangeNotification = @"test.offset";
@@ -162,11 +165,14 @@ static NSUInteger alerts;
 static UIAlertAction *lyricsRetry;
 static UIAlertController *retryAlert;
 @interface TestPresenter : UIViewController
+@property (nonatomic, strong) UIAlertController *lastAlert;
 @end
 @implementation TestPresenter
 - (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(void (^)(void))completion {
     if ([controller isKindOfClass:UIAlertController.class]) {
         UIAlertController *alert = (id)controller;
+        self.lastAlert = alert;
+        if ([alert.title isEqual:credit] || [alert.message hasPrefix:@"Picture in Picture could not start."]) return;
         if ([alert.title isEqual:@"Couldn't load lyrics · Retry"]) {
             retryAlert = alert;
             lyricsRetry = alert.actions.firstObject;
@@ -189,10 +195,17 @@ UIViewController *SGTopController(void) { return presenter; }
 - (UIViewController *)rootViewController { return presenter; }
 @end
 static TestWindow *window;
+@interface TestOverlay : NSObject <SGLyricsPiPOverlay>
+@property (nonatomic, strong) TestPresenter *rootViewController;
+@end
+@implementation TestOverlay
+- (UIWindow *)lyricsPiPWindow { return (id)window; }
+@end
 @interface TestSource : UIView
+@property (nonatomic, strong) TestOverlay *overlay;
 @end
 @implementation TestSource
-- (UIWindow *)window { return (id)window; }
+- (UIWindow *)window { return self.overlay ? (id)self.overlay : (id)window; }
 @end
 UIView *SGTestSourceView(void) { return [TestSource new]; }
 NSUInteger SGTestDisabledAlerts(void) { return alerts; }
@@ -234,6 +247,7 @@ NSUInteger SGTestDisabledAlerts(void) { return alerts; }
 
 @interface TestEngine : SGLyricsPiPEngine
 @property (nonatomic, strong) TestLayer *testLayer;
+@property (nonatomic, weak) UIWindow *layerWindow;
 @property (nonatomic, readonly) CMTimebaseRef clock;
 @end
 @implementation TestEngine
@@ -246,6 +260,7 @@ NSUInteger SGTestDisabledAlerts(void) { return alerts; }
 }
 - (AVSampleBufferDisplayLayer *)displayLayer { return self.testLayer; }
 - (BOOL)prepareIn:(UIWindow *)source {
+    self.layerWindow = source;
     self.testLayer = [TestLayer new];
     if (!_timebase) CMTimebaseCreateWithSourceClock(kCFAllocatorDefault, CMClockGetHostTimeClock(), &_timebase);
     [self preparePool:SGLyricsPiPReadStyle().raster];
@@ -273,6 +288,37 @@ static void prepareLifecycle(void) {
     // Report supported without constructing or starting a real system PiP controller.
     Method supported = class_getClassMethod(AVPictureInPictureController.class, @selector(isPictureInPictureSupported));
     method_setImplementation(supported, imp_implementationWithBlock(^BOOL(id object) { return YES; }));
+}
+
+static void checkOverlay(void) {
+    TestSource *source = [TestSource new];
+    source.overlay = [TestOverlay new];
+    source.overlay.rootViewController = [TestPresenter new];
+    SGTestPiPState(NO, NO, NO);
+    presenter.lastAlert = nil;
+    SGLyricsPiPToggle(source);
+    SGTestAssert(presenter.lastAlert && !source.overlay.rootViewController.lastAlert, @"disabled notice reaches Spotify, not the closing overlay");
+    SGTestPiPState(YES, NO, NO);
+    TestEngine *engine = (id)sg_engine;
+    SGLyricsPiPToggle(source);
+    AVPictureInPictureController *controller = engine.pip;
+    [engine pictureInPictureControllerDidStartPictureInPicture:controller];
+    source.overlay = nil;
+    SGTestAssert(engine.active && engine.layerWindow == (id)window, @"PiP layer remains in the player window after landscape closes");
+    __block BOOL restored = NO;
+    [engine pictureInPictureController:controller restoreUserInterfaceForPictureInPictureStopWithCompletionHandler:^(BOOL ok) { restored = ok; }];
+    [engine pictureInPictureControllerDidStopPictureInPicture:controller];
+    SGTestAssert(restored && [presenter.lastAlert.title isEqual:credit], @"restore offers credits in Spotify after landscape exits");
+    UIAlertAction *action = presenter.lastAlert.actions.firstObject;
+    void (^open)(UIAlertAction *) = [action valueForKey:@"handler"];
+    if (open) open(action);
+    SGTestAssert(creditSource == (id)window, @"credit links use the surviving player window");
+
+    source.overlay = [TestOverlay new];
+    SGLyricsPiPToggle(source);
+    source.overlay = nil;
+    [engine pictureInPictureController:engine.pip failedToStartPictureInPictureWithError:[NSError errorWithDomain:@"test" code:1 userInfo:nil]];
+    SGTestAssert([presenter.lastAlert.message hasPrefix:@"Picture in Picture could not start."], @"late start failure still appears after exit");
 }
 
 void SGTestLifecycle(void) {
@@ -684,6 +730,7 @@ void SGTestLifecycle(void) {
     [engine pictureInPictureControllerDidStopPictureInPicture:(id)cancelled];
     SGTestAssert(engine.pip == (id)newAttempt && engine.starting && !engine.active, @"stale delegate cannot start or tear down next attempt");
     [engine finish];
+    checkOverlay();
     SGTestPiPState(NO, NO, NO);
     SGTestSetTrack(@"spotify:track:menus", nil);
 }

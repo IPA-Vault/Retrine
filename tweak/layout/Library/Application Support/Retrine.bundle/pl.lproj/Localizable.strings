@@ -1960,7 +1960,7 @@
 "settings.lockscreen.lyrics_size.title" = "Rozmiar tekstu na ekranie blokady";
 "settings.lockscreen.lyrics_style.choice.animated" = "Z animacją";
 "settings.lockscreen.lyrics_style.choice.still" = "Bez ruchu";
-"settings.lockscreen.lyrics_style.subtitle" = "Statyczny rysuje każdy wers raz; Animowany delikatnie porusza wybranym tłem. Działa, gdy ruchoma okładka jest niedostępna.";
+"settings.lockscreen.lyrics_style.subtitle" = "Jak wygląda każdy wers, gdy ruchoma okładka jest niedostępna.";
 "settings.lockscreen.lyrics_style.title" = "Styl tekstu";
 "settings.lockscreen.needs_ios26.alert.message" = "Ten iPhone ma iOS %@. Ekran blokady przyjmuje ruchome okładki od aplikacji od iOS 26, więc Canvas i animowane okładki Apple Music będą mogły się tam pojawić po aktualizacji iPhone'a.";
 "settings.lockscreen.needs_ios26.alert.title" = "Wymaga iOS 26";
