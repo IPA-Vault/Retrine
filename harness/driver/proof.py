@@ -141,7 +141,7 @@ try:
     end = time.monotonic() + 60
     while not (gate / "entered").exists():
         if time.monotonic() >= end:
-            raise RuntimeError("driver did not inspect the window while waiting")
+            raise RuntimeError("driver did not inspect the settings table while waiting")
         time.sleep(0.02)
     check("== window" in phone("tree") and waiting.is_alive(), "the tree is served while a wait runs")
 finally:
@@ -150,7 +150,8 @@ finally:
     (gate / "release").unlink()
     (gate / "entered").unlink(missing_ok=True)
     gate.rmdir()
-check(reply and reply[0]["ok"], "releasing the window identifier completed the pending wait")
+check(reply and reply[0]["ok"] and reply[0]["view"]["shown"] and reply[0]["view"]["id"] == "overlap-finished",
+      "releasing the settings table identifier completed the pending wait with a shown view")
 
 print("done," , "all passed" if not failures else f"{failures} failed")
 sys.exit(1 if failures else 0)
