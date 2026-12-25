@@ -151,7 +151,7 @@ static void checkManual(UIWindow *window) {
     HARNESS_CHECK([[screen valueForKey:@"_actions"] count] == 0);
     UIView *controls = [screen valueForKey:@"_controls"];
     NSArray *transport = @[[screen valueForKey:@"_previous"], [screen valueForKey:@"_play"], [screen valueForKey:@"_next"]];
-    for (UIView *button in transport) HARNESS_CHECK(button.superview == controls);
+    for (UIView *button in transport) HARNESS_CHECK([button isDescendantOfView:controls]);
     buttons(SGRLandscapeQueue, SGRLandscapeRepeat);
     [screen.view layoutIfNeeded];
     NSArray<UIButton *> *extras = [screen valueForKey:@"_actions"];
@@ -183,12 +183,19 @@ static void checkManual(UIWindow *window) {
     nativeSave = [UIControl new];
     nativeSave.accessibilityIdentifier = @"Components.UI.AddToButton";
     [window addSubview:nativeSave];
+    SGRGlyphButton *add = [screen valueForKey:@"_add"];
+    nativeSave.selected = YES;
+    [screen playerStateDidChange:SGPlayerState()];
+    [screen.view layoutIfNeeded];
+    HARNESS_CHECK([shaderViews objectForKey:@15] == add && !add.hidden && add.selected);
+    nativeSave.selected = NO;
+    [screen playerStateDidChange:SGPlayerState()];
+    HARNESS_CHECK(!add.selected);
     buttons(0, 2);
     UIButton *save = [[screen valueForKey:@"_actions"] firstObject];
     UIImage *plus = save.currentImage;
     [save sendActionsForControlEvents:UIControlEventTouchUpInside];
     HARNESS_CHECK(nativeSave.selected && save.currentImage != plus && landscape(scene));
-    SGRGlyphButton *add = [screen valueForKey:@"_add"];
     [screen playerStateDidChange:SGPlayerState()];
     HARNESS_CHECK(!add.hidden && [add.glyph.symbol isEqual:@"checkmark"]);
     nativeSave.selected = NO;
@@ -251,6 +258,27 @@ static void checkBackground(SGRLandscapeLyricsController *screen) {
     puts("PASS landscape artwork modes, pause, local backdrops and no-clip field");
 }
 
+static void checkTransport(SGRLandscapeLyricsController *screen, CGSize size, CGFloat trailingInset) {
+    UIView *view = screen.view;
+    screen.additionalSafeAreaInsets = UIEdgeInsetsMake(0, 0, 0, trailingInset);
+    view.bounds = (CGRect){CGPointZero, size};
+    [view setNeedsLayout];
+    [view layoutIfNeeded];
+    CGRect row = CGRectNull;
+    NSDictionary *buttons = @{@10:@"_play", @11:@"_previous", @12:@"_next", @13:@"_shuffle", @14:@"_repeat"};
+    for (NSNumber *slot in buttons) {
+        UIView *button = [screen valueForKey:buttons[slot]];
+        HARNESS_CHECK(button && [shaderViews objectForKey:slot] == button);
+        row = CGRectUnion(row, [button convertRect:button.bounds toView:view]);
+    }
+    UIView *transport = [shaderViews objectForKey:@20];
+    HARNESS_CHECK(transport && !CGRectIsEmpty(row) && CGRectEqualToRect([transport convertRect:transport.bounds toView:view], row));
+    CGPoint empty = CGPointMake(CGRectGetMidX(row), 1);
+    HARNESS_CHECK(CGRectContainsPoint(view.bounds, empty));
+    for (UIView *element in shaderViews.objectEnumerator)
+        HARNESS_CHECK(!CGRectContainsPoint([element convertRect:element.bounds toView:view], empty));
+}
+
 static void checkDetails(UIWindowScene *scene) {
     UIApplication *app = UIApplication.sharedApplication;
     SGRPlayerShowLandscape(NO);
@@ -263,6 +291,8 @@ static void checkDetails(UIWindowScene *scene) {
     UILabel *clock = [screen valueForKey:@"_clock"];
     SGRPlayerScrubber *progress = [screen valueForKey:@"_scrubber"];
     HARNESS_CHECK(screen && !stage.alpha && clock.hidden && progress.hidden);
+    checkTransport(screen, CGSizeMake(667, 375), 0);
+    checkTransport(screen, CGSizeMake(932, 430), 64);
     checkBackground(screen);
     HARNESS_CHECK(!app.idleTimerDisabled);
     SGRPlayerShowLandscape(NO);
@@ -276,6 +306,9 @@ static void checkDetails(UIWindowScene *scene) {
     clock = [screen valueForKey:@"_clock"];
     progress = [screen valueForKey:@"_scrubber"];
     HARNESS_CHECK(stage.superview && !SGRPlayerLyricsOpen() && app.idleTimerDisabled);
+    [screen.view layoutIfNeeded];
+    UIView *group = [screen valueForKey:@"_controls"];
+    HARNESS_CHECK(!group.alpha && [[shaderViews objectForKey:@20] isDescendantOfView:group]);
     SGTitleHarnessLoading = YES;
     SGRPlayerLandscapeLinesChanged();
     HARNESS_CHECK(!stage.alpha);

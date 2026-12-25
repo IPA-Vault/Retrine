@@ -143,6 +143,7 @@ static id<SPTPlayer> player(void) {
     SGMarqueeLabel *_title, *_artist;
     SGRGlyphButton *_add;
     UIView *_controls;               // everything the lyrics take the place of
+    UIView *_transport;
     SGRPlayerScrubber *_scrubber;
     SGRGlyphButton *_shuffle, *_previous, *_play, *_next, *_repeat;
     UIView *_volume;
@@ -258,15 +259,17 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     _scrubber = [SGRPlayerScrubber new];
     _scrubber.seeked = ^(double seconds) { SGKaraokeSeek(lround(seconds * 1000)); };
     [_controls addSubview:_scrubber];
-    _shuffle = [self button:@"shuffle" size:kModeSize label:SGL(@"settings.player.ipad.shuffle", @"Shuffle") in:_controls tap:^(SGRLandscapeLyricsController *screen) {
+    _transport = [UIView new];
+    [_controls addSubview:_transport];
+    _shuffle = [self button:@"shuffle" size:kModeSize label:SGL(@"settings.player.ipad.shuffle", @"Shuffle") in:_transport tap:^(SGRLandscapeLyricsController *screen) {
         SGRActivate(shuffleControl());
     }];
-    _repeat = [self button:@"repeat" size:kModeSize label:SGL(@"settings.player.ipad.repeat", @"Repeat") in:_controls tap:^(SGRLandscapeLyricsController *screen) {
+    _repeat = [self button:@"repeat" size:kModeSize label:SGL(@"settings.player.ipad.repeat", @"Repeat") in:_transport tap:^(SGRLandscapeLyricsController *screen) {
         SGRActivate(repeatControl());
     }];
-    _previous = [self button:@"backward.fill" size:kSkipSize label:SGL(@"settings.gestures.action.previous", @"Previous track") in:_controls tap:^(SGRLandscapeLyricsController *screen) { [screen skip:-1]; }];
-    _play = [self button:@"pause.fill" size:kPlaySize label:SGL(@"settings.player.landscape.pause", @"Pause") in:_controls tap:^(SGRLandscapeLyricsController *screen) { [screen togglePlay]; }];
-    _next = [self button:@"forward.fill" size:kSkipSize label:SGL(@"settings.gestures.action.next", @"Next track") in:_controls tap:^(SGRLandscapeLyricsController *screen) { [screen skip:1]; }];
+    _previous = [self button:@"backward.fill" size:kSkipSize label:SGL(@"settings.gestures.action.previous", @"Previous track") in:_transport tap:^(SGRLandscapeLyricsController *screen) { [screen skip:-1]; }];
+    _play = [self button:@"pause.fill" size:kPlaySize label:SGL(@"settings.player.landscape.pause", @"Pause") in:_transport tap:^(SGRLandscapeLyricsController *screen) { [screen togglePlay]; }];
+    _next = [self button:@"forward.fill" size:kSkipSize label:SGL(@"settings.gestures.action.next", @"Next track") in:_transport tap:^(SGRLandscapeLyricsController *screen) { [screen skip:1]; }];
     if (SGRPlayerVolumeOn()) {
         _volume = SGRPlayerMakeVolumeRow();
         [_controls addSubview:_volume];
@@ -534,6 +537,10 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     put(_play, left + column * 0.5, play);
     put(_next, left + column * 0.75, play);
     put(_repeat, right - kModeSize / 2, play);
+    // Keep the buttons in column coordinates while the shader samples only their row.
+    CGRect transport = CGRectUnion(_shuffle.frame, _repeat.frame);
+    _transport.bounds = transport;
+    _transport.center = CGPointMake(CGRectGetMidX(transport), CGRectGetMidY(transport));
     _volume.frame = CGRectMake(left, row(kVolumeRow) - kVolumeHeight / 2, column, kVolumeHeight);
 
     CGFloat foot = round(height - (1 - kFootRow) * rows);
@@ -546,7 +553,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
 #if SG_CLOVER
     NSMutableDictionary *views = [@{@0:_cover, @1:_title, @2:_artist, @4:_close, @5:_more,
         @6:_scrubber, @8:_scrubber.played, @9:_scrubber.left, @10:_play, @11:_previous, @12:_next,
-        @13:_shuffle, @14:_repeat, @15:_add, @16:_lyricsButton, @17:_queue, @18:_route, @20:_controls} mutableCopy];
+        @13:_shuffle, @14:_repeat, @15:_add, @16:_lyricsButton, @17:_queue, @18:_route, @20:_transport} mutableCopy];
     for (UIButton *button in _actions) {
         switch (button.tag) {
             case SGRLandscapeQueue: views[@17] = button; break;
@@ -734,6 +741,7 @@ static UIButton *controlButton(NSString *symbol, CGFloat size, NSString *label, 
     }
     if (!add) return;
     BOOL saved = add.selected;
+    _add.selected = saved;
     [_add.glyph setSymbol:addSymbol(saved) animated:YES];
     _add.glyph.tintColor = saved && !SGRPlainCheckOn() ? SGRPlayerLitColor() : SGRPrimary();
     if (add.accessibilityLabel.length) _add.accessibilityLabel = add.accessibilityLabel;
