@@ -1314,8 +1314,12 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
     UIView *queueIcon = SGRFindByIdentifier(queue, @"Encore.IconView", &kQueueIconKey);
     standInForQueue((SPTEncoreIconView *)queueIcon);
     CGFloat queueX = round(width * (rtl ? kLeading : kTrailing));
-    CGFloat queueFrom = moveTo(arrangedAround(queue, host), queue, queueMiddle, host, queueX);
-    placeQueueGlyph(host, arrangedAround(queue, host), CGPointMake(queueX, rowY));
+    UIView *queueHolder = arrangedAround(queue, host);
+    CGFloat queueFrom = moveTo(queueHolder, queue, queueMiddle, host, queueX);
+    placeQueueGlyph(host, queueHolder, CGPointMake(queueX, rowY));
+    UIView *queueGlyph = queueIcon ?: connectGlyphIn(queue);
+    if (CGRectIsEmpty(queueGlyph.bounds)) queueGlyph = nil;
+    coverQueue(queue, queueGlyph, queueHolder);
 
     SGRPlayerLowerRow(host);
     SGRPlayerCoverConnect(arrangedAround(connect, host), glyph);
@@ -1325,7 +1329,6 @@ static void placeQueueGlyph(UIView *host, UIView *spotifyQueue, CGPoint center) 
     if (connect && glyph) SGRPressGlyph(connect, glyph, host, kFooterPlatter, SGRPressScale);
     // Under Spotify's glyph, not the middle of its control: the control is wider and taller than the glyph, which it does
     // not center, so a platter at its middle stood off the glyph, down and toward the leading side.
-    UIView *queueGlyph = queueIcon ?: connectGlyphIn(queue);
     if (queue) SGRPressGlyph(queue, queueGlyph ?: queue, host, kFooterPlatter, queueGlyph ? SGRPressScale : 0);
 
     static dispatch_once_t once;
