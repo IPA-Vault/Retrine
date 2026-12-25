@@ -5,6 +5,7 @@
 #import "Redesigned/ContextMenu/ContextMenu.h"
 #import "Redesigned/Player/Player.h"
 #import "Redesigned/Player/PlayerChorus.h"
+#import "Redesigned/Player/PlayerQueue.h"
 #import "Shared/Haptics/Haptics.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/SpotifyControls/SGControlActivation.h"
@@ -78,7 +79,11 @@ static UILabel *label(UIView *host) {
     _lyrics = button(@"quote.bubble", SGL(@"settings.main.lyrics.title", @"Lyrics"), ^(SGRSkinView *skin) { SGRPlayerToggleLyrics(); });
     [_lyrics addInteraction:[[UIContextMenuInteraction alloc] initWithDelegate:self]];
     _device = button(@"airplayaudio", SGL(@"settings.home.pill.devices", @"Devices"), ^(SGRSkinView *skin) { SGRPlayerOpenConnect(); });
-    _queue = button(@"list.bullet", SGL(@"settings.player.ipad.queue", @"Queue"), ^(SGRSkinView *skin) { [skin fire:@"QueueButtonNowPlaying"]; });
+    _queue = button(@"list.bullet", SGL(@"settings.player.ipad.queue", @"Queue"), ^(SGRSkinView *skin) {
+        UIView *control = skin.spotify ? (skin.spotify(@"QueueButtonNowPlaying") ?: skin.spotify(@"retrine.player.queue")) : nil;
+        if (control) SGRActivate(control);
+        else SGRPlayerShowQueue(skin.queue, NO);
+    });
 
     _progress.scrubbed = ^(CGFloat share) { [weakSelf showTimes:share * SGPlayerState().duration]; };
     _progress.sought = ^(CGFloat share) { [weakSelf seek:share]; };

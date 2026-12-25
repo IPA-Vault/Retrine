@@ -11,8 +11,8 @@
 //     SkinPictures.m       the small drawings on the settings cards
 //
 // The view is inside the player's list, so Spotify's pull to close and the redesign's open and close (PlayerMorph.x)
-// carry it along. Spotify's controls stay laid out under it: like, ⋯, close, device and queue are Spotify's own
-// buttons, fired from the style's. It shows for songs and local files on an upright iPhone width. Podcasts, ads, the
+// carry it along. Spotify's controls stay laid out under it: like, ⋯, close, device and queue fire the player's
+// buttons, with Playing Next for a missing queue. It shows for songs and local files on an upright iPhone width. Podcasts, ads, the
 // AI DJ, a music video and wide screens keep the Standard player, and so do the open lyrics, which the style fades
 // away for.
 //

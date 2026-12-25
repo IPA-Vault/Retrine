@@ -81,7 +81,7 @@ static UIWindow *landscape(UIWindowScene *scene) {
     return nil;
 }
 
-static __weak UIWindow *queueWindow;
+__weak UIWindow *queueWindow;
 static UIControl *nativeSave;
 static BOOL picker;
 void SGRPlayerShowQueue(UIView *from, BOOL fromBar) {
@@ -725,7 +725,7 @@ static void checkTogether(UIWindow *window, TestPlayer *player) {
 void checkLandscapeLifecycle(UIWindowScene *scene) {
     static UIWindow *window;
     if (window) return;
-    window = [[UIWindow alloc] initWithWindowScene:scene];
+    window = ((id<UIWindowSceneDelegate>)scene.delegate).window;
     TestPlayer *player = [TestPlayer new];
     method_setImplementation(class_getInstanceMethod(scene.class, @selector(interfaceOrientation)),
         imp_implementationWithBlock(^UIInterfaceOrientation(id s) { return sceneOrientation; }));

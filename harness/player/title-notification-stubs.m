@@ -123,7 +123,9 @@ void SGRSeekTapForget(void) {}
 BOOL SGRPlayerLyricLineOn(void) { return [NSUserDefaults.standardUserDefaults boolForKey:SGRKeyPlayerLyricLine]; }
 BOOL SGRPlayerLyricLineWanted(void) { return SGRPlayerLyricLineOn() && SGRPlayerLyricsAvailable(); }
 BOOL SGRPlayerLineSmall(void) { return NO; }
-BOOL SGRPlayerSkinShowing(void) { return NO; }
+void SGRPlayerHoldField(void) {}
+void SGGestureAttach(UIView *host) {}
+NSString *const SGDJMark = @"spotify:internal:vitrine-dj:";
 BOOL SGRKaraokeReadsRightToLeft(NSString *text) { return NO; }
 void SGRedesignForceFlags(NSString *owner, NSDictionary<NSString *, id> *flags) {}
 @implementation SGRKaraokeBreakView
@@ -167,7 +169,8 @@ void SGKaraokeSeek(NSInteger ms) { landscapeSeek = ms / 1000.0; }
 NSInteger SGKaraokePositionMs(void) { return state.position * 1000; }
 BOOL SGRPlayerCoveredBySheet(void) { return NO; }
 UIView *SGRPlayerSpotifyView(void) { return SGRPlayerSaveControl().superview; }
-BOOL SGRPlayerVideoShowing(void) { return NO; }
+BOOL SGTitleHarnessVideo;
+BOOL SGRPlayerVideoShowing(void) { return SGTitleHarnessVideo; }
 BOOL SGRAppTurns(void) { return getenv("LANDSCAPE_DEVICE") && !strcmp(getenv("LANDSCAPE_DEVICE"), "both"); }
 BOOL SGRSideways(UIView *view) { return NO; }
 CGFloat SGRSidewaysHeaderHeight(void) { return 0; }

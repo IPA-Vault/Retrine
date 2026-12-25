@@ -36,15 +36,15 @@ static UIView *spotifyControl(UIView *list, NSString *identifier) {
 // Sideways the player is a window of its own (Player/PlayerLandscape.x) with its own look, which no style changes. The list
 // under it stays upright, so the style is still in place, its motion and clocks held, when the phone turns back.
 static BOOL wanted(UIView *list) {
-    NSString *playing = SGURIString(SGPlayerState().track.URI);
+    SPTPlayerState *state = SGPlayerState();
+    NSString *playing = SGURIString(state.track.URI);
     CGSize size = list.bounds.size;
     // A narrow window on an iPad is upright too, and has none of an iPhone's proportions.
     return UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPhone
         && ([playing hasPrefix:@"spotify:track:"] || [playing hasPrefix:@"spotify:local:"])
         && size.width > 0 && size.width < kWidest && size.width < size.height
-        && !SGRPlayerPageOpen() && !SGRPlayerVideoShowing() && !SGIsDJSession(SGPlayerState())
-        && ![SGURIString(SGPlayerState().contextURI) hasPrefix:SGDJMark]
-        && spotifyControl(list, @"QueueButtonNowPlaying");   // the AI DJ's player has none
+        && !SGRPlayerPageOpen() && !SGRPlayerVideoShowing() && !SGIsDJSession(state)
+        && ![SGURIString(state.contextURI) hasPrefix:SGDJMark];
 }
 
 static UIScrollView *playerList(void) {

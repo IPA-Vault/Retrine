@@ -424,8 +424,14 @@ static void coldPlayerTitle(void) {
 }
 @end
 @interface SGTitleCheckScene : UIResponder <UIWindowSceneDelegate>
+@property(nonatomic, strong) UIWindow *window;
 @end
 @implementation SGTitleCheckScene
+- (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+    self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+    self.window.rootViewController = [UIViewController new];
+    [self.window makeKeyAndVisible];
+}
 - (void)sceneDidBecomeActive:(UIScene *)scene {
     extern void checkSkins(UIWindowScene *scene);
     if (getenv("CHECK_SKINS")) dispatch_async(dispatch_get_main_queue(), ^{ checkSkins((UIWindowScene *)scene); });

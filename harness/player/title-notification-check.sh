@@ -13,6 +13,7 @@ printf '#import "landscape-lifecycle.h"\n#define UIDevice LandscapeDevice\n' > "
 "$LOGOS" -c generator=internal "$SRC/Redesigned/Pages/AppLandscape.x" > "$OUT/AppLandscape.m"
 "$LOGOS" -c generator=internal "$SRC/Redesigned/Player/PlayerTitle.x" > "$OUT/PlayerTitle.m"
 "$LOGOS" -c generator=internal "$SRC/Shared/Player/PlayerVoiceViews.x" > "$OUT/PlayerVoiceViews.m"
+sed '/^@interface SGRSkinWatcher/,$d' "$SRC/Redesigned/Theme/PlayerSkin.x" > "$OUT/skin-placement.inc"
 sed -n '/^id SGPlayerAdvanceRepeat(/,/^}/p' "$SRC/Shared/Player/PlayerState.x" > "$OUT/repeat.inc"
 sed -n '/^BOOL SGRPlayerCanRepeat(/,/^}/p' "$SRC/Redesigned/Player/PlayerQueuePage.inc" >> "$OUT/repeat.inc"
 sed -n '/^static NSHashTable \*sgr_holders;/,/^static BOOL sgr_wasOff;/p; /^void SGRLyricsHoldAwake(/,/^}/p' \
@@ -20,7 +21,7 @@ sed -n '/^static NSHashTable \*sgr_holders;/,/^static BOOL sgr_wasOff;/p; /^void
 SDK=$(xcrun --sdk macosx --show-sdk-path)
 xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -DSG_CLOVER=1 -g -O0 -isysroot "$SDK" \
     -iframework "$SDK/System/iOSSupport/System/Library/Frameworks" \
-    -I"$SRC" -I"$SRC/Redesigned/Player" -I"$HERE" -I"$OUT" -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
+    -I"$SRC" -I"$SRC/Redesigned/Player" -I"$SRC/Redesigned/Theme" -I"$HERE" -I"$OUT" -Wall -Wextra -Wno-unused-parameter -Wno-deprecated-declarations \
     "$OUT/PlayerLandscape.m" "$SRC/Redesigned/Player/PlayerCoverCD.m" "$OUT/PlayerTitle.m" "$HERE/title-notification-check.m" "$HERE/title-notification-stubs.m" \
     -I"$SRC/Shared/Player" "$OUT/PlayerVoiceViews.m" "$SRC/Shared/Player/PlayerVoice.m" -framework MediaPlayer \
     "$SRC/Diagnostics/SGPlayerLayout.m" "$SRC/Core/SGDataRoot.m" \
