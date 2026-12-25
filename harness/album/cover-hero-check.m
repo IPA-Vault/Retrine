@@ -1648,32 +1648,63 @@ static void checkMovieCapture(SGRHeaderClip *clip, UIView *view, CGFloat x, NSSt
     format.scale = 2;
     UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithBounds:window.bounds format:format];
     __block BOOL green = NO, blue = NO;
-    HarnessWhen(name, ^BOOL {
+    __block AVPlayerItem *pausing = nil;
+    const CMTime colorChange = CMTimeMake(3, 12);
+    NSMutableString *observation = [name mutableCopy];
+    HarnessWhen(observation, ^BOOL {
         AVPlayerLayer *video = [clip valueForKey:@"video"];
-        AVPlayerItem *item = video.player.currentItem;
+        AVPlayer *player = video.player;
+        AVPlayerItem *item = player.currentItem;
         AVPlayerItemVideoOutput *output = [clip valueForKey:@"output"];
-        if (!video.readyForDisplay || !video.opacity || !video.player.rate || !item ||
-            ![output hasNewPixelBufferForItemTime:item.currentTime]) return NO;
-        BOOL firstHalf = CMTimeCompare(item.currentTime, CMTimeMake(3, 12)) < 0;
-        if (firstHalf ? green : blue) return NO;
+        CMTime sampleTime = item ? item.currentTime : kCMTimeInvalid;
+        BOOL current = item && item == [clip valueForKey:@"replica"] && output && [item.outputs containsObject:output];
+        BOOL available = current && CMTIME_IS_NUMERIC(sampleTime) && [output hasNewPixelBufferForItemTime:sampleTime];
+        BOOL firstHalf = available && CMTimeCompare(sampleTime, colorChange) < 0;
+        [observation setString:[NSString stringWithFormat:@"%@ %@ phase=%@ time=%.4f rate=%g status=%ld ready=%d opacity=%g replica=%d output=%d seen=%d/%d",
+            name, pausing ? @"hold" : @"play", !available ? @"-" : firstHalf ? @"green" : @"blue",
+            CMTimeGetSeconds(sampleTime), player.rate, (long)player.timeControlStatus, video.readyForDisplay,
+            video.opacity, current, available, green, blue]];
+        BOOL wanted = available && video.readyForDisplay && video.opacity == 1 && !(firstHalf ? green : blue);
+        if (!pausing) {
+            if (!wanted || player.rate <= 0) return NO;
+            // The hierarchy draw can outlast a color phase. Hold the live graph before sampling either surface.
+            pausing = item;
+            [clip updateVisible:YES active:YES mayPlay:NO];
+            return NO;
+        }
+        BOOL sameItem = pausing == item;
+        pausing = nil;
+        if (!sameItem || !wanted || player.rate || player.timeControlStatus != AVPlayerTimeControlStatusPaused) {
+            [clip updateVisible:YES active:YES mayPlay:YES];
+            return NO;
+        }
         CGPoint sample = [view convertPoint:CGPointMake(x * view.bounds.size.width, CGRectGetMidY(view.bounds)) toView:window];
         UIImage *shot = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
             [window drawViewHierarchyInRect:window.frame afterScreenUpdates:NO];
         }];
         NSData *live = pixels(1, 1, 2, ^(CGContextRef c) { [shot drawAtPoint:CGPointMake(-sample.x, -sample.y)]; });
         // UIKit can snapshot the same AV surface throughout a loop. Composite the player's actual held frame instead.
+        if (player.currentItem != item || [clip valueForKey:@"replica"] != item || [clip valueForKey:@"output"] != output ||
+            player.rate || CMTimeCompare(sampleTime, item.currentTime) != 0)
+            HARNESS_FAIL(@"%@ changed during snapshot: time=%.4f rate=%g", observation, CMTimeGetSeconds(item.currentTime), player.rate);
         [clip updateVisible:NO active:YES mayPlay:NO];
-        HARNESS_CHECK(clip.layer.contents);
+        CMTime heldTime = kCMTimeInvalid;
+        [[clip valueForKey:@"savedTime"] getValue:&heldTime size:sizeof heldTime];
+        if (!clip.layer.contents || !CMTIME_IS_NUMERIC(heldTime)) HARNESS_FAIL(@"%@ did not freeze a frame", observation);
         NSData *held = pixels(1, 1, 2, ^(CGContextRef c) {
             CGContextTranslateCTM(c, -sample.x, -sample.y);
             [window.layer renderInContext:c];
         });
         const uint8_t *shotRGB = live.bytes, *rgb = held.bytes;
-        NSLog(@"[harness] %@ hierarchy %d,%d,%d held frame %d,%d,%d", name,
-              shotRGB[0], shotRGB[1], shotRGB[2], rgb[0], rgb[1], rgb[2]);
-        green |= rgb[1] > rgb[2] + 60 && rgb[1] > rgb[0] + 60;
-        blue |= rgb[2] > rgb[1] + 60 && rgb[2] > rgb[0] + 60;
-        HARNESS_CHECK(green || blue);
+        NSLog(@"[harness] %@ hierarchy %d,%d,%d held PTS=%.4f RGB=%d,%d,%d", observation,
+              shotRGB[0], shotRGB[1], shotRGB[2], CMTimeGetSeconds(heldTime), rgb[0], rgb[1], rgb[2]);
+        if (CMTimeCompare(heldTime, colorChange) < 0) {
+            HARNESS_CHECK(rgb[1] > rgb[2] + 60 && rgb[1] > rgb[0] + 60);
+            green = YES;
+        } else {
+            HARNESS_CHECK(rgb[2] > rgb[1] + 60 && rgb[2] > rgb[0] + 60);
+            blue = YES;
+        }
         [clip updateVisible:YES active:YES mayPlay:YES];
         return green && blue;
     }, ^{
