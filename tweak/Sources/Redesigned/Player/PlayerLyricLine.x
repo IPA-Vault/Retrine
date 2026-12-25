@@ -32,6 +32,7 @@
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsTranslation/LyricsTranslation.h"
 #import "Shared/Player/PlayerState.h"
+#import "Shared/Player/PlayerVoice.h"
 #import "Shared/Player/PlayerSettings.h"
 #import "Redesigned/Lyrics/AutoTranslation.h"
 #import "Redesigned/Lyrics/LyricsText.h"

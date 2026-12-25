@@ -5063,3 +5063,261 @@
 "updater.continue" = "이 기능 없이 계속";
 "updater.no_spotify_widget" = "이번 설치에는 Spotify 위젯이 포함되지 않습니다.";
 "updater.omitted" = "포함되지 않는 확장 프로그램: %@";
+
+"settings.dj.retrine.a_few_sets_for_christmas_and_halloween_close_to_the_day_automatic_waits_until_you_play_or_ask_for_such_songs" = "크리스마스와 할로윈이 가까워지면 몇 세트를 재생합니다. 자동은 그런 노래를 재생하거나 요청할 때까지 기다립니다.";
+
+"settings.dj.retrine.add_an_artist" = "아티스트 추가";
+
+"settings.dj.retrine.added_to_the_queue" = "대기열에 추가했습니다";
+
+"settings.dj.retrine.an_ai_can_put_each_introduction_in_new_words_if_you_choose_one_with_your_own_key_it_gets_the_song_the_artist_and_why_they_were_picked" = "AI가 소개를 매번 새로운 말로 바꿀 수 있습니다. 내 키를 쓰는 AI를 고르면 곡, 아티스트, 고른 이유가 전달됩니다.";
+
+"settings.dj.retrine.back_to_name" = "‘{name}’(으)로 돌아가기";
+
+"settings.dj.retrine.because_you_liked_seed" = "{seed} 곡에 좋아요를 눌러서";
+
+"settings.dj.retrine.because_you_queued_seed" = "{seed} 곡을 대기열에 추가해서";
+
+"settings.dj.retrine.calm_songs" = "차분한 곡";
+
+"settings.dj.retrine.christmas" = "크리스마스";
+
+"settings.dj.retrine.christmas_music" = "크리스마스 음악";
+
+"settings.dj.retrine.classical_music" = "클래식 음악";
+
+"settings.dj.retrine.close_to_request" = "비슷한 음악: {request}";
+
+"settings.dj.retrine.close_to_what_you_asked_for" = "요청하신 것과 비슷한 음악";
+
+"settings.dj.retrine.continue_when_your_music_ends" = "음악이 끝나면 이어서 재생";
+
+"settings.dj.retrine.dark_songs" = "어두운 곡";
+
+"settings.dj.retrine.did_you_hear_these_genre_songs_in_year" = "{year}년의 이 {genre} 곡들, 들어 보셨나요?";
+
+"settings.dj.retrine.dj_s_words" = "DJ의 말";
+
+"settings.dj.retrine.do_you_remember_these" = "이 곡들 기억나세요?";
+
+"settings.dj.retrine.energetic_songs" = "에너지 넘치는 곡";
+
+"settings.dj.retrine.fast_songs" = "빠른 곡";
+
+"settings.dj.retrine.finding_out_what_you_re_in_the_mood_for" = "지금 듣고 싶은 음악을 찾는 중";
+
+"settings.dj.retrine.forget_everything" = "모두 잊기";
+
+"settings.dj.retrine.forget_everything_confirm" = "모두 잊을까요?";
+
+"settings.dj.retrine.forget_this" = "이 항목 잊기";
+
+"settings.dj.retrine.from_your_liked_songs" = "내 좋아요 표시한 곡에서";
+
+"settings.dj.retrine.genre_songs" = "{genre} 곡";
+
+"settings.dj.retrine.good_pick_seed_let_s_stay_with_that" = "{seed}, 좋은 선택이에요. 이 느낌으로 계속 갈게요.";
+
+"settings.dj.retrine.halloween" = "할로윈";
+
+"settings.dj.retrine.halloween_is_close_so_here_are_some_songs_for_it" = "곧 할로윈이니 어울리는 노래를 들려드릴게요.";
+
+"settings.dj.retrine.halloween_music" = "할로윈 음악";
+
+"settings.dj.retrine.happy_songs" = "밝은 곡";
+
+"settings.dj.retrine.hello_name_this_is_retrine_your_dj_nice_of_you_to_stop_by" = "어서 오세요, {name}님. 당신의 DJ, Retrine이에요. 들러 주셔서 고마워요.";
+
+"settings.dj.retrine.here_are_some_of_the_best_genre_songs_of_year" = "{year}년 최고의 {genre} 곡들을 들려드릴게요.";
+
+"settings.dj.retrine.here_are_some_of_your_liked_songs" = "좋아요 표시한 곡 중에서 몇 곡 골랐어요.";
+
+"settings.dj.retrine.here_are_some_songs_you_used_to_play_a_lot" = "예전에 자주 듣던 곡들이에요.";
+
+"settings.dj.retrine.here_s_more_that_goes_with_request" = "함께 듣기 좋은 곡을 더 준비했어요: {request}.";
+
+"settings.dj.retrine.here_s_something_for_right_now" = "지금 듣기 좋은 곡들이에요.";
+
+"settings.dj.retrine.hey_name_it_s_retrine_your_dj_good_to_have_you_here" = "안녕하세요, {name}님. 당신의 DJ, Retrine이에요. 와 주셔서 좋아요.";
+
+"settings.dj.retrine.hi_name_i_m_retrine_your_dj_glad_you_re_here" = "반가워요, {name}님. 저는 당신의 DJ, Retrine이에요. 함께해서 기뻐요.";
+
+"settings.dj.retrine.holiday_music" = "시즌 음악";
+
+"settings.dj.retrine.how_about_some_christmas_songs" = "크리스마스 노래 어떠세요?";
+
+"settings.dj.retrine.how_about_some_halloween_music" = "할로윈 음악 어떠세요?";
+
+"settings.dj.retrine.i_played_you_this_first_one_before_after_it_songs_you_know" = "첫 곡은 전에 틀어 드렸어요. 그다음은 아는 곡들이에요.";
+
+"settings.dj.retrine.i_saw_you_liked_seed_here_s_more_of_that" = "{seed} 곡에 좋아요를 누르셨네요. 비슷한 곡을 더 들려드릴게요.";
+
+"settings.dj.retrine.in_the_dj_s_own_sets_a_song_with_a_long_intro_starts_a_few_seconds_before_the_singing_not_with_crossfade_on" = "DJ가 직접 고른 세트에서 전주가 긴 곡은 보컬이 시작되기 몇 초 전부터 재생됩니다. 크로스페이드가 켜져 있으면 작동하지 않습니다";
+
+"settings.dj.retrine.it_adds_a_playlist_with_lu_songs_to_your_library" = "%lu곡이 담긴 플레이리스트를 내 라이브러리에 추가합니다.";
+
+"settings.dj.retrine.it_s_december_so_here_s_some_christmas_music" = "12월이니 크리스마스 음악을 들려드릴게요.";
+
+"settings.dj.retrine.latin_songs" = "라틴 곡";
+
+"settings.dj.retrine.learn_from_what_i_play" = "내가 듣는 곡에서 학습";
+
+"settings.dj.retrine.leave_it_empty_and_the_dj_uses_no_name" = "비워 두면 DJ가 이름을 부르지 않습니다.";
+
+"settings.dj.retrine.leave_out" = "제외";
+
+"settings.dj.retrine.less_often" = "덜 자주";
+
+"settings.dj.retrine.let_s_go_back_to_songs_you_played_a_lot_before" = "예전에 자주 듣던 곡으로 돌아가 볼게요.";
+
+"settings.dj.retrine.let_s_look_back_at_the_genre_songs_of_year" = "{year}년의 {genre} 곡들을 돌아볼게요.";
+
+"settings.dj.retrine.let_s_play_some_songs_you_liked" = "좋아요를 누른 곡들을 들어 볼게요.";
+
+"settings.dj.retrine.let_s_put_on_some_christmas_music" = "크리스마스 음악을 틀어 볼게요.";
+
+"settings.dj.retrine.let_s_put_on_some_halloween_music" = "할로윈 음악을 틀어 볼게요.";
+
+"settings.dj.retrine.let_s_start_with_one_i_played_you_before" = "전에 틀어 드린 곡으로 시작할게요.";
+
+"settings.dj.retrine.let_the_dj_decide" = "DJ에게 맡기기";
+
+"settings.dj.retrine.let_the_dj_pick_it_again" = "DJ가 다시 고를 수 있게 하기";
+
+"settings.dj.retrine.liked_songs" = "좋아요 표시한 곡";
+
+"settings.dj.retrine.more_often" = "더 자주";
+
+"settings.dj.retrine.more_songs_close_to_what_you_asked_for" = "요청하신 음악과 비슷한 곡을 더 들려드릴게요.";
+
+"settings.dj.retrine.new_music" = "새로운 음악";
+
+"settings.dj.retrine.no_holiday_music" = "시즌 음악 끄기";
+
+"settings.dj.retrine.no_preference" = "선호 없음";
+
+"settings.dj.retrine.one_from_an_earlier_set_first_then_songs_you_know" = "먼저 예전 세트에서 한 곡, 그다음은 아는 곡들이에요.";
+
+"settings.dj.retrine.picked_for_right_now" = "지금에 맞춰 골랐어요";
+
+"settings.dj.retrine.press_play_to_try_again" = "다시 시도하려면 재생을 누르세요";
+
+"settings.dj.retrine.radios" = "라디오";
+
+"settings.dj.retrine.ready_made" = "준비된 문장";
+
+"settings.dj.retrine.refuse" = "이 노래는 아니에요";
+
+"settings.dj.retrine.retrine_here_your_dj_great_to_have_you_along_name" = "당신의 DJ, Retrine이에요. 함께해서 정말 좋아요, {name}님.";
+
+"settings.dj.retrine.romantic_songs" = "로맨틱한 곡";
+
+"settings.dj.retrine.sad_songs" = "슬픈 곡";
+
+"settings.dj.retrine.save_as_playlist" = "플레이리스트로 저장";
+
+"settings.dj.retrine.save_this_set_as_a_playlist" = "이 세트를 플레이리스트로 저장할까요?";
+
+"settings.dj.retrine.saved_to_your_library" = "내 라이브러리에 저장됨";
+
+"settings.dj.retrine.shown_while_retrine_dj_is_on" = "Retrine DJ가 켜져 있을 때 표시";
+
+"settings.dj.retrine.since_you_liked_seed_try_these" = "{seed} 곡이 마음에 드셨다면 이 곡들도 들어보세요.";
+
+"settings.dj.retrine.slow_songs" = "느린 곡";
+
+"settings.dj.retrine.songs_at_a_medium_tempo" = "중간 템포의 곡";
+
+"settings.dj.retrine.songs_liked_or_added_to_a_playlist_lu" = "좋아요를 누르거나 플레이리스트에 추가한 곡: %lu";
+
+"settings.dj.retrine.songs_played_lu_skipped_lu" = "재생한 곡: %lu, 건너뛴 곡: %lu";
+
+"settings.dj.retrine.songs_the_dj_no_longer_picks" = "DJ가 더 이상 고르지 않는 노래";
+
+"settings.dj.retrine.songs_you_used_to_play_a_lot" = "예전에 자주 듣던 곡";
+
+"settings.dj.retrine.songs_you_ve_heard_before" = "들어 본 곡";
+
+"settings.dj.retrine.spotify_did_not_make_the_playlist" = "Spotify가 플레이리스트를 만들지 않았습니다";
+
+"settings.dj.retrine.spotify_is_not_playing_this_song_right_now" = "Spotify가 지금 이 곡을 재생하지 못하고 있어요";
+
+"settings.dj.retrine.start_near_the_singing" = "보컬 시작 직전부터 재생";
+
+"settings.dj.retrine.staying_close_to_request" = "계속 비슷한 느낌으로 갈게요: {request}.";
+
+"settings.dj.retrine.stop_after_this_set" = "이 세트 후에 멈추기";
+
+"settings.dj.retrine.tap_one_to_change_it" = "변경하려면 항목을 탭하세요.";
+
+"settings.dj.retrine.that_was_seed_and_these_go_well_with_it" = "지금까지 {seed}, 이제 잘 어울리는 곡들이에요.";
+
+"settings.dj.retrine.that_was_seed_here_s_more_like_it" = "방금 들으신 건 {seed}, 비슷한 곡들을 이어 갈게요.";
+
+"settings.dj.retrine.the_best_genre_songs_of_year" = "{year}년 최고의 {genre} 곡";
+
+"settings.dj.retrine.the_best_of_the_year" = "연간 베스트";
+
+"settings.dj.retrine.the_dj_goes_on" = "DJ가 계속합니다";
+
+"settings.dj.retrine.the_dj_goes_on_when_a_song_plays_again" = "곡이 다시 재생되면 DJ가 이어 가요";
+
+"settings.dj.retrine.the_dj_greets_you_by_it_now_and_then_it_stays_on_this_iphone" = "DJ가 가끔 이름을 부르며 인사합니다. 이름은 이 iPhone에만 남습니다.";
+
+"settings.dj.retrine.the_dj_learns_from_the_songs_you_finish_skip_like_hide_or_add_to_a_playlist_it_learns_their_artists_genres_moods_and_tempos_this_stays_on_this_iphone_when_this_is_off_the_dj_still_uses_what_it_learned_before" = "DJ는 끝까지 들은 곡, 건너뛴 곡, 좋아요를 누른 곡, 숨긴 곡, 플레이리스트에 추가한 곡에서 학습합니다. 아티스트, 장르, 분위기, 템포를 학습합니다. 이 정보는 이 iPhone에만 남습니다. 꺼도 DJ는 이전에 학습한 내용을 계속 사용합니다.";
+
+"settings.dj.retrine.the_dj_stops_after_it" = "이 세트가 끝나면 DJ가 멈춥니다";
+
+"settings.dj.retrine.these_genre_songs_stood_out_in_year" = "{year}년에 주목받은 {genre} 곡들이에요.";
+
+"settings.dj.retrine.these_go_well_with_what_you_asked_for" = "요청하신 음악과 잘 어울리는 곡들이에요.";
+
+"settings.dj.retrine.this_deletes_what_the_dj_learned_and_what_you_told_it_this_cannot_be_undone" = "DJ가 학습한 내용과 DJ에게 알려준 내용이 삭제됩니다. 이 작업은 취소할 수 없습니다.";
+
+"settings.dj.retrine.this_is_the_last_set" = "마지막 세트입니다";
+
+"settings.dj.retrine.this_one_fits_the_moment" = "지금 이 순간에 어울리는 곡들이에요.";
+
+"settings.dj.retrine.time_for_a_few_christmas_songs" = "크리스마스 노래를 들을 시간이에요.";
+
+"settings.dj.retrine.time_for_a_few_halloween_songs" = "할로윈 노래를 들을 시간이에요.";
+
+"settings.dj.retrine.unknown_song" = "알 수 없는 노래";
+
+"settings.dj.retrine.what_it_thinks_you_like_and_why" = "DJ가 생각하는 취향과 그 이유";
+
+"settings.dj.retrine.what_the_dj_learned" = "DJ가 학습한 내용";
+
+"settings.dj.retrine.what_you_told_the_dj" = "DJ에게 알려준 내용";
+
+"settings.dj.retrine.when_an_album_or_playlist_is_over_the_dj_plays_songs_like_it_in_place_of_spotify_s_autoplay_it_stays_out_if_autoplay_is_off_in_spotify_in_a_jam_while_a_sleep_timer_runs_and_with_crossfade_on" = "앨범이나 플레이리스트가 끝나면 Spotify 자동 재생 대신 DJ가 비슷한 곡을 재생합니다. Spotify에서 자동 재생이 꺼져 있거나, Jam 중이거나, 수면 타이머나 크로스페이드가 켜져 있으면 재생하지 않습니다.";
+
+"settings.dj.retrine.you_can_turn_it_on_again_in_the_dj_s_settings" = "DJ 설정에서 다시 켤 수 있습니다";
+
+"settings.dj.retrine.you_chose_seed_and_these_go_well_with_it" = "{seed} 곡을 고르셨네요. 잘 어울리는 곡들이에요.";
+
+"settings.dj.retrine.you_have_no_liked_songs_yet" = "아직 좋아요 표시한 곡이 없어요";
+
+"settings.dj.retrine.you_heard_this_first_one_from_me_before_the_rest_you_know" = "첫 곡은 전에 저한테서 들으셨어요. 나머지는 아는 곡들이에요.";
+
+"settings.dj.retrine.you_hid_these_songs_or_tapped_the_x_on_them_the_dj_still_plays_one_when_you_ask_for_the_song_or_its_album_tap_one_to_change_it" = "숨겼거나 X를 탭한 노래입니다. 그 노래나 앨범을 요청하면 DJ가 여전히 재생합니다. 변경하려면 노래를 탭하세요.";
+
+"settings.dj.retrine.you_just_heard_seed_let_s_stay_with_that_sound" = "방금 {seed} 들으셨어요. 이 느낌으로 계속 갈게요.";
+
+"settings.dj.retrine.you_liked_all_of_these" = "모두 좋아요를 누른 곡이에요.";
+
+"settings.dj.retrine.you_liked_seed_so_here_s_more_like_it" = "{seed} 곡을 좋아하시니 비슷한 곡을 더 들려드릴게요.";
+
+"settings.dj.retrine.you_put_on_seed_so_here_s_more_like_it" = "{seed} 곡을 트셨으니 비슷한 곡을 더 들려드릴게요.";
+
+"settings.dj.retrine.you_seem_to_like" = "좋아하시는 것 같아요";
+
+"settings.dj.retrine.you_seem_to_like_less" = "덜 좋아하시는 것 같아요";
+
+"settings.dj.retrine.your_choices_go_before_what_the_dj_learns_an_artist_you_leave_out_plays_only_when_you_ask_for_that_artist" = "직접 선택한 내용이 DJ가 학습한 내용보다 우선합니다. 제외한 아티스트는 그 아티스트를 요청할 때만 재생됩니다.";
+
+"settings.dj.retrine.your_daylist" = "내 daylist";
+
+"settings.dj.retrine.your_mixes" = "내 믹스";
+
+"settings.dj.retrine.your_name" = "내 이름";

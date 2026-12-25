@@ -485,6 +485,14 @@ void SGRShownTitleRestyle(void) {
 BOOL SGRPlayerTitleSetVideoSwitch(UIControl *control, BOOL videoActive, BOOL (^onTap)(void)) { return NO; }
 void SGRPlayerTitleSetFloatingObserver(void (^observer)(void)) {}
 void SGRPlayerTitleBindDJ(UIView *footerHost, UIView *djHolder, void (^place)(void)) {}
+void SGRPlayerTitleSetDJRefuse(UIControl *button) {}
+BOOL SGVitrineDJOn(void) { return NO; }
+BOOL SGVitrineDJPlays(void) { return NO; }
+BOOL SGVitrineDJCanRefuse(void) { return NO; }
+void SGVitrineDJRefuse(void) {}
+BOOL SGPlayerVoice(void) { return NO; }
+UIImage *SGPlayerVoiceArtwork(void) { return nil; }
+NSNotificationName const SGPlayerVoiceDidChangeNotification = @"fixture.djVoice";
 BOOL SGRPlayerTitleDJSlotRectIn(UIView *host, CGRect *rectOut) { if (rectOut) *rectOut = CGRectNull; return NO; }
 
 // Speed and pitch: a number the harness keeps, with no audio behind it.

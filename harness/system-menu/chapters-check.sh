@@ -24,7 +24,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -g -O0 -isysroot
     -iframework "$SDK/System/iOSSupport/System/Library/Frameworks" \
     -I"$SRC" -I"$SRC/Redesigned/ContextMenu" -I"$SRC/Redesigned/Player" -I"$SRC/Shared/Player" -I"$HERE/.." \
     -iquote "$SRC/Core" -Wall -Wno-unused-parameter -Wno-deprecated-declarations \
-    "$OUT/ContextMenu.m" "$OUT/PlayerLyricLine.m" "$OUT/SongMenu.m" "$HERE/chapters-check.m" \
+    "$OUT/ContextMenu.m" "$OUT/PlayerLyricLine.m" "$OUT/SongMenu.m" "$HERE/chapters-check.m" "$SRC/Shared/Player/PlayerVoice.m" \
     "$SRC/Redesigned/Player/PlayerMenu.m" "$SRC/Shared/ContextMenu/MenuLayout.m" \
     "$SRC/Shared/TrackColors/TrackColors.m" \
     "$SRC/Shared/SpotifyMetadata/SGTrackReleases.m" \

@@ -5200,3 +5200,261 @@ Copyright (c) GD Studio (README neuvádí rok)
 "updater.continue" = "Pokračovat bez těchto funkcí";
 "updater.no_spotify_widget" = "Tato instalace nebude obsahovat widget Spotify.";
 "updater.omitted" = "Nezahrnutá rozšíření: %@";
+
+"settings.dj.retrine.a_few_sets_for_christmas_and_halloween_close_to_the_day_automatic_waits_until_you_play_or_ask_for_such_songs" = "Pár setů pro Vánoce a Halloween v období kolem svátků. Automaticky čeká, až takové skladby sami přehrajete nebo si o ně požádáte.";
+
+"settings.dj.retrine.add_an_artist" = "Přidat umělce";
+
+"settings.dj.retrine.added_to_the_queue" = "Přidáno do fronty";
+
+"settings.dj.retrine.an_ai_can_put_each_introduction_in_new_words_if_you_choose_one_with_your_own_key_it_gets_the_song_the_artist_and_why_they_were_picked" = "AI může každý úvod vyjádřit novými slovy. Pokud zvolíte variantu s vlastním klíčem, získá skladbu, umělce a důvod výběru.";
+
+"settings.dj.retrine.back_to_name" = "Zpět k {name}";
+
+"settings.dj.retrine.because_you_liked_seed" = "Protože se vám líbilo {seed}";
+
+"settings.dj.retrine.because_you_queued_seed" = "Protože jste přidali do fronty {seed}";
+
+"settings.dj.retrine.calm_songs" = "Klidné skladby";
+
+"settings.dj.retrine.christmas" = "Vánoce";
+
+"settings.dj.retrine.christmas_music" = "Vánoční hudba";
+
+"settings.dj.retrine.classical_music" = "Klasická hudba";
+
+"settings.dj.retrine.close_to_request" = "Blízko {request}";
+
+"settings.dj.retrine.close_to_what_you_asked_for" = "Blízko tomu, o co jste si požádali";
+
+"settings.dj.retrine.continue_when_your_music_ends" = "Pokračovat, když vaše hudba skončí";
+
+"settings.dj.retrine.dark_songs" = "Temné skladby";
+
+"settings.dj.retrine.did_you_hear_these_genre_songs_in_year" = "Slyšeli jste tyto skladby žánru {genre} v roce {year}?";
+
+"settings.dj.retrine.dj_s_words" = "Slova DJ";
+
+"settings.dj.retrine.do_you_remember_these" = "Pamatujete si na tyhle?";
+
+"settings.dj.retrine.energetic_songs" = "Energické skladby";
+
+"settings.dj.retrine.fast_songs" = "Rychlé skladby";
+
+"settings.dj.retrine.finding_out_what_you_re_in_the_mood_for" = "Zjišťuji, na co máte náladu";
+
+"settings.dj.retrine.forget_everything" = "Zapomenout vše";
+
+"settings.dj.retrine.forget_everything_confirm" = "Zapomenout vše?";
+
+"settings.dj.retrine.forget_this" = "Zapomenout";
+
+"settings.dj.retrine.from_your_liked_songs" = "Z vašich Oblíbených skladeb";
+
+"settings.dj.retrine.genre_songs" = "Skladby žánru {genre}";
+
+"settings.dj.retrine.good_pick_seed_let_s_stay_with_that" = "Dobrá volba, {seed}. Zůstaňme u toho.";
+
+"settings.dj.retrine.halloween" = "Halloween";
+
+"settings.dj.retrine.halloween_is_close_so_here_are_some_songs_for_it" = "Halloween se blíží, tak tady je pár skladeb k němu.";
+
+"settings.dj.retrine.halloween_music" = "Halloweenská hudba";
+
+"settings.dj.retrine.happy_songs" = "Veselé skladby";
+
+"settings.dj.retrine.hello_name_this_is_retrine_your_dj_nice_of_you_to_stop_by" = "Zdravím {name}, tady Retrine, tvůj DJ. Rád tě tu opět vítám.";
+
+"settings.dj.retrine.here_are_some_of_the_best_genre_songs_of_year" = "Tady jsou některé z nejlepších skladeb žánru {genre} z roku {year}.";
+
+"settings.dj.retrine.here_are_some_of_your_liked_songs" = "Tady jsou některé z vašich Oblíbených skladeb.";
+
+"settings.dj.retrine.here_are_some_songs_you_used_to_play_a_lot" = "Tady je několik skladeb, které jste dříve často přehrávali.";
+
+"settings.dj.retrine.here_s_more_that_goes_with_request" = "Tady je víc toho, co se hodí k {request}.";
+
+"settings.dj.retrine.here_s_something_for_right_now" = "Tady je něco přímo pro tuto chvíli.";
+
+"settings.dj.retrine.hey_name_it_s_retrine_your_dj_good_to_have_you_here" = "Ahoj {name}, tady Retrine, tvůj DJ. Rád tě tu vidím.";
+
+"settings.dj.retrine.hi_name_i_m_retrine_your_dj_glad_you_re_here" = "Ahoj {name}, já jsem Retrine, tvůj DJ. Jsem rád, že jsi tady.";
+
+"settings.dj.retrine.holiday_music" = "Sváteční hudba";
+
+"settings.dj.retrine.how_about_some_christmas_songs" = "Co takhle pár vánočních písní?";
+
+"settings.dj.retrine.how_about_some_halloween_music" = "Co takhle trochu halloweenské hudby?";
+
+"settings.dj.retrine.i_played_you_this_first_one_before_after_it_songs_you_know" = "Tuhle první jsem vám už dříve hrál. Po ní skladby, které znáte.";
+
+"settings.dj.retrine.i_saw_you_liked_seed_here_s_more_of_that" = "Viděl jsem, že se vám líbilo {seed}. Tady je víc z toho.";
+
+"settings.dj.retrine.in_the_dj_s_own_sets_a_song_with_a_long_intro_starts_a_few_seconds_before_the_singing_not_with_crossfade_on" = "Ve vlastních setech DJ začne skladba s dlouhým intrem pár sekund před zpěvem. Nefunguje se zapnutým prolínáním (Crossfade).";
+
+"settings.dj.retrine.it_adds_a_playlist_with_lu_songs_to_your_library" = "Přidá playlist s %lu skladbami do Vaší knihovny.";
+
+"settings.dj.retrine.it_s_december_so_here_s_some_christmas_music" = "Je prosinec, tak tady je trochu vánoční hudby.";
+
+"settings.dj.retrine.latin_songs" = "Latinskoamerické skladby";
+
+"settings.dj.retrine.learn_from_what_i_play" = "Učit se z toho, co přehrávám";
+
+"settings.dj.retrine.leave_it_empty_and_the_dj_uses_no_name" = "Nechte prázdné a DJ nebude používat žádné jméno.";
+
+"settings.dj.retrine.leave_out" = "Vynechat";
+
+"settings.dj.retrine.less_often" = "Méně často";
+
+"settings.dj.retrine.let_s_go_back_to_songs_you_played_a_lot_before" = "Vraťme se ke skladbám, které jste dříve často přehrávali.";
+
+"settings.dj.retrine.let_s_look_back_at_the_genre_songs_of_year" = "Ohlédněme se za skladbami žánru {genre} z roku {year}.";
+
+"settings.dj.retrine.let_s_play_some_songs_you_liked" = "Pusťme si pár skladeb, které se vám líbily.";
+
+"settings.dj.retrine.let_s_put_on_some_christmas_music" = "Pusťme si trochu vánoční hudby.";
+
+"settings.dj.retrine.let_s_put_on_some_halloween_music" = "Pusťme si trochu halloweenské hudby.";
+
+"settings.dj.retrine.let_s_start_with_one_i_played_you_before" = "Začněme jednou, kterou jsem vám už dříve hrál.";
+
+"settings.dj.retrine.let_the_dj_decide" = "Nechat rozhodnout DJ";
+
+"settings.dj.retrine.let_the_dj_pick_it_again" = "Nechat DJ, aby ji znovu vybíral";
+
+"settings.dj.retrine.liked_songs" = "Oblíbené skladby";
+
+"settings.dj.retrine.more_often" = "Častěji";
+
+"settings.dj.retrine.more_songs_close_to_what_you_asked_for" = "Další skladby blízké tomu, o co jste si požádali.";
+
+"settings.dj.retrine.new_music" = "Nová hudba";
+
+"settings.dj.retrine.no_holiday_music" = "Žádná sváteční hudba";
+
+"settings.dj.retrine.no_preference" = "Bez preference";
+
+"settings.dj.retrine.one_from_an_earlier_set_first_then_songs_you_know" = "Nejdřív jedna z dřívějšího setu, pak skladby, které znáte.";
+
+"settings.dj.retrine.picked_for_right_now" = "Vybráno pro tuto chvíli";
+
+"settings.dj.retrine.press_play_to_try_again" = "Stiskněte přehrát a zkuste to znovu";
+
+"settings.dj.retrine.radios" = "Rádia";
+
+"settings.dj.retrine.ready_made" = "Předpřipravené";
+
+"settings.dj.retrine.refuse" = "Tuhle skladbu ne";
+
+"settings.dj.retrine.retrine_here_your_dj_great_to_have_you_along_name" = "Tady Retrine, tvůj DJ. Skvělé, že jsi tu s námi, {name}.";
+
+"settings.dj.retrine.romantic_songs" = "Romantické skladby";
+
+"settings.dj.retrine.sad_songs" = "Smutné skladby";
+
+"settings.dj.retrine.save_as_playlist" = "Uložit jako playlist";
+
+"settings.dj.retrine.save_this_set_as_a_playlist" = "Uložit tento set jako playlist?";
+
+"settings.dj.retrine.saved_to_your_library" = "Uloženo do Vaší knihovny";
+
+"settings.dj.retrine.shown_while_retrine_dj_is_on" = "Zobrazuje se, když je Retrine DJ zapnutý";
+
+"settings.dj.retrine.since_you_liked_seed_try_these" = "Když se vám líbilo {seed}, zkuste tyhle.";
+
+"settings.dj.retrine.slow_songs" = "Pomalé skladby";
+
+"settings.dj.retrine.songs_at_a_medium_tempo" = "Skladby ve středním tempu";
+
+"settings.dj.retrine.songs_liked_or_added_to_a_playlist_lu" = "Skladby označené To se mi líbí nebo přidané do playlistu: %lu";
+
+"settings.dj.retrine.songs_played_lu_skipped_lu" = "Přehrané skladby: %lu, přeskočené: %lu";
+
+"settings.dj.retrine.songs_the_dj_no_longer_picks" = "Skladby, které DJ už nevybírá";
+
+"settings.dj.retrine.songs_you_used_to_play_a_lot" = "Skladby, které jste dříve často přehrávali";
+
+"settings.dj.retrine.songs_you_ve_heard_before" = "Skladby, které jste už slyšeli";
+
+"settings.dj.retrine.spotify_did_not_make_the_playlist" = "Spotify playlist nevytvořilo";
+
+"settings.dj.retrine.spotify_is_not_playing_this_song_right_now" = "Spotify tuto skladbu právě nepřehrává";
+
+"settings.dj.retrine.start_near_the_singing" = "Začít blízko zpěvu";
+
+"settings.dj.retrine.staying_close_to_request" = "Držíme se blízko {request}.";
+
+"settings.dj.retrine.stop_after_this_set" = "Zastavit po tomto setu";
+
+"settings.dj.retrine.tap_one_to_change_it" = "Klepnutím změňte.";
+
+"settings.dj.retrine.that_was_seed_and_these_go_well_with_it" = "To bylo {seed} a tyhle skladby se k tomu skvěle hodí.";
+
+"settings.dj.retrine.that_was_seed_here_s_more_like_it" = "To bylo {seed}. Tady je víc podobného.";
+
+"settings.dj.retrine.the_best_genre_songs_of_year" = "Nejlepší skladby žánru {genre} z roku {year}";
+
+"settings.dj.retrine.the_best_of_the_year" = "To nejlepší z roku";
+
+"settings.dj.retrine.the_dj_goes_on" = "DJ pokračuje";
+
+"settings.dj.retrine.the_dj_goes_on_when_a_song_plays_again" = "DJ bude pokračovat, až znovu začne hrát skladba";
+
+"settings.dj.retrine.the_dj_greets_you_by_it_now_and_then_it_stays_on_this_iphone" = "DJ vás jím občas pozdraví. Zůstává v tomto iPhonu.";
+
+"settings.dj.retrine.the_dj_learns_from_the_songs_you_finish_skip_like_hide_or_add_to_a_playlist_it_learns_their_artists_genres_moods_and_tempos_this_stays_on_this_iphone_when_this_is_off_the_dj_still_uses_what_it_learned_before" = "DJ se učí ze skladeb, které doposloucháte, přeskočíte, označíte jako oblíbené, skryjete nebo přidáte do playlistu. Učí se jejich umělce, žánry, nálady a tempa. Tato data zůstávají v tomto iPhonu. Když je tato volba vypnutá, DJ stále používá to, co se naučil dříve.";
+
+"settings.dj.retrine.the_dj_stops_after_it" = "DJ po něm skončí";
+
+"settings.dj.retrine.these_genre_songs_stood_out_in_year" = "Tyto skladby žánru {genre} vynikly v roce {year}.";
+
+"settings.dj.retrine.these_go_well_with_what_you_asked_for" = "Tyhle se skvěle hodí k tomu, o co jste si požádali.";
+
+"settings.dj.retrine.this_deletes_what_the_dj_learned_and_what_you_told_it_this_cannot_be_undone" = "Tímto smažete vše, co se DJ naučil a co jste mu řekli. Tuto akci nelze vrátit zpět.";
+
+"settings.dj.retrine.this_is_the_last_set" = "Toto je poslední set";
+
+"settings.dj.retrine.this_one_fits_the_moment" = "Tahle se přesně hodí k tomuto okamžiku.";
+
+"settings.dj.retrine.time_for_a_few_christmas_songs" = "Čas na pár vánočních písní.";
+
+"settings.dj.retrine.time_for_a_few_halloween_songs" = "Čas na pár halloweenských skladeb.";
+
+"settings.dj.retrine.unknown_song" = "Neznámá skladba";
+
+"settings.dj.retrine.what_it_thinks_you_like_and_why" = "Co si myslí, že se vám líbí, a proč";
+
+"settings.dj.retrine.what_the_dj_learned" = "Co se DJ naučil";
+
+"settings.dj.retrine.what_you_told_the_dj" = "Co jste DJ řekli";
+
+"settings.dj.retrine.when_an_album_or_playlist_is_over_the_dj_plays_songs_like_it_in_place_of_spotify_s_autoplay_it_stays_out_if_autoplay_is_off_in_spotify_in_a_jam_while_a_sleep_timer_runs_and_with_crossfade_on" = "Když album nebo playlist skončí, DJ přehraje podobné skladby místo funkce Autoplay ve Spotify. Nezasahuje, pokud je Autoplay ve Spotify vypnutý, v Jamu, při zapnutém časovači spánku a se zapnutým Crossfade.";
+
+"settings.dj.retrine.you_can_turn_it_on_again_in_the_dj_s_settings" = "Můžete to znovu zapnout v nastavení DJ";
+
+"settings.dj.retrine.you_chose_seed_and_these_go_well_with_it" = "Vybrali jste si {seed} a tyhle skladby se k tomu skvěle hodí.";
+
+"settings.dj.retrine.you_have_no_liked_songs_yet" = "Zatím nemáte žádné Oblíbené skladby";
+
+"settings.dj.retrine.you_heard_this_first_one_from_me_before_the_rest_you_know" = "Tuhle první jste ode mě už dříve slyšeli. Zbytek znáte.";
+
+"settings.dj.retrine.you_hid_these_songs_or_tapped_the_x_on_them_the_dj_still_plays_one_when_you_ask_for_the_song_or_its_album_tap_one_to_change_it" = "Tyto skladby jste skryli nebo na nich klepli na X. DJ je přesto přehraje, když si o danou skladbu nebo její album požádáte. Klepnutím na skladbu to změníte.";
+
+"settings.dj.retrine.you_just_heard_seed_let_s_stay_with_that_sound" = "Právě jste slyšeli {seed}. Zůstaňme u toho zvuku.";
+
+"settings.dj.retrine.you_liked_all_of_these" = "Všechny tyto skladby se vám líbily.";
+
+"settings.dj.retrine.you_liked_seed_so_here_s_more_like_it" = "Líbilo se vám {seed}, tak tady je víc podobného.";
+
+"settings.dj.retrine.you_put_on_seed_so_here_s_more_like_it" = "Pustili jste si {seed}, tak tady je víc podobného.";
+
+"settings.dj.retrine.you_seem_to_like" = "Zdá se, že se vám líbí";
+
+"settings.dj.retrine.you_seem_to_like_less" = "Zdá se, že se vám líbí méně";
+
+"settings.dj.retrine.your_choices_go_before_what_the_dj_learns_an_artist_you_leave_out_plays_only_when_you_ask_for_that_artist" = "Vaše volby mají přednost před tím, co se DJ naučil. Vynechaný umělec hraje jen tehdy, když si o něj sami požádáte.";
+
+"settings.dj.retrine.your_daylist" = "Váš daylist";
+
+"settings.dj.retrine.your_mixes" = "Vaše mixy";
+
+"settings.dj.retrine.your_name" = "Vaše jméno";

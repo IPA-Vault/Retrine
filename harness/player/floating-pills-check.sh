@@ -58,7 +58,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -g -O0 -isysroot
     -I"$SRC" -I"$SRC/Redesigned/Player" -I"$SRC/Shared/Player" -I"$HERE" \
     -Wall -Wno-unused-parameter -Wno-deprecated-declarations \
     "$OUT/PlayerTitle.m" "$OUT/PlayerLyricLine.m" "$OUT/PlayerLyricsUnits.m" "$OUT/VideoSwitch.m" \
-    "$HERE/floating-pills-check.m" \
+    "$HERE/floating-pills-check.m" "$SRC/Shared/Player/PlayerVoice.m" \
     "$SRC/Redesigned/ContextMenu/FireControl.m" \
     "$SRC/Redesigned/Player/PlayerLyricFit.m" \
     "$SRC/Shared/Lyrics/KaraokeTiming.m" "$SRC/Shared/AdBlock/Protobuf.m" \

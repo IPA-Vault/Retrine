@@ -4971,3 +4971,261 @@
 "updater.continue" = "Kontynuuj bez tych funkcji";
 "updater.no_spotify_widget" = "Ta instalacja nie będzie zawierać widżetu Spotify.";
 "updater.omitted" = "Nieuwzględnione rozszerzenia: %@";
+
+"settings.dj.retrine.a_few_sets_for_christmas_and_halloween_close_to_the_day_automatic_waits_until_you_play_or_ask_for_such_songs" = "Kilka setów na Boże Narodzenie i Halloween, blisko tego dnia. Tryb automatyczny czeka, aż odtworzysz takie utwory lub o nie poprosisz.";
+
+"settings.dj.retrine.add_an_artist" = "Dodaj wykonawcę";
+
+"settings.dj.retrine.added_to_the_queue" = "Dodano do kolejki";
+
+"settings.dj.retrine.an_ai_can_put_each_introduction_in_new_words_if_you_choose_one_with_your_own_key_it_gets_the_song_the_artist_and_why_they_were_picked" = "AI może ująć każdą zapowiedź innymi słowami. Jeśli wybierzesz taką z własnym kluczem, dostanie utwór, wykonawcę i powód wyboru.";
+
+"settings.dj.retrine.back_to_name" = "Wróć do „{name}”";
+
+"settings.dj.retrine.because_you_liked_seed" = "Bo podoba Ci się {seed}";
+
+"settings.dj.retrine.because_you_queued_seed" = "Bo {seed} jest z Twojej kolejki";
+
+"settings.dj.retrine.calm_songs" = "Spokojne utwory";
+
+"settings.dj.retrine.christmas" = "Święta Bożego Narodzenia";
+
+"settings.dj.retrine.christmas_music" = "Muzyka świąteczna";
+
+"settings.dj.retrine.classical_music" = "Muzyka klasyczna";
+
+"settings.dj.retrine.close_to_request" = "W podobnym stylu: {request}";
+
+"settings.dj.retrine.close_to_what_you_asked_for" = "Podobne do Twojej prośby";
+
+"settings.dj.retrine.continue_when_your_music_ends" = "Graj dalej, gdy skończy się Twoja muzyka";
+
+"settings.dj.retrine.dark_songs" = "Mroczne utwory";
+
+"settings.dj.retrine.did_you_hear_these_genre_songs_in_year" = "Znasz te utwory z {year} roku? Gatunek {genre}.";
+
+"settings.dj.retrine.dj_s_words" = "Słowa DJ-a";
+
+"settings.dj.retrine.do_you_remember_these" = "Pamiętasz te utwory?";
+
+"settings.dj.retrine.energetic_songs" = "Energiczne utwory";
+
+"settings.dj.retrine.fast_songs" = "Szybkie utwory";
+
+"settings.dj.retrine.finding_out_what_you_re_in_the_mood_for" = "Szukam tego, na co masz ochotę";
+
+"settings.dj.retrine.forget_everything" = "Zapomnij wszystko";
+
+"settings.dj.retrine.forget_everything_confirm" = "Zapomnieć wszystko?";
+
+"settings.dj.retrine.forget_this" = "Zapomnij to";
+
+"settings.dj.retrine.from_your_liked_songs" = "Z Twoich Polubionych utworów";
+
+"settings.dj.retrine.genre_songs" = "Utwory: {genre}";
+
+"settings.dj.retrine.good_pick_seed_let_s_stay_with_that" = "Dobry wybór, {seed}. Zostańmy przy tym.";
+
+"settings.dj.retrine.halloween" = "Halloween";
+
+"settings.dj.retrine.halloween_is_close_so_here_are_some_songs_for_it" = "Zbliża się Halloween, więc oto kilka utworów na tę okazję.";
+
+"settings.dj.retrine.halloween_music" = "Muzyka na Halloween";
+
+"settings.dj.retrine.happy_songs" = "Wesołe utwory";
+
+"settings.dj.retrine.hello_name_this_is_retrine_your_dj_nice_of_you_to_stop_by" = "Witaj {name}, mówi Retrine, twój DJ. Miło, że wpadasz.";
+
+"settings.dj.retrine.here_are_some_of_the_best_genre_songs_of_year" = "Oto kilka najlepszych utworów {year} roku, gatunek {genre}.";
+
+"settings.dj.retrine.here_are_some_of_your_liked_songs" = "Oto kilka Twoich polubionych utworów.";
+
+"settings.dj.retrine.here_are_some_songs_you_used_to_play_a_lot" = "Oto utwory, które kiedyś często u Ciebie grały.";
+
+"settings.dj.retrine.here_s_more_that_goes_with_request" = "Oto więcej utworów, które tu pasują: {request}.";
+
+"settings.dj.retrine.here_s_something_for_right_now" = "Oto coś na teraz.";
+
+"settings.dj.retrine.hey_name_it_s_retrine_your_dj_good_to_have_you_here" = "Hej {name}, tu Retrine, twój DJ. Dobrze, że jesteś.";
+
+"settings.dj.retrine.hi_name_i_m_retrine_your_dj_glad_you_re_here" = "Cześć {name}, jestem Retrine, twój DJ. Miło, że jesteś.";
+
+"settings.dj.retrine.holiday_music" = "Muzyka na święta";
+
+"settings.dj.retrine.how_about_some_christmas_songs" = "Może kilka świątecznych piosenek?";
+
+"settings.dj.retrine.how_about_some_halloween_music" = "Może trochę muzyki na Halloween?";
+
+"settings.dj.retrine.i_played_you_this_first_one_before_after_it_songs_you_know" = "Pierwszy już ci puszczałem. Potem utwory, które znasz.";
+
+"settings.dj.retrine.i_saw_you_liked_seed_here_s_more_of_that" = "Widzę, że podoba Ci się {seed}. Oto więcej w tym stylu.";
+
+"settings.dj.retrine.in_the_dj_s_own_sets_a_song_with_a_long_intro_starts_a_few_seconds_before_the_singing_not_with_crossfade_on" = "W setach wybranych przez DJ-a utwór z długim wstępem zaczyna się kilka sekund przed śpiewem. Nie przy włączonym płynnym przejściu.";
+
+"settings.dj.retrine.it_adds_a_playlist_with_lu_songs_to_your_library" = "Dodaje playlistę do Twojej biblioteki. Liczba utworów: %lu.";
+
+"settings.dj.retrine.it_s_december_so_here_s_some_christmas_music" = "Jest grudzień, więc oto trochę świątecznej muzyki.";
+
+"settings.dj.retrine.latin_songs" = "Utwory latynoskie";
+
+"settings.dj.retrine.learn_from_what_i_play" = "Ucz się z tego, czego słucham";
+
+"settings.dj.retrine.leave_it_empty_and_the_dj_uses_no_name" = "Zostaw puste, a DJ nie użyje żadnego imienia.";
+
+"settings.dj.retrine.leave_out" = "Wyklucz";
+
+"settings.dj.retrine.less_often" = "Rzadziej";
+
+"settings.dj.retrine.let_s_go_back_to_songs_you_played_a_lot_before" = "Wróćmy do utworów, które kiedyś często u Ciebie grały.";
+
+"settings.dj.retrine.let_s_look_back_at_the_genre_songs_of_year" = "Wróćmy do utworów {year} roku, gatunek {genre}.";
+
+"settings.dj.retrine.let_s_play_some_songs_you_liked" = "Posłuchajmy kilku utworów, które masz w polubionych.";
+
+"settings.dj.retrine.let_s_put_on_some_christmas_music" = "Włączmy trochę świątecznej muzyki.";
+
+"settings.dj.retrine.let_s_put_on_some_halloween_music" = "Włączmy trochę muzyki na Halloween.";
+
+"settings.dj.retrine.let_s_start_with_one_i_played_you_before" = "Zacznijmy od utworu, który już ci puszczałem.";
+
+"settings.dj.retrine.let_the_dj_decide" = "Niech DJ zdecyduje";
+
+"settings.dj.retrine.let_the_dj_pick_it_again" = "Pozwól DJ-owi znów go wybierać";
+
+"settings.dj.retrine.liked_songs" = "Polubione utwory";
+
+"settings.dj.retrine.more_often" = "Częściej";
+
+"settings.dj.retrine.more_songs_close_to_what_you_asked_for" = "Więcej utworów podobnych do tego, o co prosisz.";
+
+"settings.dj.retrine.new_music" = "Nowa muzyka";
+
+"settings.dj.retrine.no_holiday_music" = "Bez muzyki na święta";
+
+"settings.dj.retrine.no_preference" = "Bez preferencji";
+
+"settings.dj.retrine.one_from_an_earlier_set_first_then_songs_you_know" = "Najpierw jeden z wcześniejszego seta, potem utwory, które znasz.";
+
+"settings.dj.retrine.picked_for_right_now" = "Wybrane na teraz";
+
+"settings.dj.retrine.press_play_to_try_again" = "Naciśnij odtwarzanie, aby spróbować ponownie";
+
+"settings.dj.retrine.radios" = "Radia";
+
+"settings.dj.retrine.ready_made" = "Gotowe";
+
+"settings.dj.retrine.refuse" = "Nie ten utwór";
+
+"settings.dj.retrine.retrine_here_your_dj_great_to_have_you_along_name" = "Tu Retrine, twój DJ. Świetnie, że jesteś ze mną, {name}.";
+
+"settings.dj.retrine.romantic_songs" = "Romantyczne utwory";
+
+"settings.dj.retrine.sad_songs" = "Smutne utwory";
+
+"settings.dj.retrine.save_as_playlist" = "Zapisz jako playlistę";
+
+"settings.dj.retrine.save_this_set_as_a_playlist" = "Zapisać ten zestaw jako playlistę?";
+
+"settings.dj.retrine.saved_to_your_library" = "Zapisano w Twojej bibliotece";
+
+"settings.dj.retrine.shown_while_retrine_dj_is_on" = "Wyświetlane, gdy Retrine DJ jest włączony";
+
+"settings.dj.retrine.since_you_liked_seed_try_these" = "Skoro podoba Ci się {seed}, posłuchaj tych utworów.";
+
+"settings.dj.retrine.slow_songs" = "Wolne utwory";
+
+"settings.dj.retrine.songs_at_a_medium_tempo" = "Utwory w średnim tempie";
+
+"settings.dj.retrine.songs_liked_or_added_to_a_playlist_lu" = "Utwory polubione lub dodane do playlisty: %lu";
+
+"settings.dj.retrine.songs_played_lu_skipped_lu" = "Odtworzone utwory: %lu, pominięte: %lu";
+
+"settings.dj.retrine.songs_the_dj_no_longer_picks" = "Utwory, których DJ już nie wybiera";
+
+"settings.dj.retrine.songs_you_used_to_play_a_lot" = "Utwory, które kiedyś często u Ciebie grały";
+
+"settings.dj.retrine.songs_you_ve_heard_before" = "Utwory, które już były grane";
+
+"settings.dj.retrine.spotify_did_not_make_the_playlist" = "Spotify nie utworzył playlisty";
+
+"settings.dj.retrine.spotify_is_not_playing_this_song_right_now" = "Spotify nie odtwarza teraz tego utworu";
+
+"settings.dj.retrine.start_near_the_singing" = "Zaczynaj blisko śpiewu";
+
+"settings.dj.retrine.staying_close_to_request" = "Zostajemy w podobnym stylu: {request}.";
+
+"settings.dj.retrine.stop_after_this_set" = "Zakończ po tym secie";
+
+"settings.dj.retrine.tap_one_to_change_it" = "Stuknij pozycję, aby ją zmienić.";
+
+"settings.dj.retrine.that_was_seed_and_these_go_well_with_it" = "To było {seed}, a te utwory dobrze do tego pasują.";
+
+"settings.dj.retrine.that_was_seed_here_s_more_like_it" = "To było {seed}. Oto więcej w tym stylu.";
+
+"settings.dj.retrine.the_best_genre_songs_of_year" = "{genre}: najlepsze utwory {year} roku";
+
+"settings.dj.retrine.the_best_of_the_year" = "Najlepsze utwory roku";
+
+"settings.dj.retrine.the_dj_goes_on" = "DJ gra dalej";
+
+"settings.dj.retrine.the_dj_goes_on_when_a_song_plays_again" = "DJ będzie kontynuować, gdy znów zagra jakiś utwór";
+
+"settings.dj.retrine.the_dj_greets_you_by_it_now_and_then_it_stays_on_this_iphone" = "DJ czasem Cię nim wita. Zostaje na tym iPhonie.";
+
+"settings.dj.retrine.the_dj_learns_from_the_songs_you_finish_skip_like_hide_or_add_to_a_playlist_it_learns_their_artists_genres_moods_and_tempos_this_stays_on_this_iphone_when_this_is_off_the_dj_still_uses_what_it_learned_before" = "DJ uczy się z utworów, które odsłuchujesz do końca, pomijasz, lubisz, ukrywasz lub dodajesz do playlisty. Zapamiętuje wykonawców, gatunki, nastroje i tempo. Te dane zostają na tym iPhonie. Gdy ta opcja jest wyłączona, DJ nadal korzysta z tego, czego nauczył się wcześniej.";
+
+"settings.dj.retrine.the_dj_stops_after_it" = "Potem DJ kończy";
+
+"settings.dj.retrine.these_genre_songs_stood_out_in_year" = "Te utwory wyróżniły się w {year} roku, gatunek {genre}.";
+
+"settings.dj.retrine.these_go_well_with_what_you_asked_for" = "Te dobrze pasują do Twojej prośby.";
+
+"settings.dj.retrine.this_deletes_what_the_dj_learned_and_what_you_told_it_this_cannot_be_undone" = "To usuwa wszystko, czego nauczył się DJ i co od Ciebie wie. Tego nie można cofnąć.";
+
+"settings.dj.retrine.this_is_the_last_set" = "To ostatni set";
+
+"settings.dj.retrine.this_one_fits_the_moment" = "To pasuje do tej chwili.";
+
+"settings.dj.retrine.time_for_a_few_christmas_songs" = "Czas na kilka świątecznych piosenek.";
+
+"settings.dj.retrine.time_for_a_few_halloween_songs" = "Czas na kilka utworów na Halloween.";
+
+"settings.dj.retrine.unknown_song" = "Nieznany utwór";
+
+"settings.dj.retrine.what_it_thinks_you_like_and_why" = "Co jego zdaniem lubisz i dlaczego";
+
+"settings.dj.retrine.what_the_dj_learned" = "Czego nauczył się DJ";
+
+"settings.dj.retrine.what_you_told_the_dj" = "Co wie DJ od Ciebie";
+
+"settings.dj.retrine.when_an_album_or_playlist_is_over_the_dj_plays_songs_like_it_in_place_of_spotify_s_autoplay_it_stays_out_if_autoplay_is_off_in_spotify_in_a_jam_while_a_sleep_timer_runs_and_with_crossfade_on" = "Gdy skończy się album lub playlista, DJ gra podobne utwory zamiast autoodtwarzania Spotify. Nie włącza się, jeśli autoodtwarzanie w Spotify jest wyłączone, podczas Jamu, gdy działa wyłącznik czasowy ani przy włączonym płynnym przejściu.";
+
+"settings.dj.retrine.you_can_turn_it_on_again_in_the_dj_s_settings" = "Możesz włączyć ją ponownie w ustawieniach DJ-a";
+
+"settings.dj.retrine.you_chose_seed_and_these_go_well_with_it" = "Twój wybór to {seed}, a te utwory dobrze do niego pasują.";
+
+"settings.dj.retrine.you_have_no_liked_songs_yet" = "Nie masz jeszcze Polubionych utworów";
+
+"settings.dj.retrine.you_heard_this_first_one_from_me_before_the_rest_you_know" = "Pierwszy już u mnie leciał. Resztę znasz.";
+
+"settings.dj.retrine.you_hid_these_songs_or_tapped_the_x_on_them_the_dj_still_plays_one_when_you_ask_for_the_song_or_its_album_tap_one_to_change_it" = "Te utwory zostały ukryte lub odrzucone przyciskiem X. DJ nadal odtworzy taki utwór, gdy poprosisz o niego lub o jego album. Dotknij utworu, aby to zmienić.";
+
+"settings.dj.retrine.you_just_heard_seed_let_s_stay_with_that_sound" = "Przed chwilą: {seed}. Zostańmy przy tym brzmieniu.";
+
+"settings.dj.retrine.you_liked_all_of_these" = "Wszystkie te utwory masz w polubionych.";
+
+"settings.dj.retrine.you_liked_seed_so_here_s_more_like_it" = "Podoba Ci się {seed}, więc oto więcej w tym stylu.";
+
+"settings.dj.retrine.you_put_on_seed_so_here_s_more_like_it" = "Twój wybór to {seed}, więc oto więcej w tym stylu.";
+
+"settings.dj.retrine.you_seem_to_like" = "Chyba lubisz";
+
+"settings.dj.retrine.you_seem_to_like_less" = "Chyba lubisz mniej";
+
+"settings.dj.retrine.your_choices_go_before_what_the_dj_learns_an_artist_you_leave_out_plays_only_when_you_ask_for_that_artist" = "Twoje wybory są ważniejsze niż to, czego uczy się DJ. Wykluczony wykonawca pojawia się tylko wtedy, gdy o niego poprosisz.";
+
+"settings.dj.retrine.your_daylist" = "Twoja daylist";
+
+"settings.dj.retrine.your_mixes" = "Twoje miksy";
+
+"settings.dj.retrine.your_name" = "Twoje imię";

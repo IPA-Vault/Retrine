@@ -59,6 +59,7 @@
 #import "Shared/Player/DJQueue.h"
 #import "Shared/Player/PlayerSettings.h"
 #import "Shared/VitrineDJ/VitrineDJ.h"
+#import "Shared/VitrineDJ/SGDJLearning.h"
 #import "Shared/Player/QueueToast.h"
 #import "Shared/Player/SGPlaybackTransitions.h"
 #import "Shared/Player/SpeedPitchSongs.h"
@@ -306,8 +307,10 @@ static Class settingClass(NSString *key, NSDictionary *registered) {
     if (barTintSetting(key)) return NSNumber.class;
     if ([key isEqual:SGKeyDJQueue] || [key isEqual:SGKeyDJQueuePickButton] || [key isEqual:SGKeyDJQueueSetMode]) return NSNumber.class;
     if ([key isEqual:SGKeyVitrineDJ] || [key isEqual:SGKeyVitrineDJVoice] || [key isEqual:SGKeyVitrineDJTalks] ||
+        [key isEqual:SGKeyVitrineDJAfter] || [key isEqual:SGKeyVitrineDJSinging] || [key isEqual:SGKeyVitrineDJHoliday] ||
+        [key isEqual:SGKeyVitrineDJLearns] ||
         [key isEqual:SGKeyVitrineDJMatch] || [key isEqual:SGKeyVitrineDJMatchFile]) return NSNumber.class;
-    if ([key isEqual:SGKeyVitrineDJRequests]) return NSString.class;
+    if ([key isEqual:SGKeyVitrineDJRequests] || [key isEqual:SGKeyVitrineDJWords]) return NSString.class;
     if ([key isEqual:SGKeyLegacyGlass] || [key isEqual:SGRKeyPodcast]) return NSNumber.class;
     Class kind = kindOf(registered[key]);
     if (kind) return kind;

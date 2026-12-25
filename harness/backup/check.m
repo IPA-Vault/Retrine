@@ -885,7 +885,12 @@ static void runChecks(UIWindowScene *scene) {
         [defaults setObject:@{@"global":@{@"title":@12}} forKey:SGKeyTrackColors];
         [defaults setBool:YES forKey:SGKeyOnboardingSeen];
         [defaults setObject:@"1.0.0" forKey:SGKeyWhatsNewSeen];
+        NSDictionary *djHistory = @{@"accounts": @{@"first": @{@"forgot": @{@"spotify:artist:a": @123, @"sound:calm": @456}},
+                                                   @"second": @{@"forgot": @{@"spotify:artist:b": @789}}}};
+        [defaults setObject:djHistory forKey:SGKeyVitrineDJMemory];
+        [defaults setBool:YES forKey:SGKeyVitrineDJ];
         resetAll();
+        HARNESS_CHECK([[defaults dictionaryForKey:SGKeyVitrineDJMemory] isEqual:djHistory] && ![defaults objectForKey:SGKeyVitrineDJ]);
         HARNESS_CHECK([defaults boolForKey:SGKeyStock] && [defaults boolForKey:SGKeyOnboardingSeen]);
         HARNESS_CHECK([[defaults stringForKey:SGKeyWhatsNewSeen] isEqual:@"1.0.0"]);
         HARNESS_CHECK(![defaults objectForKey:SGKeyTrackColors]);

@@ -8,6 +8,7 @@
 #import <objc/runtime.h>
 #import <Security/Security.h>
 #import "Shared/Player/PlayerState.h"
+#import "Shared/Player/PlayerVoice.h"
 #import "Core/SGOptionalWork.h"
 #import "Shared/AnimatedArtwork/AnimatedArtwork.h"
 #import "../harness-fail.h"
@@ -208,6 +209,9 @@ static void forgetPreview(void) { sg_pendingPreview = nil; }
 static void answerPreview(void) {}
 BOOL SGRPlayerLyricsAvailable(void) { return SGKaraokeLinesForTrack(SGKaraokePlayingTrack()) != nil; }
 BOOL SGRPlayerLyricsOpen(void) { return sg_open && !sg_queuePage; }
+BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
+BOOL SGVitrineDJPlays(void) { return NO; }
+BOOL SGRPlayerCoveredBySheet(void) { return NO; }
 void SGRPlayerLyricsChanged(void) {}
 void SGRPlayerLandscapeLinesChanged(void) {}
 #import "player-lyrics-watcher.inc"
@@ -6721,6 +6725,12 @@ static void checkIssue151Gates(void) {
                 [donorFor(lyricsRequestFor([NSURLRequest requestWithURL:bURL])) isEqual:trackB] &&
                 classify((id)bgCardTask, bCard200).kind == SGLyricsTaskCardList;
         }));
+        HarnessLyricsTrack *song = listTrack(trackA, @"Original");
+        forcedTrackMetadata((id)song, @{@"has_lyrics": @"true"});
+        HarnessLyricsTrack *dj = listTrack(trackA, @"DJ");
+        NSDictionary *narration = @{@"is_narration": @"true", @"title": @"DJ"};
+        CHECK(forcedTrackMetadata((id)dj, narration) == narration);
+        CHECK(SGLyricsSpotifyHas(trackA) == 1 && [SGKaraokeTrackFor(trackA).trackTitle isEqual:@"Original"]);
 
         sg_testApplication.applicationState = UIApplicationStateBackground;
         [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:nil];

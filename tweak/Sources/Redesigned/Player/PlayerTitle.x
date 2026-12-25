@@ -172,6 +172,7 @@ static SGRTitleAuxButton *sg_videoButton;
 static BOOL sg_titleIsDJ;
 static CGRect sg_auxFrame = {{0, 0}, {0, 0}};
 static SGRTitleDJBridge *sg_djBridge;
+static UIControl *sg_refuse;
 static __weak UIView *sg_djFooter, *sg_djHolder;
 static void (^sg_djPlace)(void);
 static BOOL sg_videoActive;
@@ -184,7 +185,7 @@ static CGRect sg_lastDJWindowRect = {{0, 0}, {0, 0}};
 static __weak UIStackView *sg_lastObservedRow;
 
 static BOOL isAuxView(UIView *view) {
-    return [view isKindOfClass:SGRTitleAuxButton.class] || [view isKindOfClass:SGRTitleDJBridge.class];
+    return view == sg_refuse || [view isKindOfClass:SGRTitleAuxButton.class] || [view isKindOfClass:SGRTitleDJBridge.class];
 }
 
 static BOOL isDJUnit(UIView *unit) {
@@ -776,6 +777,7 @@ static void widenRow(UIView *titleView, UILabel *title, CGFloat markRoom) {
     UIView *element = arrangedHolder(titleView, nil);
     UIStackView *row = (UIStackView *)element.superview;
     if (!row || row.axis != UILayoutConstraintAxisHorizontal) {
+        [sg_refuse removeFromSuperview];
         clearAuxViews();
         return;
     }
@@ -855,6 +857,19 @@ static void widenRow(UIView *titleView, UILabel *title, CGFloat markRoom) {
     SGRTitleAuxKind wantAux = djEligible ? SGRTitleAuxDJ : videoEligible ? SGRTitleAuxVideo : SGRTitleAuxNone;
     CGFloat auxWidth = 0;
     CGFloat avail = rtl ? CGRectGetMaxX(own) - edge : edge - CGRectGetMinX(own);
+    // The X precedes Add. On narrow rows the waveform can return to its footer slot.
+    CGFloat refuseWidth = 0;
+    if (sg_refuse && sg_titleIsDJ && !pageOpen && rowVisible && title.text.length &&
+        avail >= kAuxSlotWidth + kMinTitleWidth + sg_slide) {
+        refuseWidth = kAuxSlotWidth;
+        if (sg_refuse.superview != row) [row addSubview:sg_refuse];
+        sg_refuse.frame = CGRectMake(rtl ? edge : edge - refuseWidth, round(CGRectGetMidY(row.bounds) - refuseWidth / 2), refuseWidth, refuseWidth);
+        avail -= refuseWidth;
+        edge += rtl ? refuseWidth : -refuseWidth;
+        if (avail < kAuxSlotWidth + kMinTitleWidth + sg_slide) wantAux = SGRTitleAuxNone;
+    } else {
+        [sg_refuse removeFromSuperview];
+    }
     sg_videoSlotReady = videoSlotEligible && avail >= kAuxSlotWidth + kMinTitleWidth;
     if (wantAux != SGRTitleAuxNone && avail >= kAuxSlotWidth + kMinTitleWidth) {
         auxWidth = kAuxSlotWidth;
@@ -870,6 +885,7 @@ static void widenRow(UIView *titleView, UILabel *title, CGFloat markRoom) {
         sg_auxValid = NO;
     }
 
+    auxWidth += refuseWidth;
     NSNumber *spotifys = objc_getAssociatedObject(element, &kSpacingKey);
     if (!spotifys) {
         spotifys = @([row customSpacingAfterView:element]);
@@ -952,6 +968,7 @@ static void placeRowNow(void) {
     UILabel *title = sg_titleLabel;
     UIView *container = titleView.superview;
     if (!title || !container) {
+        [sg_refuse removeFromSuperview];
         clearAuxViews();
         return;
     }
@@ -1148,6 +1165,13 @@ BOOL SGRPlayerTitleSetVideoSwitch(UIControl *control, BOOL videoActive, BOOL (^o
 
 void SGRPlayerTitleSetFloatingObserver(void (^observer)(void)) {
     sg_floatingObserver = [observer copy];
+}
+
+void SGRPlayerTitleSetDJRefuse(UIControl *button) {
+    if (sg_refuse == button) return;
+    [sg_refuse removeFromSuperview];
+    sg_refuse = button;
+    placeRow();
 }
 
 void SGRPlayerTitleBindDJ(UIView *footerHost, UIView *djHolder, void (^place)(void)) {

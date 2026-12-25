@@ -38,6 +38,7 @@ cat <<'OBJC'
 #import <objc/runtime.h>
 #import "Core/SGCore.h"
 #import "Shared/Player/PlayerState.h"
+#import "Shared/Player/PlayerVoice.h"
 #import "Shared/Lyrics/Lyrics.h"
 #import "Shared/LyricsSources/LyricsSources.h"
 #import "Shared/LocalFiles/LocalFiles.h"
@@ -103,6 +104,8 @@ static void answerPreview(void) {
 static BOOL wideIn(UIView *host) { return sg_gate_isWideIn(host); }
 void SGRProgressVisibilityChanged(void) {}
 BOOL SGRPlayerLyricsAvailable(void) { return sg_gate_lyricsAvailable(); }
+BOOL SGRPlayerLandscapeCovers(UIWindow *window) { return NO; }
+BOOL SGRPlayerCoveredBySheet(void) { return NO; }
 void SGRPlayerLandscapeLinesChanged(void) {}
 static void replace(void) { sg_gate_recordReplace(); }
 OBJC
@@ -199,7 +202,7 @@ xcrun clang -target $(uname -m)-apple-ios17.0-macabi -fobjc-arc -g -O0 -isysroot
     -I"$SRC" -I"$SRC/Redesigned/Player" -I"$SRC/Redesigned/Lyrics" -I"$HERE" -I"$HERE/.." \
     -Wall -Wno-unused-parameter -Wno-unused-function -Wno-deprecated-declarations \
     "$OUT/LyricsPage.m" "$OUT/PlayerLyricLine.m" "$OUT/PlayerLyricsGate.m" "$OUT/KaraokeGate.m" \
-    "$HERE/lyrics-scene-gate-check.m" \
+    "$HERE/lyrics-scene-gate-check.m" "$SRC/Shared/Player/PlayerVoice.m" \
     $( [ -f "$SRC/Redesigned/Lyrics/SGRKaraokeLayout.m" ] && echo "$SRC/Redesigned/Lyrics/SGRKaraokeLayout.m" ) \
     $( [ -f "$SRC/Redesigned/Lyrics/SGRKaraokeRows.m" ] && echo "$SRC/Redesigned/Lyrics/SGRKaraokeRows.m" ) \
     $( [ -f "$SRC/Redesigned/Lyrics/WordStudy.m" ] && echo "$SRC/Redesigned/Lyrics/WordStudy.m" "$HERE/../lyrics/study-stubs.m" ) \

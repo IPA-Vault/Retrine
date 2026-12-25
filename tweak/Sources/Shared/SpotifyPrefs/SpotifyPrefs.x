@@ -5,15 +5,41 @@
 #import "Shared/AutoMix/AutoMix.h"
 #import "Shared/Lossless/LosslessQuality.h"
 #import "Shared/Lossless/SGLossless.h"
+#import "Shared/VitrineDJ/VitrineDJ.h"
 #import "SpotifyPrefs.h"
 #import "Shared/WireGuard/SGWGABI.h"
 
 static __weak SPTPreferences *sg_preferences, *sg_loaded;
+static __weak SPTPreferences *sg_blendSource;
+static SGSpotifyBlends sg_blends;
+static NSUInteger sg_blendRequest;
+
+SGSpotifyBlends SGSpotifyKeptBlends(void) {
+    return sg_blendSource && sg_blendSource == sg_preferences ? sg_blends : (SGSpotifyBlends){0};
+}
+
+void SGSpotifyReadBlends(void) {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ SGSpotifyReadBlends(); });
+        return;
+    }
+    SPTPreferences *preferences = sg_loaded;
+    if (!preferences || preferences != sg_preferences) return;
+    NSUInteger request = ++sg_blendRequest;
+    // AutoMix publishes its account-scoped snapshot on main after reading Spotify off-thread.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (preferences != sg_preferences || request != sg_blendRequest) return;
+        SGTransitionSettings settings;
+        if (!SGTransitionSettingsRead(&settings)) return;
+        sg_blendSource = preferences;
+        sg_blends = (SGSpotifyBlends){YES, settings.automix, settings.crossfade, settings.milliseconds};
+    });
+}
 
 SPTPreferences *SGSpotifyPreferences(void) {
     SPTPreferences *preferences = sg_preferences;
     // The playback speed is the user's one setting that is never 0, so it tells the settings loaded from not yet.
-    if (preferences && preferences != sg_loaded && preferences.playbackSpeed > 0) sg_loaded = preferences;
+    if (preferences && preferences != sg_loaded && NSThread.isMainThread && preferences.playbackSpeed > 0) sg_loaded = preferences;
     return preferences == sg_loaded ? preferences : nil;
 }
 
@@ -49,6 +75,7 @@ static void reconcileWhenLoaded(NSTimeInterval delay) {
             if (!SGHidden(SGKeyLossless)) SGLosslessLowerQuality(NO);
             else SGLosslessPreferencesReady();
             SGAutoMixReconcile();
+            if (SGHidden(SGKeyVitrineDJ)) SGSpotifyReadBlends();
         });
     });
 }
@@ -71,6 +98,13 @@ static void reconcileWhenLoaded(NSTimeInterval delay) {
         return;
     }
     %init;
+    if (SGHidden(SGKeyVitrineDJ)) {
+        [NSNotificationCenter.defaultCenter addObserverForName:SGTransitionSettingsDidChangeNotification object:nil
+            queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+                sg_blendSource = nil;
+                SGSpotifyReadBlends();
+            }];
+    }
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil
         queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) { reconcileWhenLoaded(kFirstCheck); }];
     SGRequireClasses(@[@"_TtC31Preferences_CorePreferencesImpl28SPTPreferencesImplementation"]);

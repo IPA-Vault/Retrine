@@ -3,6 +3,7 @@
 #import "Redesigned/Theme/SkinStyles.h"
 #import "Redesigned/Theme/SkinTextures.h"
 #import "Shared/Player/SGPlayingArtwork.h"
+#import "Shared/Player/PlayerVoice.h"
 #import <objc/runtime.h>
 
 extern double landscapeSeek;
@@ -93,6 +94,18 @@ void checkSkins(UIWindowScene *scene) {
         puts("PASS held seek cancelled, pan restored and four coverless local styles cleared");
         publish(picture(UIColor.blueColor));
         for (SGRSkinView *item in skins) HARNESS_CHECK(item.cover == SGTitleHarnessArtwork);
+        SGPlayerSetVoice(YES);
+        for (SGRSkinView *item in skins) {
+            HARNESS_CHECK([item.title.accessibilityLabel isEqual:@"DJ"] && !item.artist.text.length &&
+                          item.cover && item.cover != SGTitleHarnessArtwork && item.progress.share == 0 &&
+                          !item.progress.userInteractionEnabled && [item.elapsed.text isEqual:@"0:00"]);
+        }
+        SGPlayerSetVoice(NO);
+        for (SGRSkinView *item in skins) {
+            HARNESS_CHECK([item.title.accessibilityLabel isEqual:@"Local"] && [item.artist.text isEqual:@"Artist"] &&
+                          item.cover == SGTitleHarnessArtwork && item.progress.userInteractionEnabled &&
+                          [item.elapsed.text isEqual:@"0:30"]);
+        }
         publish(nil);
         // A final draw on the renderer's serial queue delivers after every outstanding cover completion.
         static char marker;
