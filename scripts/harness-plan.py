@@ -2990,7 +2990,9 @@ RECEIPT_OVERRIDES = set("""
 
 
 def receipt_runtime(simulator):
-    runtime = ["sim" if simulator else "host", platform.machine(), platform.release()]
+    runtime = ["sim" if simulator else "host", platform.machine()]
+    if not simulator:
+        runtime.append(platform.release())
     if simulator or sys.platform == "darwin":
         version = subprocess.check_output(["xcodebuild", "-version"], text=True)
         build = re.search(r"^Build version (\S+)", version, re.MULTILINE)
@@ -3044,7 +3046,7 @@ def receipt_snapshots(harnesses):
             directory = harness["dir"]
             _, deps, _ = derive_deps(harness, shared_dir=counts[directory] > 1)
             files = {p for p in paths if p.startswith(f"harness/{directory}/")}
-            files.update(shared, paths.intersection(deps), ["tweak/Makefile"])
+            files.update(shared, paths.intersection(deps))
             inputs = {}
             for rel in sorted(files):
                 if rel == PLANNER_PATH or (SKIP_PARTS | {"__pycache__"}).intersection(rel.split("/")):
