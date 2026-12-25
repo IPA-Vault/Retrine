@@ -143,7 +143,8 @@ UIViewController *SGRAlbumSettingsPage(void) {
           SGL(@"settings.album.disc.silver", @"Silver"), SGL(@"settings.album.disc.none", @"None")], SGRDiscPrintFor(SGRKeyAlbumDiscPrint));
     SGModRow *entrance = SGSwitchRow(SGL(@"settings.album.disc.entrance", @"Slide out on open"), nil, SGRKeyAlbumDiscEntrance);
     SGModRow *shine = SGSwitchRow(SGL(@"settings.album.disc.shine", @"Shine with tilt"), nil, SGRKeyAlbumDiscShine);
-    SGModRow *video = SGOptionRow(SGL(@"settings.album.disc.video", @"Animated cover on disc"), nil, SGRKeyAlbumDiscVideo);
+    SGModRow *video = SGOptionRow(SGL(@"settings.album.disc.video", @"Animated cover on disc"),
+        SGL(@"settings.album.disc.video.subtitle", @"When off, animated covers fill the top instead."), SGRKeyAlbumDiscVideo);
     print.visible = entrance.visible = shine.visible = video.visible = ^BOOL {
         return SGRPageStyleFor(SGRKeyAlbumHeaderStyle) == SGRPageClassic && SGHidden(SGRKeyAlbumDisc);
     };

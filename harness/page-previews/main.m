@@ -102,6 +102,9 @@ static SGRPagePreview *show(UIViewController *(^builder)(void)) {
     deliverChanges();
     SGRPagePreview *card = cardIn(tableOf(page).tableHeaderView);
     if (!card) HARNESS_FAIL(@"no preview card on %@", page.title);
+    // The text size reaches the card with the page's window, a layout after its first height.
+    HARNESS_AWAIT([card.traitCollection.preferredContentSizeCategory isEqualToString:window.traitCollection.preferredContentSizeCategory] &&
+                  fabs(card.bounds.size.height - card.preferredHeight) < 0.5);
     if (card.bounds.size.height < 1) HARNESS_FAIL(@"the card on %@ has no height", page.title);
     if (readsRightToLeft(card) != rtlRun) HARNESS_FAIL(@"the card on %@ reads %@", page.title, rtlRun ? @"left to right" : @"right to left");
     return card;

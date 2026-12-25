@@ -516,6 +516,7 @@
 "settings.album.disc.entrance" = "열 때 디스크 꺼내기";
 "settings.album.disc.shine" = "기울이면 반짝이기";
 "settings.album.disc.video" = "디스크에 움직이는 커버 표시";
+"settings.album.disc.video.subtitle" = "끄면 움직이는 커버가 디스크 대신 화면 상단을 채워요.";
 "settings.album.disc.print" = "디스크 스타일";
 "settings.album.disc.art" = "커버 이미지";
 "settings.album.disc.colour" = "앨범 색상";

@@ -513,6 +513,7 @@
 "settings.album.disc.entrance" = "Vysunout disk při otevření";
 "settings.album.disc.shine" = "Odlesky při naklonění";
 "settings.album.disc.video" = "Animovaný obal na disku";
+"settings.album.disc.video.subtitle" = "Po vypnutí animovaný obal vyplní horní část obrazovky.";
 "settings.album.disc.print" = "Vzhled disku";
 "settings.album.disc.art" = "Obrázek obalu";
 "settings.album.disc.colour" = "Barva alba";

@@ -521,6 +521,7 @@ static NSString *headerURI(UIView *header, UIView *page);
     BOOL _fullCover;
     __weak SGRDiscViewer *_viewer;
     BOOL _discVideo, _mayPrint;
+    NSString *_discClipState, *_discSlideState;
     CGRect _sleeve;
     SGRCoverReading *_coverReading, *_stillReading;   // the cover's, and its animated cover's first frame's
     NSURL *_stillFile;                                // the animated cover _stillReading is (being) read from
@@ -874,14 +875,36 @@ static char kScrollContext;
     [CATransaction commit];
 }
 
+static NSString *discMotionHold(void) {
+    if (NSProcessInfo.processInfo.lowPowerModeEnabled) return @"low power";
+    if (SGRMotionHeldForPowerOrHeat()) return @"thermal";
+    if (UIAccessibilityIsReduceMotionEnabled()) return @"Reduce Motion";
+    return @"reduced motion mode";
+}
+
+- (void)sgr_discSlideState:(NSString *)state {
+    if ([_discSlideState isEqual:state]) return;
+    _discSlideState = state;
+    SGLog(@"redesign album: disc slide %@", state);
+}
+
 - (void)sgr_slideDiscIfVisible:(BOOL)visible {
     static char slid;
     UIView *page = SGRAlbumPageOf(self);
-    BOOL enabled = SGEnabled(SGRKeyAlbumDiscEntrance) && !SGRReduceMotion();
+    BOOL requested = SGEnabled(SGRKeyAlbumDiscEntrance);
+    BOOL enabled = requested && !SGRReduceMotion();
     if (!visible || !enabled) [_disc.layer removeAnimationForKey:@"slide"];
-    if (!_disc.window || _disc.hidden || CGRectIsEmpty(_disc.bounds) || !page) return;
+    if (!_disc.window || !page) return;
     NSString *album = headerURI(self.superview, page);
     if (!album || [album isEqual:objc_getAssociatedObject(page, &slid)]) return;
+    if (_disc.hidden) {
+        if (!_disc.artwork) [self sgr_discSlideState:@"waiting: artwork"];
+        else if (!CGRectIsEmpty(_besideFrame)) [self sgr_discSlideState:@"skipped: tablet layout"];
+        else if (self.displaysMotion) [self sgr_discSlideState:@"skipped: full-width clip"];
+        else if (_disc.print == SGRDiscNone) [self sgr_discSlideState:@"skipped: no print"];
+        return;
+    }
+    if (CGRectIsEmpty(_disc.bounds)) return;
     if (!visible && enabled && !_resigning && !_background) return;
     SGRArtworkField *field = SGRAlbumField(self);
     if (visible && enabled && field && !field.sgr_readyForPageZoom) {
@@ -892,7 +915,11 @@ static char kScrollContext;
         return;
     }
     objc_setAssociatedObject(page, &slid, album, OBJC_ASSOCIATION_COPY_NONATOMIC);
-    if (!visible || !enabled) return;
+    if (!visible || !enabled) {
+        NSString *reason = !requested ? @"disabled" : !enabled ? discMotionHold() : @"inactive";
+        [self sgr_discSlideState:[@"skipped: " stringByAppendingString:reason]];
+        return;
+    }
     CGFloat delta = CGRectGetMidX(_sleeve) - _disc.center.x;
     CABasicAnimation *slide = [CABasicAnimation animationWithKeyPath:@"transform"];
     CATransform3D tucked = CATransform3DMakeTranslation(delta, 0, 0);
@@ -901,6 +928,7 @@ static char kScrollContext;
     slide.duration = SGRTimingFor(SGRCurrentMotion(), 0.78, 1).duration;
     slide.timingFunction = [CAMediaTimingFunction functionWithControlPoints:0.21 :0.78 :0.25 :1];
     [_disc.layer addAnimation:slide forKey:@"slide"];
+    [self sgr_discSlideState:@"running"];
 }
 
 - (void)didMoveToWindow {
@@ -1515,6 +1543,7 @@ NSString *SGRAlbumCoverURI(UIView *hero) {
 
 - (void)sgr_dropMotion {
     if (!_disc) [self sgr_stopWatchingViewport];
+    if (_clip) _discClipState = nil;
     _waitingForReveal = NO;
     SGRDesignMotion(_motion, nil);
     [_clip invalidate];
@@ -1628,6 +1657,32 @@ NSString *SGRAlbumCoverURI(UIView *hero) {
     return scroll.contentOffset.y + scroll.adjustedContentInset.top > 0;
 }
 
+- (void)sgr_discClipState:(NSString *)state {
+    if ([_discClipState isEqual:state]) return;
+    _discClipState = state;
+    SGLog(@"redesign album: disc clip %@", state);
+}
+
+- (void)sgr_reportDiscClip:(BOOL)may front:(BOOL)front visible:(BOOL)visible {
+    if (!front) { [self sgr_discClipState:@"held: inactive"]; return; }
+    if (!visible) {
+        [self sgr_discClipState:_disc.artwork ? @"held: offscreen or covered" : @"held: no artwork"];
+        return;
+    }
+    if (!may) {
+        [self sgr_discClipState:SGRReduceMotion() ? [@"held: " stringByAppendingString:discMotionHold()] : @"held: autoplay off"];
+        return;
+    }
+    for (CALayer *layer in _motion.sublayers) {
+        if (![layer isKindOfClass:AVPlayerLayer.class]) continue;
+        AVPlayerLayer *video = (AVPlayerLayer *)layer;
+        if (!video.readyForDisplay || !video.opacity) break;
+        [self sgr_discClipState:video.player.rate > 0 ? @"playing: ready" : @"ready: paused or buffering"];
+        return;
+    }
+    [self sgr_discClipState:@"allowed: waiting for first frame"];
+}
+
 // The clip moves under the conditions the player's does (Player/PlayerMotion.x), and only with Auto-Play
 // Video Previews on; otherwise it holds its frame. Off screen it stops: an album page left on the
 // navigation stack would otherwise keep decoding.
@@ -1661,7 +1716,11 @@ NSString *SGRAlbumCoverURI(UIView *hero) {
         if (viewing) visible = print && exposed;
         else if (print) visible = exposed;
     }
-    if (!_clip || _waitingForReveal) return;
+    if (!_clip || _waitingForReveal) {
+        if (print) [self sgr_discClipState:_clip ? @"waiting: page reveal" :
+            SGEnabled(SGRKeyAlbumMotion) ? @"waiting: no clip" : @"held: animated covers off"];
+        return;
+    }
     // The first decoded frame reserves the clip's height above the tracks. Don't move them under a scroll.
     if (visible && !_motionAspect && [self sgr_deferExpansion]) visible = NO;
     BOOL may = SGMotionHeaderMayPlay(visible, front, SGRReduceMotion(),
@@ -1672,6 +1731,8 @@ NSString *SGRAlbumCoverURI(UIView *hero) {
         [self setNeedsLayout];
     }
     [_clip updateVisible:print || _pageStyle ? may : visible active:front mayPlay:may];
+    if (print) [self sgr_reportDiscClip:may front:front visible:visible];
+    else if (_disc) [self sgr_discClipState:CGRectIsEmpty(_besideFrame) ? @"full-width instead" : @"tablet cover instead"];
 }
 
 - (void)sgr_motionHierarchyChanged {

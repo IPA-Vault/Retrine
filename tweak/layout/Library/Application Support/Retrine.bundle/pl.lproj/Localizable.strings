@@ -431,6 +431,7 @@
 "settings.album.disc.subtitle" = "Pokazuje kwadratową okładkę. Stuknij płytę, aby ją powiększyć lub obrócić.";
 "settings.album.disc.title" = "Okładka CD";
 "settings.album.disc.video" = "Animowana okładka na płycie";
+"settings.album.disc.video.subtitle" = "Po wyłączeniu tej opcji animowana okładka wypełnia górną część ekranu.";
 "settings.album.download_menu" = "Przenieś Pobierz do menu ⋯";
 "settings.album.genre" = "Gatunek albumu";
 "settings.album.header" = "Nagłówek";

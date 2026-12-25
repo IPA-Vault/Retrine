@@ -582,6 +582,7 @@
 "settings.album.disc.subtitle" = "Show a square sleeve. Tap the disc to zoom in or spin it.";
 "settings.album.disc.title" = "CD cover";
 "settings.album.disc.video" = "Animated cover on disc";
+"settings.album.disc.video.subtitle" = "When off, animated covers fill the top instead.";
 "settings.album.download_menu" = "Move Download to the ⋯ menu";
 "settings.album.genre" = "Album genre";
 "settings.album.header" = "Header";

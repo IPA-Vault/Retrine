@@ -412,6 +412,7 @@
 "settings.album.disc.entrance" = "Trượt đĩa ra khi mở";
 "settings.album.disc.shine" = "Phản chiếu ánh sáng khi nghiêng";
 "settings.album.disc.video" = "Ảnh bìa động trên đĩa";
+"settings.album.disc.video.subtitle" = "Khi tắt, ảnh bìa động sẽ lấp đầy phần trên màn hình.";
 "settings.album.disc.print" = "Kiểu đĩa";
 "settings.album.disc.art" = "Ảnh bìa";
 "settings.album.disc.colour" = "Màu album";

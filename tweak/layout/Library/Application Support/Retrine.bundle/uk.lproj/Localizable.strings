@@ -512,6 +512,7 @@
 "settings.album.disc.entrance" = "Висувати диск під час відкриття";
 "settings.album.disc.shine" = "Відблиски під час нахилу";
 "settings.album.disc.video" = "Анімована обкладинка на диску";
+"settings.album.disc.video.subtitle" = "Якщо вимкнути, анімована обкладинка займатиме всю верхню частину екрана.";
 "settings.album.disc.print" = "Оформлення диска";
 "settings.album.disc.art" = "Обкладинка";
 "settings.album.disc.colour" = "Колір альбому";

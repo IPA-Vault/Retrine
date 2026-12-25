@@ -490,6 +490,7 @@
 "settings.album.disc.entrance" = "Deslizar el disco al abrir";
 "settings.album.disc.shine" = "Reflejos al inclinar el dispositivo";
 "settings.album.disc.video" = "Portada animada en el disco";
+"settings.album.disc.video.subtitle" = "Si desactivas esta opción, la portada animada ocupa toda la parte superior.";
 "settings.album.disc.print" = "Estilo del disco";
 "settings.album.disc.art" = "Imagen de portada";
 "settings.album.disc.colour" = "Color del álbum";

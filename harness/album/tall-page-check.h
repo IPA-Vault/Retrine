@@ -750,9 +750,9 @@ static void checkTallPage(UIWindow *window, BOOL unused) {
     }
 
     HARNESS_CHECK([NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:nil]);
-    writeBandedMovie(tall, 96, 128, CGAffineTransformIdentity, NO);
-    NSURL *square = writeBandedMovie([dir URLByAppendingPathComponent:@"square.mp4"], 96, 96, CGAffineTransformIdentity, NO);
-    NSURL *portrait = writeBandedMovie([dir URLByAppendingPathComponent:@"portrait.mp4"], 90, 160, CGAffineTransformIdentity, NO);
+    writeBandedMovie(tall, 96, 128, CGAffineTransformIdentity, NO, NO);
+    NSURL *square = writeBandedMovie([dir URLByAppendingPathComponent:@"square.mp4"], 96, 96, CGAffineTransformIdentity, NO, NO);
+    NSURL *portrait = writeBandedMovie([dir URLByAppendingPathComponent:@"portrait.mp4"], 90, 160, CGAffineTransformIdentity, NO, NO);
     NSURL *landscape = writeLandscapeEdgeMovie([dir URLByAppendingPathComponent:@"landscape.mp4"], 160, 90);
 
     // Podcast show pages never reserve album full-bleed artwork space, even with album fullCover enabled.

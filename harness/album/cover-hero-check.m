@@ -1458,7 +1458,7 @@ static void checkRebuiltUndersized(void) {
 }
 
 #if !SGR_COVER_BASELINE
-static NSURL *writeBandedMovie(NSURL *url, size_t width, size_t height, CGAffineTransform transform, BOOL sideways) {
+static NSURL *writeBandedMovie(NSURL *url, size_t width, size_t height, CGAffineTransform transform, BOOL sideways, BOOL changing) {
     [NSFileManager.defaultManager removeItemAtURL:url error:nil];
     NSError *error = nil;
     AVAssetWriter *writer = [AVAssetWriter assetWriterWithURL:url fileType:AVFileTypeMPEG4 error:&error];
@@ -1495,6 +1495,7 @@ static NSURL *writeBandedMovie(NSURL *url, size_t width, size_t height, CGAffine
                 uint8_t b = dy >= bottomBand ? 230 : 20;
                 uint8_t g = (dy >= topBand && dy < bottomBand) ? 210 : 20;
                 uint8_t r = dy < topBand ? 230 : 20;
+                if (changing && f >= 3 && dy >= topBand && dy < bottomBand) { b = 230; g = 20; }
                 row[x * 4 + 0] = b; row[x * 4 + 1] = g; row[x * 4 + 2] = r; row[x * 4 + 3] = 255;
             }
         }
@@ -1514,8 +1515,8 @@ static NSURL *writeBandedMovie(NSURL *url, size_t width, size_t height, CGAffine
 static void checkMotionAlign(void) {
     NSURL *dir = [SGDataRoot(NSCachesDirectory) URLByAppendingPathComponent:@"align-movies" isDirectory:YES];
     HARNESS_CHECK([NSFileManager.defaultManager createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:nil]);
-    NSURL *tall = writeBandedMovie([dir URLByAppendingPathComponent:@"tall.mp4"], 96, 128, CGAffineTransformIdentity, NO);
-    NSURL *rotated = writeBandedMovie([dir URLByAppendingPathComponent:@"rotated.mp4"], 128, 96, CGAffineTransformMakeRotation(M_PI_2), YES);
+    NSURL *tall = writeBandedMovie([dir URLByAppendingPathComponent:@"tall.mp4"], 96, 128, CGAffineTransformIdentity, NO, NO);
+    NSURL *rotated = writeBandedMovie([dir URLByAppendingPathComponent:@"rotated.mp4"], 128, 96, CGAffineTransformMakeRotation(M_PI_2), YES, NO);
 
     // 1. SGRAlbumHero enables top-alignment for 3:4 tall animated covers instead of center-cropping their top off.
     Page p = makePage(solidDarkCover());
@@ -1641,6 +1642,48 @@ static UIView *fixturePart(UIView *parent, Class cls, CGRect frame, NSString *id
     return part;
 }
 
+static void checkMovieCapture(SGRHeaderClip *clip, UIView *view, CGFloat x, NSString *name, dispatch_block_t done) {
+    UIWindow *window = view.window;
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat preferredFormat];
+    format.scale = 2;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithBounds:window.bounds format:format];
+    __block BOOL green = NO, blue = NO;
+    HarnessWhen(name, ^BOOL {
+        AVPlayerLayer *video = [clip valueForKey:@"video"];
+        AVPlayerItem *item = video.player.currentItem;
+        AVPlayerItemVideoOutput *output = [clip valueForKey:@"output"];
+        if (!video.readyForDisplay || !video.opacity || !video.player.rate || !item ||
+            ![output hasNewPixelBufferForItemTime:item.currentTime]) return NO;
+        BOOL firstHalf = CMTimeCompare(item.currentTime, CMTimeMake(3, 12)) < 0;
+        if (firstHalf ? green : blue) return NO;
+        CGPoint sample = [view convertPoint:CGPointMake(x * view.bounds.size.width, CGRectGetMidY(view.bounds)) toView:window];
+        UIImage *shot = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+            [window drawViewHierarchyInRect:window.frame afterScreenUpdates:NO];
+        }];
+        NSData *live = pixels(1, 1, 2, ^(CGContextRef c) { [shot drawAtPoint:CGPointMake(-sample.x, -sample.y)]; });
+        // UIKit can snapshot the same AV surface throughout a loop. Composite the player's actual held frame instead.
+        [clip updateVisible:NO active:YES mayPlay:NO];
+        HARNESS_CHECK(clip.layer.contents);
+        NSData *held = pixels(1, 1, 2, ^(CGContextRef c) {
+            CGContextTranslateCTM(c, -sample.x, -sample.y);
+            [window.layer renderInContext:c];
+        });
+        const uint8_t *shotRGB = live.bytes, *rgb = held.bytes;
+        NSLog(@"[harness] %@ hierarchy %d,%d,%d held frame %d,%d,%d", name,
+              shotRGB[0], shotRGB[1], shotRGB[2], rgb[0], rgb[1], rgb[2]);
+        green |= rgb[1] > rgb[2] + 60 && rgb[1] > rgb[0] + 60;
+        blue |= rgb[2] > rgb[1] + 60 && rgb[2] > rgb[0] + 60;
+        HARNESS_CHECK(green || blue);
+        [clip updateVisible:YES active:YES mayPlay:YES];
+        return green && blue;
+    }, ^{
+        HarnessWhen(@"movie resumed after captures", ^BOOL {
+            AVPlayerLayer *video = [clip valueForKey:@"video"];
+            return video.readyForDisplay && video.player.rate > 0;
+        }, done);
+    });
+}
+
 static void checkDisc(UIWindow *window, dispatch_block_t done) {
     setAlbumLaunchFlag(SGRKeyAlbumDisc, YES, NO);
     setAlbumLaunchFlag(SGRKeyAlbumDiscVideo, YES, NO);
@@ -1675,18 +1718,17 @@ static void checkDisc(UIWindow *window, dispatch_block_t done) {
     NSURL *directory = SGDataRoot(NSCachesDirectory);
     HARNESS_CHECK([NSFileManager.defaultManager createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:nil]);
     NSURL *file = writeBandedMovie([directory URLByAppendingPathComponent:@"disc.mp4"],
-                                    96, 128, CGAffineTransformIdentity, NO);
+                                    96, 128, CGAffineTransformIdentity, NO, YES);
     UIImage *print = disc.artwork;
     disc.artwork = nil;
     [hero showMotion:file];
     SGRHeaderClip *clip = [hero valueForKey:@"clip"];
     HARNESS_CHECK(clip && ![clip valueForKey:@"player"]);
+    [clip showOpeningFrame:solidRedCover()];
     disc.artwork = print;
     [hero setNeedsLayout];
     [hero layoutIfNeeded];
-    HarnessWhen(@"animated disc ready", ^BOOL {
-        return clip.layer.opacity == 1 && ((AVPlayer *)[clip valueForKey:@"player"]).rate > 0;
-    }, ^{
+    dispatch_block_t checkViewer = ^{
         layoutAlbumFixture(f);
         AVPlayer *player = [clip valueForKey:@"player"];
         HARNESS_CHECK(!hero.dissolves && clip.layer.superlayer == disc.printLayer && !disc.hidden &&
@@ -1727,6 +1769,21 @@ static void checkDisc(UIWindow *window, dispatch_block_t done) {
                 [f.page removeFromSuperview];
                 HARNESS_CHECK(![clip valueForKey:@"player"] && !disc.subviews.lastObject.motionEffects.count);
                 done();
+            });
+        });
+    };
+    HarnessWhen(@"animated disc ready", ^BOOL {
+        AVPlayerLayer *video = [clip valueForKey:@"video"];
+        return video.readyForDisplay && video.opacity == 1 && video.player.rate > 0;
+    }, ^{
+        checkMovieCapture(clip, disc, 0.86, @"animated disc", ^{
+            setAlbumLaunchFlag(SGRKeyAlbumDiscVideo, NO, NO);
+            layoutAlbumFixture(f);
+            checkMovieCapture(clip, hero, 0.5, @"animated full-width cover", ^{
+                HARNESS_CHECK(disc.hidden && hero.dissolves);
+                setAlbumLaunchFlag(SGRKeyAlbumDiscVideo, YES, NO);
+                layoutAlbumFixture(f);
+                checkViewer();
             });
         });
     });

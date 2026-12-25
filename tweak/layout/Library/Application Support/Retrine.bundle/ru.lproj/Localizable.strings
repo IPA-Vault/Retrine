@@ -490,6 +490,7 @@
 "settings.album.disc.entrance" = "Выдвигать диск при открытии";
 "settings.album.disc.shine" = "Блики при наклоне";
 "settings.album.disc.video" = "Анимированная обложка на диске";
+"settings.album.disc.video.subtitle" = "Если отключить, анимированная обложка займёт всю верхнюю часть экрана.";
 "settings.album.disc.print" = "Оформление диска";
 "settings.album.disc.art" = "Обложка";
 "settings.album.disc.colour" = "Цвет альбома";
