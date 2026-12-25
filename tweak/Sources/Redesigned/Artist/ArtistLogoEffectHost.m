@@ -26,7 +26,8 @@ static char kHostKey, kScrollContext;
 
 @implementation SGRLogoEffectHost {
     __weak UIView *_room;
-    __weak UIView *_overlay;
+    NSHashTable<UIView *> *_overlays;
+    __weak UIViewController *_cover;
     NSString *_visibility;
     __weak UIImageView *_picture;
     SGRHeaderPage *_page;
@@ -41,6 +42,7 @@ static char kHostKey, kScrollContext;
     _view.alpha = 0;
     _view.moves = YES;
     _scrolls = [NSHashTable weakObjectsHashTable];
+    _overlays = [NSHashTable weakObjectsHashTable];
     __weak SGRLogoEffectHost *weakSelf = self;
     _view.drawn = ^{ [weakSelf standIn]; };
     _page = [[SGRHeaderPage alloc] initWithRefresh:^{ [weakSelf look]; }];
@@ -52,7 +54,7 @@ static char kHostKey, kScrollContext;
 
 - (void)dealloc {
     [NSNotificationCenter.defaultCenter removeObserver:self];
-    if (_overlay) SGRObserveVisibilityForKey(_overlay, &_overlay, nil);
+    for (UIView *overlay in _overlays) SGRObserveVisibilityForKey(overlay, &_overlays, nil);
     SGRBindViewportScrolls(nil, _scrolls, self, &kScrollContext);
 }
 
@@ -138,33 +140,40 @@ static char kHostKey, kScrollContext;
     BOOL visible = [_page visibleInViewport:!CGRectIsEmpty(rect) && !player];
     UIResponder *owner = room;
     while (owner && ![owner isKindOfClass:UIViewController.class]) owner = owner.nextResponder;
-    UIViewController *cover = ((UIViewController *)owner).presentedViewController;
-    while (cover.presentedViewController && !cover.presentedViewController.isBeingDismissed)
-        cover = cover.presentedViewController;
-    UIView *overlay = cover.viewIfLoaded;
-    BOOL changed = overlay != _overlay;
-    if (changed) {
-        if (_overlay) SGRObserveVisibilityForKey(_overlay, &_overlay, nil);
-        _overlay = overlay;
-        __weak SGRLogoEffectHost *weakSelf = self;
-        if (overlay) SGRObserveVisibilityForKey(overlay, &_overlay, ^{ [weakSelf look]; });
+    UIViewController *cover = nil;
+    NSMutableArray *stale = _overlays.count ? _overlays.allObjects.mutableCopy : nil;
+    for (UIViewController *vc = ((UIViewController *)owner).presentedViewController; vc; vc = vc.presentedViewController) {
+        UIView *overlay = vc.viewIfLoaded;
+        if (!overlay || vc.isBeingDismissed) continue;
+        if ([_overlays containsObject:overlay]) [stale removeObjectIdenticalTo:overlay];
+        else {
+            [_overlays addObject:overlay];
+            __weak SGRLogoEffectHost *weakSelf = self;
+            SGRObserveVisibilityForKey(overlay, &_overlays, ^{ [weakSelf look]; });
+        }
+        CGRect presented = SGRVisibleRectInWindow(overlay);
+        if (CGRectIsEmpty(presented) || [room isDescendantOfView:overlay]) continue;
+        // A sheet dims the whole page and on Catalyst may have its own window.
+        BOOL sheet = vc.modalPresentationStyle == UIModalPresentationPageSheet ||
+            vc.modalPresentationStyle == UIModalPresentationFormSheet || vc.sheetPresentationController != nil;
+        if (sheet || CGRectIntersectsRect(rect, [overlay.window convertRect:presented toWindow:room.window])) cover = vc;
+    }
+    for (UIView *overlay in stale) {
+        SGRObserveVisibilityForKey(overlay, &_overlays, nil);
+        [_overlays removeObject:overlay];
     }
     SGRHeaderInfo *info = _info;
-    CGRect presented = SGRVisibleRectInWindow(overlay);
-    // A sheet dims the whole page and on Catalyst may have its own window.
-    BOOL sheet = cover.modalPresentationStyle == UIModalPresentationPageSheet ||
-        cover.modalPresentationStyle == UIModalPresentationFormSheet || cover.sheetPresentationController != nil;
     NSString *reason = nil;
     if (!room.window) reason = @"no window";
     else if (SGRSceneBackgrounded(room.window)) reason = @"background";
     else if (player) reason = @"player";
     else if (CGRectIsEmpty(rect)) reason = @"outside viewport";
     else if (!visible) reason = @"page";
-    else if (!CGRectIsEmpty(presented) && !cover.isBeingDismissed && ![room isDescendantOfView:overlay] &&
-             (sheet || CGRectIntersectsRect(rect, [overlay.window convertRect:presented toWindow:room.window]))) reason = @"presentation";
+    else if (cover) reason = @"presentation";
     else if ([info barCutsAway:[_view convertRect:_view.bounds toView:info]]) reason = @"bar";
     NSString *state = reason ?: @"visible";
-    if (changed || _visibility != state) {
+    if (_cover != cover || _visibility != state) {
+        _cover = cover;
         _visibility = state;
         SGLog(@"artist logo effect: %@ owner=%@ presented=%@", state, owner.class, cover.class);
     }

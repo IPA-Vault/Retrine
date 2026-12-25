@@ -371,6 +371,31 @@ static void checkFirstFrame(void) {
     choose(SGRLogoEffectOff);
 }
 
+static void checkNestedPresentation(void) {
+    SGRLogoEffectView *view = effectIn(info);
+    UINavigationController *sheet = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+    sheet.modalPresentationStyle = UIModalPresentationPageSheet;
+    [artist presentViewController:sheet animated:NO completion:nil];
+    HARNESS_AWAIT(sheet.view.window && !clockOf(view));
+    UIViewController *alert = [UIViewController new];
+    alert.modalPresentationStyle = UIModalPresentationOverFullScreen;
+    [sheet.topViewController presentViewController:alert animated:NO completion:nil];
+    HARNESS_AWAIT(sheet.presentedViewController == alert && alert.view.window);
+    settle();
+    alert.view.frame = CGRectMake(0, 0, 40, 40);
+    CGRect box = [alert.view.window convertRect:SGRVisibleRectInWindow(alert.view) toWindow:window];
+    HARNESS_CHECK(!CGRectIsEmpty(box) && !CGRectIntersectsRect(box, SGRVisibleRectInWindow(room())));
+    alert.view.hidden = YES;
+    expectStill(view, @"sheet with hidden alert");
+    alert.view.hidden = NO;
+    expectStill(view, @"sheet with non-overlapping alert");
+    [alert dismissViewControllerAnimated:NO completion:nil];
+    HARNESS_AWAIT(!sheet.presentedViewController);
+    expectStill(view, @"sheet after alert dismissal");
+    [sheet dismissViewControllerAnimated:NO completion:nil];
+    expectMoving(view, YES, @"sheet dismissed");
+}
+
 static void checkClock(void) {
     choose(SGRLogoEffectChrome);
     SGRLogoEffectView *view = effectIn(info);
@@ -632,7 +657,7 @@ static NSString *mode;
         if (noMetal) checkNoMetal();
         else {
             // A pool each, so nothing one leaves behind keeps the view the last expects gone.
-            void (*const checks[])(void) = {checkOff, checkPresets, checkLight, checkDrawableRecovery, checkFirstFrame, checkClock, checkBar, checkPicture, checkTakenAway};
+            void (*const checks[])(void) = {checkOff, checkPresets, checkLight, checkDrawableRecovery, checkFirstFrame, checkClock, checkNestedPresentation, checkBar, checkPicture, checkTakenAway};
             for (size_t i = 0; i < sizeof(checks) / sizeof(checks[0]); i++) @autoreleasepool { checks[i](); }
         }
     }
